@@ -11,8 +11,8 @@ library;
 import 'package:chat_capabilities/chat_capabilities.dart'
     show Capability, DenialReason;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
@@ -450,6 +450,35 @@ void main() {
       final gifSize = sizeOf(2);
       expect(gifSize.width, 274);
       expect(gifSize.height, moreOrLessEquals(189 * 274 / 336));
+    });
+
+    bodyTest('a lone document nobody described yet is drawn as the sticker it '
+        'is once that is known', (tester) async {
+      const sticker = ContentKey.document('sticker');
+      final described = ValueNotifier<ContentDescriptor?>(null);
+      addTearDown(described.dispose);
+      final own = MessageBodyContext(
+        documents: BundledDocuments.document,
+        stickerFor: (_) => null,
+        assets: scope,
+        policy: policy,
+        mediaSizes: const ReferenceMediaSizes.mobile(),
+        describe: (key) => key == sticker ? described.value : null,
+        described: described,
+      );
+      await pump(tester, newSelection(), [
+        _message(1, '![cat](document:sticker)'),
+      ], bodies: own);
+      Size size() => tester.getSize(find.byType(ChatEmojiBody));
+      expect(size(), isNot(const Size.square(200)));
+
+      described.value = const ContentDescriptor(
+        key: sticker,
+        semanticKind: SemanticKind.sticker,
+        size: ContentSize(512, 512),
+      );
+      await tester.pumpAndSettle();
+      expect(size(), const Size.square(200));
     });
 
     bodyTest('is bubble-less and its text layout registers as selectable '

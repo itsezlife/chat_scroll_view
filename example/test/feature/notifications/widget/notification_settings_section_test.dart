@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notification_access.dart';
@@ -37,6 +38,7 @@ void main() {
     store = (await tester.runAsync(
       () => NotificationSettingsStore.load(
         FakeKeyValueStore(),
+        account: AccountCacheOwner.demo,
         defaults: NotificationPolicy.android.defaults,
       ),
     ))!;

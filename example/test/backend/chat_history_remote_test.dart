@@ -1,12 +1,11 @@
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_histories.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -17,6 +16,7 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/backend_transport_fake.dart';
+import '../support/test_account.dart';
 import '../support/test_history.dart';
 
 /// One backend with one chat of messages, as the contract drives it.
@@ -42,7 +42,7 @@ void main() {
   test('in process, what was sent is the chat\'s end only where the server '
       'numbers the rows', () async {
     for (final withSent in [false, true]) {
-      final server = ChatServer$Fake();
+      final server = ChatServer$Fake(seed: _sizes);
       final rig = _inProcess(withSent: withSent, server: server);
       final sent = server.postPeer(const ChatId('ada'), body: 'New');
       expect(sent.id, rig.newest + 1);
@@ -64,7 +64,7 @@ void main() {
   });
 
   test('in process, a row the update log keeps is read too', () {
-    final server = ChatServer$Fake();
+    final server = ChatServer$Fake(seed: _sizes);
     final rig = _inProcess(withSent: false, server: server);
     final sent = server.postPeer(const ChatId('ada'), body: 'New');
     final row = rig.remote.rowOf(
@@ -73,7 +73,7 @@ void main() {
         sender: sent.sender,
         createdAt: sent.sentAt,
         updatedAt: sent.sentAt,
-        body: jsonEncode(const ChatServerMessageCodec().encode(sent)),
+        body: server.bodies.codec.encode(sent),
       ),
     );
     expect((row.id, (row as ChatMessage$User).body.text), (sent.id, 'New'));
@@ -234,21 +234,24 @@ void _contract(String name, _Rig Function() make) {
   });
 }
 
+final _sizes = AccountSeed(
+  self: TestAccount.me,
+  histories: BundledHistories(
+    messages: BundledMessages.sizes,
+    self: TestAccount.me,
+  ),
+);
+
 _Rig _inProcess({required bool withSent, ChatServer$Fake? server}) {
   const chat = ChatId('ada');
   const newest = 5999;
-  final demo = (server ?? ChatServer$Fake())..open(chat, nextId: newest + 1);
+  final demo = (server ?? ChatServer$Fake(seed: _sizes))
+    ..open(chat, nextId: newest + 1);
   return (
     remote: ChatHistoryRemote$Fake(
       demo,
       ChatServerRows(OutgoingMedia()),
-      ChatSeeds(
-        messages: BundledMessages.sizes,
-        user: 'You',
-        at: DateTime.utc(2026),
-      ),
       withSent: withSent,
-      pageLatency: Duration.zero,
     ),
     chat: chat,
     oldest: 0,

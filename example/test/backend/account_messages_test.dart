@@ -6,19 +6,17 @@
 /// read back through its `SyncSource`; then what the Supabase one alone does.
 library;
 
-import 'dart:convert';
-
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
@@ -26,13 +24,14 @@ import 'package:chat_scroll_view_example/src/backend/supabase/account_session_su
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +40,7 @@ import 'package:mpx_transfer/mpx_transfer.dart' show PublishItemRefs;
 
 import '../support/backend_server_fake.dart';
 import '../support/backend_transport_fake.dart';
+import '../support/test_account.dart';
 
 /// One backend under the contract: a chat with [newest] messages stored, and
 /// the server's switches.
@@ -106,43 +106,30 @@ Future<_Rig> _supabase() async {
 
 Future<_Rig> _fake() async {
   const chat = ChatId('ada');
-  final server = ChatServer$Fake()..open(chat, nextId: 20);
+  final server = ChatServer$Fake(
+    seed: TestAccount.of(shipped: 20, const [
+      SeedChat(id: chat, title: 'Ada', kind: ChatDeliveryKind.privateChat),
+    ]),
+  )..open(chat, nextId: 20);
   addTearDown(server.dispose);
   final log = await SyncSource$Fake.load(
     server: server,
-    chats: [
-      SyncChatSeed(
-        id: chat,
-        title: 'Ada',
-        shippedCount: 20,
-        date: DateTime.utc(2026),
-      ),
-    ],
-    self: AccountSession$Fake.me,
-    latency: Duration.zero,
     describe: BundledPacks.describe,
   );
   addTearDown(log.dispose);
   var up = true;
-  bool cut() => !up;
+  server.requests.isCut = () => !up;
   return (
     messages: AccountMessages$Fake(
       server,
       rows: ChatServerRows(OutgoingMedia()),
-      cut: cut,
-      latency: Duration.zero,
-      commands: AccountCommands$Fake(
-        log,
-        cut: cut,
-        stateLatency: Duration.zero,
-      ),
+      commands: AccountCommands$Fake(server, log),
     ),
     source: log,
     chat: chat,
-    user: AccountSession$Fake.me.name,
-    textOf: (CachedMessage message) => const ChatServerMessageCodec()
-        .decode(jsonDecode(message.body) as Map<String, Object?>)
-        .body,
+    user: TestAccount.me.name,
+    textOf: (CachedMessage message) =>
+        server.bodies.codec.decode(message.body).body,
     reach: ({required bool reachable}) => up = reachable,
     refuseNext: (_Call call) => server.script(chat, switch (call) {
       _Call.send => ChatServerScript.reject,
@@ -163,6 +150,34 @@ void main() {
   }
 
   group(r'AccountMessages$Supabase:', _supabaseOnly);
+
+  test(r'AccountMessages$Fake: a send into a chat the user was taken out of '
+      'is denied as one, and nothing is stored', () async {
+    const team = ChatId('team');
+    final server = ChatServer$Fake(
+      seed: TestAccount.of(shipped: 0, const [
+        SeedChat(id: team, title: 'Team', kind: ChatDeliveryKind.group),
+      ]),
+    )..open(team, nextId: 0);
+    addTearDown(server.dispose);
+    final messages = AccountMessages$Fake(
+      server,
+      rows: ChatServerRows(OutgoingMedia()),
+    );
+    server.removeFromChat(team);
+
+    expect(
+      await messages.sender.send(_send(team, 'c1', 'Hi')),
+      isA<OutgoingSendAnswer$Denied<OutgoingPayload>>().having(
+        (answer) => answer.reason,
+        'reason',
+        const DenialReason.noWriteAccess(
+          WriteAccess.custom(ChatRights.removedAccess),
+        ),
+      ),
+    );
+    expect(server.history(team), isEmpty);
+  });
 }
 
 OutgoingSendRequest<OutgoingPayload> _send(

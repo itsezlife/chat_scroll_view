@@ -1,19 +1,22 @@
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
-/// The demo's upload transport: a remote end in the process, which takes
-/// every part after [latency] and never reads its bytes, so the transfer
-/// engine runs its real parts, budgets, retries and journal against it.
+/// The in-process server's storage: a remote end which takes every part after
+/// [latency] and never reads its bytes, so the transfer engine runs its real
+/// parts, budgets, retries and journal against it.
 ///
-/// Its switches: [offline] fails every call as a transient network failure
-/// (the engine waits and tries again), and [failNext] fails that many
-/// calls for good (the upload, and its message, fail).
+/// Each call is a request of the server's
+/// ([ChatServerRequest.upload]): one that does not reach it is a transient
+/// network failure (the engine waits and tries again), one it refuses fails
+/// the upload, and its message, for good. [failNext] refuses that many calls.
 ///
 /// Example only. A development server over the network takes its place
 /// once one is chosen; this one keeps the demo working with no network.
 final class UploadTransport$Fake implements UploadTransport {
-  /// A transport that answers each call after [latency], in parts of
-  /// [partBytes].
-  UploadTransport$Fake({
+  /// The storage of the server [_requests] go to, which answers each call
+  /// after [latency], in parts of [partBytes].
+  UploadTransport$Fake(
+    this._requests, {
     this.latency = const Duration(milliseconds: 150),
     int partBytes = 512 * 1024,
   }) : capabilities = UploadCapabilities(
@@ -22,13 +25,18 @@ final class UploadTransport$Fake implements UploadTransport {
          reuse: const UploadReuse.lifetime(Duration(days: 1)),
        );
 
-  /// How long each call takes.
+  /// The storage beside a server that takes no uploads, not reached while
+  /// [isCut] says so.
+  UploadTransport$Fake.standIn({required bool Function() isCut})
+    : this(ChatServerRequests()..isCut = isCut);
+
+  final ChatServerRequests _requests;
+
+  /// How long a call's bytes are on their way, over what the server takes to
+  /// answer ([ChatServerRequests.latency]).
   Duration latency;
 
-  /// Whether every call fails as the network being down.
-  bool offline = false;
-
-  /// How many of the next calls fail for good.
+  /// How many of the next calls are refused.
   int failNext = 0;
 
   @override
@@ -52,17 +60,27 @@ final class UploadTransport$Fake implements UploadTransport {
   }
 
   Future<void> _call() async {
-    await Future<void>.delayed(latency);
-    if (offline) {
-      throw const UploadTransportException(
-        'offline',
-        kind: TransferFailureKind.network,
-        transient: true,
+    try {
+      await _requests.answer(ChatServerRequest.upload, () async {
+        await Future<void>.delayed(latency);
+        if (failNext == 0) return;
+        failNext--;
+        throw const ChatServerRefused('demo.failed');
+      });
+    } on ChatServerUnreachable catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        const UploadTransportException(
+          'unreachable',
+          kind: TransferFailureKind.network,
+          transient: true,
+        ),
+        stackTrace,
       );
-    }
-    if (failNext > 0) {
-      failNext--;
-      throw const UploadTransportException('demo.failed');
+    } on ChatServerRefused catch (refused, stackTrace) {
+      Error.throwWithStackTrace(
+        UploadTransportException(refused.code),
+        stackTrace,
+      );
     }
   }
 }

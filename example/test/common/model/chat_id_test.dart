@@ -16,6 +16,8 @@ import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart' show FakeKeyValueStore;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/test_account.dart';
+
 void main() {
   const ada = ChatId('ada');
   const remote = ChatId('backend.3');
@@ -71,14 +73,17 @@ void main() {
     });
 
     test('the in-process server', () async {
-      final server = await ChatServer$Fake.load(storage);
+      final server = await ChatServer$Fake.load(
+        storage,
+        seed: TestAccount.seed,
+      );
       server
         ..open(ada, nextId: 5)
         ..postPeer(ada);
       await pumpEventQueue();
 
       expect(storage.entries['demo_server:chats']?.value, contains('"ada":{'));
-      final next = await ChatServer$Fake.load(storage);
+      final next = await ChatServer$Fake.load(storage, seed: TestAccount.seed);
       expect(next.history(ada).single.id, 5);
     });
   });

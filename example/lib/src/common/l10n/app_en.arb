@@ -442,6 +442,8 @@
   "reactionCount": "{count, plural, one{1 reaction} other{{count} reactions}}",
   "reactionEveryone": "Everyone",
   "reactionBack": "Back",
+  "suggestionsSlow": "Looking…",
+  "suggestionsFailed": "Couldn't load. Tap to retry",
   "reactionLoadFailed": "Couldn't load. Tap to retry",
   "reactionTodayAt": "today at {time}",
   "reactionYesterdayAt": "yesterday at {time}",
@@ -485,6 +487,7 @@
   "denialReadOnly": "Only admins can post in this channel.",
   "denialJoin": "Join the chat to write here.",
   "denialRequestToJoin": "Ask to join the chat to write here.",
+  "denialRemoved": "You are no longer in this chat.",
   "denialSlowModeWait": "Slow mode is on. You can send again in {countdown}.",
   "denialSlowModePending": "Slow mode: wait until your last message is sent.",
   "denialUnlockAction": "{kind, select, boost{Boost to lift} other{Unlock}}",
@@ -1067,5 +1070,8 @@
   "soundPickerDeleteTexts": "Do you want to delete these notification sounds?",
   "soundPickerTooLarge": "The file is too large. It must be under {kilobytes} KB.",
   "soundPickerTooLong": "The file is too long. It must be under {seconds} seconds.",
-  "soundPickerTooMany": "You have {count} tones already. Please delete one first."
+  "soundPickerTooMany": "You have {count} tones already. Please delete one first.",
+  "labServerPushes": "The server changes this chat",
+  "labServerRights": "{rights, select, member{Let me do everything here} readOnly{Let me only read here} banned{Forbid me media and stickers here} slowMode{Put this chat in slow mode} other{}}",
+  "labServerRemove": "Remove me from this chat"
 }

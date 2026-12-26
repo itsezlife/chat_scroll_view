@@ -53,11 +53,6 @@ final class ChatMessageCacheCodec extends Codec<IChatMessage, CachedMessage> {
   /// The format without the sender's id; still read.
   static const int _v2 = 2;
 
-  /// The sender's id in [row] ([ChatMessage$User.senderId]), without
-  /// decoding its body's text.
-  static UserId? senderIdOf(CachedMessage row) =>
-      _Decoder._senderId(_Decoder._bodyOf(row));
-
   @override
   Converter<IChatMessage, CachedMessage> get encoder => const _Encoder();
 

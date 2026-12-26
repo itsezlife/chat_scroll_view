@@ -73,15 +73,6 @@ final class ChatHistoryRemote$Supabase implements ChatHistoryRemote {
   @override
   MessageChangesSource get changes => MessageChangesSource$Supabase(_client);
 
-  // A body that is not the function's is something else answering for it (a
-  // captive portal's page): not reached either.
-  static Future<T> _reach<T>(Future<T> Function() call) async {
-    try {
-      return await call();
-    } on BackendFailure$Unreachable catch (error, stackTrace) {
-      Error.throwWithStackTrace(ChatHistoryUnreachable(error), stackTrace);
-    } on BackendFailure$Malformed catch (error, stackTrace) {
-      Error.throwWithStackTrace(ChatHistoryUnreachable(error), stackTrace);
-    }
-  }
+  static Future<T> _reach<T>(Future<T> Function() call) =>
+      BackendFailure.reach(call, ChatHistoryUnreachable.new);
 }

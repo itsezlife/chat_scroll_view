@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:attach_sheet/attach_sheet.dart' show AttachSentEdits;
 import 'package:chat_outbox/chat_outbox.dart' show OutboxTransfers;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_connection.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
@@ -18,6 +19,7 @@ import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_files.dart
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/library_files.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart'
     show EmojiParts;
 import 'package:content_model/content_model.dart'
@@ -136,9 +138,12 @@ final class InitializationContext {
   late final GiphyContent? giphy;
 
   /// What the app knows of a piece of content by its key: the packs, the
-  /// corpus, Giphy's clips and the files the lab and the backend's chats keep
-  /// in the bundle.
+  /// corpus, Giphy's clips and the files the lab and the backend's chats
+  /// carry.
   late final KnownContent known;
+
+  /// The files the server keeps, in the bytes store as they are asked for.
+  late final LibraryFiles files;
 
   /// The decoders by kind, for the pipeline, and what they share with the
   /// asset cache. The clock among it is the host's rather than the scope's:
@@ -171,6 +176,9 @@ final class InitializationContext {
   /// The server the account is on.
   late final AccountBackend backend;
 
+  /// The reactions there are, and what draws each.
+  late final AppReactionSet reactions;
+
   /// The outgoing messages, made before the account they are of.
   late final AppOutbox outbox;
 
@@ -186,6 +194,9 @@ final class InitializationContext {
 
   /// What the pipeline fetches with: any content's bytes.
   late final ContentFetcher fetcher;
+
+  /// What the pipeline learns a key by.
+  late final MediaResolver resolver;
 
   /// Where the edits of picked photos are kept, and whether it outlives the
   /// app.

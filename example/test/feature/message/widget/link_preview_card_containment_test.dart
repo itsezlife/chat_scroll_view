@@ -8,10 +8,11 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
@@ -112,7 +113,11 @@ void main() {
           options: LinkPreviewOptions(url: page.url),
           page: page,
         ),
-      ).toMessage(id: 0, sender: sender, time: DateTime.utc(2026)),
+      ).toMessage(
+        id: 0,
+        sender: SeedPerson(const UserId(SeedPerson.firstId), sender),
+        time: DateTime.utc(2026),
+      ),
     );
     addTearDown(selection.dispose);
     addTearDown(controller.dispose);

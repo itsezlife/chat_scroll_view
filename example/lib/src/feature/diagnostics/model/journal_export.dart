@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:chat_scroll_view_example/src/common/platform/host_environment.dart'
     as environment_specific;
@@ -80,20 +81,27 @@ abstract final class JournalExport {
   static const formatVersion = 1;
 
   /// The file of [newestFirst] (the journal's order) under [header].
-  static String encode(
+  ///
+  /// Written line by line as bytes, so a full journal is not built as one
+  /// text of its whole size first. In place and not on an isolate: handing
+  /// the records over takes as long as writing them.
+  static Uint8List encode(
     List<JournalRecord> newestFirst,
     JournalExportHeader header,
   ) {
-    final buffer = StringBuffer(
-      jsonEncode({...header.toJson(), 'records': newestFirst.length}),
-    )..write('\n');
+    final file = BytesBuilder(copy: false);
+    void write(Map<String, Object> line) => file
+      ..add(_$json.encode(line))
+      ..addByte(_newline);
+    write({...header.toJson(), 'records': newestFirst.length});
     for (final record in newestFirst.reversed) {
-      buffer
-        ..write(record.encode())
-        ..write('\n');
+      write(record.toJson());
     }
-    return buffer.toString();
+    return file.takeBytes();
   }
+
+  static final Codec<Object?, List<int>> _$json = json.fuse(utf8);
+  static const int _newline = 0x0A;
 
   /// One record as indented JSON, for the clipboard.
   static String entryText(JournalRecord record) =>

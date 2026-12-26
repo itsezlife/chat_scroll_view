@@ -1783,6 +1783,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get reactionBack => 'Назад';
 
   @override
+  String get suggestionsSlow => 'Ищем…';
+
+  @override
+  String get suggestionsFailed => 'Не загрузилось. Нажмите, чтобы повторить';
+
+  @override
   String get reactionLoadFailed => 'Не загрузилось. Нажмите, чтобы повторить';
 
   @override
@@ -2035,6 +2041,9 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get denialRequestToJoin =>
       'Подайте заявку на вступление, чтобы писать.';
+
+  @override
+  String get denialRemoved => 'Вы больше не состоите в этом чате.';
 
   @override
   String denialSlowModeWait(String countdown) {
@@ -4316,4 +4325,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String soundPickerTooMany(int count) {
     return 'У вас уже $count звуков. Сначала удалите один.';
   }
+
+  @override
+  String get labServerPushes => 'Сервер меняет этот чат';
+
+  @override
+  String labServerRights(String rights) {
+    String _temp0 = intl.Intl.selectLogic(rights, {
+      'member': 'Разрешить мне здесь всё',
+      'readOnly': 'Оставить мне только чтение',
+      'banned': 'Запретить мне медиа и стикеры',
+      'slowMode': 'Включить медленный режим',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get labServerRemove => 'Исключить меня из этого чата';
 }

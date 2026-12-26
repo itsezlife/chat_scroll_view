@@ -1,6 +1,6 @@
 /// The stickers and GIF pages in the chat's panel: what each lists and what a
-/// tap on each does. They list real content only: the local sticker corpus
-/// and Giphy, never the bundled demo packs.
+/// tap on each does: the local sticker corpus and the packs of the account's
+/// server, and Giphy.
 ///
 /// **Seam:** the chat's `ComposerSession` under the input harness with the app's
 /// dependencies, the panel opened and a page selected by the shell, a cell
@@ -10,14 +10,16 @@ library;
 
 import 'dart:io';
 
-import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/lottie_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/static_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_client.dart';
 import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -291,5 +293,116 @@ void main() {
     final page = rig.set.shell.pages.firstWhere((p) => p.id == 'gif');
     expect(page.capabilities.search, isFalse);
     semantics.dispose();
+  });
+
+  group('the account\'s packs and a server that', () {
+    // One launch with a server that answers, so the device holds the packs.
+    Future<FakeKeyValueStore> held() async {
+      final storage = FakeKeyValueStore();
+      final dependencies = await TestComposer.open(storage: storage);
+      // The stores write behind the launch.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      dependencies.dispose();
+      return storage;
+    }
+
+    void refuseAll(ChatServerRequests requests) => requests.refusals.addAll({
+      for (final request in ChatServerRequest.values) request: 'not_now',
+    });
+
+    for (final (how, serve) in <(String, void Function(ChatServerRequests))>[
+      (
+        'is slow',
+        (requests) => requests
+          ..latency = const Duration(hours: 1)
+          // The files are no part of what the page lists.
+          ..latencies[ChatServerRequest.file] = Duration.zero,
+      ),
+      ('fails', refuseAll),
+    ]) {
+      testWidgets('$how: the page paints them as ever, from the device', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await _openOn(
+          tester,
+          'stickers',
+          create: () async =>
+              TestComposer.open(storage: await held(), serve: serve),
+        );
+        expect(_has(LottieStickerPack.title), isTrue);
+        expect(
+          _has(LottieStickerPack.stickers.first.descriptor.spokenName!),
+          isTrue,
+        );
+        semantics.dispose();
+      });
+    }
+
+    testWidgets('has never answered: the page waits for it and has them once '
+        'it does', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final rig = await _openOn(
+        tester,
+        'stickers',
+        create: () => TestComposer.open(
+          serve: (requests) => requests.latency = const Duration(seconds: 1),
+          asksForPacks: false,
+        ),
+      );
+      // Asked in the test's own time, which its pumps move.
+      final asked = rig.dependencies.accountPacks!.load();
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(tester.takeException(), isNull);
+      expect(_has(LottieStickerPack.title), isFalse);
+
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await asked;
+      expect(_has(LottieStickerPack.title), isTrue);
+      semantics.dispose();
+    });
+
+    testWidgets(
+      'fails the first launch: the page asks again as the panel opens, '
+      'and not over and over',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        var asked = 0;
+        late final ChatServerRequests requests;
+        final rig = await _openOn(
+          tester,
+          'stickers',
+          create: () => TestComposer.open(
+            serve: (served) {
+              requests = served;
+              refuseAll(served);
+              served.isCut = () {
+                asked++;
+                return false;
+              };
+            },
+          ),
+        );
+        final before = asked;
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(asked - before, lessThan(5));
+
+        requests.refusals.clear();
+        for (var i = 0; i < 2; i++) {
+          await rig.tapAction(tester, ChatComposerActions.panel);
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pump(const Duration(seconds: 1));
+        }
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(_has(LottieStickerPack.title), isTrue);
+        semantics.dispose();
+      },
+    );
   });
 }

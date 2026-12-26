@@ -5,14 +5,16 @@
 /// **Seam:** `ChatMessagePreview` over the bundled packs' describe.
 library;
 
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
-import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message_preview.dart';
 import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/test_account.dart';
 
 void main() {
   test('a sent sticker is named by its emoji, with no thumb', () {
@@ -42,7 +44,7 @@ void main() {
   test('a captioned photo message: the photo kind, its caption, a thumb', () {
     final shipped = SeedMediaMessages.all[1].toMessage(
       id: 1,
-      sender: 'Ann',
+      sender: TestAccount.alice,
       time: DateTime.utc(2026),
     );
     final preview = ChatMessagePreview.of(
@@ -99,7 +101,7 @@ void main() {
     final photo = ChatMessagePreview.of(
       SeedMediaMessages.all[1].toMessage(
         id: 1,
-        sender: 'Ann',
+        sender: TestAccount.alice,
         time: DateTime.utc(2026),
       ),
       describe: BundledPacks.describe,

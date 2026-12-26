@@ -1,14 +1,16 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatStickerActivated;
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_document.dart';
+import 'package:chat_scroll_view_example/src/common/util/mapped_value_listenable.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_media.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
@@ -22,12 +24,13 @@ import 'package:mpx_core/mpx_core.dart' show MediaStageStyle;
 /// What the open chat's message bodies are drawn with: the embeds over the
 /// app's asset cache, the large emoji and the stickers already played.
 final class ChatSession$Bodies {
-  /// The bodies of a chat of [kind]: its media are [media]'s, its reactions
+  /// The bodies of [chat], a chat of [kind]: its media are [media]'s, its reactions
   /// [reactions]', its embeds rest
   /// while [held] is true (a popup panel over the chat), and start in [stages]
   /// and [documentStyle].
   ChatSession$Bodies(
     TeardownStack teardowns, {
+    required OpenedChat chat,
     required ChatDeliveryKind kind,
     required ChatDependencies dependencies,
     required ChatSession$Feedback feedback,
@@ -62,20 +65,33 @@ final class ChatSession$Bodies {
       ValueNotifier(documentStyle),
       (style) => style.dispose(),
     );
+    final known = dependencies.composer.panel.known;
     _$interactions = teardowns.own(
-      EmojiInteractionBatcher(_EmojiInteractionSink$NotBuilt(feedback)),
+      EmojiInteractionBatcher(
+        _EmojiInteractionSink$NotBuilt(feedback, animatedOf: known.animatedOf),
+      ),
       (interactions) => interactions.dispose(),
+    );
+    // The documents may come after the bodies that name them.
+    final documents = teardowns.own(
+      chat.facts.map(
+        (state) => state.facts.documents,
+        equals: mapEquals<String, ChatDocument>,
+      ),
+      (documents) => documents.dispose(),
     );
     host = MessageBodyContext(
       assets: dependencies.assets,
       policy: emojiPolicy,
-      describe: dependencies.composer.panel.describe,
+      describe: known.describe,
+      described: known.changes,
       held: held,
       downloadContext: kind.downloadContext,
       stages: _$stages,
-      documents: dependencies.account.backend.chats.documentOf,
+      documents: (id) => documents.value[id],
+      documentsVersion: documents,
       documentStyle: _$documentStyle,
-      stickerFor: AnimatedEmojiPack.stickerFor,
+      stickerFor: known.animatedOf,
       media: media.host,
       reactions: reactions.binding,
       plainText: dependencies.lab.tuning.plainText,
@@ -130,21 +146,27 @@ final class ChatSession$Bodies {
 /// Interactions no server takes yet: the chat says so for each batch in
 /// place of sending it.
 final class _EmojiInteractionSink$NotBuilt implements EmojiInteractionSink {
-  const _EmojiInteractionSink$NotBuilt(this._feedback);
+  const _EmojiInteractionSink$NotBuilt(
+    this._feedback, {
+    required ContentKey? Function(ContentKey emoji) animatedOf,
+  }) : _animatedOf = animatedOf;
 
   // A real host counts the effects the animated-emoji set holds for the
-  // emoji; here every emoji of the pack has the same number.
+  // emoji; here every emoji that moves has the same number.
   static const int _effectCount = 3;
 
   final ChatSession$Feedback _feedback;
+  final ContentKey? Function(ContentKey emoji) _animatedOf;
 
   /// The chat stands for a private chat with another user.
   @override
   bool get canInteract => true;
 
   @override
-  int effectCountOf(ContentKey emoji) =>
-      AnimatedEmojiPack.stickerFor(emoji) == null ? 0 : _effectCount;
+  int effectCountOf(ContentKey emoji) => switch (_animatedOf(emoji)) {
+    _? => _effectCount,
+    null => 0,
+  };
 
   @override
   void send(EmojiInteractionBatch batch) =>

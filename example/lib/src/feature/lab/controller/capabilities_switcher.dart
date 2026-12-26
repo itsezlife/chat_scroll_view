@@ -1,5 +1,5 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 
 /// One on / off row of the debug switcher: a right (on is allowed), the
@@ -119,11 +119,13 @@ enum CapabilityToggle {
       this != slowModePending || value.slowMode.isActive;
 
   /// [value] with this row flipped, at [now] (a slow mode turned on waits an
-  /// interval from it); the tight limits turned off give back [limits].
+  /// interval of [terms] from it); the tight limits turned off give back
+  /// [limits].
   ChatCapabilities flip(
     ChatCapabilities value,
     DateTime now, {
     required ChatLimits limits,
+    ChatServerTerms terms = const ChatServerTerms(),
   }) {
     final on = !isOn(value);
     if (_mediaKind case final kind?) {
@@ -155,8 +157,8 @@ enum CapabilityToggle {
       slowMode => value.copyWith(
         slowMode: on
             ? SlowMode.active(
-                interval: SeedChatRights.slowModeInterval,
-                nextSendAt: now.add(SeedChatRights.slowModeInterval),
+                interval: terms.slowModeInterval,
+                nextSendAt: now.add(terms.slowModeInterval),
               )
             : SlowMode.none,
       ),
@@ -190,45 +192,41 @@ enum CapabilityToggle {
 /// or each of its replacements.
 enum WriteAccessChoice {
   /// The field.
-  canWrite('Can write', WriteAccess.canWrite()),
+  canWrite('Can write'),
 
   /// The read-only bar.
-  readOnly('Read only', WriteAccess.readOnly()),
+  readOnly('Read only'),
 
   /// The join bar.
-  join('Join', WriteAccess.join()),
+  join('Join'),
 
   /// The request-to-join bar.
-  requestToJoin('Request to join', WriteAccess.requestToJoin()),
+  requestToJoin('Request to join'),
 
   /// The ban bar, for good.
-  restricted('Banned', WriteAccess.restricted(DenialReason.restricted())),
+  restricted('Banned'),
 
   /// The ban bar with the lift action: the chat's boost lifts it.
-  unlockable(
-    'Banned, boost lifts',
-    WriteAccess.restricted(DenialReason.unlockable(SeedChatRights.boostUnlock)),
-  ),
+  unlockable('Banned, boost lifts'),
 
   /// A replacement the host draws, by tag.
-  custom('Custom (premium)', WriteAccess.custom('premiumRequired'));
+  custom('Custom (premium)');
 
-  const WriteAccessChoice(this.label, this.access);
+  const WriteAccessChoice(this.label);
 
   /// The choice's label.
   final String label;
 
-  /// The write access it sets.
-  final WriteAccess access;
-
-  /// The choice that sets [access], or null for one the switcher does not
-  /// offer.
-  static WriteAccessChoice? of(WriteAccess access) {
-    for (final choice in values) {
-      if (choice.access == access) return choice;
-    }
-    return null;
-  }
+  /// The write access it sets, on the server's [terms].
+  WriteAccess accessOn(ChatServerTerms terms) => switch (this) {
+    canWrite => const WriteAccess.canWrite(),
+    readOnly => const WriteAccess.readOnly(),
+    join => const WriteAccess.join(),
+    requestToJoin => const WriteAccess.requestToJoin(),
+    restricted => const WriteAccess.restricted(DenialReason.restricted()),
+    unlockable => WriteAccess.restricted(DenialReason.unlockable(terms.unlock)),
+    custom => const WriteAccess.custom('premiumRequired'),
+  };
 }
 
 /// The debug switcher's behaviour: flips one row of a chat's capabilities
@@ -238,9 +236,10 @@ enum WriteAccessChoice {
 /// Each row is guarded: a flip within [guard] of the row's last one is
 /// ignored, so a burst of taps (or a double tap read as two) flips once.
 final class CapabilitiesSwitcher {
-  /// The switcher over [host]'s value.
+  /// The switcher over [host]'s value, on the server's [terms].
   CapabilitiesSwitcher(
     this.host, {
+    this.terms = const ChatServerTerms(),
     this.guard = defaultGuard,
     DateTime Function() now = DateTime.now,
   }) : _now = now,
@@ -251,6 +250,10 @@ final class CapabilitiesSwitcher {
 
   /// The chat whose capabilities the rows change.
   final ChatCapabilitiesBinding host;
+
+  /// What the server gives a slow mode and a ban on; the demo's own where the
+  /// app runs over another server.
+  final ChatServerTerms terms;
 
   /// The repeat window of each row.
   final Duration guard;
@@ -264,15 +267,23 @@ final class CapabilitiesSwitcher {
   /// Flips [row]; false when its guard ignored it or the row is disabled.
   bool toggle(CapabilityToggle row) {
     if (!row.enabledIn(host.value) || !_pass(row)) return false;
-    host.set(row.flip(host.value, _now(), limits: _limits));
+    host.set(row.flip(host.value, _now(), limits: _limits, terms: terms));
     return true;
   }
 
   /// Sets the write access of [choice]; false when the guard ignored it.
   bool choose(WriteAccessChoice choice) {
     if (!_pass(WriteAccessChoice)) return false;
-    host.update((c) => c.copyWith(writeAccess: choice.access));
+    host.update((c) => c.copyWith(writeAccess: choice.accessOn(terms)));
     return true;
+  }
+
+  /// The choice in effect; null for a write access the switcher does not offer.
+  WriteAccessChoice? get chosen {
+    for (final choice in WriteAccessChoice.values) {
+      if (choice.accessOn(terms) == host.value.writeAccess) return choice;
+    }
+    return null;
   }
 
   bool _pass(Object row) {

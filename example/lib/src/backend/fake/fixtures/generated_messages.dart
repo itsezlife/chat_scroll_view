@@ -1,9 +1,10 @@
 import 'dart:math';
 
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodies.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:content_model/content_model.dart' show UserId;
 
 /// How [GeneratedMessages] builds message body text.
 enum GeneratedMessageStyle {
@@ -45,11 +46,11 @@ final class GeneratedMessages {
   static const int sizeMixRun = 60;
 
   /// Who the messages are from unless told.
-  static const List<String> defaultSenders = [
-    'Alice',
-    'Bob',
-    'Charlie',
-    'Dana',
+  static const List<SeedPerson> defaultSenders = [
+    SeedPerson(UserId(SeedPerson.firstId + 400), 'Alice'),
+    SeedPerson(UserId(SeedPerson.firstId + 401), 'Bob'),
+    SeedPerson(UserId(SeedPerson.firstId + 402), 'Charlie'),
+    SeedPerson(UserId(SeedPerson.firstId + 403), 'Dana'),
   ];
 
   /// How many messages there are.
@@ -65,8 +66,8 @@ final class GeneratedMessages {
   /// Root seed, combined with the message id for per-row determinism.
   final int seed;
 
-  /// Sender labels rotated across the rows.
-  final List<String> senders;
+  /// Who the messages are from, rotated across the rows.
+  final List<SeedPerson> senders;
 
   /// Anchor timestamp for id `0`; each subsequent id adds one minute.
   final DateTime baseTime;
@@ -88,8 +89,8 @@ final class GeneratedMessages {
             senders.length];
     return ChatMessage$User(
       id: id,
-      sender: sender,
-      senderId: AccountSession$Fake.idOf(sender),
+      sender: sender.name,
+      senderId: sender.id,
       createdAt: time,
       updatedAt: time,
       // Receive fallback — same seam as asset/backend ingest (ADR 017).

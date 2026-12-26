@@ -136,18 +136,19 @@ class _AppState extends State<App> {
       :final backend,
       :final outbox,
       :final connection,
+      :final chatRights,
     ) =>
       ChatListDependencies(
         chatList: sync.chatList,
         localChanges: sync.localChanges,
         presence: presence?.chatList,
-        isSaved: backend.chats.isSaved,
-        capabilitiesOf: (entry) => backend.chats.capabilitiesOf(
-          entry.id,
-          kind: entry.kind,
-          messageLength: _dependencies.config.messageLengthMax,
-          now: DateTime.now(),
-        ),
+        capabilitiesOf: (entry) => chatRights
+            .now(entry.id)
+            .resolve(
+              DateTime.now(),
+              kind: entry.kind,
+              messageLength: _dependencies.config.messageLengthMax,
+            ),
         stores: _dependencies.chatListStores,
         unsent: ChatListUnsent(
           statusOf: outbox.unsent.statusOf,
@@ -265,7 +266,7 @@ class _AppState extends State<App> {
       // every chat's avatar (its row, its header, its preview, a question
       // about it) and the list's actions read it from here.
       final identified = ChatIdentityScope(
-        isSaved: _account.backend.chats.isSaved,
+        isSaved: (chat) => _summaryOf(chat)?.saved ?? false,
         child: backed,
       );
       return _dependencies.lab.overlay?.call(identified) ?? identified;
@@ -342,10 +343,7 @@ class _AppState extends State<App> {
 
   // What opens [chat], as its row does.
   ChatListEntry? _entryOf(CachedChatId chat) => switch (_summaryOf(chat)) {
-    final summary? => ChatListEntry.ofSummary(
-      summary,
-      saved: _account.backend.chats.isSaved(chat),
-    ),
+    final summary? => ChatListEntry.ofSummary(summary),
     null => null,
   };
 
@@ -375,7 +373,7 @@ class _AppState extends State<App> {
       presentationPolicy: widget.presentationPolicy,
       kind: kind,
       title: title,
-      chatId: chatId ?? _account.backend.chats.start,
+      chatId: chatId ?? _dependencies.config.startChat,
       attachPicker: widget.attachPicker,
     ),
   );

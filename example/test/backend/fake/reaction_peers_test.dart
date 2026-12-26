@@ -4,15 +4,18 @@
 /// stores is what they did.
 library;
 
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/reaction_peers.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
-import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/test_account.dart';
+import '../../support/test_reactions.dart';
 
 const _chat = ChatId('c1');
 
@@ -21,23 +24,17 @@ void main() {
   late SyncSource$Fake log;
   late List<ReactionPeersTarget> recent;
   late ReactionPeers peers;
-  final order = const AppReactionSet().order;
+  final order = TestReactions.bundled.order;
 
   setUp(() async {
-    server = ChatServer$Fake(peerDelay: Duration.zero);
+    server = ChatServer$Fake(
+      seed: TestAccount.of(shipped: 10, const [
+        SeedChat(id: _chat, title: _chat, kind: ChatDeliveryKind.group),
+      ]),
+      peerDelay: Duration.zero,
+    );
     log = await SyncSource$Fake.load(
       server: server,
-      chats: [
-        SyncChatSeed(
-          id: _chat,
-          title: _chat,
-          kind: ChatKind.group,
-          shippedCount: 10,
-          date: DateTime.utc(2026),
-        ),
-      ],
-      latency: Duration.zero,
-      self: AccountSession$Fake.me,
       describe: BundledPacks.describe,
     );
     recent = [(id: 9, own: false), (id: 8, own: true), (id: 7, own: true)];

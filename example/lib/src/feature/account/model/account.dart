@@ -1,6 +1,8 @@
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_facts.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_connection.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_presence.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
@@ -21,6 +23,8 @@ sealed class Account {
     required this.connection,
     required this.outbox,
     required this.chats,
+    required this.chatFacts,
+    required this.chatRights,
     required this.lastSeen,
   });
 
@@ -30,6 +34,8 @@ sealed class Account {
     required AccountConnection connection,
     required AppOutbox outbox,
     required ChatRepository chats,
+    required AccountChatFacts chatFacts,
+    required AccountChatRights chatRights,
     required StoredSetting<LastSeenPrivacy> lastSeen,
     required AccountSync sync,
     required AccountPresence? presence,
@@ -41,6 +47,8 @@ sealed class Account {
     required AccountConnection connection,
     required AppOutbox outbox,
     required ChatRepository chats,
+    required AccountChatFacts chatFacts,
+    required AccountChatRights chatRights,
     required StoredSetting<LastSeenPrivacy> lastSeen,
   }) = Account$Unsynced;
 
@@ -59,6 +67,13 @@ sealed class Account {
   /// screen, and for a send with none.
   final ChatRepository chats;
 
+  /// What the server says of each chat when asked (the member count, the slow
+  /// mode, the documents), the device's copy first.
+  final AccountChatFacts chatFacts;
+
+  /// What the user may do in each chat, however the server tells it.
+  final AccountChatRights chatRights;
+
   /// Who sees the user's last seen time and online status.
   final StoredSetting<LastSeenPrivacy> lastSeen;
 }
@@ -71,6 +86,8 @@ final class Account$Synced extends Account {
     required super.connection,
     required super.outbox,
     required super.chats,
+    required super.chatFacts,
+    required super.chatRights,
     required super.lastSeen,
     required this.sync,
     required this.presence,
@@ -93,6 +110,8 @@ final class Account$Unsynced extends Account {
     required super.connection,
     required super.outbox,
     required super.chats,
+    required super.chatFacts,
+    required super.chatRights,
     required super.lastSeen,
   }) : super._();
 }

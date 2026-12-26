@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/journal_store.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/model/journal_record.dart';
 import 'package:content_model/content_model.dart';
-import 'package:flutter/foundation.dart' show ChangeNotifier;
+import 'package:flutter/foundation.dart' show ChangeNotifier, compute;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:mpx_core/mpx_core.dart' show MpxDiagnostics, MpxEvent;
 
@@ -63,6 +63,11 @@ final class DiagnosticsJournal with ChangeNotifier {
 
   final JournalStore _store;
   final DateTime Function() _clock;
+  // The most lines [restore] reads where it is; more go to an isolate. A few
+  // are done before an isolate would start, a full journal is a stall of
+  // many frames.
+  static const int _restoredInPlace = 500;
+
   final Queue<(JournalRecord, int)> _records = Queue();
   final List<String> _$pending = [];
   Timer? _$batch;
@@ -107,7 +112,7 @@ final class DiagnosticsJournal with ChangeNotifier {
   void add(JournalRecord record) {
     if (_$disposed) return;
     final line = record.encode();
-    _push(record, line);
+    _push((record, _sizeOf(line)));
     _$pending.add(line);
     if (record.level.index >= ChatEventLevel.warning.index) {
       flush();
@@ -126,25 +131,16 @@ final class DiagnosticsJournal with ChangeNotifier {
     if (_$restored) return 0;
     _$restored = true;
     final lines = await _store.read();
+    final kept = lines.length <= _restoredInPlace
+        ? _parse(lines)
+        : await compute(_parse, lines, debugLabel: 'the journal');
+    final restored = kept.length;
+    final skipped = lines.length - restored;
     final live = List.of(_records);
     _records.clear();
     _$bytes = 0;
-    var restored = 0;
-    var skipped = 0;
-    for (final line in lines) {
-      switch (JournalRecord.tryParse(line)) {
-        case final record?:
-          _push(record, line);
-          restored++;
-        case null:
-          skipped++;
-      }
-    }
-    for (final (record, bytes) in live) {
-      _records.add((record, bytes));
-      _$bytes += bytes;
-      _trim();
-    }
+    kept.forEach(_push);
+    live.forEach(_push);
     if (!_$disposed) notifyListeners();
     ChatDiagnostics.current.emit(
       ChatEventLevel.info,
@@ -193,11 +189,19 @@ final class DiagnosticsJournal with ChangeNotifier {
     await _store.close();
   }
 
-  void _push(JournalRecord record, String line) {
-    // The line and its newline, as the store holds it.
-    final bytes = utf8.encode(line).length + 1;
-    _records.add((record, bytes));
-    _$bytes += bytes;
+  // The records of [lines] with their sizes; a line that is none is left out.
+  static List<(JournalRecord, int)> _parse(List<String> lines) => [
+    for (final line in lines)
+      if (JournalRecord.tryParse(line) case final record?)
+        (record, _sizeOf(line)),
+  ];
+
+  // The line and its newline, as the store holds it.
+  static int _sizeOf(String line) => utf8.encode(line).length + 1;
+
+  void _push((JournalRecord, int) entry) {
+    _records.add(entry);
+    _$bytes += entry.$2;
     _trim();
   }
 

@@ -1,58 +1,60 @@
-import 'package:chat_composer/chat_composer.dart' show ComposerQueryKind;
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_people.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
+import 'package:chat_scroll_view_example/src/backend/library_sources.dart'
+    show LibraryPage;
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:content_model/content_model.dart';
 
-/// A fixed set of users and hashtags, as the chats' members and tag index.
+/// Whom and what the chats of the in-process server may name
+/// ([ChatServerPeople]).
 final class MentionDirectory$Fake implements MentionDirectory {
-  /// The directory.
-  const MentionDirectory$Fake();
+  /// The people and tags of [_server].
+  const MentionDirectory$Fake(this._server);
 
-  static const List<({String id, String name, String? username})> _users = [
-    (id: 'u1', name: 'Alice Smith', username: 'alice'),
-    (id: 'u2', name: 'Alan Turing', username: 'alan'),
-    (id: 'u3', name: 'Dana Lee', username: null),
-    (id: 'u4', name: 'Boris Ivanov', username: 'boris'),
-  ];
-
-  static const List<String> _tags = ['tasks', 'tabletop', 'travel', 'design'];
-
-  static const String _username = 'username';
-  static const String _hashtag = 'hashtag';
-
-  // The most suggestions a panel offers.
-  static const int _limit = 8;
+  final ChatServer$Fake _server;
 
   @override
-  List<ComposerQueryKind> get queryKinds => const [
-    ComposerQueryKind(id: _username, trigger: '@'),
-    ComposerQueryKind(id: _hashtag, trigger: '#'),
-  ];
+  Set<MentionKind> get kinds => const {...MentionKind.values};
 
   @override
-  bool knowsUser(String id) => _users.any((user) => user.id == id);
+  Future<LibraryPage<MentionSuggestion>> suggestions(
+    ChatId chat,
+    MentionKind kind,
+    String prefix, {
+    required int limit,
+    PageToken? after,
+  }) => switch (kind) {
+    MentionKind.user => _reach(() async {
+      final page = await _server.people.members(
+        chat,
+        query: prefix,
+        limit: limit,
+        after: after,
+      );
+      return LibraryPage([
+        for (final (:id, :name, :username) in page.items)
+          MentionSuggestion.user(id: id, name: name, username: username),
+      ], next: page.next);
+    }),
+    MentionKind.hashtag => _reach(() async {
+      final page = await _server.people.hashtags(
+        chat,
+        prefix: prefix,
+        limit: limit,
+        after: after,
+      );
+      return LibraryPage([
+        for (final tag in page.items) MentionSuggestion.hashtag(tag),
+      ], next: page.next);
+    }),
+  };
 
   @override
-  List<MentionSuggestion> suggestionsOf(String kindId, String prefix) {
-    final wanted = prefix.toLowerCase();
-    final found = switch (kindId) {
-      _username => [
-        for (final (:id, :name, :username) in _users)
-          if ((username ?? '').startsWith(wanted) ||
-              name.toLowerCase().startsWith(wanted))
-            // The handle where there is one, else the name.
-            MentionSuggestion.user(
-              id: id,
-              text: switch (username) {
-                final username? => '@$username',
-                null => name,
-              },
-            ),
-      ],
-      _hashtag => [
-        for (final tag in _tags)
-          if (tag.startsWith(wanted)) MentionSuggestion.hashtag(tag),
-      ],
-      _ => const <MentionSuggestion>[],
-    };
-    return found.take(_limit).toList();
-  }
+  Future<Set<UserId>> mentionable(ChatId chat, Set<UserId> ids) =>
+      _reach(() => _server.people.mentionable(chat, ids));
+
+  static Future<T> _reach<T>(Future<T> Function() ask) =>
+      ChatServerRequests.reach(ask, MentionsUnreachable.new);
 }

@@ -8,6 +8,7 @@ import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbo
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outbox_notice.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 void main() {
@@ -21,7 +22,7 @@ void main() {
 
   setUp(() {
     transfers = FakeOutboxTransfers();
-    server = ChatServer$Fake(peerDelay: Duration.zero);
+    server = ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero);
     outbox = TestOutbox.over(transfers, server: server);
     source = GeneratedChatDataSource(messageCount: history);
   });

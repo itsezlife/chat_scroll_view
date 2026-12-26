@@ -13,7 +13,8 @@ abstract final class AppTransfers {
   /// Opens the engine over [store], with its journal in [directory] (in
   /// memory without one), told of the app's visibility by [lifecycle];
   /// [online] is the device's connectivity now, which [followNetwork]
-  /// keeps feeding. An item sent unprepared is prepared through
+  /// keeps feeding. A tracked download (a media cell's, a save's, a file
+  /// opened) goes through [downloads]; without them there is none. An item sent unprepared is prepared through
   /// [preparation] in its publish job. [envelope] is the OS envelope
   /// `system` jobs run in ([platformEnvelope] unless given; none runs them
   /// in process); [l10n] words its notification.
@@ -24,6 +25,7 @@ abstract final class AppTransfers {
     required AppLocalizations Function() l10n,
     IBytesStore? store,
     String? directory,
+    TransferDownloads? downloads,
     HttpBytesClient? client,
     MediaPreparation? preparation,
     TransferEnvelope? envelope,
@@ -31,6 +33,7 @@ abstract final class AppTransfers {
     cache: TransferBytesCache(keyOf: MpxStack.cacheKeyOf, store: store),
     lifecycle: lifecycle,
     directory: directory,
+    downloads: downloads,
     envelope: switch (envelope ?? platformEnvelope()) {
       final envelope? => TransferEnvelopeSetup(
         envelope,

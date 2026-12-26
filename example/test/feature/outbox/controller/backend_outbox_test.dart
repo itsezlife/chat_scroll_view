@@ -4,16 +4,16 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_reactions_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_model/content_model.dart'
     show
         MessageReactions,
@@ -31,6 +31,7 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 import 'package:mpx_transfer/testing.dart';
 
 import '../../../support/backend_transport_fake.dart';
+import '../../../support/test_account.dart';
 import '../../../support/test_history.dart';
 
 /// The backend chat sends through the outbox, over the real transfer
@@ -59,13 +60,19 @@ void main() {
     );
     demo = AppOutbox(
       transfers: OutboxTransfers.of(transfers),
-      session: const AccountSession$Fake(),
+      session: TestAccount.session,
       messages: AccountMessages$Supabase(
         server.transport.client,
-        session: const AccountSession$Fake(),
+        session: TestAccount.session,
         commands: AccountCommands$Supabase(server.transport.client),
       ),
-      reactions: AccountReactions$Supabase(server.transport.client),
+      reactions: AccountReactions$Supabase(
+        server.transport.client,
+        session: BackendSession(
+          client: server.transport.client,
+          store: FakeKeyValueStore(),
+        ),
+      ),
       describe: BundledPacks.describe,
     );
   }

@@ -13,14 +13,19 @@ typedef ChatFixtureLoader = Future<ChatDataSource> Function();
 /// Every chat over a source of the harness's own (generated messages, the
 /// bundled comments), whatever the account's server has: a performance run or
 /// a test opens a chat of known messages. The rest of the open is the app's.
+///
+/// Only the screens given it open over the harness's source. The app also opens
+/// chats with no screen (the unsent messages of an earlier run, a reply to a
+/// notification), over the account's own history: a test that restarts the app
+/// gives the server the history instead.
 final class ChatRepository$Lab implements ChatRepository {
   /// Chats of the app's account and stores, their messages [source]'s.
   /// [outlivesLaunch] is whether they are the same conversations at the next
-  /// launch; null for what the backend says of its own chats.
+  /// launch.
   const ChatRepository$Lab(
     this._dependencies, {
     required this.source,
-    this.outlivesLaunch,
+    this.outlivesLaunch = true,
   });
 
   final ChatDependencies _dependencies;
@@ -29,7 +34,7 @@ final class ChatRepository$Lab implements ChatRepository {
   final ChatFixtureLoader source;
 
   /// Whether the chats keep their place and unsent text on the device.
-  final bool? outlivesLaunch;
+  final bool outlivesLaunch;
 
   @override
   Future<OpenedChat> open(
@@ -42,15 +47,12 @@ final class ChatRepository$Lab implements ChatRepository {
       outbox: account.outbox,
       centerBands: _dependencies.stores.centerBands,
       drafts: _dependencies.stores.drafts,
+      facts: account.chatFacts,
+      rights: account.chatRights,
       sync: switch (account) {
         Account$Synced(:final sync) => sync,
         Account$Unsynced() => null,
       },
-    ).open(
-      chatId,
-      kind: kind,
-      load: source,
-      outlivesLaunch: outlivesLaunch ?? account.backend.chats.outliveLaunch,
-    );
+    ).open(chatId, kind: kind, load: source, outlivesLaunch: outlivesLaunch);
   }
 }

@@ -402,7 +402,7 @@ void main() {
       await openChat(tester);
 
       final chat = dependencies.account.outbox.chat(
-        dependencies.account.backend.chats.start,
+        dependencies.config.startChat,
       );
       final [message] = chat.sendPlanned(
         [PlannedSend.single(AttachItems.photo('p'), form: SendForm.media)],

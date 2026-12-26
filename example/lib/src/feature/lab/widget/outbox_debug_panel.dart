@@ -385,7 +385,6 @@ class _OutboxDebugPanelState extends State<OutboxDebugPanel> {
               null => 'in process',
             },
             if (transport != null) ...{
-              'Offline': '${transport.offline}',
               'Calls to fail': '${transport.failNext}',
               'Latency': '${transport.latency.inMilliseconds} ms',
             },

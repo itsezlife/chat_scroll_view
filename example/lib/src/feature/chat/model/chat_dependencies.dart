@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_stores.dart';
@@ -20,6 +21,7 @@ final class ChatDependencies {
     required this.account,
     required this.notifications,
     required this.stores,
+    required this.reactions,
     required this.composer,
     required this.attach,
     required this.pictures,
@@ -40,6 +42,9 @@ final class ChatDependencies {
 
   /// The reading positions, the drafts and how messages look.
   final ChatStores stores;
+
+  /// The reactions there are, and what draws each.
+  final AppReactionSet reactions;
 
   /// What the composer and its panel take.
   final ComposerDependencies composer;

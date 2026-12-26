@@ -363,7 +363,8 @@ second version beside drift's, for tables the host already versions).
   numbers them the whole cache is the chat's.
 - **Reads beside the viewport's.** A search or a media list takes a span the
   cache holds whole (`cachedSpan`) and hands the server's answer back to it
-  otherwise (`rememberSpan`).
+  otherwise (`rememberSpan`; `askSpan` since 2026-12-26, which asks too, so
+  that a change made meanwhile wins over the answer).
 
 ## Amendment (2026-12-26, audio, proposed): content opened
 
@@ -417,3 +418,50 @@ the host's codec.
 - Whether the refresh's comparison of a served span with the server's
   (`CachedChatHistory`) counts a changed flag as a changed row. Taken: yes,
   the row is what was served.
+
+## Amendment (2026-12-26, proposed): deletes, arrivals and answers on their way
+
+- **A deleted row is removed, by `removeMessages`.** A refetch writes the rows
+  it is answered and leaves the others in place, so a row deleted on the
+  server stayed on the screen until its chunk was evicted: "a deleted id goes
+  absent" above was never true of a loaded row. Such a row now leaves the
+  loaded window by one `RemoveBatchMutation`, whose `reason` says how the
+  delete became known:
+
+  | `CachedChatRemoval` | Known from | The unread boundary (`UnreadBoundaryController`) |
+  | --- | --- | --- |
+  | `reported` | account sync, a catch-up: the server says the message was deleted | cleared, as for any delete |
+  | `missing` | a refresh whose answer lacks a row the cache served | stays; one whose own row is gone moves to the next unread message |
+
+  Every other listener treats both as a delete: an edit of the message ends,
+  the media viewer's list loses its media, the viewport keeps its anchor. The
+  cache is not written again for them. A row at an id the outbox holds
+  (provisional, or held) is not removed. Edits keep the refetch: the rejected
+  alternative above stands for them.
+- **Only the server's word removes a row.** A row the cache lacks is not
+  deleted: a row that did not encode or was not stored is on the screen and
+  not in the cache.
+- **A new message refetches the loaded chunk it falls in.** The places past
+  the chat's end were marked absent when that chunk was fetched, and moving
+  the end alone never filled them. The first message of an empty chat is both
+  of its ends.
+- **A change wins over an answer made before it.** Rows changed since the
+  server was asked (account sync, a catch-up, `rememberMessages`, a removal in
+  the chat) are put into its answer: a changed row as the cache has it, a
+  deleted one left out. A row the cache does not return keeps the answer's.
+  When the cache cannot be read, or returns a changed row that does not
+  decode, the answer is shown and the span is not written; it is asked for
+  again. So it is when a row changes while the span is being written.
+
+Not taken for the first point: **a fetch's landing clears the confirmed rows
+its answer lacks**. It is one path for provisional rows, held rows and absent
+marks, which is what the rejected alternative above asks for, and it needs no
+mutation. It was tried and left:
+
+| | Removal by `removeMessages` (taken) | Landing clears |
+| --- | --- | --- |
+| What removes a row | the server's word for that id | any answer without the id, the cache's too: a row the cache failed to keep leaves the screen, and a refresh that cannot write does not bring it back |
+| Who hears | every mutation listener | nobody: an edit of a deleted message stays open, the media viewer keeps its photo |
+| Which chats change | those over the message cache | every data source; one that does not serve the confirmed rows its host placed loses them at the next `invalidate` (a test of `chat_outbox` does) |
+| A chunk not in view | changes at once | changes when it is next fetched |
+| Costs | a second path, with its own filter of the outbox's rows; an id removed so stays removed for the open (removal staging), even if the server has it again | a contract change of the package |

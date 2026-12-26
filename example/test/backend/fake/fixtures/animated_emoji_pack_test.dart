@@ -1,0 +1,142 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
+import 'package:content_assets/content_assets.dart';
+import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_core/testing.dart';
+
+import '../../../support/bundled_packs_fetcher.dart';
+
+/// The app bundle as the files under `assets/` on disk.
+final class _DiskBundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) async {
+    final file = File(key);
+    // What the platform bundle throws for a file it lacks.
+    if (!file.existsSync()) throw FlutterError('Unable to load asset: $key');
+    return ByteData.sublistView(await file.readAsBytes());
+  }
+}
+
+void main() {
+  // The asset cache tells of a finished picture through the scheduler: with
+  // no binding, a run of this file alone never hears of one.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('every emoji of the pack has its file in the bundle', () {
+    for (final item in AnimatedEmojiPack.emoji) {
+      expect(
+        File('assets/animated_emoji/${item.code}.webp').existsSync(),
+        isTrue,
+        reason: '${item.code} is listed; run tool/fetch_noto_animated_emoji.py',
+      );
+    }
+    expect(File('assets/animated_emoji/LICENSE.md').existsSync(), isTrue);
+  });
+
+  group('the sticker of a unicode emoji', () {
+    test('is its animated document', () {
+      final thumbsUp = AnimatedEmojiPack.emoji.singleWhere(
+        (item) => item.code == '1f44d',
+      );
+
+      expect(
+        AnimatedEmojiPack.stickerFor(const ContentKey.unicode('\u{1F44D}')),
+        thumbsUp.key,
+      );
+    });
+
+    test('is found with or without the variation selector', () {
+      final heart = AnimatedEmojiPack.emoji.singleWhere(
+        (item) => item.code == '2764_fe0f',
+      );
+
+      expect(
+        AnimatedEmojiPack.stickerFor(const ContentKey.unicode('\u2764')),
+        heart.key,
+      );
+      expect(
+        AnimatedEmojiPack.stickerFor(const ContentKey.unicode('\u2764\uFE0F')),
+        heart.key,
+      );
+    });
+
+    test('is none for an emoji the pack lacks, and for other content', () {
+      expect(
+        AnimatedEmojiPack.stickerFor(const ContentKey.unicode('\u{1F9A5}')),
+        isNull,
+      );
+      expect(
+        AnimatedEmojiPack.stickerFor(const ContentKey.document('5368')),
+        isNull,
+      );
+    });
+  });
+
+  test('every emoji is its own content and reads as its unicode emoji', () {
+    final keys = {for (final item in AnimatedEmojiPack.emoji) item.key};
+    expect(keys, hasLength(AnimatedEmojiPack.emoji.length));
+    expect(AnimatedEmojiPack.of(const ContentKey.document('other')), isNull);
+    final heart = AnimatedEmojiPack.emoji.singleWhere(
+      (item) => item.code == '2764_fe0f',
+    );
+    expect(heart.sequence, '❤️');
+    expect(AnimatedEmojiPack.of(heart.key), same(heart));
+  });
+
+  test('the source lists the pack loaded, every item described', () {
+    final source = AnimatedEmojiPack.source();
+    addTearDown(source.dispose);
+
+    final collection = source.collections.value.single;
+    expect(collection.id, AnimatedEmojiPack.id);
+    final contents = collection.contents as CollectionContents$Loaded;
+    expect([
+      for (final item in contents.items) item.descriptor,
+    ], AnimatedEmojiPack.descriptors.toList());
+    expect(contents.nextPageToken, isNull);
+  });
+
+  test('an emoji of the pack plays through the pipeline', () async {
+    final pipeline = AssetPipeline(
+      fetcher: BundledPacksFetcher.of(_DiskBundle()),
+      decoders: DecoderRegistry()
+        ..register(MediaKind.animatedImage, const ImageCodecDecoder()),
+    );
+    for (final descriptor in AnimatedEmojiPack.descriptors) {
+      pipeline.know(descriptor.mediaDescriptor!);
+    }
+    // No scheduler in a plain test: the clock ticks by hand.
+    final scope = ContentAssetScope.withMedia(
+      producer: pipeline,
+      clock: PlaybackClock(ticks: ManualPlaybackTickSource()),
+    );
+    addTearDown(() {
+      scope.dispose();
+      pipeline.dispose();
+    });
+
+    final binding = scope.attach(
+      AnimatedEmojiPack.emoji.first.key,
+      const AssetSpec(pixelWidth: 96, pixelHeight: 96),
+      const AssetProfile(animate: true),
+    );
+    addTearDown(binding.detach);
+    final full = Completer<void>();
+    binding.addListener(() {
+      if (binding.readiness.stage == AssetStage.full && !full.isCompleted) {
+        full.complete();
+      }
+    });
+    await full.future.timeout(const Duration(seconds: 10));
+
+    expect(binding.paintable.isAnimated, isTrue);
+    expect(binding.isPlaying, isTrue);
+    expect(binding.lastError, isNull);
+  });
+}

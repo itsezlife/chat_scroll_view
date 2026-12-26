@@ -13,7 +13,6 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
@@ -31,6 +30,7 @@ import 'package:mpx_core/mpx_core.dart'
 
 import '../../../support/chat_actions_rig.dart';
 import '../../../support/menu_surfaces.dart';
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 // The options dots are Android's.
@@ -54,8 +54,8 @@ void main() {
     transfers = FakeOutboxTransfers();
     demo = TestOutbox.over(
       transfers,
-      server: ChatServer$Fake(peerDelay: Duration.zero),
-      latency: AccountMessages$Fake.defaultLatency,
+      server: ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero),
+      latency: TestOutbox.editLatency,
     );
     source = GeneratedChatDataSource(messageCount: 3);
   });

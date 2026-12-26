@@ -1001,6 +1001,8 @@ typedef $ChatSummariesCreateCompanionBuilder =
       i0.Value<int?> peerUserId,
       i0.Value<bool> contact,
       i0.Value<bool> bot,
+      i0.Value<bool> saved,
+      i0.Value<String?> rights,
       i0.Value<int> rowid,
     });
 typedef $ChatSummariesUpdateCompanionBuilder =
@@ -1023,6 +1025,8 @@ typedef $ChatSummariesUpdateCompanionBuilder =
       i0.Value<int?> peerUserId,
       i0.Value<bool> contact,
       i0.Value<bool> bot,
+      i0.Value<bool> saved,
+      i0.Value<String?> rights,
       i0.Value<int> rowid,
     });
 
@@ -1122,6 +1126,16 @@ class $ChatSummariesFilterComposer
 
   i0.ColumnFilters<bool> get bot => $composableBuilder(
     column: $table.bot,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<bool> get saved => $composableBuilder(
+    column: $table.saved,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get rights => $composableBuilder(
+    column: $table.rights,
     builder: (column) => i0.ColumnFilters(column),
   );
 }
@@ -1224,6 +1238,16 @@ class $ChatSummariesOrderingComposer
     column: $table.bot,
     builder: (column) => i0.ColumnOrderings(column),
   );
+
+  i0.ColumnOrderings<bool> get saved => $composableBuilder(
+    column: $table.saved,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get rights => $composableBuilder(
+    column: $table.rights,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
 }
 
 class $ChatSummariesAnnotationComposer
@@ -1308,6 +1332,12 @@ class $ChatSummariesAnnotationComposer
 
   i0.GeneratedColumn<bool> get bot =>
       $composableBuilder(column: $table.bot, builder: (column) => column);
+
+  i0.GeneratedColumn<bool> get saved =>
+      $composableBuilder(column: $table.saved, builder: (column) => column);
+
+  i0.GeneratedColumn<String> get rights =>
+      $composableBuilder(column: $table.rights, builder: (column) => column);
 }
 
 class $ChatSummariesTableManager
@@ -1363,6 +1393,8 @@ class $ChatSummariesTableManager
                 i0.Value<int?> peerUserId = const i0.Value.absent(),
                 i0.Value<bool> contact = const i0.Value.absent(),
                 i0.Value<bool> bot = const i0.Value.absent(),
+                i0.Value<bool> saved = const i0.Value.absent(),
+                i0.Value<String?> rights = const i0.Value.absent(),
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.ChatSummariesCompanion(
                 chatId: chatId,
@@ -1383,6 +1415,8 @@ class $ChatSummariesTableManager
                 peerUserId: peerUserId,
                 contact: contact,
                 bot: bot,
+                saved: saved,
+                rights: rights,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -1405,6 +1439,8 @@ class $ChatSummariesTableManager
                 i0.Value<int?> peerUserId = const i0.Value.absent(),
                 i0.Value<bool> contact = const i0.Value.absent(),
                 i0.Value<bool> bot = const i0.Value.absent(),
+                i0.Value<bool> saved = const i0.Value.absent(),
+                i0.Value<String?> rights = const i0.Value.absent(),
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.ChatSummariesCompanion.insert(
                 chatId: chatId,
@@ -1425,6 +1461,8 @@ class $ChatSummariesTableManager
                 peerUserId: peerUserId,
                 contact: contact,
                 bot: bot,
+                saved: saved,
+                rights: rights,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -3716,6 +3754,29 @@ class ChatSummaries extends i0.Table
     $customConstraints: 'NOT NULL DEFAULT FALSE CHECK (bot IN (0, 1))',
     defaultValue: const i0.CustomExpression('FALSE'),
   );
+  static const i0.VerificationMeta _savedMeta = const i0.VerificationMeta(
+    'saved',
+  );
+  late final i0.GeneratedColumn<bool> saved = i0.GeneratedColumn<bool>(
+    'saved',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.bool,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT FALSE CHECK (saved IN (0, 1))',
+    defaultValue: const i0.CustomExpression('FALSE'),
+  );
+  static const i0.VerificationMeta _rightsMeta = const i0.VerificationMeta(
+    'rights',
+  );
+  late final i0.GeneratedColumn<String> rights = i0.GeneratedColumn<String>(
+    'rights',
+    aliasedName,
+    true,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
   @override
   List<i0.GeneratedColumn> get $columns => [
     chatId,
@@ -3736,6 +3797,8 @@ class ChatSummaries extends i0.Table
     peerUserId,
     contact,
     bot,
+    saved,
+    rights,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3903,6 +3966,18 @@ class ChatSummaries extends i0.Table
         bot.isAcceptableOrUnknown(data['bot']!, _botMeta),
       );
     }
+    if (data.containsKey('saved')) {
+      context.handle(
+        _savedMeta,
+        saved.isAcceptableOrUnknown(data['saved']!, _savedMeta),
+      );
+    }
+    if (data.containsKey('rights')) {
+      context.handle(
+        _rightsMeta,
+        rights.isAcceptableOrUnknown(data['rights']!, _rightsMeta),
+      );
+    }
     return context;
   }
 
@@ -3984,6 +4059,14 @@ class ChatSummaries extends i0.Table
         i0.DriftSqlType.bool,
         data['${effectivePrefix}bot'],
       )!,
+      saved: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.bool,
+        data['${effectivePrefix}saved'],
+      )!,
+      rights: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}rights'],
+      ),
     );
   }
 
@@ -4053,6 +4136,14 @@ class ChatSummaryRow extends i0.DataClass
   /// older table.
   final bool contact;
   final bool bot;
+
+  /// Whether it is the user's own saved chat, and what the user may do in
+  /// the chat, the host's encoding: null where the server does not tell it
+  /// with the chat, and for a row stored before the column was added (the
+  /// server's next word on the chat fills both). Added after `bot`, at the
+  /// table's end.
+  final bool saved;
+  final String? rights;
   const ChatSummaryRow({
     required this.chatId,
     required this.title,
@@ -4072,6 +4163,8 @@ class ChatSummaryRow extends i0.DataClass
     this.peerUserId,
     required this.contact,
     required this.bot,
+    required this.saved,
+    this.rights,
   });
   @override
   Map<String, i0.Expression> toColumns(bool nullToAbsent) {
@@ -4104,6 +4197,10 @@ class ChatSummaryRow extends i0.DataClass
     }
     map['contact'] = i0.Variable<bool>(contact);
     map['bot'] = i0.Variable<bool>(bot);
+    map['saved'] = i0.Variable<bool>(saved);
+    if (!nullToAbsent || rights != null) {
+      map['rights'] = i0.Variable<String>(rights);
+    }
     return map;
   }
 
@@ -4137,6 +4234,10 @@ class ChatSummaryRow extends i0.DataClass
           : i0.Value(peerUserId),
       contact: i0.Value(contact),
       bot: i0.Value(bot),
+      saved: i0.Value(saved),
+      rights: rights == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(rights),
     );
   }
 
@@ -4164,6 +4265,8 @@ class ChatSummaryRow extends i0.DataClass
       peerUserId: serializer.fromJson<int?>(json['peer_user_id']),
       contact: serializer.fromJson<bool>(json['contact']),
       bot: serializer.fromJson<bool>(json['bot']),
+      saved: serializer.fromJson<bool>(json['saved']),
+      rights: serializer.fromJson<String?>(json['rights']),
     );
   }
   @override
@@ -4188,6 +4291,8 @@ class ChatSummaryRow extends i0.DataClass
       'peer_user_id': serializer.toJson<int?>(peerUserId),
       'contact': serializer.toJson<bool>(contact),
       'bot': serializer.toJson<bool>(bot),
+      'saved': serializer.toJson<bool>(saved),
+      'rights': serializer.toJson<String?>(rights),
     };
   }
 
@@ -4210,6 +4315,8 @@ class ChatSummaryRow extends i0.DataClass
     i0.Value<int?> peerUserId = const i0.Value.absent(),
     bool? contact,
     bool? bot,
+    bool? saved,
+    i0.Value<String?> rights = const i0.Value.absent(),
   }) => i1.ChatSummaryRow(
     chatId: chatId ?? this.chatId,
     title: title ?? this.title,
@@ -4231,6 +4338,8 @@ class ChatSummaryRow extends i0.DataClass
     peerUserId: peerUserId.present ? peerUserId.value : this.peerUserId,
     contact: contact ?? this.contact,
     bot: bot ?? this.bot,
+    saved: saved ?? this.saved,
+    rights: rights.present ? rights.value : this.rights,
   );
   ChatSummaryRow copyWithCompanion(i1.ChatSummariesCompanion data) {
     return ChatSummaryRow(
@@ -4272,6 +4381,8 @@ class ChatSummaryRow extends i0.DataClass
           : this.peerUserId,
       contact: data.contact.present ? data.contact.value : this.contact,
       bot: data.bot.present ? data.bot.value : this.bot,
+      saved: data.saved.present ? data.saved.value : this.saved,
+      rights: data.rights.present ? data.rights.value : this.rights,
     );
   }
 
@@ -4295,7 +4406,9 @@ class ChatSummaryRow extends i0.DataClass
           ..write('muted: $muted, ')
           ..write('peerUserId: $peerUserId, ')
           ..write('contact: $contact, ')
-          ..write('bot: $bot')
+          ..write('bot: $bot, ')
+          ..write('saved: $saved, ')
+          ..write('rights: $rights')
           ..write(')'))
         .toString();
   }
@@ -4320,6 +4433,8 @@ class ChatSummaryRow extends i0.DataClass
     peerUserId,
     contact,
     bot,
+    saved,
+    rights,
   );
   @override
   bool operator ==(Object other) =>
@@ -4342,7 +4457,9 @@ class ChatSummaryRow extends i0.DataClass
           other.muted == this.muted &&
           other.peerUserId == this.peerUserId &&
           other.contact == this.contact &&
-          other.bot == this.bot);
+          other.bot == this.bot &&
+          other.saved == this.saved &&
+          other.rights == this.rights);
 }
 
 class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
@@ -4364,6 +4481,8 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
   final i0.Value<int?> peerUserId;
   final i0.Value<bool> contact;
   final i0.Value<bool> bot;
+  final i0.Value<bool> saved;
+  final i0.Value<String?> rights;
   final i0.Value<int> rowid;
   const ChatSummariesCompanion({
     this.chatId = const i0.Value.absent(),
@@ -4384,6 +4503,8 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
     this.peerUserId = const i0.Value.absent(),
     this.contact = const i0.Value.absent(),
     this.bot = const i0.Value.absent(),
+    this.saved = const i0.Value.absent(),
+    this.rights = const i0.Value.absent(),
     this.rowid = const i0.Value.absent(),
   });
   ChatSummariesCompanion.insert({
@@ -4405,6 +4526,8 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
     this.peerUserId = const i0.Value.absent(),
     this.contact = const i0.Value.absent(),
     this.bot = const i0.Value.absent(),
+    this.saved = const i0.Value.absent(),
+    this.rights = const i0.Value.absent(),
     this.rowid = const i0.Value.absent(),
   }) : chatId = i0.Value(chatId),
        title = i0.Value(title),
@@ -4436,6 +4559,8 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
     i0.Expression<int>? peerUserId,
     i0.Expression<bool>? contact,
     i0.Expression<bool>? bot,
+    i0.Expression<bool>? saved,
+    i0.Expression<String>? rights,
     i0.Expression<int>? rowid,
   }) {
     return i0.RawValuesInsertable({
@@ -4457,6 +4582,8 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
       if (peerUserId != null) 'peer_user_id': peerUserId,
       if (contact != null) 'contact': contact,
       if (bot != null) 'bot': bot,
+      if (saved != null) 'saved': saved,
+      if (rights != null) 'rights': rights,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4480,6 +4607,8 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
     i0.Value<int?>? peerUserId,
     i0.Value<bool>? contact,
     i0.Value<bool>? bot,
+    i0.Value<bool>? saved,
+    i0.Value<String?>? rights,
     i0.Value<int>? rowid,
   }) {
     return i1.ChatSummariesCompanion(
@@ -4501,6 +4630,8 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
       peerUserId: peerUserId ?? this.peerUserId,
       contact: contact ?? this.contact,
       bot: bot ?? this.bot,
+      saved: saved ?? this.saved,
+      rights: rights ?? this.rights,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4562,6 +4693,12 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
     if (bot.present) {
       map['bot'] = i0.Variable<bool>(bot.value);
     }
+    if (saved.present) {
+      map['saved'] = i0.Variable<bool>(saved.value);
+    }
+    if (rights.present) {
+      map['rights'] = i0.Variable<String>(rights.value);
+    }
     if (rowid.present) {
       map['rowid'] = i0.Variable<int>(rowid.value);
     }
@@ -4589,6 +4726,8 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
           ..write('peerUserId: $peerUserId, ')
           ..write('contact: $contact, ')
           ..write('bot: $bot, ')
+          ..write('saved: $saved, ')
+          ..write('rights: $rights, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();

@@ -1,8 +1,7 @@
 import 'package:mpx_core/mpx_core.dart';
 
 /// Content the device holds outside the transfer engine's cache: the user's
-/// own outgoing items (the file picked, the library asset, the capture),
-/// what the app bundles.
+/// own outgoing items (the file picked, the library asset, the capture).
 ///
 /// The engine lends only what it downloaded or uploaded into its cache, so a
 /// save or an open of such content asked the engine, found nothing and

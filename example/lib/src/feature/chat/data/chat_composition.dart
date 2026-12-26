@@ -1,6 +1,9 @@
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_facts.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_lab.dart';
@@ -35,20 +38,26 @@ import 'package:mpx_core/mpx_core.dart' show MediaKey;
 /// What an open chat is made of over the account's server.
 abstract final class ChatComposition {
   /// The chats of [backend], each history from [cache] first and kept current
-  /// by [sync] where account sync runs.
+  /// by [sync] where account sync runs. [outliveLaunch] is whether they are the
+  /// same conversations at the next launch.
   static ChatRepository repository({
     required AccountBackend backend,
     required MessageCache cache,
     required AppOutbox outbox,
     required ChatCenterBandStore centerBands,
     required DraftStore drafts,
+    required AccountChatFacts facts,
+    required AccountChatRights rights,
     required AccountSync? sync,
+    required bool outliveLaunch,
   }) => ChatRepository$Account(
     opening: opening(
       session: backend.session,
       outbox: outbox,
       centerBands: centerBands,
       drafts: drafts,
+      facts: facts,
+      rights: rights,
       sync: sync,
     ),
     history: (chatId) => history(
@@ -58,7 +67,7 @@ abstract final class ChatComposition {
       sync: sync?.engine,
       catchUp: sync?.chatBoxes,
     ),
-    outlivesLaunch: backend.chats.outliveLaunch,
+    outlivesLaunch: outliveLaunch,
   );
 
   /// Opens the history of [chatId] on [backend], from [cache] first, kept
@@ -90,6 +99,7 @@ abstract final class ChatComposition {
     required Account account,
     required NotificationsGroup notifications,
     required ChatStores stores,
+    required AppReactionSet reactions,
     required PanelContent panel,
     required EditorDependencies editor,
     required AppPictures pictures,
@@ -110,10 +120,12 @@ abstract final class ChatComposition {
     account: account,
     notifications: notifications,
     stores: stores,
+    reactions: reactions,
     composer: ComposerDependencies(
       panel: panel,
       mentions: account.backend.mentions,
       clipboard: clipboard,
+      reachable: account.backend.reachable,
     ),
     attach: AttachDependencies(
       library: deviceLibrary,
@@ -152,12 +164,16 @@ abstract final class ChatComposition {
     required AppOutbox outbox,
     required ChatCenterBandStore centerBands,
     required DraftStore drafts,
+    required AccountChatFacts facts,
+    required AccountChatRights rights,
     required AccountSync? sync,
   }) => ChatOpening(
     outbox: outbox,
     session: session,
     centerBands: centerBands,
     drafts: drafts,
+    facts: facts,
+    rights: rights,
     accountReadMark: sync?.readMarkOf,
   );
 }

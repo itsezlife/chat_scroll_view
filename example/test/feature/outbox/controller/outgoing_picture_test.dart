@@ -16,7 +16,6 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -30,6 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 /// The device's library as a fetcher: every key's picture is one PNG.
@@ -71,9 +71,9 @@ void main() {
     scope = ContentAssetScope.withMedia(producer: pipeline, tracked: tracked);
     demo = TestOutbox.over(
       FakeOutboxTransfers(),
-      server: ChatServer$Fake(peerDelay: Duration.zero),
+      server: ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero),
       media: media,
-      latency: AccountMessages$Fake.defaultLatency,
+      latency: TestOutbox.editLatency,
     );
   });
 

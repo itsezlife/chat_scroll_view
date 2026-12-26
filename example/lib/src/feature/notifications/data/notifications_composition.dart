@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/util/start_work.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
+import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_entry.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
@@ -72,19 +73,23 @@ abstract final class NotificationsComposition {
     }
     final Account(:backend, :outbox) = account;
     final settings = teardowns.own<NotificationSettingsStore>(
-      await NotificationSettingsStore.load(storage, defaults: policy.defaults),
+      await NotificationSettingsStore.load(
+        storage,
+        account: AccountCacheOwner(
+          backend.session.account,
+          user: backend.session.user?.id.value,
+        ),
+        defaults: policy.defaults,
+      ),
       (settings) => settings.dispose(),
-    )..connect(backend.notifySettings);
+    )..connect(backend.notifySettings, reachable: backend.reachable);
     final replies = NoticeReplies(
       chats: account.chats,
       outbox: outbox,
       kindOf: (chat) => switch (sync.chatList.value
           .where((summary) => summary.chat == chat)
           .firstOrNull) {
-        final summary? => ChatListEntry.ofSummary(
-          summary,
-          saved: backend.chats.isSaved(ChatId.ofAccount(chat)),
-        ).kind,
+        final summary? => ChatListEntry.ofSummary(summary).kind,
         null => ChatDeliveryKind.standard,
       },
     );

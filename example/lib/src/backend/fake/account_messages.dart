@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
@@ -8,10 +10,12 @@ import 'package:chat_scroll_view_example/src/backend/command_answer.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_send.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:content_model/content_model.dart'
@@ -19,39 +23,33 @@ import 'package:content_model/content_model.dart'
 import 'package:flutter/foundation.dart' show ValueListenable;
 
 /// The user's messages, edits, deletes and read marks on the in-process
-/// server, which stands in for a remote one: while it is cut off, at the call
-/// or by its end, nothing gets through and the answer is unreachable.
+/// server, each a request like any other ([ChatServerRequests]) but for
+/// [openChat]: while the server is cut off, at the call or by its end, the
+/// answer is unreachable.
 ///
 /// The rows are numbered by the device ([OutboxNumbering.local]), and
 /// [openChat] tells a chat what the server does in it.
 final class AccountMessages$Fake implements AccountMessages {
   /// The senders to [server], its messages read as [rows].
   ///
-  /// [cut] says at a call's own time that the server cannot be reached. An
-  /// edit, a delete or a read mark takes [latency] to get there, so its clock
-  /// shows. [commands] takes the chat list's commands; without them such an
-  /// action is refused. [ids] keeps the device's row ids across a restart.
+  /// [commands] takes the chat list's commands; without them such an action is
+  /// refused. [ids] keeps the device's row ids across a restart.
   factory AccountMessages$Fake(
     ChatServer$Fake server, {
     required ChatServerRows rows,
-    required bool Function() cut,
-    Duration latency = defaultLatency,
     AccountCommands? commands,
     OutboxIdStore? ids,
-  }) {
-    bool away() => cut() || server.isDisposed;
-    return AccountMessages$Fake._(
-      server,
-      rows,
-      sender: OutgoingMessageSender$Fake._(server, rows, away),
-      edits: OutgoingEditSender$Fake._(server, away, latency),
-      actions: ChatActionSender$Fake._(server, away, latency, commands),
-      numbering: OutboxNumbering.local(
-        history: OutboxHistory$Fake(server, rows),
-        ids: ids,
-      ),
-    );
-  }
+  }) => AccountMessages$Fake._(
+    server,
+    rows,
+    sender: OutgoingMessageSender$Fake._(server, rows),
+    edits: OutgoingEditSender$Fake._(server),
+    actions: ChatActionSender$Fake._(server, commands),
+    numbering: OutboxNumbering.local(
+      history: OutboxHistory$Fake(server, rows),
+      ids: ids,
+    ),
+  );
 
   const AccountMessages$Fake._(
     this._server,
@@ -61,10 +59,6 @@ final class AccountMessages$Fake implements AccountMessages {
     required this.edits,
     required this.numbering,
   });
-
-  /// How long an edit or an action takes to reach the server by default:
-  /// long enough for its clock to show.
-  static const Duration defaultLatency = Duration(milliseconds: 700);
 
   final ChatServer$Fake _server;
   final ChatServerRows _rows;
@@ -85,22 +79,26 @@ final class AccountMessages$Fake implements AccountMessages {
   bool get takesMedia => true;
 
   @override
-  Iterable<OutgoingMediaItem> get mediaOnDevice => [
-    for (final chatId in _server.chatIds) ...[
-      for (final message in _server.history(chatId))
-        for (final item in message.media.values)
-          const OutgoingMediaItemCodec().decode(item),
-      for (final change in _server.historyChanges(chatId).all.values)
-        if (change case HistoryChange$Revised(:final media))
-          for (final item in media.values)
+  Future<List<OutgoingMediaItem>> mediaOnDevice() => _server.requests.answer(
+    ChatServerRequest.mediaOnDevice,
+    () => [
+      for (final chatId in _server.chatIds) ...[
+        for (final message in _server.history(chatId))
+          for (final item in message.media.values)
             const OutgoingMediaItemCodec().decode(item),
+        for (final change in _server.historyChanges(chatId).all.values)
+          if (change case HistoryChange$Revised(:final media))
+            for (final item in media.values)
+              const OutgoingMediaItemCodec().decode(item),
+      ],
     ],
-  ];
+  );
 
-  /// The server's counter starts after the history [source] holds, and that
-  /// history counts as read by the chat's peers.
+  /// No request ([ChatServerRequests] says why): the server's counter starts
+  /// after the history [source] holds, and that history counts as read by the
+  /// chat's peers.
   @override
-  OpenChatRemote openChat(ChatId chatId, ChatDataSource source) {
+  OpenChatFeed openChat(ChatId chatId, ChatDataSource source) {
     _server.open(chatId, nextId: source.nextInsertId);
     if (source.nextInsertId > 0) {
       _server.markRead(chatId, source.nextInsertId - 1);
@@ -114,13 +112,14 @@ final class AccountMessages$Fake implements AccountMessages {
       }
       shipped.followHistoryChanges(changes);
     }
-    return OpenChatRemote$Fake._(_server, _rows, chatId);
+    return OpenChatFeed$Fake._(_server, _rows, chatId);
   }
 }
 
-/// An open chat on the in-process server.
-final class OpenChatRemote$Fake implements OpenChatRemote {
-  const OpenChatRemote$Fake._(this._server, this._rows, this._chatId);
+/// An open chat on the in-process server. The server is in the process, so its
+/// own records are the copy a device would keep of what it was told.
+final class OpenChatFeed$Fake implements OpenChatFeed {
+  const OpenChatFeed$Fake._(this._server, this._rows, this._chatId);
 
   final ChatServer$Fake _server;
   final ChatServerRows _rows;
@@ -151,8 +150,12 @@ final class OpenChatRemote$Fake implements OpenChatRemote {
       _server.historyChanges(_chatId).isDeleted(serverId);
 
   @override
-  void sendStarted(ClientMessageId clientMessageId) =>
-      _server.sendStarted(_chatId, clientMessageId);
+  void sendStarted(ClientMessageId clientMessageId) => unawaited(
+    _taken(
+      ChatServerRequest.sendStarted,
+      () => _server.sendStarted(_chatId, clientMessageId),
+    ),
+  );
 
   @override
   Map<MediaItemId, OutgoingMediaItem> mediaOf(int serverId) => {
@@ -166,8 +169,21 @@ final class OpenChatRemote$Fake implements OpenChatRemote {
   };
 
   @override
-  void removeItem(int serverId, MediaItemId item) =>
-      _server.editMessage(_chatId, serverId, removedItems: {'$item'});
+  Future<bool> removeItem(int serverId, MediaItemId item) => _taken(
+    ChatServerRequest.removeItem,
+    () => _server.editMessage(_chatId, serverId, removedItems: {'$item'}),
+  );
+
+  Future<bool> _taken(ChatServerRequest request, void Function() apply) async {
+    try {
+      await _server.requests.answer(request, apply);
+      return true;
+    } on ChatServerUnreachable {
+      return false;
+    } on ChatServerRefused {
+      return false;
+    }
+  }
 }
 
 /// Sends a message; see [AccountMessages$Fake].
@@ -178,39 +194,55 @@ final class OpenChatRemote$Fake implements OpenChatRemote {
 /// | has another next id than the one proposed | conflict |
 /// | rejects it | rejected, retryable |
 /// | refuses it as not allowed | denied |
+/// | no longer has the user in the chat | denied, for the write access of a chat the user is not in |
 /// | wants its items again | those items to upload again |
 /// | is cut off while the call is out | unreachable; it may have stored the message, and the next attempt gets it back |
 final class OutgoingMessageSender$Fake
     implements OutgoingMessageSender<OutgoingPayload> {
-  const OutgoingMessageSender$Fake._(this._server, this._rows, this._away);
+  const OutgoingMessageSender$Fake._(this._server, this._rows);
 
   final ChatServer$Fake _server;
   final ChatServerRows _rows;
-  final bool Function() _away;
 
   @override
   Future<OutgoingSendAnswer<OutgoingPayload>> send(
     OutgoingSendRequest<OutgoingPayload> request,
   ) async {
-    if (_away()) return const OutgoingSendAnswer.unreachable();
     final payload = request.payload;
     final chatId = ChatId.ofOutbox(request.chatId);
-    final answer = await _server.send(
-      ChatServerSend(
-        chatId: chatId,
-        clientMessageId: request.clientMessageId,
-        proposedId: request.proposedId,
-        sender: payload.sender,
-        body: payload.body,
-        extras: payload.extras,
-        itemIds: [for (final id in request.items.keys) '$id'],
-        media: ChatServerRows.keptOf(payload, {
-          for (final MapEntry(:key, :value) in request.items.entries)
-            key: value.key,
-        }),
-      ),
-    );
-    if (_away()) return const OutgoingSendAnswer.unreachable();
+    final action = request.items.isEmpty
+        ? CapabilityAction.sendText
+        : CapabilityAction.sendPhoto;
+    final ChatServerAnswer answer;
+    try {
+      answer = await _server.send(
+        ChatServerSend(
+          chatId: chatId,
+          clientMessageId: request.clientMessageId,
+          proposedId: request.proposedId,
+          sender: payload.sender,
+          body: payload.body,
+          extras: payload.extras,
+          itemIds: [for (final id in request.items.keys) '$id'],
+          media: ChatServerRows.keptOf(payload, {
+            for (final MapEntry(:key, :value) in request.items.entries)
+              key: value.key,
+          }),
+        ),
+      );
+    } on ChatServerUnreachable {
+      return const OutgoingSendAnswer.unreachable();
+    } on ChatServerRefused catch (refused) {
+      return switch (refused.code) {
+        ChatServer$Fake.notAMember => OutgoingSendAnswer.denied(
+          action,
+          const DenialReason.noWriteAccess(
+            WriteAccess.custom(ChatRights.removedAccess),
+          ),
+        ),
+        final code => OutgoingSendAnswer.rejected(code, retryable: true),
+      };
+    }
     return switch (answer) {
       ChatServerAnswer$Accepted(:final message, :final missing) =>
         OutgoingSendAnswer.sent(
@@ -233,9 +265,7 @@ final class OutgoingMessageSender$Fake
         retryable: true,
       ),
       ChatServerAnswer$Denied() => OutgoingSendAnswer.denied(
-        request.items.isEmpty
-            ? CapabilityAction.sendText
-            : CapabilityAction.sendPhoto,
+        action,
         const DenialReason.everyone(),
       ),
       ChatServerAnswer$Reupload(:final itemIds) =>
@@ -261,11 +291,9 @@ final class OutgoingMessageSender$Fake
 /// | applies it, its text and the media it brings together | applied |
 /// | refuses it, or no longer stores the message | rejected |
 final class OutgoingEditSender$Fake implements OutgoingEditSender<MessageEdit> {
-  const OutgoingEditSender$Fake._(this._server, this._away, this._latency);
+  const OutgoingEditSender$Fake._(this._server);
 
   final ChatServer$Fake _server;
-  final bool Function() _away;
-  final Duration _latency;
 
   static const String _refusedCode = 'demo.edit_refused';
   static const String _notFoundCode = 'demo.message_not_found';
@@ -274,9 +302,19 @@ final class OutgoingEditSender$Fake implements OutgoingEditSender<MessageEdit> {
   Future<OutgoingEditAnswer> send(
     OutgoingEditRequest<MessageEdit> request,
   ) async {
-    if (_away()) return const OutgoingEditAnswer.unreachable();
-    await Future<void>.delayed(_latency);
-    if (_away()) return const OutgoingEditAnswer.unreachable();
+    try {
+      return await _server.requests.answer(
+        ChatServerRequest.edit,
+        () => _apply(request),
+      );
+    } on ChatServerUnreachable {
+      return const OutgoingEditAnswer.unreachable();
+    } on ChatServerRefused catch (refused) {
+      return OutgoingEditAnswer.rejected(refused.code);
+    }
+  }
+
+  OutgoingEditAnswer _apply(OutgoingEditRequest<MessageEdit> request) {
     final chatId = ChatId.ofOutbox(request.chatId);
     final id = request.target.idOn(_server, chatId);
     if (id == null) return const OutgoingEditAnswer.rejected(_notFoundCode);
@@ -319,16 +357,9 @@ final class OutgoingEditSender$Fake implements OutgoingEditSender<MessageEdit> {
 /// | a chat list command | the account's ([AccountCommands.chatState]) |
 /// | any other kind | rejected: the account has no such action |
 final class ChatActionSender$Fake implements ChatActionSender {
-  const ChatActionSender$Fake._(
-    this._server,
-    this._away,
-    this._latency,
-    this._commands,
-  );
+  const ChatActionSender$Fake._(this._server, this._commands);
 
   final ChatServer$Fake _server;
-  final bool Function() _away;
-  final Duration _latency;
   final AccountCommands? _commands;
 
   static const String _refusedCode = 'demo.delete_refused';
@@ -337,43 +368,65 @@ final class ChatActionSender$Fake implements ChatActionSender {
   Future<ChatActionAnswer> send(ChatActionRequest request) async {
     final chatId = ChatId.ofOutbox(request.chatId);
     return switch (request.action) {
-      ChatAction$Delete(:final message) => _reached(() {
-        final id = message.idOn(_server, chatId);
-        // Gone already: a resend of a delete applied before.
-        if (id == null || _server.applyDelete(chatId, id)) {
+      ChatAction$Delete(:final message) => _reached(
+        ChatServerRequest.deleteMessage,
+        () {
+          final id = message.idOn(_server, chatId);
+          // Gone already: a resend of a delete applied before.
+          if (id == null || _server.applyDelete(chatId, id)) {
+            return const ChatActionAnswer.applied();
+          }
+          return const ChatActionAnswer.rejected(_refusedCode);
+        },
+      ),
+      ChatAction$ReadMark(:final upTo) => _reached(
+        ChatServerRequest.readMark,
+        () {
+          _server.markReadByUser(chatId, upTo);
           return const ChatActionAnswer.applied();
-        }
-        return const ChatActionAnswer.rejected(_refusedCode);
-      }),
-      ChatAction$ReadMark(:final upTo) => _reached(() {
-        _server.markReadByUser(chatId, upTo);
-        return const ChatActionAnswer.applied();
-      }),
-      ChatAction$Reactions(:final message, :final reactions) => _reached(() {
-        final id = message.idOn(_server, chatId);
-        // Gone: nothing is left to react to.
-        if (id == null) return const ChatActionAnswer.applied();
-        return switch (_server.applyReactions(chatId, id, reactions)) {
-          null => const ChatActionAnswer.applied(),
-          final code => ChatActionAnswer.rejected(code),
-        };
-      }),
-      ChatAction$ReadReactions(:final messages) => _reached(() {
-        _server.seeReactions(chatId, messages);
-        return const ChatActionAnswer.applied();
-      }),
-      ChatAction$ReadAllReactions() => _reached(() {
-        _server.seeReactions(chatId);
-        return const ChatActionAnswer.applied();
-      }),
+        },
+      ),
+      ChatAction$Reactions(:final message, :final reactions) => _reached(
+        ChatServerRequest.react,
+        () {
+          final id = message.idOn(_server, chatId);
+          // Gone: nothing is left to react to.
+          if (id == null) return const ChatActionAnswer.applied();
+          return switch (_server.applyReactions(chatId, id, reactions)) {
+            null => const ChatActionAnswer.applied(),
+            final code => ChatActionAnswer.rejected(code),
+          };
+        },
+      ),
+      ChatAction$ReadReactions(:final messages) => _reached(
+        ChatServerRequest.readReactions,
+        () {
+          _server.seeReactions(chatId, messages);
+          return const ChatActionAnswer.applied();
+        },
+      ),
+      ChatAction$ReadAllReactions() => _reached(
+        ChatServerRequest.readReactions,
+        () {
+          _server.seeReactions(chatId);
+          return const ChatActionAnswer.applied();
+        },
+      ),
       final action => CommandAnswer.of(_commands?.chatState(chatId, action)),
     };
   }
 
-  Future<ChatActionAnswer> _reached(ChatActionAnswer Function() apply) async {
-    if (_away()) return const ChatActionAnswer.unreachable();
-    await Future<void>.delayed(_latency);
-    return _away() ? const ChatActionAnswer.unreachable() : apply();
+  Future<ChatActionAnswer> _reached(
+    ChatServerRequest request,
+    ChatActionAnswer Function() apply,
+  ) async {
+    try {
+      return await _server.requests.answer(request, apply);
+    } on ChatServerUnreachable {
+      return const ChatActionAnswer.unreachable();
+    } on ChatServerRefused catch (refused) {
+      return ChatActionAnswer.rejected(refused.code);
+    }
   }
 }
 

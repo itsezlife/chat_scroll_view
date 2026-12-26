@@ -5,19 +5,25 @@
 /// through `SyncSource` and its live feed.
 library;
 
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_send.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
+import 'package:chat_scroll_view_example/src/common/storage/chat_rights_codec.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-final _user = AccountSession$Fake.me.name;
+import '../../support/test_account.dart';
+
+final _user = TestAccount.me.name;
 const _shipped = 10;
 
 ChatMessage$User _shippedNewest(String sender, String body) => ChatMessage$User(
@@ -28,36 +34,40 @@ ChatMessage$User _shippedNewest(String sender, String body) => ChatMessage$User(
   content: body,
 );
 
-final _directory = [
-  SyncChatSeed(
-    id: const ChatId('ada'),
-    title: 'Ada',
-    peer: const UserId(SyncChatSeed.firstPeer),
-    shippedCount: _shipped,
-    newest: _shippedNewest('Ada', 'Sent a sticker'),
-    date: DateTime.utc(2026),
-  ),
-  SyncChatSeed(
-    id: const ChatId('grace'),
-    title: 'Grace',
-    shippedCount: _shipped,
-    newest: _shippedNewest('Grace', 'See you **tomorrow**'),
-    date: DateTime.utc(2025, 12, 31),
-  ),
-];
+/// The account of two direct chats, Grace's starting in the archive and
+/// marked unread where [seeded].
+AccountSeed _account({bool seeded = false}) => TestAccount.of(
+  [
+    const SeedChat(
+      id: ChatId('ada'),
+      title: 'Ada',
+      kind: ChatDeliveryKind.privateChat,
+      actors: [UserId(SeedPerson.firstId)],
+    ),
+    SeedChat(
+      id: const ChatId('grace'),
+      title: 'Grace',
+      kind: ChatDeliveryKind.privateChat,
+      archived: seeded,
+      unread: seeded,
+    ),
+  ],
+  shipped: _shipped,
+  newest: {
+    const ChatId('ada'): _shippedNewest('Ada', 'Sent a sticker'),
+    const ChatId('grace'): _shippedNewest('Grace', 'See you **tomorrow**'),
+  },
+);
 
 Future<(ChatServer$Fake, SyncSource$Fake)> _logOver({
   ValueListenable<bool>? reachable,
   KeyValueStore? store,
 }) async {
-  final server = ChatServer$Fake(peerDelay: Duration.zero);
+  final server = ChatServer$Fake(seed: _account(), peerDelay: Duration.zero);
   final log = await SyncSource$Fake.load(
     server: server,
-    chats: _directory,
     reachable: reachable,
     store: store,
-    latency: Duration.zero,
-    self: AccountSession$Fake.me,
     describe: BundledPacks.describe,
   );
   addTearDown(() {
@@ -192,7 +202,7 @@ void main() {
       expect(
         {for (final chat in chats) chat.chat: chat.peer},
         {
-          const CachedChatId('ada'): const UserId(SyncChatSeed.firstPeer),
+          const CachedChatId('ada'): const UserId(SeedPerson.firstId),
           const CachedChatId('grace'): null,
         },
       );
@@ -259,7 +269,8 @@ void main() {
         'is back', () async {
       final reachable = ValueNotifier(true);
       addTearDown(reachable.dispose);
-      final (_, log) = await _logOver(reachable: reachable);
+      final (server, log) = await _logOver(reachable: reachable);
+      server.requests.isCut = () => !reachable.value;
       var resubscribed = 0;
       final batches = <UpdateBatch>[];
       log.listen(onBatch: batches.add, onResubscribed: () => resubscribed++);
@@ -287,10 +298,7 @@ void main() {
 
       final second = await SyncSource$Fake.load(
         server: server,
-        chats: _directory,
         store: store,
-        latency: Duration.zero,
-        self: AccountSession$Fake.me,
         describe: BundledPacks.describe,
       );
       addTearDown(second.dispose);
@@ -306,6 +314,63 @@ void main() {
       ])).single;
       expect(summary.readInboxMaxId, peer.id);
       expect(summary.unreadCount, 1);
+    });
+  });
+
+  group("the user's rights in a chat", () {
+    const ada = ChatId('ada');
+    const silent = ChatRights(writes: false);
+
+    // The updates [log] has after the cursor [pts].
+    Future<List<SyncUpdate>> since(SyncSource$Fake log, int pts) async =>
+        switch (await log.difference(
+          SyncState(pts: pts, date: DateTime.utc(2025)),
+        )) {
+          Difference$Complete(:final updates) => updates,
+          Difference$Empty() => const [],
+          final other => fail('$other'),
+        };
+
+    test('are in its summary, and a change tells the summary again', () async {
+      final (server, log) = await _logOver();
+      final [before] = await log.chatsById([ada]);
+      expect(ChatRightsCodec.ofText(before.rights!), server.rightsIn(ada));
+
+      final pts = log.pts;
+      server.changeChatFacts(ada, const ChatFacts(rights: silent));
+      final [update] = await since(log, pts);
+      expect(
+        (update as SyncUpdate$ChatSummary).summary.rights,
+        ChatRightsCodec.textOf(silent),
+      );
+    });
+
+    test('that are others than the log told last are told at the next run, '
+        'once', () async {
+      final store = FakeKeyValueStore();
+      final (server, log) = await _logOver(store: store);
+      server.changeChatFacts(ada, const ChatFacts(rights: silent));
+      final pts = log.pts;
+
+      // The rights of a run are its own: the next server is the seed's again.
+      final (_, second) = await _logOver(store: store);
+      final [update] = await since(second, pts);
+      expect(update, isA<SyncUpdate$ChatSummary>());
+      final (_, third) = await _logOver(store: store);
+      expect(third.pts, second.pts);
+    });
+
+    test('a user taken out of a chat: it is out of the list, and nothing '
+        'brings it back', () async {
+      final (server, log) = await _logOver();
+      final pts = log.pts;
+      server
+        ..removeFromChat(ada)
+        ..removeFromChat(const ChatId('nobody'));
+
+      expect(await since(log, pts), [const SyncUpdate.chatRemoved(ada)]);
+      log.postPeer(ada, body: 'hello');
+      expect(await log.chatsById([ada]), isEmpty);
     });
   });
 
@@ -361,10 +426,7 @@ void main() {
 
       final second = await SyncSource$Fake.load(
         server: server,
-        chats: _directory,
         store: store,
-        latency: Duration.zero,
-        self: AccountSession$Fake.me,
         describe: BundledPacks.describe,
       );
       addTearDown(second.dispose);
@@ -411,10 +473,7 @@ void main() {
 
       final second = await SyncSource$Fake.load(
         server: server,
-        chats: _directory,
         store: store,
-        latency: Duration.zero,
-        self: AccountSession$Fake.me,
         describe: BundledPacks.describe,
       );
       addTearDown(second.dispose);
@@ -424,17 +483,15 @@ void main() {
 
     test('the seed goes in once: a later unarchive outlives the run', () async {
       final store = FakeKeyValueStore();
-      final server = ChatServer$Fake(peerDelay: Duration.zero);
+      final server = ChatServer$Fake(
+        seed: _account(seeded: true),
+        peerDelay: Duration.zero,
+      );
       addTearDown(server.dispose);
       Future<SyncSource$Fake> load() async {
         final log = await SyncSource$Fake.load(
           server: server,
-          chats: _directory,
           store: store,
-          latency: Duration.zero,
-          seedArchived: const {ChatId('grace')},
-          seedUnread: const {ChatId('grace')},
-          self: AccountSession$Fake.me,
           describe: BundledPacks.describe,
         );
         addTearDown(log.dispose);
@@ -454,17 +511,18 @@ void main() {
     test('a store kept from before the seed takes it, with the seeded '
         "chats' summaries in the log", () async {
       final store = FakeKeyValueStore();
-      final (server, log) = await _logOver(store: store);
+      final (_, log) = await _logOver(store: store);
       log.setMuted(const ChatId('ada'), muted: true);
       await pumpEventQueue();
       final before = log.pts;
+      final updated = ChatServer$Fake(
+        seed: _account(seeded: true),
+        peerDelay: Duration.zero,
+      );
+      addTearDown(updated.dispose);
       final seeded = await SyncSource$Fake.load(
-        server: server,
-        chats: _directory,
+        server: updated,
         store: store,
-        latency: Duration.zero,
-        seedArchived: const {ChatId('grace')},
-        self: AccountSession$Fake.me,
         describe: BundledPacks.describe,
       );
       addTearDown(seeded.dispose);
@@ -492,7 +550,7 @@ void main() {
       void reacts(ChatId chatId, int id, int peer) => log.peerReacts(
         chatId,
         id,
-        peer: UserId(SyncChatSeed.firstPeer + peer),
+        peer: UserId(SeedPerson.firstId + peer),
         reactions: const [Reaction.emoji('👍')],
         toUser: true,
       );
@@ -577,10 +635,7 @@ void main() {
       await pumpEventQueue();
       final second = await SyncSource$Fake.load(
         server: server,
-        chats: _directory,
         store: store,
-        latency: Duration.zero,
-        self: AccountSession$Fake.me,
         describe: BundledPacks.describe,
       );
       addTearDown(second.dispose);

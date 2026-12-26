@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport.dart';
 import 'package:content_model/content_model.dart' show TransportLink;
@@ -42,6 +44,14 @@ final class BackendTransport$Observed implements BackendTransport {
   @override
   Future<Object?> rpc(String function, Map<String, Object?> params) =>
       _observed(() => inner.rpc(function, params));
+
+  @override
+  Future<Uint8List> download(
+    String bucket,
+    String path, {
+    int start = 0,
+    int? end,
+  }) => _observed(() => inner.download(bucket, path, start: start, end: end));
 
   @override
   Future<bool> probe() => inner.probe();

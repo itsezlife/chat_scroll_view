@@ -9,7 +9,9 @@ import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_chat_seeds.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_messages.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
@@ -17,7 +19,6 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dar
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/debug_tools_lab.dart';
-import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/chat_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/outbox_debug_panel.dart';
@@ -30,6 +31,8 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
 import '../../../support/soft_keyboard_port_fake.dart';
+import '../../../support/synced_chat_list.dart';
+import '../../../support/test_account.dart';
 import '../../../support/test_dependencies.dart';
 
 void main() {
@@ -40,12 +43,21 @@ void main() {
 
   late SoftKeyboardPort$Fake keyboard;
   late FakeOutboxTransfers transfers;
-  late GeneratedChatDataSource source;
+  // The rows of the chat on screen.
+  late ChatDataSource source;
+
+  // The history is the server's, not the screen's: whoever opens the chat (its
+  // screen, or the unsent messages of an earlier run) reads the same one.
+  final seed = AccountSeed(
+    self: TestAccount.me,
+    histories: TestHistories.all(
+      ChatSeed$Generated(GeneratedMessages(count: history)),
+    ),
+  );
 
   setUp(() {
     keyboard = SoftKeyboardPort$Fake();
     transfers = FakeOutboxTransfers();
-    source = GeneratedChatDataSource(messageCount: history);
   });
 
   tearDown(() async {
@@ -60,21 +72,17 @@ void main() {
 
   Future<Dependencies> pumpApp(WidgetTester tester) async {
     final dependencies = (await tester.runAsync(
-      () => createTestDependencies(outboxTransfers: transfers),
+      () => createTestDependencies(
+        outboxTransfers: transfers,
+        seed: seed,
+        // No plugin channel: a test lets real time pass.
+        mediaLibrary: () => null,
+      ),
     ))!;
     addTearDown(dependencies.dispose);
-    await tester.pumpWidget(
-      dependencies.inject(
-        App(
-          softKeyboard: keyboard,
-          chats: ChatRepository$Lab(
-            dependencies.chat,
-            source: () async => source,
-          ),
-        ),
-      ),
-    );
+    await tester.pumpWidget(dependencies.inject(App(softKeyboard: keyboard)));
     await settle(tester);
+    source = dependencies.account.outbox.chat(chat).source!;
     return dependencies;
   }
 
@@ -269,8 +277,14 @@ void main() {
     await tester.pump();
 
     // The next run: the engine's journal, the history as the server has it.
-    source = GeneratedChatDataSource(messageCount: history);
+    // The unsent message opens its chat as the app starts, in real time, and
+    // the screen shows what that open bound.
     final dependencies = await pumpApp(tester);
+    await SyncedChatList.until(
+      tester,
+      'the message of the run before',
+      () => tester.any(bubbleOf('sent before the restart')),
+    );
 
     final restored = dependencies.account.outbox.outbox.byClientMessageId(
       chat,

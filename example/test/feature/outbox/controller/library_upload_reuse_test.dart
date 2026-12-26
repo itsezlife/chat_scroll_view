@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -19,6 +19,7 @@ import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 /// A library item sent again is not uploaded again: the host names it by
@@ -69,8 +70,8 @@ void main() {
     );
     final made = demo = TestOutbox.over(
       OutboxTransfers.of(opened),
-      server: ChatServer$Fake(peerDelay: Duration.zero),
-      latency: AccountMessages$Fake.defaultLatency,
+      server: ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero),
+      latency: TestOutbox.editLatency,
     );
     await made
         .chat(chat)
@@ -91,7 +92,11 @@ void main() {
     library = FakeMediaLibrary(assets: 1);
     diagnostics = RecordingDiagnostics.install();
     transport = _CountingTransport(
-      UploadTransport$Fake(latency: Duration.zero, partBytes: 1 << 20),
+      UploadTransport$Fake(
+        ChatServerRequests(),
+        latency: Duration.zero,
+        partBytes: 1 << 20,
+      ),
     );
     preparation = AttachPreparation(
       prepare: prepare,

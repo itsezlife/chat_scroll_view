@@ -26,6 +26,7 @@ import 'package:mpx_cues/testing.dart';
 
 import '../../../support/test_l10n.dart';
 import '../../../support/test_quick_reaction.dart';
+import '../../../support/test_reactions.dart';
 
 void main() {
   late FakeKeyValueStore storage;
@@ -60,6 +61,7 @@ void main() {
         largeEmojiDesktopLimit: limit,
         corners: corners,
         quickReaction: await TestQuickReaction.load(storage),
+        availableReactions: TestReactions.bundled.available,
       ),
       audio: audio,
       clipboard: FakeRichClipboard(),

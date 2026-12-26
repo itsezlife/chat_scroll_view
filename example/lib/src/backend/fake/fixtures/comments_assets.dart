@@ -1,12 +1,15 @@
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/platform/asset_text.dart'
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/discussion_authors.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/platform/asset_bytes.dart'
     as environment_specific;
 import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:content_model/content_model.dart' show UserId;
 import 'package:flutter/foundation.dart' show compute;
 
 /// Manifest for asset-based chat data.
@@ -18,14 +21,23 @@ class CommentsManifest {
     required this.senders,
   });
 
-  /// Parses the `manifest.json` shipped with pre-chunked comment assets.
-  factory CommentsManifest.fromJson(Map<String, Object?> json) =>
+  /// Reads the decoded `manifest.json` shipped with pre-chunked comment
+  /// assets; anything else throws a [FormatException].
+  factory CommentsManifest.fromJson(Object? json) => switch (json) {
+    {
+      'totalMessages': final int totalMessages,
+      'chunkSize': final int chunkSize,
+      'chunks': final List<Object?> chunks,
+      'senders': final List<Object?> senders,
+    } =>
       CommentsManifest._(
-        totalMessages: json['totalMessages']! as int,
-        chunkSize: json['chunkSize']! as int,
-        chunks: (json['chunks']! as List<Object?>).cast<String>(),
-        senders: (json['senders']! as List<Object?>).cast<String>(),
-      );
+        totalMessages: totalMessages,
+        chunkSize: chunkSize,
+        chunks: chunks.cast<String>(),
+        senders: senders.cast<String>(),
+      ),
+    _ => throw const FormatException('Not a manifest of the comments'),
+  };
 
   /// Total message count across all chunk files — ids run `0..totalMessages-1`.
   final int totalMessages;
@@ -50,21 +62,27 @@ class CommentsManifest {
 /// A chunk's bodies pass through [ChatBodyMarkdown.received] when the chunk is
 /// loaded, once per message: a body with no link-class entity is detected
 /// there (host-invoked, never on paint, ADR 017).
+///
+/// The files name each author; the import gives a message its sender's id
+/// ([DiscussionAuthors.idsOf]).
 final class CommentsAssets {
-  /// The comments [manifest] lists under [assetPrefix], at most
-  /// [maxCachedChunks] of its files kept parsed.
+  /// The comments [manifest] lists under [assetPrefix], imported for the user
+  /// [self], at most [maxCachedChunks] of its files kept parsed.
   CommentsAssets(
     this.manifest, {
+    required UserId self,
     this.assetPrefix = defaultPrefix,
     this.maxCachedChunks = 32,
-  });
+  }) : _ids = DiscussionAuthors.idsOf(manifest.senders, self: self);
 
   /// Reads the manifest under [assetPrefix], then the comments as asked.
   static Future<CommentsAssets> load({
+    required UserId self,
     String assetPrefix = defaultPrefix,
     int maxCachedChunks = 32,
   }) async => CommentsAssets(
     await readManifest(assetPrefix: assetPrefix),
+    self: self,
     assetPrefix: assetPrefix,
     maxCachedChunks: maxCachedChunks,
   );
@@ -73,8 +91,7 @@ final class CommentsAssets {
   static Future<CommentsManifest> readManifest({
     String assetPrefix = defaultPrefix,
   }) async => CommentsManifest.fromJson(
-    jsonDecode(await _loadString('$assetPrefix/manifest.json'))
-        as Map<String, Object?>,
+    _$json.decode(await _load('$assetPrefix/manifest.json')),
   );
 
   /// Where the app bundles them.
@@ -82,6 +99,15 @@ final class CommentsAssets {
 
   /// Parsed manifest describing chunk layout and metadata.
   final CommentsManifest manifest;
+
+  // Each author's user id, by the name the files have.
+  final Map<String, UserId> _ids;
+
+  /// The discussion's authors, as [manifest] lists them.
+  late final List<SeedPerson> senders = [
+    for (final MapEntry(key: name, value: id) in _ids.entries)
+      SeedPerson(id, name),
+  ];
 
   /// Root folder for manifest and chunk JSON.
   final String assetPrefix;
@@ -96,8 +122,11 @@ final class CommentsAssets {
 
   /// On native: loads from bundled assets via rootBundle.
   /// On web: fetches on demand via HTTP (assets excluded from service worker).
-  static Future<String> _loadString(String assetPath) =>
-      environment_specific.$loadAssetText(assetPath);
+  static Future<Uint8List> _load(String assetPath) =>
+      environment_specific.$loadAssetBytes(assetPath);
+
+  // A file's bytes to its object, with no text of ~90 KB made on the way.
+  static final Codec<Object?, List<int>> _$json = json.fuse(utf8);
 
   /// The comments of `[fromId, toId]`, ascending; [inPlace] parses a file not
   /// parsed yet on this isolate.
@@ -132,8 +161,8 @@ final class CommentsAssets {
       return _$chunks[index] = cached;
     }
     if (index >= manifest.chunks.length) return const [];
-    final raw = await _loadString('$assetPrefix/${manifest.chunks[index]}');
-    final chunk = (raw, DateTime.now());
+    final bytes = await _load('$assetPrefix/${manifest.chunks[index]}');
+    final chunk = (bytes, _ids, DateTime.now());
     final messages = inPlace
         ? _parse(chunk)
         : await compute(_parse, chunk, debugLabel: 'comments chunk $index');
@@ -144,24 +173,43 @@ final class CommentsAssets {
     return messages;
   }
 
-  // The messages of a chunk file's raw JSON, bodies detected and parsed; a
-  // message with no time takes the base time.
-  static List<IChatMessage> _parse((String, DateTime) chunk) {
-    final (raw, baseTime) = chunk;
-    return <IChatMessage>[
-      for (final item
-          in (jsonDecode(raw) as List<Object?>).cast<Map<String, Object?>>())
-        ChatMessage$User(
-          id: item['id']! as int,
-          sender: item['sender']! as String,
-          senderId: AccountSession$Fake.idOf(item['sender']! as String),
-          createdAt:
-              DateTime.tryParse(item['createdAt'] as String? ?? '') ?? baseTime,
-          updatedAt:
-              DateTime.tryParse(item['createdAt'] as String? ?? '') ?? baseTime,
-          // Receive fallback — once, when the message model is made.
-          content: ChatBodyMarkdown.received(item['content'] as String? ?? ''),
-        ),
-    ];
+  // The messages of a chunk file, bodies detected and parsed; a message with
+  // no time takes the base time.
+  static List<IChatMessage> _parse(
+    (Uint8List, Map<String, UserId>, DateTime) chunk,
+  ) {
+    final (bytes, ids, baseTime) = chunk;
+    return switch (_$json.decode(bytes)) {
+      final List<Object?> items => <IChatMessage>[
+        for (final item in items) _message(item, ids, baseTime),
+      ],
+      _ => throw const FormatException('A comments file is not a list'),
+    };
+  }
+
+  static ChatMessage$User _message(
+    Object? json,
+    Map<String, UserId> ids,
+    DateTime baseTime,
+  ) {
+    if (json case {'id': final int id, 'sender': final String sender}) {
+      final createdAt = switch (json['createdAt']) {
+        final String time => DateTime.tryParse(time) ?? baseTime,
+        _ => baseTime,
+      };
+      return ChatMessage$User(
+        id: id,
+        sender: sender,
+        senderId: ids[sender],
+        createdAt: createdAt,
+        updatedAt: createdAt,
+        // Receive fallback — once, when the message model is made.
+        content: ChatBodyMarkdown.received(switch (json['content']) {
+          final String content => content,
+          _ => '',
+        }),
+      );
+    }
+    throw const FormatException('A comment needs an "id" and a "sender"');
   }
 }

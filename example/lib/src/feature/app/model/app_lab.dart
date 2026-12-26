@@ -62,8 +62,8 @@ final class AppLab {
   /// Sees every request to the development upload server first.
   final HttpBytesMiddleware? uploadMiddleware;
 
-  /// Content of the app bundle the asset pipeline knows beside the bundled
-  /// packs.
+  /// Content the app knows beside the packs, its files kept by the
+  /// in-process server.
   final List<BundledItem> bundledItems;
 
   /// Message bodies the showcase chat shows among its own clips.

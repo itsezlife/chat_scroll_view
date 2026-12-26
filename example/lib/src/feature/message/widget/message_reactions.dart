@@ -140,14 +140,12 @@ class MessageReactionChips extends StatelessWidget {
   final bool resizes;
 
   @override
-  Widget build(BuildContext context) => switch (of.selection) {
-    final selection? => ListenableBuilder(
-      listenable: selection,
-      builder: (context, _) =>
-          _chips(context, pressed: !selection.isSelectionMode),
-    ),
-    null => _chips(context, pressed: true),
-  };
+  Widget build(BuildContext context) => ListenableBuilder(
+    // What draws a reaction may come after the row, with the server's set.
+    listenable: Listenable.merge([of.selection, of.chat.set.available]),
+    builder: (context, _) =>
+        _chips(context, pressed: !(of.selection?.isSelectionMode ?? false)),
+  );
 
   // Opens who chose the chip's reaction; null where that is not readable,
   // which leaves a secondary click to the message's menu.

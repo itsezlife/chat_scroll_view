@@ -1,5 +1,5 @@
-import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
@@ -11,18 +11,25 @@ import 'package:content_model/content_model.dart';
 /// Every message is under the server's id, those too that a device numbering
 /// its own rows shows at another one: its chat history leaves them out.
 final class MessageChangesSource$Fake implements MessageChangesSource {
-  /// The changes of [_server]'s chats over [_seeds], as [_rows] reads them.
-  const MessageChangesSource$Fake(this._server, this._rows, this._seeds);
+  /// The changes of [_server]'s chats, as [_rows] reads them.
+  const MessageChangesSource$Fake(this._server, this._rows);
 
   final ChatServer$Fake _server;
   final ChatServerRows _rows;
-  final ChatSeeds _seeds;
 
   static const ChatMessageCacheCodec _codec = ChatMessageCacheCodec();
 
   @override
-  Future<MessageChanges> changesSince(CachedChatId chat, String? cursor) async {
-    final chatId = ChatId.ofAccount(chat);
+  Future<MessageChanges> changesSince(CachedChatId chat, String? cursor) =>
+      ChatServerRequests.reach(
+        () => _server.requests.answer(
+          ChatServerRequest.messageChanges,
+          () => _since(ChatId.ofAccount(chat), cursor),
+        ),
+        MessageChangesUnreachable.new,
+      );
+
+  Future<MessageChanges> _since(ChatId chatId, String? cursor) async {
     final head = _server.changesCursor;
     final changed = _server.changedSince(chatId, cursor);
     if (changed == null) return MessageChanges.tooFar(cursor: head);
@@ -40,17 +47,11 @@ final class MessageChangesSource$Fake implements MessageChangesSource {
         ),
       );
     }
-    final seed = await _seeds.of(chatId);
-    return switch (await seed.read(id, id)) {
-      [final shipped] => switch (_server
-          .historyChanges(chatId)
-          .apply(shipped)) {
-        final kept? => MessageChange.upsert(
-          _codec.encode(kept).withReactions(_server.reactionsOf(chatId, id)),
-        ),
-        null => MessageChange.delete(id),
-      },
-      _ => MessageChange.delete(id),
+    return switch (await _server.messages.startingAt(chatId, id)) {
+      final kept? => MessageChange.upsert(
+        _codec.encode(kept).withReactions(_server.reactionsOf(chatId, id)),
+      ),
+      null => MessageChange.delete(id),
     };
   }
 }

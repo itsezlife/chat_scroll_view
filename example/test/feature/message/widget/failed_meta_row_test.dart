@@ -14,7 +14,6 @@ import 'dart:ui' as ui;
 
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
@@ -29,6 +28,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 const _shot = ValueKey('bubble');
@@ -80,11 +80,14 @@ void main() {
     required bool failed,
     required double textScale,
   }) async {
-    final server = ChatServer$Fake(peerDelay: Duration.zero);
+    final server = ChatServer$Fake(
+      seed: TestAccount.seed,
+      peerDelay: Duration.zero,
+    );
     final demo = TestOutbox.over(
       FakeOutboxTransfers(),
       server: server,
-      latency: AccountMessages$Fake.defaultLatency,
+      latency: TestOutbox.editLatency,
     );
     addTearDown(demo.dispose);
     final source = GeneratedChatDataSource(messageCount: 0);

@@ -1,5 +1,4 @@
 import 'package:chat_outbox/chat_outbox.dart' show OutboxNumbering;
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/chat_history_remote_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -7,11 +6,13 @@ import 'package:chat_scroll_view_example/src/common/model/chat_open_window.dart'
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
 import 'package:content_model/content_model.dart';
 
+import 'test_account.dart';
+
 /// The app's chat history over a backend a test answers for.
 abstract final class TestHistory {
   /// The backend's messages through [client], read as the user 1.
   static ChatHistoryRemote$Supabase remoteOf(BackendClient client) =>
-      ChatHistoryRemote$Supabase(client, session: const AccountSession$Fake());
+      ChatHistoryRemote$Supabase(client, session: TestAccount.session);
 
   /// The backend's chat [chatId], opened as the app opens it.
   static Future<ChatHistory> connect(

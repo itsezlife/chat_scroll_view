@@ -1819,6 +1819,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reactionBack => 'Back';
 
   @override
+  String get suggestionsSlow => 'Looking…';
+
+  @override
+  String get suggestionsFailed => 'Couldn\'t load. Tap to retry';
+
+  @override
   String get reactionLoadFailed => 'Couldn\'t load. Tap to retry';
 
   @override
@@ -2059,6 +2065,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get denialRequestToJoin => 'Ask to join the chat to write here.';
+
+  @override
+  String get denialRemoved => 'You are no longer in this chat.';
 
   @override
   String denialSlowModeWait(String countdown) {
@@ -4342,4 +4351,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String soundPickerTooMany(int count) {
     return 'You have $count tones already. Please delete one first.';
   }
+
+  @override
+  String get labServerPushes => 'The server changes this chat';
+
+  @override
+  String labServerRights(String rights) {
+    String _temp0 = intl.Intl.selectLogic(rights, {
+      'member': 'Let me do everything here',
+      'readOnly': 'Let me only read here',
+      'banned': 'Forbid me media and stickers here',
+      'slowMode': 'Put this chat in slow mode',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get labServerRemove => 'Remove me from this chat';
 }

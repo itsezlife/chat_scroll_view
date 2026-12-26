@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/network_cut.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/platform/process_kill.dart';
@@ -23,13 +22,12 @@ enum OutboxDebugOp implements DiagnosticOp {
 /// outbox, which opens no engine, and the engine cannot be told apart from
 /// its snapshot in a test without running real jobs.
 abstract interface class TransferDebugHooks {
-  /// The hooks over [transfers]: [cut] is the switch the engine's
-  /// network and requests go through,
-  /// and [transport] the in-process transport, failed while cut.
+  /// The hooks over [transfers]: [cut] is the switch the app's network goes
+  /// through, and with it the engine's requests, over the network or to the
+  /// in-process server.
   factory TransferDebugHooks.engine(
     Transfers transfers, {
     required NetworkCut cut,
-    UploadTransport$Fake? transport,
   }) = _EngineDebugHooks;
 
   /// The engine's state now; null when there is none.
@@ -44,20 +42,16 @@ abstract interface class TransferDebugHooks {
 }
 
 final class _EngineDebugHooks implements TransferDebugHooks {
-  _EngineDebugHooks(this._transfers, {required this.cut, this.transport});
+  _EngineDebugHooks(this._transfers, {required this.cut});
 
   final Transfers _transfers;
   final NetworkCut cut;
-  final UploadTransport$Fake? transport;
 
   @override
   TransfersDebugSnapshot snapshot() => _transfers.debugSnapshot();
 
   @override
-  void cutNetwork({required bool cut}) {
-    transport?.offline = cut;
-    this.cut.value = cut;
-  }
+  void cutNetwork({required bool cut}) => this.cut.value = cut;
 
   @override
   int simulateSystemInterruption() =>

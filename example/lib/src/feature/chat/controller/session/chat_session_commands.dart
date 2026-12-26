@@ -102,7 +102,7 @@ final class ChatSession$Commands {
     quickReaction = MessageQuickReaction(
       setting: quickReactionSetting,
       choice: reactions.choice,
-      setOrder: reactions.binding.set.order,
+      set: reactions.binding.set,
       isBusy: (id) =>
           composer.input.editing.value != null ||
           chat.outbox.binding.isEditPendingAt(id),

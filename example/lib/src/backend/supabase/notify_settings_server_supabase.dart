@@ -1,10 +1,14 @@
 import 'package:chat_scroll_view_example/src/backend/notify_settings_server.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_request_adapter.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_settings_dto.dart';
 import 'package:content_model/content_model.dart';
 
-/// The signed-in user's notification settings on the backend.
+/// The signed-in user's notification settings on the backend. A server not
+/// reached, or answering something else, is [NotifySettingsUnreachable]; a
+/// refusal goes up as [BackendFailure$Refused].
 final class NotifySettingsServer$Supabase implements NotifySettingsServer {
   /// The settings [_client] answers.
   const NotifySettingsServer$Supabase(this._client);
@@ -12,15 +16,14 @@ final class NotifySettingsServer$Supabase implements NotifySettingsServer {
   final BackendClient _client;
 
   @override
-  Future<AccountNotifySettings> get() async =>
-      BackendAdapter.notifySettingsOf(await _client.notifySettings());
+  Future<AccountNotifySettings> get() => _reach(_client.notifySettings);
 
   @override
   Future<AccountNotifySettings> set(
     ChatKind kind,
     KindNotifySettings settings,
-  ) async => BackendAdapter.notifySettingsOf(
-    await _client.setNotifySettings(
+  ) => _reach(
+    () => _client.setNotifySettings(
       kind: BackendRequestAdapter.notifyKindOf(kind),
       mutedUntil: BackendRequestAdapter.mutedUntilOf(settings.mute),
       preview: settings.preview,
@@ -28,6 +31,12 @@ final class NotifySettingsServer$Supabase implements NotifySettingsServer {
   );
 
   @override
-  Future<AccountNotifySettings> reset() async =>
-      BackendAdapter.notifySettingsOf(await _client.resetNotifySettings());
+  Future<AccountNotifySettings> reset() => _reach(_client.resetNotifySettings);
+
+  static Future<AccountNotifySettings> _reach(
+    Future<BackendNotifySettingsDto> Function() call,
+  ) => BackendFailure.reach(
+    () async => BackendAdapter.notifySettingsOf(await call()),
+    NotifySettingsUnreachable.new,
+  );
 }

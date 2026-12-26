@@ -471,11 +471,10 @@ void main() {
 
       expect(back.content, 'old');
       expect(back.senderId, isNull);
-      expect(ChatMessageCacheCodec.senderIdOf(row), isNull);
     });
 
-    test('the sender\'s id is read of a row alone too; one that is no whole '
-        'number is refused', () {
+    test('the sender\'s id is read back; one that is no whole number is '
+        'refused', () {
       CachedMessage row(String id) => CachedMessage(
         id: 3,
         sender: 's',
@@ -484,7 +483,10 @@ void main() {
         body: '{"v":3,"kind":"user","content":"x","senderId":$id}',
       );
 
-      expect(ChatMessageCacheCodec.senderIdOf(row('4')), const UserId(4));
+      expect(
+        (codec.decode(row('4')) as ChatMessage$User).senderId,
+        const UserId(4),
+      );
       expect(() => codec.decode(row('"4"')), throwsFormatException);
     });
 
@@ -560,6 +562,34 @@ void main() {
       expect(back.media, media);
       expect(back.hasMedia, isTrue);
       expect(back.content, 'trip');
+    });
+
+    test('a body of this version kept on devices decodes, and is written '
+        'the same', () {
+      const body =
+          r'{"v":3,"kind":"user","content":"привет\n😀","senderId":12,'
+          '"protected":true,"payload":{"invertMedia":true},'
+          '"media":[{"id":"item:a","kind":"photo",'
+          '"descriptor":{"key":"document:photo","mediaForm":"still",'
+          '"size":[1280,853],"byteSize":120400,'
+          '"preview":{"raster":"AQID"}}}]}';
+
+      final back =
+          codec.decode(
+                CachedMessage(
+                  id: 4,
+                  sender: 'ada',
+                  createdAt: time,
+                  updatedAt: time,
+                  body: body,
+                ),
+              )
+              as ChatMessage$User;
+
+      expect(back.content, 'привет\n😀');
+      expect(back.senderId, const UserId(12));
+      expect(back.media.single.descriptor.byteSize, 120400);
+      expect(codec.encode(back).body, body);
     });
 
     test('reads a row of the first version, written before media', () {

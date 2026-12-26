@@ -45,6 +45,28 @@
   content was opened (`SyncChatChanges.opened`), so its message brings the
   flag.
 
+### Chunk loading: a failed first load
+- **FIXED**: a chunk whose first load failed is asked for again when its
+  backoff ends and not before: the fetch poll ran without a pause until then.
+
+### Message cache: an open chat on account sync
+- **FIXED**: `CachedChatHistory` removes a loaded row the server deleted; it
+  stayed on the screen. The mutation's `reason` is a `CachedChatRemoval`:
+  `reported` (the server told of the delete) or `missing` (a refresh found the
+  row gone).
+- **FIXED**: a new message shows in a chat whose last chunk is loaded, and in
+  an empty chat; only the chat's end moved.
+- **FIXED**: a message that arrives while a span is being read from the server
+  is no longer lost when the answer is written, and one deleted meanwhile does
+  not come back with it.
+- **FIXED**: a row changed while its span is being read no longer disappears
+  when the cache does not hold it, cannot be read or could not store it.
+- **CHANGED**: `CachedChatHistory.askSpan` takes the place of `rememberSpan`:
+  it is given the request, not its answer, so a change made while the server
+  is asked wins there too.
+- **FIXED**: a history too long to list refreshes every loaded span, those a
+  change had just refetched too.
+
 ### Chat list: files dragged over the rows
 - **ADDED**: `ChatListController.dropTarget` (`lightDropTarget`, its
   listeners), the one row lit for a drag, and `chatAt`, the chat whose row is

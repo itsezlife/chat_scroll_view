@@ -8,10 +8,13 @@ library;
 import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/account/model/chat_facts_state.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_opening.dart';
@@ -130,6 +133,8 @@ void main() {
         session: dependencies.account.backend.session,
         centerBands: dependencies.chatStores.centerBands,
         drafts: dependencies.chatStores.drafts,
+        facts: dependencies.account.chatFacts,
+        rights: dependencies.account.chatRights,
         accountReadMark: accountReadMark,
       ),
       history: (_) async {
@@ -317,14 +322,17 @@ void main() {
 
     test('a chat opens at the bottom, and at the place it was left '
         'after', () async {
-      final chat = dependencies.account.backend.chats.start;
+      final chat = dependencies.config.startChat;
       final chats = ChatComposition.repository(
         backend: dependencies.account.backend,
         cache: dependencies.messageCache,
         outbox: dependencies.account.outbox,
         centerBands: dependencies.chatStores.centerBands,
         drafts: dependencies.chatStores.drafts,
+        facts: dependencies.account.chatFacts,
+        rights: dependencies.account.chatRights,
         sync: null,
+        outliveLaunch: true,
       );
 
       final first = await chats.open(chat);
@@ -367,7 +375,10 @@ void main() {
         outbox: synced.account.outbox,
         centerBands: synced.chatStores.centerBands,
         drafts: synced.chatStores.drafts,
+        facts: synced.account.chatFacts,
+        rights: synced.account.chatRights,
         sync: sync,
+        outliveLaunch: true,
       ).open(chat);
 
       expect(opened.followsAccount, isTrue);
@@ -391,6 +402,27 @@ void main() {
       server.markReadByUser(chat, second.id);
       await _until(() => sync.readMarkOf(chat) == second.id);
       expect(heard, 1);
+    });
+
+    test('a chat never waits for what the server says of it, and hears what '
+        'the server changes by the account sync', () async {
+      final synced = await createTestDependencies(accountSync: true);
+      addTearDown(synced.dispose);
+      const chat = ChatId('ada');
+      final server = LabBackend(synced.account).server!;
+      server.requests.refusals[ChatServerRequest.chatFacts] = 'no';
+
+      final opened = await synced.account.chats.open(chat);
+      expect(opened.facts.value.facts, const ChatFacts());
+      // As the chat's screen does for as long as it is open.
+      opened.facts.addListener(() {});
+
+      await _until(() => opened.facts.value is ChatFactsState$Failed);
+      server.requests.refusals.clear();
+      const facts = ChatFacts(memberCount: 3);
+      server.changeChatFacts(chat, facts);
+      await _until(() => opened.facts.value is ChatFactsState$Loaded);
+      expect(opened.facts.value.facts, facts);
     });
 
     test("a harness's chat opens over its own messages, and is no server's "

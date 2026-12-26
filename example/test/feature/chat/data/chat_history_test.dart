@@ -4,9 +4,11 @@ import 'package:chat_outbox/chat_outbox.dart' show OutboxNumbering;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_histories.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -16,6 +18,8 @@ import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/test_account.dart';
 
 const ChatId _chat = ChatId('ada');
 
@@ -31,20 +35,19 @@ void main() {
   late _CountedRemote remote;
 
   setUp(() {
-    server = ChatServer$Fake()..open(_chat, nextId: _last + 1);
+    server = ChatServer$Fake(
+      seed: AccountSeed(
+        self: TestAccount.me,
+        histories: BundledHistories(
+          messages: BundledMessages.sizes,
+          self: TestAccount.me,
+        ),
+      ),
+    )..open(_chat, nextId: _last + 1);
     cache = FakeMessageCache();
     sent = OutboxHistory$Fake(server, ChatServerRows(OutgoingMedia()));
     remote = _CountedRemote(
-      ChatHistoryRemote$Fake(
-        server,
-        ChatServerRows(OutgoingMedia()),
-        ChatSeeds(
-          messages: BundledMessages.sizes,
-          user: 'You',
-          at: DateTime.utc(2026),
-        ),
-        pageLatency: Duration.zero,
-      ),
+      ChatHistoryRemote$Fake(server, ChatServerRows(OutgoingMedia())),
     );
   });
 
@@ -211,13 +214,7 @@ void main() {
     final numbered = ChatHistoryRemote$Fake(
       server,
       ChatServerRows(OutgoingMedia()),
-      ChatSeeds(
-        messages: BundledMessages.sizes,
-        user: 'You',
-        at: DateTime.utc(2026),
-      ),
       withSent: true,
-      pageLatency: Duration.zero,
     );
     server.postPeer(_chat, body: 'New');
     // From the server, then from the device.
@@ -235,6 +232,80 @@ void main() {
       expect(rows.map((row) => row.id), [_last, _last + 1]);
       expect(await history.cachedSpan(_last, _last + 1), hasLength(2));
     }
+  });
+
+  group('a chat the server numbers, read once', () {
+    // Opened within a deadline the test's latency is over.
+    Future<ChatHistory> openAgain() async {
+      final history = await ChatHistory.open(
+        ChatHistoryRemote$Fake(
+          server,
+          ChatServerRows(OutgoingMedia()),
+          withSent: true,
+        ),
+        chat: _chat,
+        numbering: const OutboxNumbering.server(),
+        cache: cache,
+        deadline: const Duration(milliseconds: 20),
+      );
+      addTearDown(history.dispose);
+      return history;
+    }
+
+    setUp(() async {
+      final first = await openAgain();
+      await first.fetchRange(fromId: _last - 10, toId: _last);
+      await _settle();
+      first.dispose();
+      server.postPeer(_chat, body: 'New');
+    });
+
+    test('opens from the device when the server is slow, and takes the late '
+        'answer', () async {
+      server.requests.latencies[ChatServerRequest.historyEnds] = const Duration(
+        milliseconds: 100,
+      );
+
+      final history = await openAgain();
+      expect(history.openedFromCache, isTrue);
+      expect(history.newestKnownId, _last);
+
+      await _settle();
+      await _settle();
+      expect(history.newestKnownId, _last + 1);
+    });
+
+    test('opens from the device when the server is not reached', () async {
+      server.requests.isCut = () => true;
+
+      final history = await openAgain();
+      expect(history.openedFromCache, isTrue);
+      expect(history.newestKnownId, _last);
+    });
+
+    test('does not open when the server refuses it: the device\'s copy is not '
+        'shown past a refusal', () async {
+      server.requests.refusals[ChatServerRequest.historyEnds] = 'not_a_member';
+
+      await expectLater(openAgain(), throwsA(isA<ChatServerRefused>()));
+    });
+
+    test('that opened from the device before a slow refusal stays open on what '
+        'the device has', () async {
+      server.requests
+        ..latencies[ChatServerRequest.historyEnds] = const Duration(
+          milliseconds: 100,
+        )
+        ..refusals[ChatServerRequest.historyEnds] = 'not_a_member';
+
+      final history = await openAgain();
+      await _settle();
+      await _settle();
+
+      expect(history.openedFromCache, isTrue);
+      expect(history.newestKnownId, _last);
+      expect(await history.cachedSpan(_last - 1, _last), hasLength(2));
+    });
   });
 }
 
