@@ -6,6 +6,11 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (view once)
+
+- `SpentMediaStrings`: the line in place of media that went once it was opened.
+  **Breaking**: `ViewOnceStrings` and `ChatListStrings` require it as `spent`.
+
 ### Changed (audio, reviewed)
 
 - `HeaderPanelController`: a listener added twice hears once, and nothing is

@@ -705,6 +705,17 @@ class _ChatLayoutState extends State<_ChatLayout> {
                                                     boundary: _session
                                                         .reading
                                                         .boundary,
+                                                    delegate:
+                                                        StandaloneSenderRunLayout(
+                                                          standsAlone: _session
+                                                              .media
+                                                              .sounds
+                                                              .isLine,
+                                                          changes: _session
+                                                              .media
+                                                              .sounds
+                                                              .openedChanges,
+                                                        ),
                                                   ),
                                             ),
                                           ),

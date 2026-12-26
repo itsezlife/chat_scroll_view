@@ -2,11 +2,13 @@
 library;
 
 import 'package:chat_outbox/testing.dart' show FakeOutboxTransfers;
+import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_sounds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
@@ -17,6 +19,7 @@ import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart
 import 'package:chat_scroll_view_example/src/feature/audio/data/speech_recogniser.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/sound_layer.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_markdown_theme.dart';
@@ -48,6 +51,8 @@ final class SoundScreenRig {
     this._transfers,
     this.keyboard,
     this._session,
+    this._source,
+    this._kind,
   );
 
   /// The chat.
@@ -63,6 +68,8 @@ final class SoundScreenRig {
     bool playsOnce = false,
     SoundPlatform platform = SoundPlatform.android,
     SpeechRecogniser? speech,
+    ChatDeliveryKind kind = ChatDeliveryKind.group,
+    Duration? peerReadDelay,
   }) async {
     final engines = FakePlayerBackend();
     final toneFiles = FakeToneFiles();
@@ -73,6 +80,7 @@ final class SoundScreenRig {
     final dependencies = (await tester.runAsync(
       () => createTestDependencies(
         accountSync: true,
+        peerReadDelay: peerReadDelay,
         speech: (_) => speech,
         outboxTransfers: transfers,
         sound: () => SoundPorts(
@@ -151,6 +159,22 @@ final class SoundScreenRig {
         ),
     ]);
     addTearDown(() => tester.pumpWidget(const SizedBox()));
+    final rig = SoundScreenRig._(
+      tester,
+      dependencies,
+      engines,
+      transfers,
+      keyboard,
+      () => session!,
+      source,
+      kind,
+    );
+    await rig.open();
+    return rig;
+  }
+
+  /// Opens the chat; again after [leave], over the messages it had.
+  Future<void> open() async {
     await tester.pumpWidget(
       dependencies.inject(
         MaterialApp(
@@ -168,9 +192,10 @@ final class SoundScreenRig {
           home: ChatScreen(
             dependencies: dependencies.chat,
             chatId: chat,
+            kind: _kind,
             chats: ChatRepository$Lab(
               dependencies.chat,
-              source: () async => source,
+              source: () async => _source,
             ),
             softKeyboard: keyboard,
             title: 'Ada',
@@ -178,16 +203,7 @@ final class SoundScreenRig {
         ),
       ),
     );
-    final rig = SoundScreenRig._(
-      tester,
-      dependencies,
-      engines,
-      transfers,
-      keyboard,
-      () => session!,
-    );
-    await rig.settle();
-    return rig;
+    await settle();
   }
 
   final WidgetTester tester;
@@ -202,6 +218,8 @@ final class SoundScreenRig {
   final SoftKeyboardPort$Fake keyboard;
 
   final FakeRecordSession Function() _session;
+  final ChatDataSource _source;
+  final ChatDeliveryKind _kind;
 
   /// The account's server.
   ChatServer$Fake get server =>
@@ -226,6 +244,24 @@ final class SoundScreenRig {
     );
     await tester.runAsync(pumpEventQueue);
     await settle();
+  }
+
+  /// Records and sends a voice, one played once with [playsOnce].
+  Future<void> sendVoice({bool playsOnce = false}) async {
+    final press = await tester.startGesture(
+      tester.getCenter(
+        find.byKey(const ValueKey<String>(ChatComposerActions.primary)).last,
+      ),
+    );
+    await settle(8);
+    session
+      ..record(const Duration(seconds: 3))
+      ..lock()
+      ..setViewOnce(viewOnce: playsOnce);
+    await press.up();
+    session.send();
+    await settle(30);
+    await publish();
   }
 
   /// The recorder, made with the screen.

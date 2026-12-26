@@ -44,6 +44,14 @@ final class EnglishNoticeStrings implements NoticeStrings {
   }
 
   @override
+  String spentWord(MessagePreviewKind kind) => switch (kind) {
+    MessagePreviewKind.voice => 'Expired voice message',
+    MessagePreviewKind.roundVideo => 'Expired video message',
+    MessagePreviewKind.video || MessagePreviewKind.gif => 'Video has expired',
+    _ => 'Photo has expired',
+  };
+
+  @override
   String senderInChat(String sender, String chat) => '$sender @ $chat';
 
   @override

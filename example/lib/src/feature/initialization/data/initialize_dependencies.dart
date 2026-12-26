@@ -883,6 +883,14 @@ _dependencySteps = <String, _InitializationStep>{
           final binding? => {for (final row in rows) binding.serverIdOf(row)},
           null => rows,
         };
+    int? serverIdOf(CachedChatId chat, int row) =>
+        switch (account.outbox.chat(ChatId.ofAccount(chat)).bindingOrNull) {
+          final binding?
+              when binding.isSendingAt(row) || binding.isFailedAt(row) =>
+            null,
+          final binding? => binding.serverIdOf(row),
+          null => row,
+        };
     dependencies.playback = PlaybackComposition.compose(
       teardowns: context.teardowns,
       start: context.start,
@@ -914,6 +922,7 @@ _dependencySteps = <String, _InitializationStep>{
         account: account.backend.session.account,
         serverIdsOf: serverIdsOf,
       ),
+      serverIdOf: serverIdOf,
       l10n: () => dependencies.language.value.value.localizations,
     );
     dependencies.recording = RecordingComposition.compose(

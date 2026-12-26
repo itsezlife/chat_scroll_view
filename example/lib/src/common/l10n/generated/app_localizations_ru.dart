@@ -2913,6 +2913,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get cuesHaptics => 'Виброотклик';
 
   @override
+  String get viewOnceSection => 'Одноразовые сообщения';
+
+  @override
+  String get viewOnceOwnCounts => 'Учитывать мой просмотр';
+
+  @override
+  String get viewOnceOwnCountsDetail =>
+      'Для проверки: моё одноразовое сообщение исчезает и после моего просмотра';
+
+  @override
   String get cuesHapticsDetail => 'Долгие нажатия, свайпы, запись';
 
   @override
@@ -4336,10 +4346,16 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get onceVoiceGone => 'Голосовое сообщение больше недоступно';
+  String get spentPhoto => 'Истёкшая фотография';
 
   @override
-  String get onceRoundGone => 'Видеосообщение больше недоступно';
+  String get spentVideo => 'Истёкшее видео';
+
+  @override
+  String get spentVoice => 'Истёкшее голосовое сообщение';
+
+  @override
+  String get spentRound => 'Истёкшее видеосообщение';
 
   @override
   String get soundRefusedCall => 'Во время звонка воспроизведение недоступно.';

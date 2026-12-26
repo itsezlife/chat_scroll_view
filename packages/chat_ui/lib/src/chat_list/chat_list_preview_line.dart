@@ -4,6 +4,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatRowSender$Named,
         ChatRowSender$None,
         ChatRowSender$You;
+import 'package:chat_ui/src/view_once/spent_media_words.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChatListStrings;
 import 'package:content_model/content_model.dart';
 import 'package:meta/meta.dart';
@@ -26,6 +27,7 @@ enum ChatListPrefixKind {
 ///
 /// | Message | Body | Media colour |
 /// | --- | --- | --- |
+/// | media that went once it was opened | that it did ("Expired voice message"), never a prefix or a thumb | yes |
 /// | words | the words, with their inline styles, spoilers and inline emoji | no |
 /// | media with a caption | the caption, after an emoji naming the kind when no thumb shows it (🖼 photo, 📹 video, 🎤 voice, 🎧 music, 📎 else) | no |
 /// | a photo, a video, a GIF, voice, a round video, a location, a contact | its name ("Photo") | yes |
@@ -66,6 +68,17 @@ final class ChatListPreviewLine {
         thumbs: const [],
         body: preview.text,
         media: false,
+      );
+    }
+    if (preview.spent) {
+      return ChatListPreviewLine._(
+        prefix: null,
+        prefixKind: null,
+        thumbs: const [],
+        body: RichText.plain(
+          SpentMediaWords.ofPreview(preview.kind, strings.spent),
+        ),
+        media: true,
       );
     }
     final (body, media) = _body(preview, strings);

@@ -180,6 +180,7 @@ const _asked = {
   'Compose the playback': [
     'start the playback memory',
     'start the spent content',
+    'start the view once settings',
     'start the hint counts',
     'start the floating places',
     'start what was opened',

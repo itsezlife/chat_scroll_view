@@ -120,6 +120,7 @@ InitializationEnvironment testEnvironment({
   SupabaseProject? supabase,
   AccountSeed? seed,
   bool transferEngine = false,
+  Duration? peerReadDelay,
 }) => InitializationEnvironment(
   config: config,
   startChatServer:
@@ -186,9 +187,9 @@ InitializationEnvironment testEnvironment({
   outboxTransfers: transferEngine
       ? null
       : outboxTransfers ?? FakeOutboxTransfers(),
-  // No peer reads on a timer: a test reads on purpose (`markRead`), and no
-  // timer outlives it.
-  peerReadDelay: null,
+  // No peer reads on a timer unless asked for: a test reads on purpose
+  // (`markRead`), and no timer outlives it.
+  peerReadDelay: peerReadDelay,
   // Its answers come with no timer of their own; a test that wants a slow
   // server says so (`ChatServer$Fake.requests`).
 );
@@ -219,6 +220,7 @@ Future<Dependencies> createTestDependencies({
   Duration serverLatency = Duration.zero,
   Map<ChatServerRequest, String> serverRefusals = const {},
   AccountSeed? seed,
+  Duration? peerReadDelay,
 }) => $initializeDependencies(
   environment: testEnvironment(
     config: config,
@@ -244,6 +246,7 @@ Future<Dependencies> createTestDependencies({
     serverLatency: serverLatency,
     serverRefusals: serverRefusals,
     seed: seed,
+    peerReadDelay: peerReadDelay,
   ),
 );
 

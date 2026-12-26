@@ -252,12 +252,56 @@ void main() {
         });
       });
 
+      test('P-68 $name: the user\'s own is not opened by it, unless the policy '
+          'counts it', () {
+        for (final (counts, opens) in const [
+          (ViewOnceSide.incoming, false),
+          (ViewOnceSide.both, true),
+        ]) {
+          fakeAsync((async) {
+            final rig = opened(
+              async,
+              policy.copyWith(counts: counts),
+              request: ViewOnceRig.request(isIncoming: false),
+            );
+            rig.engine.advance(const Duration(seconds: 11));
+            async.flushMicrotasks();
+            final leaving = rig.once.value as ViewOnceState$Leaving;
+            expect(leaving.isSpent, opens);
+            expect(rig.spent, hasLength(opens ? 1 : 0));
+            expect(rig.marked, opens ? isNotEmpty : isEmpty);
+          });
+        }
+      });
+
       test('V-43, P-68 $name: it closes at its end', () {
         fakeAsync((async) {
           final rig = opened(async, policy);
           rig.engine.advance(const Duration(seconds: 11));
           expect(rig.end, ViewOnceEnd.finished);
           expect(rig.spent, hasLength(1));
+        });
+      });
+
+      test('V-43, P-68 $name: one longer than its message says is heard to its '
+          'own end', () {
+        fakeAsync((async) {
+          final rig = ViewOnceRig(
+            policy: policy,
+            length: const Duration(seconds: 14),
+          );
+          unawaited(rig.once.open(ViewOnceRig.request()));
+          async.flushMicrotasks();
+          final engine = rig.engine..advance(const Duration(seconds: 12));
+          expect(rig.phase, ViewOncePhase.playing);
+
+          engine.advance(const Duration(seconds: 3));
+          expect(rig.end, ViewOnceEnd.finished);
+          // Its last sounds may still be on their way out.
+          expect(engine.state.value.playing, isTrue);
+          expect(engine.isDisposed, isFalse);
+          rig.once.left();
+          expect(engine.isDisposed, isTrue);
         });
       });
 

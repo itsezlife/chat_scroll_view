@@ -33,6 +33,12 @@ class ChatServerScriptSheet extends StatelessWidget {
   /// Key of the button that has a peer post now.
   static const ValueKey<String> peerNowKey = ValueKey('fake-server-peer-now');
 
+  /// Key of the button that has a peer open what the user sent to be opened
+  /// once.
+  static const ValueKey<String> peerOpensOnceKey = ValueKey(
+    'fake-server-peer-opens-once',
+  );
+
   /// Key of [script]'s button.
   static ValueKey<String> scriptKey(ChatServerScript script) =>
       ValueKey('fake-server-script-${script.name}');
@@ -161,6 +167,11 @@ class ChatServerScriptSheet extends StatelessWidget {
               () => server.script(chatId, script),
             ),
           button(peerNowKey, 'A peer posts now', () => server.postPeer(chatId)),
+          button(
+            peerOpensOnceKey,
+            'A peer opens what I sent to be opened once',
+            () => server.peerOpensOnce(chatId),
+          ),
         ],
       ),
     );

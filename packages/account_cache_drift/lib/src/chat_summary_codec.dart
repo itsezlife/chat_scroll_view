@@ -18,7 +18,7 @@
 /// A preview is `{"kind": string, "count": int, "text": (rich text),
 /// "thumbs": [{"key": string, "plays": bool, "spoiler": bool,
 /// "descriptor": object?}], "file": string?, "emoji": string?,
-/// "viewOnce": true?}`: the kind is
+/// "viewOnce": true?, "spent": true?}`: the kind is
 /// `MessagePreviewKind.value` (an unknown one reads as words), the key
 /// `ContentKey.encoded` (a thumb whose key does not parse is dropped), the
 /// descriptor what the item is (`ContentDescriptorCodec`'s form: its form,
@@ -26,8 +26,8 @@
 /// left out when the thumb names only its key. Version 3 added the
 /// descriptor; a version 2 thumb reads without one. A descriptor that does
 /// not read, or names another key, is dropped and the thumb kept.
-/// `viewOnce` is left out when false; a preview written before it reads as
-/// false.
+/// `viewOnce` and `spent` are left out when false; a preview written before
+/// them reads as false.
 ///
 /// Dates are microseconds since the epoch and decode as UTC: the summary
 /// compares instants, not zones. `v` is the format's version: a decoder
@@ -83,6 +83,7 @@ abstract final class _Key {
   static const String file = 'file';
   static const String emoji = 'emoji';
   static const String viewOnce = 'viewOnce';
+  static const String spent = 'spent';
   static const String descriptor = 'descriptor';
 
   /// The version the top message's encoder writes.
@@ -122,6 +123,7 @@ final class _TopMessageEncoder extends Converter<ChatTopMessage, String> {
     _Key.file: ?preview.fileName,
     _Key.emoji: ?preview.emoji,
     if (preview.viewOnce) _Key.viewOnce: true,
+    if (preview.spent) _Key.spent: true,
   };
 }
 
@@ -193,6 +195,7 @@ final class _TopMessageDecoder extends Converter<String, ChatTopMessage> {
           _ => null,
         },
         viewOnce: json[_Key.viewOnce] == true,
+        spent: json[_Key.spent] == true,
       );
 
   // The thumb's descriptor, or null when it has none, does not read or

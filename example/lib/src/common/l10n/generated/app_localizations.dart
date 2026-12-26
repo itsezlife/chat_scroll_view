@@ -4034,6 +4034,24 @@ abstract class AppLocalizations {
   /// **'Виброотклик'**
   String get cuesHaptics;
 
+  /// No description provided for @viewOnceSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Одноразовые сообщения'**
+  String get viewOnceSection;
+
+  /// No description provided for @viewOnceOwnCounts.
+  ///
+  /// In ru, this message translates to:
+  /// **'Учитывать мой просмотр'**
+  String get viewOnceOwnCounts;
+
+  /// No description provided for @viewOnceOwnCountsDetail.
+  ///
+  /// In ru, this message translates to:
+  /// **'Для проверки: моё одноразовое сообщение исчезает и после моего просмотра'**
+  String get viewOnceOwnCountsDetail;
+
   /// No description provided for @cuesHapticsDetail.
   ///
   /// In ru, this message translates to:
@@ -6542,17 +6560,29 @@ abstract class AppLocalizations {
   /// **'Одноразовое видеосообщение. Отправитель: {name}. Откройте его на телефоне.'**
   String viewOnceRoundElsewhere(String name);
 
-  /// No description provided for @onceVoiceGone.
+  /// No description provided for @spentPhoto.
   ///
   /// In ru, this message translates to:
-  /// **'Голосовое сообщение больше недоступно'**
-  String get onceVoiceGone;
+  /// **'Истёкшая фотография'**
+  String get spentPhoto;
 
-  /// No description provided for @onceRoundGone.
+  /// No description provided for @spentVideo.
   ///
   /// In ru, this message translates to:
-  /// **'Видеосообщение больше недоступно'**
-  String get onceRoundGone;
+  /// **'Истёкшее видео'**
+  String get spentVideo;
+
+  /// No description provided for @spentVoice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Истёкшее голосовое сообщение'**
+  String get spentVoice;
+
+  /// No description provided for @spentRound.
+  ///
+  /// In ru, this message translates to:
+  /// **'Истёкшее видеосообщение'**
+  String get spentRound;
 
   /// No description provided for @soundRefusedCall.
   ///

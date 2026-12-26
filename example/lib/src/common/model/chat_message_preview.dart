@@ -12,10 +12,12 @@ import 'package:content_model/content_model.dart';
 /// the in-process server's log, the backend) previews through it, so a row reads
 /// the same whichever wrote it.
 abstract final class ChatMessagePreview {
-  /// The preview of [message]; a system message is a service line.
+  /// The preview of [message]; a system message is a service line. Once
+  /// [opened], media that goes by it is gone from the preview too.
   static MessagePreview of(
     IChatMessage message, {
     required DescribeContent describe,
+    bool opened = false,
   }) => switch (message) {
     ChatMessage$System(:final content) => MessagePreview.of(
       ChatBodyMarkdown.decode(content),
@@ -25,15 +27,18 @@ abstract final class ChatMessagePreview {
       ChatBodyMarkdown.decode(message.text ?? ''),
       media: message.media,
       describe: describe,
+      opened: opened || message is ChatMessage$User && message.contentOpened,
     ),
   };
 
   /// The preview of a message whose markdown body is [body], with [media]
-  /// in the outbox's stored form (as the in-process server keeps it).
+  /// in the outbox's stored form (as the in-process server keeps it);
+  /// [opened] as for [of].
   static MessagePreview ofStored(
     String body, {
     required DescribeContent describe,
     Map<String, Map<String, Object?>> media = const {},
+    bool opened = false,
   }) {
     final items = <MediaItem>[];
     for (final MapEntry(:key, :value) in media.entries) {
@@ -54,6 +59,7 @@ abstract final class ChatMessagePreview {
       ChatBodyMarkdown.decode(body),
       media: items,
       describe: describe,
+      opened: opened,
     );
   }
 

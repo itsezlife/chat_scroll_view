@@ -73,6 +73,15 @@ final Map<String, _Row> _table = {
     (it) => it.playsInBackground,
     [true, true, true, true],
   ),
+  'P-68 whose are opened by it': (
+    (it) => it.counts,
+    [
+      ViewOnceSide.incoming,
+      ViewOnceSide.incoming,
+      ViewOnceSide.incoming,
+      ViewOnceSide.incoming,
+    ],
+  ),
   'V-43, P-68 when the content goes': (
     (it) => it.consumes,
     [

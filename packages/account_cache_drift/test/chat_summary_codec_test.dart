@@ -44,6 +44,18 @@ void main() {
       expect(topCodec.decode(topCodec.encode(top)), top);
     });
 
+    test('round-trips one whose content is gone', () {
+      final spent = ChatTopMessage(
+        id: top.id,
+        sender: top.sender,
+        date: top.date,
+        preview: top.preview.toSpent(),
+        outgoing: top.outgoing,
+      );
+      expect(spent.preview.spent, isTrue);
+      expect(topCodec.decode(topCodec.encode(spent)), spent);
+    });
+
     test('is written in version 3, a thumb with its descriptor', () {
       expect(jsonDecode(topCodec.encode(top)), {
         'v': 3,

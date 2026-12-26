@@ -9,9 +9,11 @@ import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizat
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_audio.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/audio_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/once_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/model/notice_vibration_choice.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/cue_settings_section.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/widget/once_settings_section.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/message_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
@@ -55,6 +57,9 @@ void main() {
       ),
       ownsProcess: false,
     );
+    final once = OnceSettings();
+    addTearDown(once.dispose);
+    await once.load(storage);
     final largeEmoji = await MessageSettings.largeEmoji.load(storage);
     final limit = await MessageSettings.largeEmojiDesktopLimit.load(storage);
     final corners = await MessageSettings.corners.load(storage);
@@ -70,6 +75,7 @@ void main() {
         availableReactions: TestReactions.bundled.available,
       ),
       audio: audio,
+      once: once,
       clipboard: FakeRichClipboard(),
     );
     tester.view.physicalSize = const Size(1200, 6000);
@@ -117,6 +123,19 @@ void main() {
     expect(shown.map((row) => row.value), [false, false]);
     expect((await storage.read('cue_settings', 'sounds'))?.value, 'off');
     expect((await storage.read('cue_settings', 'haptics'))?.value, 'off');
+  });
+
+  testWidgets('whether the own view of what is opened once counts is off, and '
+      'kept once turned on', (tester) async {
+    await pump(tester);
+    final row = find.byKey(OnceSettingsSection.ownCountsKey);
+    expect(tester.widget<SettingsSwitchRow>(row).value, isFalse);
+    expectChromeText(tester, within: find.byType(OnceSettingsSection));
+
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SettingsSwitchRow>(row).value, isTrue);
+    expect((await storage.read('once_settings', 'own_counts'))?.value, 'on');
   });
 
   testWidgets('a notice vibrates as chosen, and the choice is kept', (

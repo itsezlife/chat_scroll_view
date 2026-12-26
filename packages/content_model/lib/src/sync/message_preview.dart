@@ -164,6 +164,7 @@ final class MessagePreview {
     this.fileName,
     this.emoji,
     this.viewOnce = false,
+    this.spent = false,
   }) : assert(count >= 1, 'A preview names at least one item.');
 
   /// A preview of words only: [text] as one line.
@@ -181,6 +182,9 @@ final class MessagePreview {
   /// | a song, or several | [MessagePreviewKind.music]; the text is the first one's performer and title as [form] puts them, else its file name | the covers, when [form] shows them |
   /// | several of more than one kind | [MessagePreviewKind.media] | each picture, up to [maxThumbs] |
   ///
+  /// Once [opened], a message with an item that goes after it was opened is
+  /// [toSpent], its caption with it.
+  ///
   /// A file or a voice message has no thumb. [fileName] is the first item's
   /// name, so an album of files reads as its first file, as one of a single
   /// file does. [service] makes the body a service line
@@ -194,6 +198,7 @@ final class MessagePreview {
     List<MediaItem> media = const [],
     ContentDescriptor? Function(ContentKey key)? describe,
     bool service = false,
+    bool opened = false,
     MessagePreviewForm form = MessagePreviewForm.standard,
     SongWords? songWords,
   }) {
@@ -207,8 +212,17 @@ final class MessagePreview {
       if (_lone(body, describe) case final lone?) return lone;
       return MessagePreview(text: oneLine(body));
     }
+    final viewOnce = media.any((item) => item.lifetime.isLimited);
     final kinds = {for (final item in media) _kindOf(item.kind)};
     final kind = kinds.length == 1 ? kinds.single : MessagePreviewKind.media;
+    if (opened && viewOnce) {
+      return MessagePreview(
+        kind: kind,
+        count: media.length,
+        viewOnce: true,
+        spent: true,
+      );
+    }
     final names =
         kind == MessagePreviewKind.music &&
         form.song != SongPreviewText.caption;
@@ -225,7 +239,7 @@ final class MessagePreview {
           if (form.showsThumb(item)) ?_thumbOf(item),
       ].take(maxThumbs).toList(growable: false),
       fileName: media.first.descriptor.fileName,
-      viewOnce: media.any((item) => item.lifetime.isLimited),
+      viewOnce: viewOnce,
     );
   }
 
@@ -251,6 +265,16 @@ final class MessagePreview {
   /// Whether an item goes after it is opened, so a place may give it a word
   /// of its own.
   final bool viewOnce;
+
+  /// Whether that item was opened and is gone: a place says only so, by
+  /// [kind], and there is nothing else to show.
+  final bool spent;
+
+  /// The preview once the message was opened: what it had is gone when it was
+  /// [viewOnce], and any other one is as it was.
+  MessagePreview toSpent() => !viewOnce || spent
+      ? this
+      : MessagePreview(kind: kind, count: count, viewOnce: true, spent: true);
 
   /// How long [text] may be: a row shows one line, and the rest is never
   /// laid out.
@@ -388,7 +412,8 @@ final class MessagePreview {
       ValueEquality.lists(other.thumbs, thumbs) &&
       other.fileName == fileName &&
       other.emoji == emoji &&
-      other.viewOnce == viewOnce;
+      other.viewOnce == viewOnce &&
+      other.spent == spent;
 
   @override
   int get hashCode => Object.hash(
@@ -399,6 +424,7 @@ final class MessagePreview {
     fileName,
     emoji,
     viewOnce,
+    spent,
   );
 
   // The text is user content: it stays out of logs.

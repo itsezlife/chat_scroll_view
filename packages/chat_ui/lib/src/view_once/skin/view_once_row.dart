@@ -3,9 +3,9 @@ import 'package:chat_ui/src/view_once/view_once_state.dart';
 import 'package:content_model/content_model.dart' show MediaItemId;
 import 'package:flutter/widgets.dart';
 
-/// The row of a view-once item: it leaves its place empty while the item is on
-/// its surface, and shows [child] again once the item is back, or, for a spent
-/// one, as soon as it goes.
+/// The bubble of a view-once item in its row: it leaves its place empty while
+/// the item is on its surface, and shows [child] again once the surface has
+/// gone. The row of a spent one is a `SpentMediaRow`'s by then.
 class ViewOnceRow extends StatelessWidget {
   /// The row [child] of [itemId], which [once] may have open.
   const ViewOnceRow({
@@ -25,12 +25,7 @@ class ViewOnceRow extends StatelessWidget {
   final Widget child;
 
   bool _isAway(ViewOnceState state) =>
-      state.request?.entry.item.id == itemId &&
-      switch (state) {
-        ViewOnceState$Shown() => true,
-        ViewOnceState$Leaving(:final isSpent) => !isSpent,
-        ViewOnceState$Closed() => false,
-      };
+      state.request?.entry.item.id == itemId && state is! ViewOnceState$Closed;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(

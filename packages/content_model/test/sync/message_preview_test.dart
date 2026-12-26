@@ -307,4 +307,35 @@ void main() {
       MessagePreviewKind.roundVideo,
     );
   });
+
+  test('media that goes once opened leaves only its kind', () {
+    MessagePreview of(MediaLifetime lifetime, {required bool opened}) =>
+        MessagePreview.of(
+          const RichText.plain('a caption'),
+          media: [
+            MediaItem(
+              id: const MediaItemId('1.0'),
+              descriptor: const ContentDescriptor(
+                key: ContentKey.document('p'),
+                fileName: 'p.jpg',
+              ),
+              kind: MediaItemKind.photo,
+              lifetime: lifetime,
+            ),
+          ],
+          opened: opened,
+        );
+    const spent = MessagePreview(
+      kind: MessagePreviewKind.photo,
+      viewOnce: true,
+      spent: true,
+    );
+    final whole = of(MediaLifetime.once, opened: false);
+    expect(whole.thumbs, hasLength(1));
+    expect(of(MediaLifetime.once, opened: true), spent);
+    expect(whole.toSpent(), spent);
+    final stays = of(MediaLifetime.none, opened: true);
+    expect(stays.text.plain, 'a caption');
+    expect(stays.toSpent(), same(stays));
+  });
 }

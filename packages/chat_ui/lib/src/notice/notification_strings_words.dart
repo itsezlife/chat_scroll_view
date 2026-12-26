@@ -1,3 +1,4 @@
+import 'package:chat_ui/src/view_once/spent_media_words.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 
@@ -61,6 +62,10 @@ final class NotificationStringsWords implements NoticeStrings {
     MessagePreviewKind.music ||
     MessagePreviewKind.poll => notification.newMessage,
   };
+
+  @override
+  String spentWord(MessagePreviewKind kind) =>
+      SpentMediaWords.ofPreview(kind, chatList.spent);
 
   @override
   String senderInChat(String sender, String chat) =>

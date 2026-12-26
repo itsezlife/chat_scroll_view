@@ -4,6 +4,7 @@
 /// **Seam:** `ChatScreen` over the composed dependencies with fake engines.
 library;
 
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,7 +14,7 @@ import '../../../support/sound_screen_rig.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const gone = 'Voice message expired';
+  const gone = 'Expired voice message';
 
   testWidgets('it opens on its surface, not in the bar, and is over once it '
       'is closed', (tester) async {
@@ -37,7 +38,16 @@ void main() {
     await rig.settle(40);
     expect(find.byKey(ViewOnceSurface.closeKey), findsNothing);
     expect(rig.engines.live, isEmpty);
+    // A line of the chat in the middle of it, in no bubble.
     expect(find.text(gone), findsOneWidget);
+    expect(rig.row(59), findsNothing);
+    expect(
+      tester.getCenter(find.text(gone)).dx,
+      moreOrLessEquals(
+        tester.getCenter(find.byType(ChatScreen)).dx,
+        epsilon: 1,
+      ),
+    );
     // The other voice is as it was.
     expect(rig.row(58), findsOneWidget);
     expect(

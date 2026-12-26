@@ -108,6 +108,7 @@ final class ViewOnceHintRule {
 /// | Kept out of screenshots | yes | no | yes | – |
 /// | Keeps the screen on | yes | yes | no | – |
 /// | Files its sound as | a video's | the message's kind | the message's kind | – |
+/// | Counts as opened | incoming | incoming | incoming | – |
 /// | Content goes | on closing | as it first plays | on closing | – |
 /// | Back asks first | incoming | – | – | – |
 /// | A press outside closes | outgoing | both | – | – |
@@ -115,8 +116,9 @@ final class ViewOnceHintRule {
 /// | Hint | 3.5 s | after 0.3 s for 3 s, twice | stays | – |
 ///
 /// Nothing pauses, moves, speeds up, saves or sends on the item on any
-/// platform. A message the user sent never loses its content by being played
-/// here. A preset is a value: a host with another rule changes it with
+/// platform. A message the user sent is not opened by being played here: nobody
+/// is told, and it keeps its content until the one it was sent to opens it. A
+/// preset is a value: a host with another rule changes it with
 /// [copyWith].
 @immutable
 final class ViewOncePolicy {
@@ -131,6 +133,7 @@ final class ViewOncePolicy {
     this.voiceSound = SoundKind.voiceMessage,
     this.roundSound = SoundKind.roundMessage,
     this.playsInBackground = true,
+    this.counts = ViewOnceSide.incoming,
     this.consumes = ViewOnceConsume.closing,
     this.asksOnBack = ViewOnceSide.none,
     this.closesOutside = ViewOnceSide.none,
@@ -217,7 +220,11 @@ final class ViewOncePolicy {
   /// Whether it plays on while the app is in the background.
   final bool playsInBackground;
 
-  /// When an item the user got loses its content.
+  /// Whose items being played here opens: they lose their content by it, and
+  /// `ContentOpened` is told of it.
+  final ViewOnceSide counts;
+
+  /// When an item that [counts] loses its content.
   final ViewOnceConsume consumes;
 
   /// Whose items a back asks about before it closes the surface.
@@ -244,6 +251,7 @@ final class ViewOncePolicy {
     SoundKind? voiceSound,
     SoundKind? roundSound,
     bool? playsInBackground,
+    ViewOnceSide? counts,
     ViewOnceConsume? consumes,
     ViewOnceSide? asksOnBack,
     ViewOnceSide? closesOutside,
@@ -259,6 +267,7 @@ final class ViewOncePolicy {
     voiceSound: voiceSound ?? this.voiceSound,
     roundSound: roundSound ?? this.roundSound,
     playsInBackground: playsInBackground ?? this.playsInBackground,
+    counts: counts ?? this.counts,
     consumes: consumes ?? this.consumes,
     asksOnBack: asksOnBack ?? this.asksOnBack,
     closesOutside: closesOutside ?? this.closesOutside,
@@ -276,6 +285,7 @@ final class ViewOncePolicy {
     voiceSound,
     roundSound,
     playsInBackground,
+    counts,
     consumes,
     asksOnBack,
     closesOutside,

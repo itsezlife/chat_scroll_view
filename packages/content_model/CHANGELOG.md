@@ -6,6 +6,11 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- `MessagePreview.spent` and `toSpent`: a top message whose media went once it
+  was opened, with neither caption nor thumbs. `MessagePreview.of` takes
+  `opened`; the chat list follows the content opened update and
+  `SyncEngine.openedHere`. **Breaking**: `NoticeStrings.spentWord` words it.
+
 - `WriteBehindRecord`: a small record a host keeps in a `KeyValueStore`,
   answered from memory at once and written behind; a read or a write that fails
   is told as a `WriteBehindRecordOp`, and the next write makes up for it.

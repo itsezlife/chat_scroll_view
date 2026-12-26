@@ -53,13 +53,14 @@ import 'package:mpx_player/mpx_player.dart';
 /// ## Opened and spent
 ///
 /// The play tells [ContentOpened] its moments, as the shared player's does.
-/// Once, and only for a message the user got, `onSpent` hears that its
+/// Once, and only for a message [ViewOncePolicy.counts], `onSpent` hears that its
 /// content goes: the host maps the message again without it, and its row
 /// stays. An item that never sounded because it could not is not spent.
 ///
 /// ## Leaving
 ///
-/// As it closes it falls silent at once and is [ViewOnceState.leaving]. Its
+/// It closes by itself when the player says it has ended, however long the
+/// message says it is. As it closes before that it falls silent at once and is [ViewOnceState.leaving]. Its
 /// last frame and its place at the arbiter stay until the skin calls [left],
 /// so what was paused for it comes back when the surface has gone. After
 /// [dispose] every call is a silent no-op.
@@ -414,14 +415,14 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
       _opened.reached(
         moment,
         (chat: entry.chat, id: entry.messageId),
-        incoming: entry.isIncoming,
+        incoming: play.counts,
         opened: entry.isOpened,
       ),
     );
   }
 
   void _spend(_Play play) {
-    if (play.isSpent || !play.request.isIncoming) return;
+    if (play.isSpent || !play.counts) return;
     play.isSpent = true;
     _onSpent(play.request);
   }
@@ -445,12 +446,12 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
     _$state.value = ViewOnceState.leaving(
       play.request,
       end: end,
-      isSpent: play.isSpent || spends && play.request.isIncoming,
+      isSpent: play.isSpent || spends && play.counts,
       refusal: refusal,
     );
-    play.engine
-      ..state.removeListener(_onEngine)
-      ..pause();
+    play.engine.state.removeListener(_onEngine);
+    // At its end the last sounds may still be on their way out of the device.
+    if (end != ViewOnceEnd.finished) play.engine.pause();
     if (spends) _spend(play);
   }
 
@@ -523,6 +524,10 @@ final class _Play {
   final ViewOncePolicy policy;
   final PlayerEngine engine;
   SoundHandle? sound;
+
+  /// Whether being played here counts as being opened.
+  late final bool counts = policy.counts.covers(isIncoming: request.isIncoming);
+
   bool isHeld = false;
   bool hasSounded = false;
   bool hasMoved = false;

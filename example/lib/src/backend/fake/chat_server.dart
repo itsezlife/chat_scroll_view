@@ -24,6 +24,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dar
 import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -774,6 +775,17 @@ final class ChatServer$Fake {
     _open(_chat(chatId), [id]);
   }
 
+  /// Whom the user sent what goes once opened in [chatId] opens all of it.
+  void peerOpensOnce(ChatId chatId) => _open(_chat(chatId), [
+    for (final message in history(chatId))
+      if (message.senderId == self.id &&
+          message.media.values.any(
+            (item) =>
+                ChatServerRows.storedItem(item)?.lifetime.isLimited ?? false,
+          ))
+        message.id,
+  ]);
+
   void _open(_ChatLog chat, List<int> messages) {
     final fresh = [
       for (final id in messages)
@@ -962,6 +974,8 @@ final class ChatServer$Fake {
       Timer(delay, () {
         if (_$disposed) return;
         markRead(chatId, message.id);
+        // What plays once is opened by a person only, through [peerOpensOnce]:
+        // it would be gone before the user looked at it.
         if (!message.media.values.any(_isHeardOrSeen)) return;
         Timer(delay, () {
           if (!_$disposed) peerOpens(chatId, message.id);
@@ -971,10 +985,15 @@ final class ChatServer$Fake {
     return message;
   }
 
-  // Whether [item], in its stored form, is a voice or a round video.
+  // Whether [item], in its stored form, is a voice or a round video that stays
+  // after it was opened.
   static bool _isHeardOrSeen(Map<String, Object?> item) =>
-      switch (ChatServerRows.storedItem(item)?.kind) {
-        MediaItemKind.voice || MediaItemKind.round => true,
+      switch (ChatServerRows.storedItem(item)) {
+        OutgoingMediaItem(
+          kind: MediaItemKind.voice || MediaItemKind.round,
+          :final lifetime,
+        ) =>
+          !lifetime.isLimited,
         _ => false,
       };
 

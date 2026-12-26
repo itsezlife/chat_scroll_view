@@ -78,7 +78,7 @@ to the phones' feature set and is not the desktop.
 | Content opened | A message flag (the reference's inverse, "content unread"). The row's listened dot, a queue's "unlistened only" rule and a view-once item's "already played" read this one flag; the sender sees it on their own message. |
 | Its update | The update log gains one update, content opened for a list of message ids, applied to the account cache in the same transaction as the rest ([ADR 053](053-account-sync.md) amendment). The account cache's table gains the column (a migration step); the cached message gains the field ([ADR 051](051-local-message-cache.md) amendment). |
 | Its report | Playing an item locally sets the flag at once and reports through a seam the host sends in batches and retries offline. |
-| View once | A field of the media item beside `spoiler`: a lifetime (none, once, or seconds), set by a recorded take and by the wire. A consumed one keeps its row and loses its content, by the host's re-mapping after content opened. |
+| View once | A field of the media item beside `spoiler`: a lifetime (none, once, or seconds), set by a recorded take and by the wire. A consumed one keeps its row and loses its content, by the host's re-mapping after content opened: `MessageRowForm` (`chat_ui`) says what the row is then, a service line in place of the bubble, for the one who got it and the one who sent it alike. |
 | Transcription | A seam of its own: "transcribe this item" gives a watchable state per item key: none, pending, partial text, done, failed with a typed reason (the host's access rules map to reasons). The host backs it with its recogniser and decides what to keep on disk. The cache and sync do not change for it. The same seam later carries the live transcript of a recording. |
 | Not content | Playback position, speed and the queue: the shared player's, behind its store seam (mpx ADR 0016). A row finds its slot state by the media item's id. |
 | Previews | No new kinds. `MessagePreviewKind` already has `voice`, `roundVideo` and `music`; music's text is "performer – title", falling back to the file name. A notice and a reply header read the same preview. |
@@ -138,7 +138,7 @@ amendment's; the waveform's drag is the
 | The desktop's panel | An `OverlayEntry` of its own, an exception to the rule that a surface opens through the chrome's: it comes under a resting pointer and goes as the pointer leaves it and the bar, takes no focus and no back, and lets every press beside it through. A menu, a box and a sheet each take the page under them. It has the chrome's text root. A second surface of this kind makes it a surface of `chrome_foundation`. |
 | View-once surface | Its own route in `chat_ui` (a chrome box layer) with its own small player, outside the slots and the bar. `ViewOnceController` is the whole of it without a widget; `ViewOnceSurface` draws it. |
 | Its sound | The surface files one claim, of a kind its policy names. Android: `videoSound` for both kinds, whose arbitration row is A-13 and V-04 word for word (a playing voice and music go on after it, a round stays paused); a `voiceMessage` claim would stop the voice. iOS and the desktop play it in the voice slot, so there it is the message's own kind (`voiceMessage`, `roundMessage`). The cost: raise to ear (V-20) covers voice and round claims only, so Android's surface does not move to the earpiece. |
-| Its end | The player falls silent at once and keeps its last frame and its claim until the surface has left, so what made room comes back after it. An item that never sounded is not spent. `onSpent` tells the host once, for a received message only; the host maps it again without its content. |
+| Its end | The player falls silent at once and keeps its last frame and its claim until the surface has left, so what made room comes back after it. An item that never sounded is not spent. `onSpent` tells the host once, for a message its policy counts (`ViewOncePolicy.counts`, a received one in every preset); the host maps it again without its content. |
 | What the device knows | `ViewOnceDevice`, a seam with a default that knows nothing: the volume, a screenshot, a screen recording, keeping the screen awake and out of screenshots. |
 | Its capture block | A policy value (`hidesFromScreenshots`), on for Android and the desktop, a host's to change; without a device seam nothing is blocked. Android and Windows and macOS can hide the window (`FLAG_SECURE`, display affinity, `sharingType`); Linux and the web cannot. iOS has no public call, so its preset leaves it off: it refuses to open while the screen is recorded and closes at a screenshot, or as a recording begins, in a chat with one person, which is after the fact. The example's host fills the seam (`ViewOnceDevice$Platform`); the window's flag is shared with protected chats and counted, so one never lifts the other's. |
 | System surfaces | The now-playing publisher's (mpx ADR 0016). Nothing here draws them. They are the only control where no screen opted in to a bar. |
@@ -330,3 +330,16 @@ Settled since:
   from the host when a preview is made to be shown, not kept.
   `MessagePreview` gains `viewOnce` (no new kind), for the platforms with a
   word of its own.
+- What is left of a view-once message (amended 2026-12-27). Every reference
+  keeps the message and shows a centred service line with no bubble, in the
+  same words for both sides. So the row has a form of its own
+  (`MessageRowForm`: content, or spent with the item's kind), the line and the
+  turn into it are `SpentMediaRow`, it breaks the sender run
+  (`StandaloneSenderRunLayout`), and `SpentMediaStrings` is one group read by
+  the chat, the chat list and a notice. Photos and videos have the same form.
+  `MessagePreview.spent` is the top message's side of it: the kind stays, the
+  caption, the thumbs and the name go. `ChatListPatch` sets it at content
+  opened, and `SyncEngine.openedHere` before the server says so.
+- The surface closes at the player's own end, not at the message's duration
+  or at a position, and does not pause a player that has ended: its last
+  sounds may still be on their way out.

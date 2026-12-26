@@ -536,6 +536,42 @@ void main() {
       expect(order, [_a, _b]);
     });
 
+    test('a top message whose content went once opened is not told by it '
+        'any more', () {
+      final once = MessagePreview.of(
+        const RichText.plain('listen'),
+        media: [
+          MediaItem(
+            id: const MediaItemId('5.0'),
+            descriptor: const ContentDescriptor(
+              key: ContentKey.document('voice'),
+            ),
+            kind: MediaItemKind.voice,
+            lifetime: MediaLifetime.once,
+          ),
+        ],
+      );
+      final patch = ChatListPatch({
+        _a: _summary(
+          _a,
+          top: ChatTopMessage(
+            id: 5,
+            sender: 'peer',
+            date: _at(5),
+            preview: once,
+            outgoing: false,
+          ),
+        ),
+      });
+
+      patch.apply(const SyncUpdate.contentOpened(_a, [4]));
+      expect(patch.chats[_a]!.topMessage!.preview, once);
+      patch.apply(const SyncUpdate.contentOpened(_a, [5]));
+      expect(patch.chats[_a]!.topMessage!.preview, isNot(once));
+      expect(patch.chats[_a]!.topMessage!.preview.text.plain, isEmpty);
+      expect([for (final s in patch.upserted) s.chat], [_a]);
+    });
+
     test('removed then added again in one write: upserted, not removed', () {
       final patch = ChatListPatch({_a: _summary(_a)})
         ..apply(const SyncUpdate.chatRemoved(_a))

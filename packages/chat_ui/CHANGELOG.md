@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- What is left of a message whose media went once it was opened: `MessageRowForm` says what its row is, `SpentMediaRow` turns the row into the line on the screen, and `StandaloneSenderRunLayout` takes it out of the sender runs. The chat list and a notice say it in the same words. A bubble in a `ViewOnceRow` stays away until the surface has left, also when the message is spent.
+- `ViewOncePolicy.counts`: whose messages playing them here opens; received ones by default.
+- The view-once surface does not cut the last sounds of a message that has ended.
 - The record control dictates where the host's session offers it (`RecordSession.dictationFor`): `ChatRecordState.dictation` is the offer, a dictation has the panel of a recording, and the button dictates in place of a voice message the chat forbids. The words so far are in the phase, for a host to draw.
 - `ViewOnceController.open` gives a `ViewOnceOpening`: opened, refused for a `ViewOnceRefusal`, or ignored while another one is open or on its way. **Breaking**: it gave the refusal or null.
 - `ChatPlaybackStore` and `FloatingMediaPlacesStore` are made with their namespace and limit and read by `load(storage)`, before which they answer with what was kept since. What cannot be read or written is told to the diagnostics. **Breaking**: `load` was static.

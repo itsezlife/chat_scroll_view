@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/feature/audio/controller/chat_playb
 import 'package:chat_scroll_view_example/src/feature/audio/controller/opened_content.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/hint_counts.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/once_player.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/once_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/spent_content.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show PlayerStrings;
@@ -39,7 +40,9 @@ final class AppPlayback {
   ///
   /// [memory], [places], [hints] and [spent], owned here, keep what is
   /// remembered over a restart; [isReported] says whether the server was told
-  /// that a message was opened, and [spent] is kept until then. [mark]
+  /// that a message was opened, and [spent], which has the server's ids by
+  /// [serverIdOf] (null for a message it does not have yet), is kept until
+  /// then. [mark]
   /// has the device's copy of the account say what was opened, and [report]
   /// tells the server, both by the chat's own rows. [surface] makes the
   /// system's controls, null where there are none, and [words] what they and the bar say. [know]
@@ -58,7 +61,9 @@ final class AppPlayback {
     required ContentOpenedReport report,
     required NowPlayingSurface? Function() surface,
     required PlayerStrings Function() words,
+    required this.onceSettings,
     bool Function(CachedChatId chat, int message)? isReported,
+    int? Function(CachedChatId chat, int message)? serverIdOf,
     void Function(MediaItem item)? know,
     ViewOnceDevice device = const ViewOnceDevice$None(),
     TrackedTransfers? transfers,
@@ -67,6 +72,7 @@ final class AppPlayback {
        _places = places,
        _hints = hints,
        _isReported = isReported,
+       _serverIdOf = serverIdOf ?? _sameId,
        _self = self,
        _mark = mark,
        _report = report,
@@ -74,13 +80,18 @@ final class AppPlayback {
        _words = words,
        _know = know,
        _device = device,
-       _transfers = transfers;
+       _transfers = transfers {
+    onceSettings.addListener(_onOnceSettings);
+  }
+
+  static int? _sameId(CachedChatId chat, int message) => message;
 
   final bool _hasTouch;
   final SoundArbiter _arbiter;
   final FloatingMediaPlaces _places;
   final HintCounts _hints;
   final bool Function(CachedChatId chat, int message)? _isReported;
+  final int? Function(CachedChatId chat, int message) _serverIdOf;
   final UserId? Function() _self;
   final MarkContentOpened _mark;
   final ContentOpenedReport _report;
@@ -152,13 +163,12 @@ final class AppPlayback {
         final backend? => ViewOnceController(
           backend: backend,
           arbiter: _arbiter,
-          policy: ViewOncePolicy.of(platform),
+          policy: _oncePolicy,
           opened: opened,
-          onSpent: (request) =>
-              spent.add(request.entry.chat, request.entry.messageId),
+          onSpent: _spend,
           device: _device,
           hints: _hints,
-        ),
+        )..addListener(_onOnce),
         null => null,
       },
       system: switch (_surface()) {
@@ -188,6 +198,9 @@ final class AppPlayback {
   /// What was played once here and is gone, [isGone] before the account says
   /// it.
   final SpentContent spent;
+
+  /// The user's settings of what is played once; owned here.
+  final OnceSettings onceSettings;
 
   /// Which rows of the chats can show the playing round video.
   final MediaRowPictures rows = MediaRowPictures();
@@ -273,21 +286,59 @@ final class AppPlayback {
   /// Whether what [message] of [chat] had is over: it was to go once it was
   /// opened, and it was closed here, or opened elsewhere. One still open here
   /// is not over, whatever the account says.
-  bool isGone(ChatId chat, ChatMessage$User message) =>
-      spent.has(chat, message.id) ||
-      message.contentOpened &&
-          !openedContent.has(chat, message.id) &&
-          message.media.any(_goes);
+  bool isGone(ChatId chat, ChatMessage$User message) {
+    if (_$onSurface.value == (chat: chat, id: message.id)) return false;
+    if (!message.media.any((item) => item.lifetime.isLimited)) return false;
+    return switch (_serverIdOf(chat, message.id)) {
+          final id? => spent.has(chat, id),
+          null => false,
+        } ||
+        message.contentOpened && !openedContent.has(chat, message.id);
+  }
 
-  bool _goes(MediaItem item) =>
-      _kinds.contains(item.kind) && item.lifetime is! MediaLifetime$None;
+  // The message whose item is on the surface of what is played once, which it
+  // still has there, whoever opened it meanwhile.
+  final ValueNotifier<OpenedMessage?> _$onSurface = ValueNotifier(null);
+
+  /// Tells that [isGone] may answer otherwise.
+  late final Listenable goneChanges = Listenable.merge([
+    openedContent,
+    spent,
+    _$onSurface,
+  ]);
+
+  void _onOnce() => _$onSurface.value = switch (_$players?.once?.value) {
+    ViewOnceState$Shown(:final request) ||
+    ViewOnceState$Leaving(
+      :final request,
+      isSpent: false,
+    ) => (chat: request.entry.chat, id: request.entry.messageId),
+    _ => null,
+  };
+
+  // The record of what is spent outlives the rows: they are numbered anew
+  // where something waits to be sent. One the server does not have yet has no
+  // id there.
+  void _spend(ViewOnceRequest request) {
+    final ChatPlaybackEntry(:chat, :messageId) = request.entry;
+    if (_serverIdOf(chat, messageId) case final id?) spent.add(chat, id);
+  }
+
+  ViewOncePolicy get _oncePolicy {
+    final preset = ViewOncePolicy.of(platform);
+    return onceSettings.countsOwn
+        ? preset.copyWith(counts: ViewOnceSide.both)
+        : preset;
+  }
+
+  void _onOnceSettings() => _$players?.once?.policy = _oncePolicy;
 
   /// What [message] of [chat] has to play.
   List<ChatPlaybackEntry> entriesOf(ChatId chat, IChatMessage message) {
     if (message is! ChatMessage$User) return const [];
     if (message.contentOpened &&
         (_isReported?.call(chat, message.id) ?? true)) {
-      spent.settle(chat, message.id);
+      if (_serverIdOf(chat, message.id) case final id?) spent.settle(chat, id);
     }
     if (isGone(chat, message)) return const [];
     final isOwn = message.isFrom(_self());
@@ -475,6 +526,8 @@ final class AppPlayback {
     recordingRound.dispose();
     openedContent.dispose();
     _$trackActions.dispose();
+    _$onSurface.dispose();
+    onceSettings.dispose();
     spent.dispose();
   }
 }

@@ -8,6 +8,7 @@ import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/hint_counts.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/message_sound_files.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/once_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/opened_content_report.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/spent_content.dart';
@@ -15,7 +16,8 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipe
     show DeviceLibrary;
 import 'package:chat_ui/chat_ui.dart'
     show ChatPlaybackStore, FloatingMediaPlacesStore;
-import 'package:content_model/content_model.dart' show KeyValueStore, UserId;
+import 'package:content_model/content_model.dart'
+    show CachedChatId, KeyValueStore, UserId;
 import 'package:mpx_core/mpx_core.dart' show SoundArbiter, TrackedTransfers;
 import 'package:mpx_player/mpx_player.dart';
 
@@ -30,7 +32,7 @@ abstract final class PlaybackComposition {
   /// here whole before it plays, and [hints] counts the hints shown.
   /// [mark] has the device's copy of the account say what [self], the user,
   /// opened, and [report], owned here, tells the server. What was played once
-  /// is kept for [account]. [l10n] says what the system's own controls show.
+  /// is kept for [account] by the ids of [serverIdOf]. [l10n] says what the system's own controls show.
   static AppPlayback compose({
     required TeardownStack teardowns,
     required StartWork start,
@@ -45,11 +47,13 @@ abstract final class PlaybackComposition {
     required MarkContentOpened mark,
     required OpenedContentReport report,
     required AppLocalizations Function() l10n,
+    int? Function(CachedChatId chat, int message)? serverIdOf,
     MessageSoundFiles? files,
   }) {
     final memory = ChatPlaybackStore(namespace: 'playback');
     final places = FloatingMediaPlacesStore(namespace: 'floating_media');
     final spent = SpentContent(account: account);
+    final onceSettings = OnceSettings();
     teardowns.own(report, (report) => report.dispose());
     final playback = teardowns.own(
       AppPlayback(
@@ -62,6 +66,8 @@ abstract final class PlaybackComposition {
         memory: memory,
         places: places,
         spent: spent,
+        onceSettings: onceSettings,
+        serverIdOf: serverIdOf,
         isReported: (chat, message) => !report.waits(chat, message),
         hints: hints,
         self: self,
@@ -77,6 +83,9 @@ abstract final class PlaybackComposition {
     );
     unawaited(start('the playback memory', () => memory.load(storage)));
     unawaited(start('the spent content', () => spent.load(storage)));
+    unawaited(
+      start('the view once settings', () => onceSettings.load(storage)),
+    );
     unawaited(start('the hint counts', () => hints.load(storage)));
     unawaited(start('the floating places', () => places.load(storage)));
     unawaited(start('what was opened', report.load));

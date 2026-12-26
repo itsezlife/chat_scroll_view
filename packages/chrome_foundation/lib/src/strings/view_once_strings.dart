@@ -1,3 +1,5 @@
+import 'package:chrome_foundation/src/strings/spent_media_strings.dart';
+
 /// Strings of a voice message or a round video that plays once: what its
 /// surface says, what it asks before it closes, why it does not open, and the
 /// line in place of one that plays on another device only.
@@ -23,6 +25,7 @@ final class ViewOnceStrings {
     required this.screenRecorded,
     required this.voiceElsewhere,
     required this.roundElsewhere,
+    required this.spent,
   });
 
   /// Tells that a voice message can be played once.
@@ -74,4 +77,7 @@ final class ViewOnceStrings {
 
   /// The same of a round video.
   final String Function(String name) roundElsewhere;
+
+  /// The row of a message whose content is gone.
+  final SpentMediaStrings spent;
 }

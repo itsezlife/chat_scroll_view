@@ -303,7 +303,9 @@ final class SyncEngine
 
   /// The user opened the messages [ids] of [chat] on this device: marks them
   /// in the account cache and tells the chat's followers, before the update
-  /// that will say the same comes back through the log.
+  /// that will say the same comes back through the log. The chat's summary
+  /// follows in its turn among the engine's writes, when its last message had
+  /// something that goes once opened.
   ///
   /// Does not wait for a difference that runs, and does not tell the server:
   /// that is the content opened report's. The future fails when the store
@@ -311,7 +313,18 @@ final class SyncEngine
   Future<void> openedHere(CachedChatId chat, Set<int> ids) async {
     if (_$disposed || ids.isEmpty) return;
     await _store.markOpened(chat, ids);
-    if (!_$disposed) _tellChat(SyncChatChanges(chat, opened: ids));
+    if (_$disposed) return;
+    _tellChat(SyncChatChanges(chat, opened: ids));
+    _enqueue(() async {
+      final state = _$state;
+      if (state == null) return;
+      final patch = ChatListPatch(_$chats)
+        ..apply(SyncUpdate.contentOpened(chat, ids.toList()));
+      final changed = patch.upserted.toList();
+      if (changed.isEmpty) return;
+      await _storeChats(state, changed);
+      if (!_$disposed) _tellCommit(SyncCommit(state: state, chats: changed));
+    });
   }
 
   // --- The chat list's pages -------------------------------------------------

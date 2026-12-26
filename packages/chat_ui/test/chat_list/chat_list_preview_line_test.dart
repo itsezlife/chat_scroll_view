@@ -303,6 +303,27 @@ void main() {
             expected: '🎤 listen',
             media: false,
           ),
+          for (final (kind, words) in const [
+            (MessagePreviewKind.photo, 'Photo has expired'),
+            (MessagePreviewKind.video, 'Video has expired'),
+            (MessagePreviewKind.voice, 'Expired voice message'),
+            (MessagePreviewKind.roundVideo, 'Expired video message'),
+          ])
+            (
+              name:
+                  'a ${kind.name} gone once it was opened, the own one in a '
+                  'group: no prefix and no thumb',
+              content: MessagePreview(
+                kind: kind,
+                text: const RichText.plain('look'),
+                thumbs: const [MessagePreviewThumb(photo)],
+                viewOnce: true,
+              ).toSpent(),
+              kind: ChatKind.group,
+              outgoing: true,
+              expected: words,
+              media: true,
+            ),
           (
             name: 'a service line in a group: no prefix',
             content: media(MessagePreviewKind.service, caption: 'Ann joined'),

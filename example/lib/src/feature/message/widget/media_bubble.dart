@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/composer_record_slot.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/once_opening.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/chat_received_link_preview.dart';
@@ -19,7 +18,6 @@ import 'package:chat_ui/chat_ui.dart'
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeWidthClass;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/markdown.dart' show RichTextMarkdown;
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:message_media/message_media.dart';
 
@@ -233,9 +231,9 @@ class _MediaBubbleState extends State<MediaBubble> {
 
   // The caption's laid-out width in the bubble's style, wrapped at
   // [maxWidth], with its padding.
-  double? _captionWidthOf(double maxWidth, {String? gone}) {
-    if (gone == null && widget.caption == null) return null;
-    final text = gone ?? RichTextMarkdown.decode(widget.body).plain;
+  double? _captionWidthOf(double maxWidth) {
+    if (widget.caption == null) return null;
+    final text = RichTextMarkdown.decode(widget.body).plain;
     if (text.isEmpty) return null;
     final painter = TextPainter(
       text: TextSpan(text: text, style: widget.textStyle),
@@ -288,18 +286,9 @@ class _MediaBubbleState extends State<MediaBubble> {
   // being given another message.
   late bool _isOpened = _readOpened();
 
-  // The message's items, none once they were played once and are over.
-  late List<MediaItem> _items = _readItems();
-
-  List<MediaItem> _readItems() => _isGone ? const [] : widget.items;
-
-  // Played once and over: the message says so in place of its content.
-  bool get _isGone => widget.host.sounds?.isSpent(widget.messageId) ?? false;
-
-  String _goneWords(AppLocalizations l10n) =>
-      widget.items.any((item) => item.kind == MediaItemKind.round)
-      ? l10n.onceRoundGone
-      : l10n.onceVoiceGone;
+  // The message's items. Once they are gone the message has another row, and
+  // the surface they were on still leaves with them.
+  List<MediaItem> get _items => widget.items;
 
   final GlobalKey _bubbleKey = GlobalKey();
 
@@ -385,12 +374,7 @@ class _MediaBubbleState extends State<MediaBubble> {
   void _onOpened() {
     if (!mounted) return;
     final opened = _readOpened();
-    final items = _readItems();
-    if (opened == _isOpened && listEquals(items, _items)) return;
-    setState(() {
-      _isOpened = opened;
-      _items = items;
-    });
+    if (opened != _isOpened) setState(() => _isOpened = opened);
   }
 
   void _followSounds() {
@@ -398,7 +382,6 @@ class _MediaBubbleState extends State<MediaBubble> {
       ?..shows(widget.messageId, _items)
       ..openedChanges.addListener(_onOpened);
     _isOpened = _readOpened();
-    _items = _readItems();
   }
 
   @override
@@ -423,11 +406,7 @@ class _MediaBubbleState extends State<MediaBubble> {
   ) => LayoutBuilder(
     builder: (context, constraints) {
       final tokens = MessageTokensScope.of(context);
-      final gone = _isGone ? _goneWords(AppLocalizations.of(context)) : null;
-      final shownCaption = switch (gone) {
-        final words? => Text(words, style: widget.textStyle),
-        null => widget.caption,
-      };
+      final shownCaption = widget.caption;
       final direction = Directionality.of(context);
       final screen = MediaQuery.sizeOf(context);
       final rowWidth = constraints.hasBoundedWidth
@@ -489,7 +468,7 @@ class _MediaBubbleState extends State<MediaBubble> {
           displaySize: screen,
           widthClass: ChromeWidthClass.of(context),
           maxContentWidth: maxWidth,
-          captionWidth: _captionWidthOf(maxWidth, gone: gone),
+          captionWidth: _captionWidthOf(maxWidth),
           linkPreview: card,
           isOutgoing: widget.isOutgoing,
           playing: playing,
@@ -580,7 +559,7 @@ class _MediaBubbleState extends State<MediaBubble> {
         policy: RecordLandings.over(widget.host.policy),
         composition: composition,
         caption: caption,
-        captionRevision: gone ?? widget.body,
+        captionRevision: widget.body,
         header: widget.header,
         time: switch (placement) {
           // The pill is over the media: it goes with the cells' overlays
