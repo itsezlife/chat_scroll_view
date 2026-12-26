@@ -419,7 +419,7 @@ the host's codec.
   (`CachedChatHistory`) counts a changed flag as a changed row. Taken: yes,
   the row is what was served.
 
-## Amendment (2026-12-26, proposed): deletes, arrivals and answers on their way
+## Amendment (2026-12-26): deletes, arrivals and answers on their way
 
 - **A deleted row is removed, by `removeMessages`.** A refetch writes the rows
   it is answered and leaves the others in place, so a row deleted on the
