@@ -13,6 +13,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/model/chat_moments.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_panel_availability.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
@@ -44,7 +45,6 @@ import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.d
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart' hide RichText;
 import 'package:glyph_atlas/glyph_atlas.dart';
 import 'package:listen/listen.dart' as listen;
@@ -1185,10 +1185,10 @@ final class ComposerSession implements AttachUnderlay {
       case ContentPicked(:final key, :final recentsKind, :final source):
         _pick(key, recentsKind: recentsKind, source: source);
       case BackspaceRequested():
-        unawaited(HapticFeedback.selectionClick());
+        ChromeCues.play(ChatMoments.textDeleted);
         composer.backspace();
       case ClearRecentsRequested(:final kind):
-        unawaited(HapticFeedback.mediumImpact());
+        ChromeCues.play(ChatMoments.recentsCleared);
         unawaited(_clearRecents(kind));
       case ContentCopyRequested(:final key):
         copyContent(key);
@@ -1248,7 +1248,7 @@ final class ComposerSession implements AttachUnderlay {
     required SemanticKind recentsKind,
     required PickSource source,
   }) {
-    unawaited(HapticFeedback.selectionClick());
+    ChromeCues.play(ChatMoments.contentPicked);
     // By the content: this host inserts what it can read as text, a
     // unicode emoji or an animated emoji of its pack.
     if (AnimatedEmojiPack.textOf(key) case final alternativeText?) {

@@ -3,14 +3,15 @@ import 'dart:ui' show FlutterView;
 
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/model/chat_moments.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/ime_sample_feed.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/emoji_panel_page.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/editor_sheet_preferences.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_text_emoji.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
-import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTextRoot;
+import 'package:chrome_foundation/chrome_foundation.dart'
+    show ChromeCues, ChromeTextRoot;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart';
 import 'package:glyph_atlas/glyph_atlas.dart';
 import 'package:mpx_editor/mpx_editor.dart';
@@ -90,7 +91,7 @@ final class EditorEmojiPanel implements EditorTextEmoji {
     final text = _text;
     if (_isDisposed || text == null) return;
     if (EditorTextEmoji.type(event, text, recents: content.recents)) {
-      unawaited(HapticFeedback.selectionClick());
+      ChromeCues.play(ChatMoments.contentPicked);
     }
   }
 

@@ -6,15 +6,15 @@ import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/model/chat_moments.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_panel_field.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/ime_sample_feed.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/emoji_panel_page.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
-    show SurfaceKeyboard, SurfaceKeyboardHold;
+    show ChromeCues, SurfaceKeyboard, SurfaceKeyboardHold;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart' hide RichText;
 import 'package:glyph_atlas/glyph_atlas.dart';
 import 'package:panel_pages/panel_pages.dart' show ContentPreviewController;
@@ -205,13 +205,13 @@ final class ChatCaptionDock implements AttachCaptionDock {
       case ContentPicked(:final key, :final recentsKind, :final source):
         final text = AnimatedEmojiPack.textOf(key);
         if (text == null) return;
-        unawaited(HapticFeedback.selectionClick());
+        ChromeCues.play(ChatMoments.contentPicked);
         caption.insertContent(
           InlineContentRef(key: key, alternativeText: text),
         );
         unawaited(_recents.record(key, kind: recentsKind, source: source));
       case BackspaceRequested():
-        unawaited(HapticFeedback.selectionClick());
+        ChromeCues.play(ChatMoments.textDeleted);
         caption.backspace();
       default:
         break;

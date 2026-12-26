@@ -4,6 +4,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/model/chat_moments.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_selection_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
@@ -26,6 +27,7 @@ import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_
 import 'package:chat_scroll_view_example/src/feature/packs/data/chat_pack_targets.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chat_ui/chat_ui.dart' show QuickReactionController;
+import 'package:chrome_foundation/chrome_foundation.dart' show ChromeCues;
 import 'package:content_assets/content_assets.dart' show ContentAssetScope;
 import 'package:content_model/content_model.dart'
     show
@@ -36,7 +38,6 @@ import 'package:content_model/content_model.dart'
         ContentKey,
         PackId,
         Reaction;
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart' show BuildContext, Rect;
 import 'package:message_media/message_media.dart';
 
@@ -316,7 +317,7 @@ final class ChatSession$Commands {
         _rights.protection.reportRefused(interaction);
       case ChatCopied(:final text, :final origin, :final gesture):
         if (gesture == ChatInlineGesture.longPress) {
-          HapticFeedback.lightImpact();
+          ChromeCues.play(ChatMoments.codeHeld);
         }
         _showCopied(switch (origin) {
           ChatCopyOrigin.textSelection => ChatCopyKind.textSelection,
@@ -365,14 +366,14 @@ final class ChatSession$Commands {
       case ChatCodeActivated(:final gesture):
         // Host-owned copy path only when [copyCodeOnClick] is false.
         if (gesture == ChatInlineGesture.longPress) {
-          HapticFeedback.lightImpact();
+          ChromeCues.play(ChatMoments.codeHeld);
         }
     }
   }
 
   void _onLinkLongPress(String title, String url) {
     if (_feedback.isClosed) return;
-    HapticFeedback.lightImpact();
+    ChromeCues.play(ChatMoments.linkHeld);
     _surfaces.openLinkActions(
       title: title,
       url: url,

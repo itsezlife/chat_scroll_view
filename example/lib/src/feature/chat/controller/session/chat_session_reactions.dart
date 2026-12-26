@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_extent.da
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/model/chat_moments.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_reader.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_rights.dart';
@@ -15,8 +16,8 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_react
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/chat_unread_reactions_host.dart';
 import 'package:chat_ui/chat_ui.dart'
     show ReactionFlight, UnreadReactionsController;
+import 'package:chrome_foundation/chrome_foundation.dart' show ChromeCues;
 import 'package:content_model/content_model.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart' show Rect;
 
 /// The open chat's reactions: how one is chosen and flies to its chip, what
@@ -49,7 +50,7 @@ final class ChatSession$Reactions {
       // A phone's tick as the effect starts.
       ReactionFlight(
         set: const AppReactionSet(),
-        onEffect: HapticFeedback.mediumImpact,
+        onEffect: () => ChromeCues.play(ChatMoments.reactionLanded),
       ),
       (flight) => flight.dispose(),
     );

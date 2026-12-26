@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/cue_settings.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/model/chat_moments.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatCuePolicy, ChatCues, ChatUiCues;
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -26,6 +27,9 @@ final class AppAudio {
     required this.vibrates,
   }) {
     door = ChromeCues(
+      table: ChatMoments.over(
+        ChromeCueTable.forPlatform(defaultTargetPlatform),
+      ),
       sink: ChatUiCues.gate(
         sink,
         settings: () => _noticeSettings,
