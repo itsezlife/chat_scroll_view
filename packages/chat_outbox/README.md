@@ -337,6 +337,7 @@ argument of the call that needs it:
 | a pending edit ended | `addEditSettledListener` |
 | the chat was read further on another device | `addReadElsewhereListener` |
 | the reactions of messages changed on the server | `addReactedListener`, shown with `rowOfServer` and `replaceRow` |
+| a message was opened (a voice heard), here or elsewhere | `addOpenedListener`, shown the same way |
 | sync could not list what changed | `addHistoryStaleListener` |
 | a mark may have changed | `deliveryChanges`, read with `deliveryOf` |
 | the chat's capabilities while it is open | `followCapabilities(source)`, which answers its own end |

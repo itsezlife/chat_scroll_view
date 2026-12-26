@@ -6,6 +6,11 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (content opened)
+
+- `OutboxChatBinding.addOpenedListener`: the messages, by server id, whose
+  content account sync says was opened, on this device or another.
+
 ### Added (recordings)
 
 - `ChatOutbox.sendTake` and `OutboxChatBinding.sendTake`: a recorded voice

@@ -330,6 +330,36 @@ void main() {
       expect(host.rows, {3: 'reacted'});
     });
 
+    test('messages opened, here or on another device, are told by server id, '
+        'their rows there', () async {
+      await host.open();
+      host
+        ..store(95, 'x')
+        ..append(95, 'x');
+      await pumpEventQueue();
+      final heard = <(int, int?)>[];
+      void listener(Set<int> messages) {
+        for (final id in messages) {
+          heard.add((id, host.binding.rowOfServer(id)));
+        }
+      }
+
+      host.binding.addOpenedListener(listener);
+      host.server.append([
+        SyncUpdate.contentOpened(const CachedChatId('c1'), const [95, 3]),
+      ]);
+      await pumpEventQueue();
+      expect(heard, unorderedEquals([(95, 3), (3, null)]));
+
+      heard.clear();
+      host.binding.removeOpenedListener(listener);
+      host.server.append([
+        SyncUpdate.contentOpened(const CachedChatId('c1'), const [96]),
+      ]);
+      await pumpEventQueue();
+      expect(heard, isEmpty);
+    });
+
     test('a read further elsewhere is told; this device\'s own mark is not, '
         'after a restart too', () async {
       host.server.putChat(
