@@ -2,8 +2,12 @@
 // for a laid out list.
 // ignore_for_file: invalid_use_of_internal_member
 
+import 'dart:convert';
+
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_ui/src/open/unread_boundary_controller.dart';
+import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -12,6 +16,60 @@ import 'chat_source_support.dart';
 /// A read on another client, as a source tells it.
 final class _ReadElsewhere extends ChangeNotifier {
   void fire() => notifyListeners();
+}
+
+/// A chat served from the message cache first, over a server that has the
+/// messages [server].
+final class _CachedChat extends ChatDataSource with CachedChatHistory {
+  _CachedChat(this.server) {
+    seedBoundaries(
+      oldestKnownId: server.first,
+      newestKnownId: server.last,
+      reachedOldest: true,
+      reachedNewest: true,
+    );
+  }
+
+  final Set<int> server;
+
+  @override
+  Future<List<IChatMessage>> fetchFromServer({
+    required int fromId,
+    required int toId,
+  }) async => [
+    for (final id in server)
+      if (id >= fromId && id <= toId) TestMessage(id),
+  ];
+}
+
+final class _RowCodec extends Codec<IChatMessage, CachedMessage> {
+  const _RowCodec();
+
+  @override
+  Converter<IChatMessage, CachedMessage> get encoder => const _RowEncoder();
+
+  @override
+  Converter<CachedMessage, IChatMessage> get decoder => const _RowDecoder();
+}
+
+final class _RowEncoder extends Converter<IChatMessage, CachedMessage> {
+  const _RowEncoder();
+
+  @override
+  CachedMessage convert(IChatMessage input) => CachedMessage(
+    id: input.id,
+    sender: input.sender,
+    createdAt: input.createdAt,
+    updatedAt: input.updatedAt,
+    body: '',
+  );
+}
+
+final class _RowDecoder extends Converter<CachedMessage, IChatMessage> {
+  const _RowDecoder();
+
+  @override
+  IChatMessage convert(CachedMessage input) => TestMessage(input.id);
 }
 
 /// A range whose built rows run from [first] to [last].
@@ -128,6 +186,71 @@ void main() {
       ds.removeMessages([120]);
 
       expect(heard, <int?>[null]);
+      expect(boundary.value, isNull);
+    });
+
+    for (final (name, gone, value, told) in <(String, int, int?, List<int?>)>[
+      ('another row', 120, boundaryId, []),
+      ('the boundary row', boundaryId, boundaryId + 1, [boundaryId + 1]),
+    ]) {
+      test('$name found missing by a background refresh leaves the boundary '
+          'at the first unread message left', () async {
+        final cache = FakeMessageCache();
+        const chat = CachedChatId('chat');
+        final ds = _CachedChat({for (var id = 0; id < count; id++) id})
+          ..useMessageCache(cache, chat: chat, codec: const _RowCodec());
+        final controller = ChatScrollController();
+        addTearDown(controller.dispose);
+        addTearDown(ds.dispose);
+        // The device's copy, shown; the server deleted a row of it since.
+        ds.requestChunks(0, 2);
+        await pumpEventQueue();
+        expect(ds.getMessage(gone), isNotNull);
+        final boundary = UnreadBoundaryController(
+          dataSource: ds,
+          controller: controller,
+          isSelfMessage: TestMessage.isOwn,
+          boundary: boundaryId,
+        );
+        addTearDown(boundary.dispose);
+        final heard = <int?>[];
+        boundary.addListener(() => heard.add(boundary.value));
+        ds
+          ..server.remove(gone)
+          ..invalidate()
+          ..requestChunks(0, 2);
+        await pumpEventQueue();
+
+        expect(ds.getMessage(gone), isNull);
+        expect(boundary.value, value);
+        expect(heard, told);
+      });
+    }
+
+    test('a delete the server tells of clears the boundary', () async {
+      const chat = CachedChatId('chat');
+      final ds = _CachedChat({for (var id = 0; id < count; id++) id})
+        ..useMessageCache(
+          FakeMessageCache(),
+          chat: chat,
+          codec: const _RowCodec(),
+        );
+      final controller = ChatScrollController();
+      addTearDown(controller.dispose);
+      addTearDown(ds.dispose);
+      ds.requestChunks(0, 2);
+      await pumpEventQueue();
+      final boundary = UnreadBoundaryController(
+        dataSource: ds,
+        controller: controller,
+        isSelfMessage: TestMessage.isOwn,
+        boundary: boundaryId,
+      );
+      addTearDown(boundary.dispose);
+
+      ds.applyUpdates(SyncChatChanges(chat, deleted: const {120}));
+
+      expect(ds.getMessage(120), isNull);
       expect(boundary.value, isNull);
     });
 

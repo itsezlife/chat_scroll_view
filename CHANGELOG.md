@@ -6,7 +6,9 @@
 
 ### Message cache: an open chat on account sync
 - **FIXED**: `CachedChatHistory` removes a loaded row the server deleted; it
-  stayed on the screen.
+  stayed on the screen. The mutation's `reason` is a `CachedChatRemoval`:
+  `reported` (the server told of the delete) or `missing` (a refresh found the
+  row gone).
 - **FIXED**: a new message shows in a chat whose last chunk is loaded, and in
   an empty chat; only the chat's end moved.
 - **FIXED**: a message that arrives while a span is being read from the server

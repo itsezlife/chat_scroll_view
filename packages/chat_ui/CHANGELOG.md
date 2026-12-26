@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `UnreadBoundaryController` keeps the boundary when a background refresh finds rows of the chat gone (`CachedChatRemoval.missing`); one whose own row is gone moves to the next unread message. A delete the server tells of clears it as before.
+
 - A row that leaves the list under a held finger ends its preview after the frame: it used to throw in debug builds.
 
 - `ChatListView` lights the row files are dragged over (`ChatListController.dropTarget`, colour `ChatListTokens.dropTarget`); `ChatListRowCell` and `ChatListCell` take `dropTarget`.

@@ -9,6 +9,18 @@ import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_common.dart';
 import 'package:chat_scroll_view/src/message_cache/cached_chat_history_op.dart';
 import 'package:content_model/content_model.dart';
 
+/// How [CachedChatHistory] learned that the server does not have a loaded row
+/// any more: the `reason` of the [RemoveBatchMutation] that takes it out.
+enum CachedChatRemoval {
+  /// The server said the message was deleted (account sync, a catch-up): a
+  /// delete made now, as far as the chat can tell.
+  reported,
+
+  /// A refresh found the server's span without it: deleted some time ago, and
+  /// only noticed now.
+  missing,
+}
+
 /// A [ChatDataSource] whose history is served from the device's
 /// [MessageCache] first: a chat already read opens and scrolls without a
 /// connection, and after a restart, and the server freshens it behind.
@@ -29,7 +41,7 @@ import 'package:content_model/content_model.dart';
 /// ([ChatDataSource.invalidateRange]). Their refetch is answered from the
 /// cache, now fresh, with no second refresh. So an edit the server made
 /// shows. An id the server no longer has is a delete: the cache keeps it as
-/// a tombstone, and its loaded row is removed,
+/// a tombstone, and its loaded row is removed ([CachedChatRemoval.missing]),
 /// since a refetch leaves a row it is not answered in place. A
 /// refresh that fails (offline) is reported ([CachedChatHistoryOp
 /// .refreshFailed]) and changes nothing: the next fetch of the span, the
@@ -57,7 +69,8 @@ import 'package:content_model/content_model.dart';
 ///
 /// A loaded row leaves the chat through [ChatDataSource.removeMessages], once
 /// the server is known not to have it, never for being absent from the cache:
-/// a cache may lag or fail. A row the outbox still holds (provisional,
+/// a cache may lag or fail. The mutation's `reason` is a [CachedChatRemoval],
+/// which says how it became known. A row the outbox still holds (provisional,
 /// or held) stays.
 ///
 /// The chat's known span is kept as it changes, so a launch without a
@@ -367,7 +380,7 @@ mixin CachedChatHistory on ChatDataSource {
   ///
   /// | [outcome] | The loaded window |
   /// | --- | --- |
-  /// | applied | the loaded chunks holding a changed row are refetched, from the cache and with no refresh; a deleted row is removed; an id newer than the newest known, at the chat's end, moves it there |
+  /// | applied | the loaded chunks holding a changed row are refetched, from the cache and with no refresh; a deleted row is removed ([CachedChatRemoval.reported]); an id newer than the newest known, at the chat's end, moves it there |
   /// | too far | every loaded chunk is refetched ([ChatDataSource.invalidate]): served from the cache, rows kept, and refreshed from the server as it is shown |
   /// | up to date, unreachable, failed | untouched |
   ///
@@ -412,7 +425,7 @@ mixin CachedChatHistory on ChatDataSource {
   /// | [changes] | The loaded window |
   /// | --- | --- |
   /// | [SyncChatChanges.newestId] past the newest known, the chat's end known | the newest known id moves to it: the viewport follows at the tail and keeps its anchor otherwise, so a reader scrolled up does not jump; a loaded chunk it falls in is refetched from the cache |
-  /// | [SyncChatChanges.upserted], [SyncChatChanges.deleted] | each loaded row among them is refetched, from the cache and with no refresh; a deleted one is removed |
+  /// | [SyncChatChanges.upserted], [SyncChatChanges.deleted] | each loaded row among them is refetched, from the cache and with no refresh; a deleted one is removed ([CachedChatRemoval.reported]) |
   /// | [SyncChatChanges.reacted] | each loaded row among them is refetched the same way: its message brings its reactions |
   /// | [SyncChatChanges.tooLong] | every loaded chunk is refetched ([ChatDataSource.invalidate]): served from the cache, rows kept, refreshed from the server as it is shown |
   /// | read marks only, [SyncChatChanges.removed] | untouched: the read marks are the unread boundary's and the outbox's, and a chat the user left is the host's to close |
@@ -450,7 +463,7 @@ mixin CachedChatHistory on ChatDataSource {
 
   // Takes the loaded rows among [ids], which the server does not have, out of
   // the chat. An id the outbox holds a row at is that row's position here.
-  void _removeLoaded(Iterable<int> ids, Object reason) {
+  void _removeLoaded(Iterable<int> ids, CachedChatRemoval reason) {
     final gone = [
       for (final id in ids)
         if (getMessage(id) case final message?
@@ -489,7 +502,7 @@ mixin CachedChatHistory on ChatDataSource {
     required int? newest,
   }) {
     _changed(upserted: upserted, deleted: deleted);
-    _removeLoaded(deleted, 'server');
+    _removeLoaded(deleted, CachedChatRemoval.reported);
     if (newest != null && reachedNewest && newest > (newestKnownId ?? -1)) {
       final known = newestKnownId ?? -1;
       final arrived = {
@@ -626,7 +639,7 @@ mixin CachedChatHistory on ChatDataSource {
       _removeLoaded([
         for (final row in served)
           if (!kept.contains(row.id) && !read.isUpserted(row.id)) row.id,
-      ], 'server');
+      ], CachedChatRemoval.missing);
       // A row that changed while the span was written may be lost under it:
       // the span is refreshed once more.
       if (read.hasChanges) return _askAgain(fromId, toId);
@@ -669,7 +682,7 @@ mixin CachedChatHistory on ChatDataSource {
       case RebaseTailMutation(:final insertedIds):
         _rememberIds(insertedIds);
       // The cache said so, or has it already.
-      case RemoveBatchMutation(reason: 'server'):
+      case RemoveBatchMutation(reason: CachedChatRemoval()):
         break;
       case RemoveBatchMutation(:final ids):
         final confirmed = [
