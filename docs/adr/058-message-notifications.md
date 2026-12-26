@@ -440,6 +440,24 @@ the sample player marked "the user asked to hear it" (it ignores the
 ringer); the preview stops on another row and on leaving. A chrome surface
 (sheet or page by platform), with the chrome text root.
 
+The controller as built is `SoundPickerController` with a `SoundPickerPolicy`:
+
+| | Android | iOS | Desktop | Web |
+| --- | --- | --- | --- | --- |
+| A choice is saved | on leaving | on confirm | on confirm | at once |
+| Tones, upload, delete | yes | yes | yes | no: default or none |
+| Volume | no | no | yes; heard on letting go, never 0 | no |
+| A chat's "default" | the app's sound, a choice of its own | follows the kind | the app's sound | the app's sound |
+| An uploaded tone is chosen | no | no | yes, not played | — |
+
+| Deviation | Why |
+| --- | --- |
+| The preview stops on leaving everywhere, and on none | N-12: a sound outliving its page |
+| A chosen tone that is deleted gives way to the default everywhere, never to no sound | the rule of a missing tone (N-14) |
+| A burst of taps on a row is heard once (400 ms) | the preview restarted on each tap |
+| A length or size over the limit is refused before the upload everywhere | one check; the user is not made to wait for a refusal |
+| A picker that was opened and left saves nothing | a chat that follows its kind keeps following it |
+
 **"Save for notifications"** is a message menu action offered when the
 catalog's check passes for that item and the chat allows it (not view once,
 not protected), gated by capabilities.
