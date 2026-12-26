@@ -658,9 +658,6 @@ abstract final class ChromeStringsL10n {
       wrongType: l10n.soundPickerWrongType,
       addFailed: l10n.soundPickerAddFailed,
       removeFailed: l10n.soundPickerRemoveFailed,
-      saveForNotices: l10n.soundPickerSaveForNotices,
-      saved: l10n.soundPickerSaved,
-      savedHint: l10n.soundPickerSavedHint,
       selected: l10n.soundPickerSelected,
       deleteTitle: (count) => count == 1
           ? l10n.soundPickerDeleteOneTitle

@@ -237,6 +237,28 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('the thumb of the line grows while it is held', (tester) async {
+    await pump(tester);
+    playback.toggle(_id);
+    await tester.pumpAndSettle();
+    final bar = find.descendant(
+      of: find.byType(MediaSeekBar),
+      matching: find.byType(CustomPaint),
+    );
+    expect(bar, paints..circle(radius: 6));
+    final press = await tester.startGesture(lineAt(tester, 0.2));
+    await press.moveBy(const Offset(30, 0));
+    await press.moveBy(const Offset(10, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(bar, paints..circle(radius: 7));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(bar, paints..circle(radius: 8));
+    await press.up();
+    await tester.pumpAndSettle();
+    expect(bar, paints..circle(radius: 6));
+  });
+
   testWidgets("a host's seek that takes no taps leaves the line to the row", (
     tester,
   ) async {

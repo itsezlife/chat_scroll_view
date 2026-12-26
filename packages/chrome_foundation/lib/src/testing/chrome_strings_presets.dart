@@ -797,9 +797,6 @@ abstract final class ChromeStringsPresets {
           'You have $most tones already. Please delete one first.',
       addFailed: "Couldn't add the sound. Please try again.",
       removeFailed: "Couldn't delete the sound. Please try again.",
-      saveForNotices: 'Save for notifications',
-      saved: 'Sound added',
-      savedHint: 'You can choose it in your notification settings.',
     ),
     viewOnce: ViewOnceStrings(
       voiceHint: 'This voice message can only be played once.',
@@ -1645,9 +1642,6 @@ abstract final class ChromeStringsPresets {
       tooMany: (most) => 'У вас уже $most звуков. Сначала удалите один.',
       addFailed: 'Не удалось добавить звук. Попробуйте ещё раз.',
       removeFailed: 'Не удалось удалить звук. Попробуйте ещё раз.',
-      saveForNotices: 'Сохранить для уведомлений',
-      saved: 'Звук добавлен',
-      savedHint: 'Его можно выбрать в настройках уведомлений.',
     ),
     viewOnce: ViewOnceStrings(
       voiceHint: 'Это голосовое сообщение можно прослушать только один раз.',

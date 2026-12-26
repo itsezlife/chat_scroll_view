@@ -583,9 +583,6 @@ abstract final class ChromeStringsSnapshot {
         'soundPicker.tooMany[100]': tones.tooMany(100),
         'soundPicker.addFailed': tones.addFailed,
         'soundPicker.removeFailed': tones.removeFailed,
-        'soundPicker.saveForNotices': tones.saveForNotices,
-        'soundPicker.saved': tones.saved,
-        'soundPicker.savedHint': tones.savedHint,
       },
       if (record != null) ...{
         'record.slideToCancel': record.slideToCancel,

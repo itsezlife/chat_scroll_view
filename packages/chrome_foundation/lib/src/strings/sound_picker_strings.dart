@@ -34,9 +34,6 @@ final class SoundPickerStrings {
     required this.tooMany,
     required this.addFailed,
     required this.removeFailed,
-    required this.saveForNotices,
-    required this.saved,
-    required this.savedHint,
   });
 
   /// Over the list, where the host names no other.
@@ -122,13 +119,4 @@ final class SoundPickerStrings {
 
   /// A tone could not be deleted now.
   final String removeFailed;
-
-  /// Makes a tone of a message's audio.
-  final String saveForNotices;
-
-  /// That is done.
-  final String saved;
-
-  /// Below [saved]: where the tone is now.
-  final String savedHint;
 }

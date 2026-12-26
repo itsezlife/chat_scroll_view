@@ -43,6 +43,7 @@ final class MediaSeekLine {
     this.thickness = 2,
     this.thumbRadius = 6,
     this.heldThumbRadius = 8,
+    this.thumbGrows = const Duration(milliseconds: 120),
     this.touchHeight = 30,
     this.swap = Duration.zero,
     this.swapScale = 1,
@@ -73,6 +74,9 @@ final class MediaSeekLine {
   /// The radius of the thumb while it is held.
   final double heldThumbRadius;
 
+  /// How long the thumb takes from the one radius to the other.
+  final Duration thumbGrows;
+
   /// The height that answers the pointer, around the bar's middle.
   final double touchHeight;
 
@@ -101,6 +105,7 @@ final class MediaSeekLine {
     double? thickness,
     double? thumbRadius,
     double? heldThumbRadius,
+    Duration? thumbGrows,
     double? touchHeight,
     Duration? swap,
     double? swapScale,
@@ -113,6 +118,7 @@ final class MediaSeekLine {
     thickness: thickness ?? this.thickness,
     thumbRadius: thumbRadius ?? this.thumbRadius,
     heldThumbRadius: heldThumbRadius ?? this.heldThumbRadius,
+    thumbGrows: thumbGrows ?? this.thumbGrows,
     touchHeight: touchHeight ?? this.touchHeight,
     swap: swap ?? this.swap,
     swapScale: swapScale ?? this.swapScale,
@@ -129,6 +135,7 @@ final class MediaSeekLine {
       other.thickness == thickness &&
       other.thumbRadius == thumbRadius &&
       other.heldThumbRadius == heldThumbRadius &&
+      other.thumbGrows == thumbGrows &&
       other.touchHeight == touchHeight &&
       other.swap == swap &&
       other.swapScale == swapScale;
@@ -144,6 +151,7 @@ final class MediaSeekLine {
     thickness,
     thumbRadius,
     heldThumbRadius,
+    thumbGrows,
     touchHeight,
     swap,
     swapScale,

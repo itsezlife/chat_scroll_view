@@ -195,6 +195,8 @@ class MediaAudioRowCell extends StatelessWidget {
     final bar = MediaSeekBar(
       line: line,
       state: state,
+      itemId: data.item.id,
+      hold: MediaRowHoldScope.maybeOf(context),
       total: data.item.descriptor.duration,
       mirrored: mirrored,
       played: played,
