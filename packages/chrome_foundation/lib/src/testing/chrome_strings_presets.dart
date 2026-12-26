@@ -21,6 +21,7 @@ import 'package:chrome_foundation/src/strings/presence_strings.dart';
 import 'package:chrome_foundation/src/strings/reaction_strings.dart';
 import 'package:chrome_foundation/src/strings/record_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
+import 'package:chrome_foundation/src/strings/sound_picker_strings.dart';
 import 'package:chrome_foundation/src/strings/view_once_strings.dart';
 
 /// English and Russian [ChromeStrings] for tests and demos.
@@ -756,6 +757,49 @@ abstract final class ChromeStringsPresets {
       closeCover: 'Close cover',
       nothingFoundFor: (query) => 'There is no music that matches “$query”.',
       castingTo: (device) => 'Playing on $device',
+    ),
+    soundPicker: SoundPickerStrings(
+      title: 'Notification sound',
+      back: 'Back',
+      close: 'Close',
+      save: 'Save',
+      cancel: 'Cancel',
+      choose: 'Choose your tone',
+      ownTones: 'Your tones',
+      appTones: 'Alert tones',
+      systemTones: 'System tones',
+      none: 'No sound',
+      standard: 'Default',
+      upload: 'Upload sound',
+      uploadHint:
+          'Press and hold a short voice message or MP3 file in a chat and '
+          'choose “Save for notifications”. It will appear here.',
+      saveHint:
+          'Right click on a short voice message or MP3 file in a chat and '
+          'choose “Save for notifications”. It will appear here.',
+      volume: 'Volume',
+      listFailed: "Couldn't load your tones",
+      retryList: 'Try again',
+      delete: 'Delete',
+      share: 'Share',
+      selected: (count) => '$count selected',
+      deleteTitle: (count) =>
+          count == 1 ? 'Delete tone' : 'Delete $count tones',
+      deleteText: (name) => name == null
+          ? 'Do you want to delete these notification sounds?'
+          : 'Do you want to delete “$name”?',
+      wrongType: "This file can't be a tone. Please choose an MP3 file.",
+      tooLarge: (bytes) =>
+          'The file is too large. It must be under ${bytes ~/ 1024} KB.',
+      tooLong: (longest) =>
+          'The file is too long. It must be under ${longest.inSeconds} seconds.',
+      tooMany: (most) =>
+          'You have $most tones already. Please delete one first.',
+      addFailed: "Couldn't add the sound. Please try again.",
+      removeFailed: "Couldn't delete the sound. Please try again.",
+      saveForNotices: 'Save for notifications',
+      saved: 'Sound added',
+      savedHint: 'You can choose it in your notification settings.',
     ),
     viewOnce: ViewOnceStrings(
       voiceHint: 'This voice message can only be played once.',
@@ -1559,6 +1603,51 @@ abstract final class ChromeStringsPresets {
       closeCover: 'Закрыть обложку',
       nothingFoundFor: (query) => 'Нет музыки по запросу «$query».',
       castingTo: (device) => 'Играет на $device',
+    ),
+    soundPicker: SoundPickerStrings(
+      title: 'Звук уведомлений',
+      back: 'Назад',
+      close: 'Закрыть',
+      save: 'Сохранить',
+      cancel: 'Отмена',
+      choose: 'Выберите звук',
+      ownTones: 'Ваши звуки',
+      appTones: 'Звуки приложения',
+      systemTones: 'Системные звуки',
+      none: 'Без звука',
+      standard: 'По умолчанию',
+      upload: 'Загрузить звук',
+      uploadHint:
+          'Удерживайте короткое голосовое сообщение или файл MP3 в чате и '
+          'выберите «Сохранить для уведомлений». Звук появится здесь.',
+      saveHint:
+          'Нажмите правой кнопкой на короткое голосовое сообщение или файл '
+          'MP3 в чате и выберите «Сохранить для уведомлений». Звук появится '
+          'здесь.',
+      volume: 'Громкость',
+      listFailed: 'Не удалось загрузить ваши звуки',
+      retryList: 'Повторить',
+      delete: 'Удалить',
+      share: 'Поделиться',
+      selected: (count) => 'Выбрано: $count',
+      deleteTitle: (count) => count == 1
+          ? 'Удалить звук'
+          : 'Удалить $count ${_ru(count, 'звук', 'звука', 'звуков')}',
+      deleteText: (name) => name == null
+          ? 'Удалить эти звуки уведомлений?'
+          : 'Удалить звук «$name»?',
+      wrongType: 'Этот файл не подходит. Выберите файл MP3.',
+      tooLarge: (bytes) =>
+          'Файл слишком большой. Он должен быть меньше ${bytes ~/ 1024} КБ.',
+      tooLong: (longest) =>
+          'Звук слишком длинный. Он должен быть короче '
+          '${longest.inSeconds} секунд.',
+      tooMany: (most) => 'У вас уже $most звуков. Сначала удалите один.',
+      addFailed: 'Не удалось добавить звук. Попробуйте ещё раз.',
+      removeFailed: 'Не удалось удалить звук. Попробуйте ещё раз.',
+      saveForNotices: 'Сохранить для уведомлений',
+      saved: 'Звук добавлен',
+      savedHint: 'Его можно выбрать в настройках уведомлений.',
     ),
     viewOnce: ViewOnceStrings(
       voiceHint: 'Это голосовое сообщение можно прослушать только один раз.',

@@ -153,6 +153,14 @@ abstract final class ChromeReactionGlyph {
   }
 }
 
+/// Adding something: a plus, one stroked path.
+abstract final class ChromeAddGlyph {
+  /// The plus on a 24 grid.
+  static const ChromeStrokeGlyph outline = ChromeStrokeGlyph.pathData(
+    'M5 12 L19 12 M12 5 L12 19',
+  );
+}
+
 /// The mark of something that opens only once: a one in a ring, whole on the
 /// left and broken into dashes on the right. One stroked path.
 abstract final class ChromeViewOnceGlyph {

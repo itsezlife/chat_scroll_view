@@ -288,6 +288,9 @@ extension type const ChromeIconId._(String value) {
   /// Another device that what plays can sound on.
   static const ChromeIconId cast = ChromeIconId('cast');
 
+  /// Adding something: a plus.
+  static const ChromeIconId add = ChromeIconId('add');
+
   /// Every id the stock registry paints.
   static const List<ChromeIconId> stockIds = [
     emoji,
@@ -379,6 +382,7 @@ extension type const ChromeIconId._(String value) {
     volumeLow,
     volumeHigh,
     cast,
+    add,
   ];
 
   /// The stock ids painted as filled outlines rather than font glyphs:
@@ -403,5 +407,6 @@ extension type const ChromeIconId._(String value) {
     volumeLow,
     volumeHigh,
     cast,
+    add,
   ];
 }

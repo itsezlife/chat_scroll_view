@@ -100,6 +100,10 @@ void main() {
     expect(ChromeIconRegistry.stock.contains(ChromeIconId.flame), isTrue);
   });
 
+  test('adding something is a plus', () {
+    expect(ChromeIconId.stockIds.map((id) => id.value), contains('add'));
+  });
+
   test('a player has glyphs for its neighbours, order, repeat and volume', () {
     expect(
       ChromeIconId.strokeIds,

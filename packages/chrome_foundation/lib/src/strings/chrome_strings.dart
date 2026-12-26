@@ -16,6 +16,7 @@ import 'package:chrome_foundation/src/strings/presence_strings.dart';
 import 'package:chrome_foundation/src/strings/reaction_strings.dart';
 import 'package:chrome_foundation/src/strings/record_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
+import 'package:chrome_foundation/src/strings/sound_picker_strings.dart';
 import 'package:chrome_foundation/src/strings/view_once_strings.dart';
 
 /// All **chrome strings**: grouped, host-provided text for the panel, the
@@ -34,7 +35,8 @@ final class ChromeStrings {
   /// Strings made of the fourteen groups every host has, [record] where the
   /// host records, [player] where it has a player bar, [playerControls]
   /// where it shows a player's controls, [fullPlayer] where it has a full
-  /// player and [viewOnce] where it opens messages that play once.
+  /// player, [viewOnce] where it opens messages that play once and
+  /// [soundPicker] where the sound of notices is chosen.
   const ChromeStrings({
     required this.panel,
     required this.composer,
@@ -55,6 +57,7 @@ final class ChromeStrings {
     this.playerControls,
     this.fullPlayer,
     this.viewOnce,
+    this.soundPicker,
   });
 
   /// Panel copy.
@@ -112,6 +115,9 @@ final class ChromeStrings {
 
   /// Messages that play once; null in a host that opens none.
   final ViewOnceStrings? viewOnce;
+
+  /// Choosing the sound of notices; null in a host that offers no choice.
+  final SoundPickerStrings? soundPicker;
 
   /// Announcements and labels for assistive technology.
   final SemanticsStrings semantics;

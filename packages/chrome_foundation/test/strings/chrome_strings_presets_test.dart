@@ -61,6 +61,7 @@ void main() {
         'playerControls': 'lib/src/strings/player_control_strings.dart',
         'fullPlayer': 'lib/src/strings/full_player_strings.dart',
         'viewOnce': 'lib/src/strings/view_once_strings.dart',
+        'soundPicker': 'lib/src/strings/sound_picker_strings.dart',
       };
       final field = RegExp(r'^  final .+ (\w+);$', multiLine: true);
       for (final group in groups.entries) {
@@ -104,6 +105,18 @@ void main() {
       expect(s.searchResultCount(21), '21 результат');
       expect(s.searchResultCount(22), '22 результата');
       expect(s.searchResultCount(111), '111 результатов');
+    });
+
+    test('the tones to delete are counted, one of them by its name', () {
+      final english = ChromeStringsPresets.english.soundPicker!;
+      final russian = ChromeStringsPresets.russian.soundPicker!;
+      expect(english.deleteTitle(1), 'Delete tone');
+      expect(english.deleteTitle(3), 'Delete 3 tones');
+      expect(russian.deleteTitle(3), 'Удалить 3 звука');
+      expect(russian.deleteTitle(5), 'Удалить 5 звуков');
+      expect(english.deleteText('Bell'), contains('Bell'));
+      expect(english.tooLarge(100 * 1024), contains('100 KB'));
+      expect(english.tooLong(const Duration(seconds: 5)), contains('5'));
     });
 
     test('the pack sheet counts follow the English wording', () {
