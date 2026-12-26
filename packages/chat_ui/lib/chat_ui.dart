@@ -288,6 +288,7 @@ export 'src/record/chat_record_outside.dart';
 export 'src/record/chat_record_policy.dart';
 export 'src/record/chat_record_press_area.dart';
 export 'src/record/chat_record_state.dart';
+export 'src/record/record_preview_slot.dart';
 export 'src/record/skin/chat_record_alert.dart';
 export 'src/record/skin/chat_record_button.dart';
 export 'src/record/skin/chat_record_forms.dart';

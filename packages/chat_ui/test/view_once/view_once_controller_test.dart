@@ -79,7 +79,6 @@ void main() {
           expect(rig.engine.use.hasPicture, isFalse);
           expect(rig.engine.use.playsInBackground, isTrue);
           expect(rig.sound.claim.kind, policy.voiceSound);
-          expect(rig.sound.claim.outlivesForeground, isTrue);
           expect(rig.sound.outputId, rig.engine.soundOutput);
         });
       });

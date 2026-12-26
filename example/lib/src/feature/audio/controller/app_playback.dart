@@ -15,6 +15,7 @@ import 'package:flutter/foundation.dart';
 import 'package:message_media/message_media.dart' show MediaRowPictures;
 import 'package:mpx_core/mpx_core.dart'
     show
+        RecordSession,
         SoundArbiter,
         SoundKind,
         SoundPlatform,
@@ -116,14 +117,17 @@ final class AppPlayback {
     );
     return (
       player: player,
-      bar: PlayerBarController(
-        player: player,
-        policy: PlayerBarPolicy.of(platform, hasTouch: _hasTouch),
-        factsOf: factsOf,
-        mayAct: (_, _) => mayLeave(),
-        hint: () => _hints.playerBar,
-        onHint: (hint) => _hints.playerBar = hint,
-      )..addOpenListener(_go),
+      bar:
+          PlayerBarController(
+              player: player,
+              policy: PlayerBarPolicy.of(platform, hasTouch: _hasTouch),
+              factsOf: factsOf,
+              mayAct: (_, _) => mayLeave(),
+              hint: () => _hints.playerBar,
+              onHint: (hint) => _hints.playerBar = hint,
+            )
+            ..addOpenListener(_go)
+            ..preview = _$preview,
       full: FullPlayerController(
         player: player,
         policy: FullPlayerPolicy.of(platform),
@@ -209,6 +213,17 @@ final class AppPlayback {
 
   /// Plays what is played once; null where nothing here plays it.
   ViewOnceController? get once => _players.once;
+
+  RecordPreviewSlot? _$preview;
+
+  /// Has the bar show a take that [recorder] plays before it is sent, on a
+  /// platform that has it there.
+  void showPreviewsOf(RecordSession recorder) {
+    if (_$disposed) return;
+    _$preview?.dispose();
+    _$preview = RecordPreviewSlot.of(recorder);
+    _$players?.bar.preview = _$preview;
+  }
 
   /// Goes where no open chat can: to a message of another chat, to the full
   /// player. The app's navigator sets it.
@@ -454,6 +469,7 @@ final class AppPlayback {
       bar.dispose();
       player.dispose();
     }
+    _$preview?.dispose();
     rows.dispose();
     floatAreas.dispose();
     recordingRound.dispose();

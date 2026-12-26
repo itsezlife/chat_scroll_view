@@ -301,7 +301,6 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
     final handle = _arbiter.file(
       SoundClaim(
         play.request.isRound ? play.policy.roundSound : play.policy.voiceSound,
-        outlivesForeground: play.policy.playsInBackground,
       ),
       onVerdict: (_) {
         if (identical(_play, play)) _follow();

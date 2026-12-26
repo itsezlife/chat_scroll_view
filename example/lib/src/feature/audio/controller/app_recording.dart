@@ -19,7 +19,8 @@ abstract interface class RecordingChat {
 /// that waits is kept under its chat.
 final class AppRecording {
   /// The recorder of [platform], which records [kinds]. [make] makes it with
-  /// the first chat that opens; [hints] counts the hints of its button.
+  /// the first chat that opens, and [onMade] is given it; [hints] counts the
+  /// hints of its button.
   AppRecording({
     required this.platform,
     required Set<RecordKind> kinds,
@@ -27,8 +28,10 @@ final class AppRecording {
     required this.sizeOf,
     required this.pages,
     required this.hints,
+    ValueChanged<RecordSession>? onMade,
   }) : kinds = Set.unmodifiable(kinds),
-       _make = make;
+       _make = make,
+       _onMade = onMade;
 
   /// Whose rules the recorder follows.
   final SoundPlatform platform;
@@ -37,6 +40,7 @@ final class AppRecording {
   final Set<RecordKind> kinds;
 
   final RecordSession Function(ChatRecordDesk desk) _make;
+  final ValueChanged<RecordSession>? _onMade;
 
   /// How many bytes the recording at a path has; 0 for none.
   final Future<int> Function(String path) sizeOf;
@@ -64,7 +68,10 @@ final class AppRecording {
   /// The recorder.
   RecordSession get session {
     assert(!_$disposed, 'The recorder is disposed.');
-    return _$session ??= _make(desk);
+    if (_$session case final session?) return session;
+    final session = _$session = _make(desk);
+    _onMade?.call(session);
+    return session;
   }
 
   /// [chat] is open and answers for [owner]; the callback returned ends it.

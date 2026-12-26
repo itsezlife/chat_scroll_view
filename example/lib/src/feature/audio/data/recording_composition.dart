@@ -33,7 +33,7 @@ abstract final class RecordingComposition {
   /// [storage] and the folder of the files is asked for behind the first
   /// frame. [cues] is the door the tone of a raised start goes through,
   /// [pages] takes the recordings a web page holds, and [hints] counts the
-  /// hints shown.
+  /// hints shown. [onMade] is given the recorder once a chat needs it.
   static AppRecording compose({
     required TeardownStack teardowns,
     required StartWork start,
@@ -45,6 +45,7 @@ abstract final class RecordingComposition {
     required PageRecordings pages,
     required HintCounts hints,
     required PlaybackLifecycleSource lifecycle,
+    void Function(RecordSession session)? onMade,
   }) {
     final recorderOf = ports.recorderOf;
     final kinds = recorderOf == null ? const <RecordKind>{} : ports.recordKinds;
@@ -79,6 +80,7 @@ abstract final class RecordingComposition {
         sizeOf: ports.recordingSize,
         pages: pages,
         hints: hints,
+        onMade: onMade,
       ),
       (recording) => recording.dispose(),
       what: 'the recorder',

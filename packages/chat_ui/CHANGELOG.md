@@ -8,6 +8,7 @@
 - `PlayerBarController.hint` is a getter, asked at each press. The speed a tap goes back to is the player's own. **Breaking**: `hint` was a value; no controller takes or has an `otherSpeed`, and `PlayerBarSpeedTap.next` requires `other`.
 - A listener added twice to a controller of this package hears once, and nothing is told after `dispose`. **Breaking**: `SoundPickerActions` implements `Listenable` and is no `ChangeNotifier`.
 - `ChatListenedSink.policyOf` and `SoundPickerPolicy.toneRulesOf`: the preset of a `SoundPlatform`. `ChatPlaybackOp` is what the queue's reads and the unread marks tell the diagnostics.
+- A recorded take that is heard before it is sent stands in the player bar, on the desktop: `RecordPreviewSlot.of` the record session, given to `PlayerBarController.preview`. The bar pauses, plays, moves and closes it, and has nothing else for it.
 - A burst of presses on the mute button ends where the last one leads.
 - `testing.dart` has `ChatPlaybackListContract`, `PlayerCastContract`, `ChatRecordInputContract`, `FloatingMediaPlacesContract` and `ViewOnceHintStoreContract`, with `FakeChatRecordInput` and `FakeFloatingMediaPlaces`. The painters of the record skin are not exported.
 - A recording of the screen that begins closes the view-once surface where a screenshot does: `ViewOnceDevice.addScreenshotListener` tells of both. `ViewOnceDeviceContract` in `testing.dart` holds a host's own device to the seam, and `FakeViewOnceDevice` has `startRecording` and `stopRecording`.

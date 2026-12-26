@@ -927,6 +927,7 @@ _dependencySteps = <String, _InitializationStep>{
       pages: pages,
       hints: hints,
       lifecycle: context.lifecycle,
+      onMade: dependencies.playback.showPreviewsOf,
     );
   },
   // Nothing is awaited, and nothing is asked before a tap on a voice's button.

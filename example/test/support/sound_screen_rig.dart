@@ -25,7 +25,8 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
-import 'package:mpx_core/mpx_core.dart' show RecordKind, SoundPlatform;
+import 'package:mpx_core/mpx_core.dart'
+    show RecordKind, RecordSkinPolicies, SoundPlatform;
 import 'package:mpx_core/testing.dart';
 import 'package:mpx_cues/testing.dart';
 import 'package:mpx_player/mpx_player.dart';
@@ -100,6 +101,7 @@ final class SoundScreenRig {
                 rules: desk.rules,
                 sender: desk,
                 recordsOn: const {RecordKind.voice},
+                skin: RecordSkinPolicies.of(platform),
               ),
         ),
       ),

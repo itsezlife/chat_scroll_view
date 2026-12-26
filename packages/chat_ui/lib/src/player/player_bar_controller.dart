@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:chat_ui/src/listeners/controller_listeners.dart';
+import 'package:chat_ui/src/listeners/derived_value.dart';
 import 'package:chat_ui/src/player/player_bar_facts.dart';
 import 'package:chat_ui/src/player/player_bar_notice.dart';
 import 'package:chat_ui/src/player/player_bar_policy.dart';
@@ -240,6 +241,21 @@ final class PlayerBarController
     _refresh();
   }
 
+  /// The recorded take that is heard before it is sent
+  /// (`RecordPreviewSlot`), or null. While it holds one the bar shows it in
+  /// front of the player: with play and pause, its line and the close, which
+  /// asks nobody and leaves the player alone. The slot is the host's.
+  PlaybackSlot? get preview => _preview;
+  PlaybackSlot? _preview;
+  set preview(PlaybackSlot? value) {
+    if (_isDisposed || identical(value, _preview)) return;
+    _preview?.state.removeListener(_refresh);
+    _preview = value?..state.addListener(_refresh);
+    _refresh();
+  }
+
+  bool get _isPreview => _slot != null && identical(_slot, _preview);
+
   /// Whether the screen hides the bar for now: a search, a picker.
   bool get isSuppressed => _isSuppressed;
   bool _isSuppressed = false;
@@ -326,7 +342,7 @@ final class PlayerBarController
     if (slot == null) return;
     _act(PlayerBarAction.close, () {
       // The one behind first: it does not come into the bar.
-      if (_policy.closes == PlayerBarCloses.everything) {
+      if (_policy.closes == PlayerBarCloses.everything && !_isPreview) {
         _slotBehind(slot).close();
       }
       slot.close();
@@ -377,7 +393,9 @@ final class PlayerBarController
     final item = _shownItem;
     final mayAct = _mayAct;
     if (item == null) return;
-    if (mayAct == null || !_policy.asks.contains(action)) return act();
+    if (mayAct == null || _isPreview || !_policy.asks.contains(action)) {
+      return act();
+    }
     if (_isAsking) return;
     final answer = mayAct(action, item);
     if (answer is bool) {
@@ -551,6 +569,7 @@ final class PlayerBarController
   /// The slot in front. While one empties, the player may still name it: the
   /// other one is taken at once, so the bar does not blink.
   PlaybackSlot? _inFront() => [
+    ?_preview,
     ?_player.foremost.value,
     _player.voice,
     _player.music,
@@ -584,6 +603,7 @@ final class PlayerBarController
     _speed.drop();
     _facts?.removeListener(_refresh);
     _facts = switch (item) {
+      final _? when _isPreview => const StillValue(PlayerBarFacts(isOwn: true)),
       final item? => _factsOf(item)..addListener(_refresh),
       null => null,
     };
@@ -631,8 +651,8 @@ final class PlayerBarController
         _ => null,
       },
       text: rule.text.textOf(item.kind, facts),
-      controls: _controlsOf(rule, held, duration),
-      canSwipe: rule.steps == PlayerBarSteps.swipe,
+      controls: _isPreview ? const {} : _controlsOf(rule, held, duration),
+      canSwipe: rule.steps == PlayerBarSteps.swipe && !_isPreview,
       hasPrevious: held.hasPrevious,
       hasNext: held.hasNext,
       progress: rule.progress,
@@ -642,7 +662,12 @@ final class PlayerBarController
       menuSpeed: _speed.waiting,
       order: held.order,
       repeat: held.repeat,
-      opens: facts.isElsewhere ? rule.opensElsewhere : rule.opens,
+      opens: switch (facts) {
+        // It is in the chat the user looks at.
+        _ when _isPreview => PlayerBarOpens.nothing,
+        PlayerBarFacts(isElsewhere: true) => rule.opensElsewhere,
+        _ => rule.opens,
+      },
     );
   }
 
@@ -678,6 +703,7 @@ final class PlayerBarController
     _waitLoading(null);
     _resting?.cancel();
     _slot = null;
+    _preview?.state.removeListener(_refresh);
     for (final source in _sources) {
       source.removeListener(_refresh);
     }

@@ -74,6 +74,35 @@ void main() {
     expect(rig.dependencies.playback.floatAreas.areas, isEmpty);
   });
 
+  for (final platform in [SoundPlatform.desktop, SoundPlatform.android]) {
+    final isShown = platform == SoundPlatform.desktop;
+    testWidgets('V-16 ${platform.name}: a take heard before it is sent is '
+        '${isShown ? 'in the bar' : 'not in the bar'}', (tester) async {
+      final rig = await SoundScreenRig.pump(tester, platform: platform);
+      expect(rig.session.start(SoundScreenRig.chat), isTrue);
+      await rig.settle(2);
+      rig.session
+        ..lock()
+        ..record(const Duration(seconds: 6))
+        ..stopToPreview();
+      await rig.settle(4);
+      expect(find.byType(PlayerBarRow), findsNothing);
+
+      rig.session.playPreview();
+      await rig.settle(8);
+      expect(
+        find.byType(PlayerBarRow),
+        isShown ? findsOneWidget : findsNothing,
+      );
+      if (isShown) expect(find.textContaining('You'), findsWidgets);
+
+      rig.session.cancel();
+      await rig.settle();
+      expect(find.byType(PlayerBarRow), findsNothing);
+      await rig.leave();
+    });
+  }
+
   testWidgets('a voice that cannot be played says so in the chat', (
     tester,
   ) async {

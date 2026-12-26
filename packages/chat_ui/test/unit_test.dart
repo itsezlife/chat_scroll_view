@@ -245,6 +245,7 @@ import 'record/record_frames_test.dart' as record_record_frames_test;
 import 'record/record_live_wave_test.dart' as record_record_live_wave_test;
 import 'record/record_preview_frames_test.dart'
     as record_record_preview_frames_test;
+import 'record/record_preview_slot_test.dart' as record_preview_slot_test;
 import 'record/record_round_frames_test.dart'
     as record_record_round_frames_test;
 import 'record/record_strip_motion_test.dart'
@@ -511,6 +512,7 @@ void main() {
     message_menu_policy_test.main,
   );
   group('record/chat_record_input_test.dart', chat_record_input_test.main);
+  group('record/record_preview_slot_test.dart', record_preview_slot_test.main);
   group(
     'view_once/view_once_hint_store_test.dart',
     view_once_hint_store_test.main,
