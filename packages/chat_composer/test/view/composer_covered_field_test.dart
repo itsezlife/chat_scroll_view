@@ -251,6 +251,18 @@ void main() {
     );
   }
 
+  testWidgets('the keyboard that is asked for comes though nothing else is '
+      'drawn', (tester) async {
+    await show(tester, covered: false);
+    await tester.pumpAndSettle();
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    controller.requestKeyboard();
+    expect(tester.binding.hasScheduledFrame, isTrue);
+    await settle(tester);
+    expect(controller.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+  });
+
   testWidgets('focus without the keyboard leaves one that is up', (
     tester,
   ) async {

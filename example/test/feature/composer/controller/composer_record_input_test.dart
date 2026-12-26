@@ -13,14 +13,15 @@ import '../../../support/sound_screen_rig.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  // A field that took the focus alone is attached with no keyboard.
+  // The keyboard comes with the type the field was attached with; a later one
+  // does not raise it.
   bool isAsked(WidgetTester tester) {
     if (!tester.testTextInput.isVisible) return false;
     final attach = tester.testTextInput.log.lastWhere(
       (call) => call.method == 'TextInput.setClient',
     );
     final config = (attach.arguments as List<Object?>)[1]! as Map;
-    return (config['inputType'] as Map)['name'] != 'TextInputType.none';
+    return (config['inputType']! as Map)['name'] != 'TextInputType.none';
   }
 
   ChatRecordInputContract.run((tester) async {

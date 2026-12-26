@@ -273,11 +273,14 @@ class _ComposerFieldState extends State<ComposerField> {
   }
 
   // Answered after the frame, so the field is built with the option the host
-  // set together with the request.
+  // set together with the request. The request draws nothing itself, so it asks
+  // for that frame.
   void _onKeyboardRequest() {
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _raiseKeyboard();
-    });
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) _raiseKeyboard();
+      })
+      ..ensureVisualUpdate();
   }
 
   // The focus alone: the field is built with no keyboard type first, as for

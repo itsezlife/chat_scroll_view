@@ -6,6 +6,11 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed (the keyboard that is asked for)
+
+- `ComposerController.requestKeyboard` raises the keyboard also while nothing
+  else is drawn: it asks for the frame it is answered after.
+
 ### Added (a field under a panel)
 
 - `ComposerSpec.keepsField`: the text field stays under a panel of the host's
