@@ -633,6 +633,31 @@ sheet drives `PushNotices`. Wiring push needs:
 - what shows a push while the app is stopped: a background handler with
   `PushNotices` on Android, a service extension on iOS.
 
+### Their sounds
+
+A kind of chats (the settings) and a chat (its header's menu) each have a
+sound of their own: the default, none, or a tone. The choice and the tones the
+user added are kept **on the device, for the account**: a tone is a file of
+this device, so a choice that travelled to another one would name nothing
+there. Another account's are dropped, files and all.
+
+| | Android | iOS | Desktop | Web |
+| --- | --- | --- | --- | --- |
+| The tones | the device's own, the added ones | the added ones | the added ones | none |
+| A notification of the system | sounds as its channel; each chosen sound has a channel | "none" is silent, a tone sounds as the default | is silent: the app plays the sound itself, at the volume chosen | the same |
+| A notice in the app | — | the tone | the tone | the default |
+
+A tone is added from a file in the picker, or from a voice or a music file with
+"Save for Notifications" in its message's menu. No sound is made while the
+microphone records, nor, on macOS, while the screen is locked. On a desktop the
+open chat notifies unless its newest message is on screen.
+
+Not done: a tone of the user's own in an iOS notification (the system takes
+other file types than these), a notice's vibration in Android's channels, and
+taking away a channel no chat uses any more.
+`integration_test/notice_tones_test.dart` finds the device's tones in the
+picker on Android; it has not run yet.
+
 ## Short sounds and haptics
 
 One sound arbiter (`AppAudio.arbiter`) says who may sound or record; the
@@ -644,6 +669,9 @@ it, in the chat on screen.
 
 The samples in [`assets/cues/`](assets/cues/README.md) are **placeholders**,
 four plain tones, one per sound slot. Replace the files, keep the names.
+
+How a notice in the app vibrates is chosen beside the switches: the device's
+way, short, long, or only while the ringer is silent.
 
 The app's own moments (an emoji picked, a link held) are `ChatMoments`, rows
 beside the packages' own. No haptic goes past the door and its switch.

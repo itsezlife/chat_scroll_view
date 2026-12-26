@@ -2251,7 +2251,16 @@ void main() {
     'feature/chat/widget/chat_sound_menu_test.dart',
     chat_sound_menu_test.main,
   );
-  group('feature/chat/widget/chat_save_tone_test.dart', chat_save_tone_test.main);
-  group('feature/audio/data/message_sound_bytes_test.dart', message_sound_bytes_test.main);
-  group('feature/message_menu/controller/message_menu_save_tone_test.dart', message_menu_save_tone_test.main);
+  group(
+    'feature/chat/widget/chat_save_tone_test.dart',
+    chat_save_tone_test.main,
+  );
+  group(
+    'feature/audio/data/message_sound_bytes_test.dart',
+    message_sound_bytes_test.main,
+  );
+  group(
+    'feature/message_menu/controller/message_menu_save_tone_test.dart',
+    message_menu_save_tone_test.main,
+  );
 }
