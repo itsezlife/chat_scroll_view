@@ -47,7 +47,10 @@ final class ViewOnceStyle {
   };
 
   /// Android's.
-  static const ViewOnceStyle android = ViewOnceStyle();
+  static const ViewOnceStyle android = ViewOnceStyle(
+    place: ViewOnceSpot(isBetweenBars: true),
+    voice: ViewOnceVoiceLook(dropsStartedSecond: true),
+  );
 
   /// iOS's.
   static const ViewOnceStyle ios = ViewOnceStyle(
@@ -111,11 +114,13 @@ final class ViewOnceStyle {
       ),
     ),
     hint: ViewOnceHintLook(
+      textAlign: TextAlign.center,
       fill: Color(0xFF18181A),
       radius: 11,
       padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       maxWidth: 240,
       arrow: Size(20, 8),
+      gap: 8,
       show: Duration(milliseconds: 200),
       curve: Curves.easeInOut,
       showScale: 0.8,
@@ -177,6 +182,7 @@ final class ViewOnceStyle {
       ),
     ),
     hint: ViewOnceHintLook(
+      textAlign: TextAlign.center,
       radius: 4,
       padding: EdgeInsets.fromLTRB(10, 3, 10, 5),
       maxWidth: 200,
@@ -350,6 +356,7 @@ final class ViewOnceSpot {
     this.band = 0.3,
     this.pull = 0.78,
     this.isCentred = false,
+    this.isBetweenBars = false,
   });
 
   /// How much of the window's height at either end is not for its middle.
@@ -361,6 +368,10 @@ final class ViewOnceSpot {
 
   /// Whether it goes to the middle across the window too.
   final bool isCentred;
+
+  /// Whether the middle is that of what the system's bars leave of the
+  /// window, for a round video as well; else it is the window's own.
+  final bool isBetweenBars;
 }
 
 /// How large a round video grows.
@@ -476,6 +487,7 @@ final class ViewOnceVoiceLook {
     ),
     this.sparksUntil = 0.99,
     this.control = const ViewOnceControlLook(),
+    this.dropsStartedSecond = false,
   });
 
   /// Whether what was played goes from the waveform; otherwise it is the
@@ -494,6 +506,10 @@ final class ViewOnceVoiceLook {
 
   /// The play control's draining form; null keeps the host's own.
   final ViewOnceControlLook? control;
+
+  /// Whether the time tells what is left down to its last whole second; see
+  /// `MediaRowClock.dropsStartedSecond`.
+  final bool dropsStartedSecond;
 }
 
 /// A piece that comes off a flame, rises and shrinks, in a box of one by one.
@@ -728,12 +744,13 @@ final class ViewOnceHintLook {
     this.color = const Color(0xFFFFFFFF),
     this.textStyle = const TextStyle(fontSize: 14),
     this.nameStyle = const TextStyle(fontWeight: FontWeight.w700),
+    this.textAlign = TextAlign.start,
     this.radius = 12,
     this.padding = const EdgeInsets.fromLTRB(15, 8, 15, 8),
     this.maxWidth = 250,
     this.arrow = const Size(14, 6),
     this.arrowAt = 34,
-    this.gap = 8,
+    this.gap = 11,
     this.edge = 8,
     this.isCentred = false,
     this.show = const Duration(milliseconds: 350),
@@ -752,6 +769,9 @@ final class ViewOnceHintLook {
 
   /// Laid over that for the receiver's name.
   final TextStyle nameStyle;
+
+  /// How its lines stand; a round video's are always centred.
+  final TextAlign textAlign;
 
   /// Its corners.
   final double radius;

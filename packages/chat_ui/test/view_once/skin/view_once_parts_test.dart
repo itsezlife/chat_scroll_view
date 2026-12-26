@@ -141,6 +141,17 @@ void main() {
     });
   }
 
+  testWidgets('android: a second leaves the time as it begins', (tester) async {
+    final rig = await ViewOnceSkinRig.pump(tester);
+    await rig.open();
+    rig.once.engine.advance(const Duration(milliseconds: 300));
+    await rig.run(const Duration(milliseconds: 100));
+    expect(
+      find.descendant(of: rig.message, matching: find.text('00:09')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('what was played is gone from the waveform', (tester) async {
     final rig = await ViewOnceSkinRig.pump(tester);
     await rig.open();

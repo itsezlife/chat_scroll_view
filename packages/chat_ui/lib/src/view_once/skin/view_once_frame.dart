@@ -49,17 +49,22 @@ final class ViewOnceAnchor {
 final class ViewOnceFrame {
   const ViewOnceFrame._({required this.message, required this.clip});
 
-  /// The frame [open] of the way (0 at the row, 1 there) in [window].
+  /// The frame [open] of the way (0 at the row, 1 there) in [window],
+  /// whose edges the system's [bars] cover.
   factory ViewOnceFrame.at(
     double open, {
     required ViewOnceAnchor anchor,
     required Size window,
     required ViewOnceStyle style,
     required bool isRound,
+    EdgeInsets bars = EdgeInsets.zero,
   }) {
     final ViewOnceAnchor(:rect, :viewport) = anchor;
     final ViewOnceStyle(:place, :round) = style;
-    final middle = window.center(Offset.zero);
+    final centre = window.center(Offset.zero);
+    final middle = place.isBetweenBars
+        ? centre.translate(0, (bars.top - bars.bottom) / 2)
+        : centre;
     final Rect there;
     if (isRound) {
       final size = round.size?.diameterIn(window) ?? rect.shortestSide;
@@ -72,7 +77,7 @@ final class ViewOnceFrame {
       there = Rect.fromCenter(
         center: Offset(
           place.isCentred ? middle.dx : rect.center.dx,
-          middle.dy + (held - middle.dy) * place.pull,
+          middle.dy + (held - centre.dy) * place.pull,
         ),
         width: rect.width,
         height: rect.height,

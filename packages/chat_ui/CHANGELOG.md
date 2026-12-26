@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The view-once surface on Android: the hint's lines start at its side for a voice message (`ViewOnceHintLook.textAlign`) and its arrow ends 11 over the message, the message goes to the middle of what the system's bars leave (`ViewOnceSpot.isBetweenBars`), and the time tells what is left to its last whole second (`ViewOnceVoiceLook.dropsStartedSecond`).
 - The look of the full player: `FullPlayerPresenter` opens `FullPlayerSheet` or `FullPlayerPanel` over a `FullPlayerController`, by the form its policy gives the window. The list with its search, the block of controls, the cover shown large, menus of repeat, order, speed and the actions. `FullPlayerStyle` has a preset per platform, `FullPlayerSlots` a builder for each part.
 - The player bar's clock, speed button, menus and seek area work over any `PlayerControls`; the bar and the full player share them.
 - The speed menu of Android stands on two cards, the slider and the steps, with the digits of a step for its icon (`PlayerBarMenuSpec.stepIcon`, `hasSliderLabel`).

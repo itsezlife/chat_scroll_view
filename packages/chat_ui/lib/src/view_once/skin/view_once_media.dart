@@ -25,13 +25,14 @@ abstract final class ViewOnceMedia {
     ViewOnceStyle style,
   ) {
     final voice = policy.rows.voice;
-    final ViewOnceVoiceLook(:drains, :control) = style.voice;
+    final ViewOnceVoiceLook(:drains, :control, :dropsStartedSecond) = style.voice;
     return policy.copyWith(
       rows: policy.rows.copyWith(
         voice: voice.copyWith(
           clock: voice.clock.copyWith(
             idle: MediaClockForm.total,
             active: MediaClockForm.remaining,
+            dropsStartedSecond: dropsStartedSecond,
           ),
           slots: voice.slots.copyWith(
             waveform: drains ? _waveform : null,
