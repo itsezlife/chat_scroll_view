@@ -90,6 +90,7 @@ const _steps = [
   'Migrate app from previous version',
   'Open the bytes store',
   'Load the stores',
+  'Compose the sound',
   'Start the media decoders',
   'Load the corpus and Giphy',
   'Follow the device',

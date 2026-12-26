@@ -154,6 +154,7 @@ const _asked = {
     'store panel_presentation',
     'store library_seed',
   ],
+  'Compose the sound': ['start the cue switches', 'start the cue samples'],
   'Start the media decoders': ['folder media', 'Lottie', 'video'],
   'Place the edits': ['folder of the database'],
   'Connect the backend': [

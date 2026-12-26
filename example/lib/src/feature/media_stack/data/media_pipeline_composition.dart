@@ -170,6 +170,7 @@ final class DeviceLibrary {
   PlayerPool? get editorPlayers => $libraryPlayers(
     library,
     captures: captures,
+    arbiter: sound,
     route: (sourcesOf) =>
         pickedVideos.route(outgoing?.players(sourcesOf) ?? sourcesOf),
   );
@@ -189,6 +190,10 @@ final class DeviceLibrary {
   /// The user's outgoing media: an item's video plays from where it was
   /// picked until the server has it.
   OutgoingMedia? outgoing;
+
+  /// The app's one sound arbiter, which the players file their claims with.
+  /// A pool without it makes one of its own over the same platform.
+  SoundArbiter? sound;
 
   /// Frees the players and the library, if they were made.
   void dispose() {

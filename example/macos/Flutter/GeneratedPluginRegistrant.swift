@@ -14,6 +14,7 @@ import irondash_engine_context
 import mpx
 import mpx_capture
 import mpx_core
+import mpx_cues
 import mpx_library
 import mpx_player
 import mpx_segmentation
@@ -34,6 +35,7 @@ func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
   MpxPlugin.register(with: registry.registrar(forPlugin: "MpxPlugin"))
   MpxCapturePlugin.register(with: registry.registrar(forPlugin: "MpxCapturePlugin"))
   MpxCorePlugin.register(with: registry.registrar(forPlugin: "MpxCorePlugin"))
+  MpxCuesPlugin.register(with: registry.registrar(forPlugin: "MpxCuesPlugin"))
   MpxLibraryPlugin.register(with: registry.registrar(forPlugin: "MpxLibraryPlugin"))
   MpxPlayerPlugin.register(with: registry.registrar(forPlugin: "MpxPlayerPlugin"))
   MpxSegmentationPlugin.register(with: registry.registrar(forPlugin: "MpxSegmentationPlugin"))

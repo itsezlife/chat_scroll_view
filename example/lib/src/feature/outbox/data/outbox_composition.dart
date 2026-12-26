@@ -2,10 +2,11 @@ import 'dart:async';
 
 import 'package:attach_sheet/attach_sheet.dart'
     show AttachMediaPreparation, AttachSentEdits;
-import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart';
@@ -57,7 +58,7 @@ abstract final class OutboxComposition {
   /// when the build names one, each request through [uploadMiddleware] first
   /// where one is given. An edited photo is prepared from its file in
   /// [edits], made again by [sentEdits] when it is gone, an edited video with
-  /// its own there.
+  /// its own there. [onSent] hears of each message the server confirmed.
   static Future<OutboxParts> open({
     required TeardownStack teardowns,
     required KeyValueStore storage,
@@ -78,6 +79,7 @@ abstract final class OutboxComposition {
     required AppLocalizations Function() l10n,
     required Uri? uploadServer,
     HttpBytesMiddleware? uploadMiddleware,
+    void Function(ChatId chat)? onSent,
   }) async {
     final devServer = transfers == null ? uploadServer : null;
     final devServerClient = switch (devServer) {
@@ -170,6 +172,7 @@ abstract final class OutboxComposition {
       describe: describe,
       positions: OutgoingPositionStore(storage),
       onMediaLetGo: (keys) => unawaited(sentFiles.letGo(keys)),
+      onSent: onSent,
     );
     // It stops watching the jobs and frees the chats' message sources.
     teardowns.addAsync('the outbox', outbox.dispose);

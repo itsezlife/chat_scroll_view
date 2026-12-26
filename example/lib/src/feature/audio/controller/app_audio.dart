@@ -1,0 +1,80 @@
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/cue_settings.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatCuePolicy, ChatCues, ChatUiCues;
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:content_model/content_model.dart' show NotificationSettings;
+import 'package:flutter/foundation.dart';
+import 'package:mpx_core/mpx_core.dart' show SoundArbiter;
+
+/// The app's sound: the one owner of what sounds and records, and the door
+/// its short sounds and haptics go through.
+///
+/// | Who asks | Sound is heard | Haptic is felt |
+/// | --- | --- | --- |
+/// | a message sent, or received in the open chat | [settings]' sounds and the "in-chat sounds" of the notification settings | [settings]' haptics |
+/// | a notice, a recording | [settings]' sounds | [settings]' haptics |
+///
+/// What a notice may do is the notification settings' before it comes here.
+final class AppAudio {
+  /// The app's sound under [arbiter], its cues played by [sink] as far as
+  /// [settings] allow. [vibrates]: whether this device has haptics.
+  AppAudio({
+    required this.arbiter,
+    required ChromeCueSink sink,
+    required this.settings,
+    required this.vibrates,
+  }) {
+    door = ChromeCues(
+      sink: ChatUiCues.gate(
+        sink,
+        settings: () => _noticeSettings,
+        sounds: () => settings.sounds,
+        haptics: () => settings.haptics,
+      ),
+      isRecording: () => arbiter.microphoneRecords,
+    );
+    cues = ChatCues(
+      policy: ChatCuePolicy.forPlatform(defaultTargetPlatform),
+      door: door,
+    );
+  }
+
+  /// Who sounds and who records. Every player and recorder of the app files
+  /// its claims with this one.
+  final SoundArbiter arbiter;
+
+  /// The user's switches.
+  final CueSettings settings;
+
+  /// Whether this device has haptics.
+  final bool vibrates;
+
+  /// The cue door of the app.
+  late final ChromeCues door;
+
+  /// The chat's moments, raised through [door].
+  late final ChatCues cues;
+
+  // The composition reaches the sound before the notifications: a video or an
+  // earlier run's send may need it first.
+  NotificationsGroup$Synced? _$notifications;
+
+  NotificationSettings get _noticeSettings =>
+      _$notifications?.settings.value.value ?? const NotificationSettings();
+
+  /// Reads the open chat and its settings from [notifications] from now on.
+  ///
+  /// Without a synced account there are no message notices, and no chat counts
+  /// as the one on screen.
+  void follow(NotificationsGroup notifications) =>
+      _$notifications = switch (notifications) {
+        final NotificationsGroup$Synced synced => synced,
+        NotificationsGroup$Unsynced() => null,
+      };
+
+  /// The server confirmed the user's message in [chat].
+  void messageSent(ChatId chat) => cues.sent(
+    isOpen: _$notifications?.messages.visibleChat.value.value == chat,
+  );
+}

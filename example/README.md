@@ -60,6 +60,7 @@ start-up work composes itself in `data/<feature>_composition.dart`.
 | `capabilities/` | the open chat's rights and content protection | `ChatCapabilitiesBinding` | the `ChatCapabilities` that `AccountChats` answers |
 | `wallpaper/` | the chats' wallpaper | `AppWallpaper`, `AppWallpaperScope` | `WallpaperChoice` |
 | `notifications/` | message notifications, the permission, their settings | `NotificationsComposition` | `PlatformNotifications`, `NotifySettingsServer` |
+| `audio/` | who may sound or record, the short sounds and haptics, their two switches | `AudioComposition`, `AppAudio` | `SoundPorts` |
 | `settings/` | the settings page and its row widgets | `SettingsPage` | `SettingsGroups`; a group left out hides its section |
 | `contacts/` | the contacts page | `ContactsController` | `AccountCommands` |
 | `diagnostics/` | the journal and the Logs screen | `DiagnosticsJournal`, `DiagnosticsPage` | `JournalStore` |
@@ -515,6 +516,23 @@ sheet drives `PushNotices`. Wiring push needs:
   extension;
 - what shows a push while the app is stopped: a background handler with
   `PushNotices` on Android, a service extension on iOS.
+
+## Short sounds and haptics
+
+One sound arbiter (`AppAudio.arbiter`) says who may sound or record; the
+video players file their claims with it. The chat's short sounds and haptics
+go through the packages' cue door, which `AudioComposition` binds to mpx's
+sample and haptic players behind the settings' two switches and the "in-chat
+sounds" of the notification settings. A sent message ticks once the server has
+it, in the chat on screen.
+
+The samples in [`assets/cues/`](assets/cues/README.md) are **placeholders**,
+four plain tones, one per sound slot. Replace the files, keep the names.
+
+Some haptics of the app's own code still call the system directly, so the
+"Haptics" switch does not reach them: the chat session's commands and
+reactions, the selection's cap, the composer, its caption dock and the media
+editor's emoji panel.
 
 ## Account sync on the demo chats
 

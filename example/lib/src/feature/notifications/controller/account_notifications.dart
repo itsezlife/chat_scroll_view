@@ -3,7 +3,8 @@ import 'package:chat_scroll_view_example/src/feature/notifications/controller/ch
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/visible_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/platform_notifications.dart';
-import 'package:chat_ui/chat_ui.dart' show InAppNoticeController;
+import 'package:chat_ui/chat_ui.dart'
+    show ChatCues, ChatNoticeCueSink, InAppNoticeController;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart'
     show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
@@ -33,7 +34,8 @@ final class AccountNotifications {
   /// [platform] under [policy].
   ///
   /// [chats] answers the chat list (titles, kinds, mutes, unread counts);
-  /// [reply] and [read] are the chat's own send and read paths.
+  /// [reply] and [read] are the chat's own send and read paths. What a notice
+  /// inside the app sounds and feels like is [cues]'.
   AccountNotifications({
     required this.platform,
     required this.policy,
@@ -42,13 +44,17 @@ final class AccountNotifications {
     required Iterable<ChatSummary> Function() chats,
     required this.reply,
     required this.read,
+    required ChatCues cues,
     this.opens,
   }) : _chats = chats {
     banner = InAppNoticeController(
       duration: policy.bannerDuration,
       onOpen: (notice) => opens?.request(notice.chat),
     );
-    sink = AppNotificationSink(platform: platform.sink, banner: banner);
+    sink = ChatNoticeCueSink(
+      AppNotificationSink(platform: platform.sink, banner: banner),
+      cues: cues,
+    );
     notifications = MessageNotifications(
       sink: sink,
       policy: policy,
@@ -88,8 +94,8 @@ final class AccountNotifications {
   /// The in-app banner's behaviour (iOS in front).
   late final InAppNoticeController banner;
 
-  /// The platform's notifications with the app's own alerts.
-  late final AppNotificationSink sink;
+  /// The platform's notifications with the app's own alerts and cues.
+  late final NotificationSink sink;
 
   /// The model.
   late final MessageNotifications notifications;

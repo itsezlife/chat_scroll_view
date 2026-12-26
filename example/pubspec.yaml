@@ -94,6 +94,12 @@ dependencies:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_capture
       ref: b537c1620d6139c34ac00e24a8035b254aa39598
+  # The short sounds and haptics behind the chrome's cue door.
+  mpx_cues:
+    git:
+      url: https://github.com/itsezlife/mpx.git
+      path: packages/mpx_cues
+      ref: b537c1620d6139c34ac00e24a8035b254aa39598
   # Every page closes by a drag from any point of it; the swipe region yields
   # to a pager or a list under the finger that can still scroll the drag's way.
   dismissible_page:
@@ -260,6 +266,9 @@ flutter:
     # Video stickers, clips and GIFs generated for the demo from synthetic
     # sources (no third-party artwork); the README there has the commands.
     - assets/video_stickers/
+    # The short sounds of the chat, a file per sound slot: placeholders to
+    # replace; see README.md there.
+    - assets/cues/
     # Frame counter clips, each frame numbered in pixels; made by
     # tool/frame_counter.dart, whose header has the frame's layout.
     - assets/frame_counter/

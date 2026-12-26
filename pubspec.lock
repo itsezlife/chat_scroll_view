@@ -852,6 +852,15 @@ packages:
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
+  mpx_cues:
+    dependency: transitive
+    description:
+      path: "packages/mpx_cues"
+      ref: b537c1620d6139c34ac00e24a8035b254aa39598
+      resolved-ref: b537c1620d6139c34ac00e24a8035b254aa39598
+      url: "https://github.com/itsezlife/mpx.git"
+    source: git
+    version: "0.0.1"
   mpx_editor:
     dependency: transitive
     description:

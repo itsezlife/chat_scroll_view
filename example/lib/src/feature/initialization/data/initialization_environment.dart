@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/common/platform/cache_directory.dar
     as environment_specific;
 import 'package:chat_scroll_view_example/src/common/platform/database.dart'
     as database_platform;
+import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/emoji_glyph_cache.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/lottie_playback.dart';
@@ -64,6 +65,7 @@ final class InitializationEnvironment {
     this.accountSync = true,
     this.presence = true,
     this.notifications = PlatformNotifications.platform,
+    this.sound = SoundPorts.device,
     this.startSaver = ChatSaveWiring.platform,
     this.fileOpener,
     this.mediaLibrary,
@@ -190,6 +192,10 @@ final class InitializationEnvironment {
   /// the browser's on the web); a test passes headless ones over a fake
   /// sink, so no plugin channel is reached.
   final PlatformNotificationsStarter notifications;
+
+  /// Makes the platform's side of the app's sound; a test passes fakes, so
+  /// nothing sounds and no channel is reached.
+  final SoundPorts Function() sound;
 
   /// Makes the media saver over the engine's tracked transfers (none when
   /// [outboxTransfers] stands in for the engine).

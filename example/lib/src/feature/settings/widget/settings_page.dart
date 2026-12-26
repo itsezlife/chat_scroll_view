@@ -22,6 +22,7 @@ import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/widget/cue_settings_section.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/widget/diagnostics_page.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/message_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/quick_reaction_setting.dart';
@@ -165,6 +166,7 @@ class SettingsPage extends StatelessWidget {
           policy: AppPlatformPolicy.current().notificationPolicy,
           access: notifications.access,
         ),
+      if (groups.audio case final audio?) CueSettingsSection(audio: audio),
       if (groups.language case final language?)
         _languageSection(context, language),
       _demosSection(context),

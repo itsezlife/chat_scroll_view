@@ -3,13 +3,16 @@ import 'package:chat_scroll_view_example/src/feature/notifications/controller/ch
 import 'package:chat_ui/chat_ui.dart' show InAppNoticeController;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('AppNotificationSink', () {
     late FakeNotificationSink platform;
     late InAppNoticeController banner;
-    late List<String> played;
+    late List<String> system;
     late AppNotificationSink sink;
     const chat = CachedChatId('ada');
     final notice = MessageNotice(
@@ -23,43 +26,47 @@ void main() {
     setUp(() {
       platform = FakeNotificationSink();
       banner = InAppNoticeController(duration: const Duration(seconds: 5));
-      played = [];
-      sink = AppNotificationSink(
-        platform: platform,
-        banner: banner,
-        sound: () async => played.add('sound'),
-        vibrate: () async => played.add('vibrate'),
+      system = [];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        system.add(call.method);
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
       );
+      sink = AppNotificationSink(platform: platform, banner: banner);
     });
 
     tearDown(() => banner.dispose());
 
     test(
-      'the banner alert shows the banner and plays what it allows',
+      'the banner alert shows the banner, and plays nothing itself',
       () async {
         await sink.alert(
-          NoticeAlert.banner(notice, sound: true, vibrate: false),
+          NoticeAlert.banner(notice, sound: true, vibrate: true),
           chat: chat,
         );
 
         expect(banner.value?.notice, notice);
-        expect(played, ['sound']);
         expect(
           platform.alerts,
           isEmpty,
           reason: 'the platform draws no banner',
         );
+        expect(system, isEmpty, reason: 'the cue door plays it');
       },
     );
 
-    test('in-app and in-chat alerts only play', () async {
+    test('an alert that is all sound is not this sink\'s', () async {
       await sink.alert(
-        const NoticeAlert.inApp(sound: false, vibrate: true, preview: false),
+        const NoticeAlert.inApp(sound: true, vibrate: true, preview: false),
         chat: chat,
       );
       await sink.alert(const NoticeAlert.inChat(), chat: chat);
 
-      expect(played, ['vibrate', 'sound']);
+      expect(system, isEmpty);
       expect(banner.value, isNull);
     });
 

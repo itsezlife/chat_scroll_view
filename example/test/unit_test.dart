@@ -149,6 +149,14 @@ import 'feature/app/widget/feedback_surface_test.dart' as feedback_surface_test;
 import 'feature/app/widget/glyph_warmup_test.dart' as glyph_warmup_test;
 import 'feature/app/widget/mouse_back_button_test.dart'
     as mouse_back_button_test;
+import 'feature/audio/controller/app_audio_test.dart' as app_audio_test;
+import 'feature/audio/data/audio_composition_test.dart'
+    as audio_composition_test;
+import 'feature/audio/data/chrome_cue_sink_samples_test.dart'
+    as chrome_cue_sink_samples_test;
+import 'feature/audio/data/cue_settings_test.dart' as cue_settings_test;
+import 'feature/audio/widget/cue_settings_section_test.dart'
+    as cue_settings_section_test;
 import 'feature/capabilities/controller/chat_capabilities_binding_test.dart'
     as chat_capabilities_binding_test;
 import 'feature/capabilities/controller/chat_panel_availability_test.dart'
@@ -1928,5 +1936,19 @@ void main() {
   group(
     'feature/settings/widget/quick_reaction_settings_test.dart',
     quick_reaction_settings_test.main,
+  );
+  group('feature/audio/controller/app_audio_test.dart', app_audio_test.main);
+  group(
+    'feature/audio/data/audio_composition_test.dart',
+    audio_composition_test.main,
+  );
+  group(
+    'feature/audio/data/chrome_cue_sink_samples_test.dart',
+    chrome_cue_sink_samples_test.main,
+  );
+  group('feature/audio/data/cue_settings_test.dart', cue_settings_test.main);
+  group(
+    'feature/audio/widget/cue_settings_section_test.dart',
+    cue_settings_section_test.main,
   );
 }
