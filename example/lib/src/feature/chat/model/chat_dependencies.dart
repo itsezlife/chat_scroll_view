@@ -3,6 +3,7 @@ import 'package:chat_scroll_view_example/src/feature/account/model/account.dart'
 import 'package:chat_scroll_view_example/src/feature/app/model/app_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_recording.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/controller/app_transcription.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/attach_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
@@ -23,6 +24,7 @@ final class ChatDependencies {
     required this.account,
     required this.notifications,
     required this.playback,
+    required this.transcription,
     required this.recording,
     required this.stores,
     required this.reactions,
@@ -46,6 +48,9 @@ final class ChatDependencies {
 
   /// What plays the chats' voices, round videos and music.
   final AppPlayback playback;
+
+  /// The words of the chats' voices and round videos.
+  final AppTranscription transcription;
 
   /// The app's one recorder.
   final AppRecording recording;

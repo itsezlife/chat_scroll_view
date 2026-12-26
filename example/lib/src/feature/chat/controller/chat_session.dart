@@ -231,6 +231,7 @@ final class ChatSession {
           offeredAt: (id) => commands.offeredAt(id),
         ),
       );
+      late final ChatSession$Media media;
       final actions = group(ChatSessionGroup.actions, (teardowns) {
         final library = teardowns.own(
           LibraryActions(
@@ -258,6 +259,8 @@ final class ChatSession {
             describe: panel.describe,
             isSelf: messages.isSelf,
             editPolicy: AppPlatformPolicy.current().messageEditPolicy,
+            // The media are made with the actions.
+            wordsOf: (id) => media.copiedWordsOf(id),
             tones: switch (dependencies.notifications) {
               NotificationsGroup$Synced(:final messageTones) => messageTones,
               NotificationsGroup$Unsynced() => null,
@@ -268,7 +271,7 @@ final class ChatSession {
       });
       Future<void> carryOut(ChatActionOutcome outcome) =>
           commands.carryOut(outcome);
-      final media = group(
+      media = group(
         ChatSessionGroup.media,
         (teardowns) => ChatSession$Media(
           teardowns,
@@ -277,6 +280,7 @@ final class ChatSession {
           title: title,
           library: dependencies.attach.library,
           playback: dependencies.playback,
+          transcription: dependencies.transcription,
           sendOrigin: account.outbox.outbox.takeSendOrigin,
           resolveHistoryLinkPreviews: dependencies.resolveHistoryLinkPreviews,
           feedback: feedback,

@@ -21,6 +21,7 @@ final class AppConfig {
     this.messageLengthMax = defaultMessageLengthMax,
     this.uploadServer,
     this.giphyApiKey = '',
+    this.speechKey = '',
     this.corpusDirectory = '',
     this.resolveHistoryLinkPreviews = false,
     this.wallpaper = WallpaperChoice.mask,
@@ -59,6 +60,7 @@ final class AppConfig {
         final url => Uri.parse(url),
       },
       giphyApiKey: _Defines.giphyApiKey,
+      speechKey: _Defines.deepgramSecret,
       corpusDirectory: _Defines.chatCorpusDir,
       resolveHistoryLinkPreviews: _Defines.resolveHistoryLinkPreviews,
       wallpaper: WallpaperChoice.fromValue(_Defines.wallpaper),
@@ -147,6 +149,12 @@ final class AppConfig {
   /// What turns the GIF page's Giphy source on; empty leaves the page with
   /// the saved GIFs alone. Never logged.
   final String giphyApiKey;
+
+  /// The speech service's key, which turns the transcripts of voices and
+  /// round videos on; empty hides their buttons. Never logged. For the
+  /// example only: whoever has the app has it, so a product's own server
+  /// holds the key and asks the service.
+  final String speechKey;
 
   /// A directory of sticker pack folders read from disk; empty for none.
   final String corpusDirectory;
@@ -399,6 +407,12 @@ abstract final class _Defines {
 
   /// The Giphy API key; without it the GIF page lists the saved GIFs alone.
   static const String giphyApiKey = String.fromEnvironment('GIPHY_API_KEY');
+
+  /// The Deepgram key, for the transcripts of voices and round videos; without
+  /// it their button does not show.
+  static const String deepgramSecret = String.fromEnvironment(
+    'DEEPGRAM_SECRET',
+  );
 
   /// A directory of sticker pack folders, read from disk (desktop only).
   static const String chatCorpusDir = String.fromEnvironment('CHAT_CORPUS_DIR');

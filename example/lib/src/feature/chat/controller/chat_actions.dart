@@ -94,6 +94,7 @@ interface class ChatActions {
     required bool Function(IChatMessage message) isSelf,
     required MessageEditPolicy editPolicy,
     MessageTones? tones,
+    String? Function(int messageId)? wordsOf,
   }) : _source = source,
        _outbox = outbox,
        _rights = rights,
@@ -107,7 +108,8 @@ interface class ChatActions {
        _describe = describe,
        _isSelf = isSelf,
        _editPolicy = editPolicy,
-       _tones = tones;
+       _tones = tones,
+       _wordsOf = wordsOf;
 
   final ChatDataSource _source;
   final OutboxChat _outbox;
@@ -123,6 +125,8 @@ interface class ChatActions {
   final bool Function(IChatMessage message) _isSelf;
   final MessageEditPolicy _editPolicy;
   final MessageTones? _tones;
+  // The words open under a voice of a message.
+  final String? Function(int messageId)? _wordsOf;
 
   /// The commands on the user's packs and lists.
   final LibraryActions library;
@@ -434,6 +438,10 @@ interface class ChatActions {
     return _copied(ChatCopyKind.messages, copied.plain);
   }
 
+  /// Whether words are open under a voice of the message [messageId], which
+  /// its Copy takes.
+  bool hasOpenWords(int messageId) => _wordsOf?.call(messageId) != null;
+
   /// Copies the messages [ids] as text; [endsSelection] when they are the
   /// selected ones.
   Future<ChatActionOutcome> copyMessages(
@@ -484,7 +492,7 @@ interface class ChatActions {
 
   RichText _composed(Iterable<int> ids) => ChatMessagesCopyFormat.forPolicy(
     _selection.selectionPolicy,
-  ).compose(ChatCopiedMessage.of(ids, _source));
+  ).compose(ChatCopiedMessage.of(ids, _source, wordsOf: _wordsOf));
 
   static ChatActionOutcome _copied(ChatCopyKind kind, String text) =>
       ChatActionOutcome.done(ChatActionNotice.copied(kind, text));

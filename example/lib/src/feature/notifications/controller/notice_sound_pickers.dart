@@ -33,7 +33,7 @@ final class NoticeSoundPickers {
            context,
          )?.show(ChatBulletins.error(words)),
          pageRoute: (builder) => AppPageRoute(
-           settings: const RouteSettings(name: 'notice sound'),
+           settings: const RouteSettings(name: 'notice_sound'),
            builder: builder,
          ),
        );

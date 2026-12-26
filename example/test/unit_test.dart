@@ -184,6 +184,8 @@ import 'feature/app/widget/mouse_back_button_test.dart'
     as mouse_back_button_test;
 import 'feature/audio/controller/app_audio_test.dart' as app_audio_test;
 import 'feature/audio/controller/app_playback_test.dart' as app_playback_test;
+import 'feature/audio/controller/app_transcription_test.dart'
+    as app_transcription_test;
 import 'feature/audio/controller/notice_sounds_test.dart' as notice_sounds_test;
 import 'feature/audio/data/audio_composition_test.dart'
     as audio_composition_test;
@@ -191,6 +193,7 @@ import 'feature/audio/data/chrome_cue_sink_samples_test.dart'
     as chrome_cue_sink_samples_test;
 import 'feature/audio/data/cue_settings_test.dart' as cue_settings_test;
 import 'feature/audio/data/floating_places_test.dart' as floating_places_test;
+import 'feature/audio/data/kept_transcripts_test.dart' as kept_transcripts_test;
 import 'feature/audio/data/message_sound_bytes_test.dart'
     as message_sound_bytes_test;
 import 'feature/audio/data/message_sound_files_test.dart'
@@ -223,6 +226,8 @@ import 'feature/audio/widget/chat_record_keyboard_test.dart'
     as chat_record_keyboard_test;
 import 'feature/audio/widget/chat_recording_test.dart' as chat_recording_test;
 import 'feature/audio/widget/chat_sounds_test.dart' as chat_sounds_test;
+import 'feature/audio/widget/chat_transcripts_test.dart'
+    as chat_transcripts_test;
 import 'feature/audio/widget/cue_settings_section_test.dart'
     as cue_settings_section_test;
 import 'feature/audio/widget/list_sound_bar_test.dart' as list_sound_bar_test;
@@ -2274,5 +2279,17 @@ void main() {
   group(
     'feature/audio/widget/chat_record_keyboard_test.dart',
     chat_record_keyboard_test.main,
+  );
+  group(
+    'feature/audio/data/kept_transcripts_test.dart',
+    kept_transcripts_test.main,
+  );
+  group(
+    'feature/audio/controller/app_transcription_test.dart',
+    app_transcription_test.main,
+  );
+  group(
+    'feature/audio/widget/chat_transcripts_test.dart',
+    chat_transcripts_test.main,
   );
 }

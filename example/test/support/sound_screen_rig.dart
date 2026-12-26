@@ -10,6 +10,7 @@ import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_width_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/speech_recogniser.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/sound_layer.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -46,13 +47,14 @@ final class SoundScreenRig {
 
   /// Pumps the screen. Without [canPlay] no engine plays anything; without
   /// [records] the device has no recorder. With [playsOnce] the last voice is
-  /// one that is played once.
+  /// one that is played once. The voices' words are what [speech] hears.
   static Future<SoundScreenRig> pump(
     WidgetTester tester, {
     bool canPlay = true,
     bool records = true,
     bool playsOnce = false,
     SoundPlatform platform = SoundPlatform.android,
+    SpeechRecogniser? speech,
   }) async {
     final engines = FakePlayerBackend();
     final toneFiles = FakeToneFiles();
@@ -62,6 +64,7 @@ final class SoundScreenRig {
     final dependencies = (await tester.runAsync(
       () => createTestDependencies(
         accountSync: true,
+        speech: (_) => speech,
         sound: () => SoundPorts(
           platform: platform,
           hands: FakeSoundHands(),

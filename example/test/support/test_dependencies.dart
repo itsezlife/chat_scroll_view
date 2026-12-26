@@ -10,7 +10,9 @@ import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/speech_recogniser.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/tone_catalog_device.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/transcription_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -111,6 +113,7 @@ InitializationEnvironment testEnvironment({
   bool presence = false,
   PlatformNotificationsStarter notifications = _fakeNotifications,
   SoundPorts Function() sound = _fakeSound,
+  SpeechRecogniserStarter speech = _noSpeech,
   Future<void> Function()? firstFrame,
   Duration serverLatency = Duration.zero,
   Map<ChatServerRequest, String> serverRefusals = const {},
@@ -152,6 +155,8 @@ InitializationEnvironment testEnvironment({
   notifications: notifications,
   // No sound and no channel.
   sound: sound,
+  // Nobody hears, and nothing is sent.
+  speech: speech,
   // No frame of the app is pumped: the work for after it runs at once,
   // unless a test holds it.
   firstFrame: firstFrame,
@@ -208,6 +213,7 @@ Future<Dependencies> createTestDependencies({
   bool presence = false,
   PlatformNotificationsStarter notifications = _fakeNotifications,
   SoundPorts Function() sound = _fakeSound,
+  SpeechRecogniserStarter speech = _noSpeech,
   SupabaseProject? supabase,
   IDeviceSignals? deviceSignals,
   Duration serverLatency = Duration.zero,
@@ -222,6 +228,7 @@ Future<Dependencies> createTestDependencies({
     deviceSignals: deviceSignals,
     notifications: notifications,
     sound: sound,
+    speech: speech,
     storage: storage,
     loader: loader,
     startLottie: startLottie,
@@ -247,6 +254,8 @@ PlatformNotifications _fakeNotifications({
   TransferEnvelope? envelope,
   NoticeToneUri? toneUri,
 }) => HeadlessNotifications(FakeNotificationSink());
+
+SpeechRecogniser? _noSpeech(AppConfig config) => null;
 
 SoundPorts _fakeSound() => SoundPorts(
   platform: SoundPlatform.desktop,

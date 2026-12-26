@@ -9,6 +9,7 @@ import 'package:chat_scroll_view_example/src/feature/app/model/app_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_audio.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_recording.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/controller/app_transcription.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_stores.dart';
@@ -115,6 +116,9 @@ class Dependencies {
   /// The one player of the chats' voices, music and round videos, and what
   /// stands over it: the bar, the full player, the floating round video.
   late final AppPlayback playback;
+
+  /// The words of the chats' voices and round videos, asked for one by one.
+  late final AppTranscription transcription;
 
   /// The app's one recorder of voices and round videos.
   late final AppRecording recording;

@@ -56,6 +56,23 @@ void main() {
       );
     });
 
+    test('the words open under a voice follow its caption as they are, or '
+        'stand alone', () {
+      ChatCopiedMessage voice(String caption) => ChatCopiedMessage(
+        sender: 'Ann',
+        sentAt: DateTime(2026, 10, 18, 15, 5),
+        markdown: caption,
+        words: '2 * 2 * 2',
+      );
+      expect(
+        format.compose([voice('**bold** first')]),
+        RichText('bold first\n\n2 * 2 * 2', const [
+          Entity(0, 4, EntityKind.bold),
+        ]),
+      );
+      expect(format.compose([voice('')]).plain, '2 * 2 * 2');
+    });
+
     test('several are [time] Name: text lines, a newline apart', () {
       expect(
         format.compose([

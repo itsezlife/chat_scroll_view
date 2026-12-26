@@ -249,9 +249,11 @@ final class MessageMenuSession {
     return MessageMenuQuery(
       subject: MessageMenuSubject(
         delivery: actions.delivery.menuDeliveryOf(id),
-        hasText: ChatCopiedMessage.of([
-          id,
-        ], dataSource).any((message) => message.markdown.trim().isNotEmpty),
+        hasText:
+            actions.hasOpenWords(id) ||
+            ChatCopiedMessage.of([
+              id,
+            ], dataSource).any((message) => message.markdown.trim().isNotEmpty),
         hasMedia: media.isNotEmpty,
         album: media.length > 1,
         editable: actions.canEdit(id),

@@ -22,6 +22,9 @@ final class MessageTones {
        _voiceName = voiceName,
        _idOf = idOf;
 
+  // What a voice's file is, for the name it has none of.
+  static const String _voiceEnding = '.ogg';
+
   final ToneCatalog _tones;
   final ToneSaver _saver;
   final Future<Uint8List?> Function(ContentKey key) _read;
@@ -87,7 +90,9 @@ final class MessageTones {
     if (bytes == null || !isVoice && kind != MediaItemKind.audio) return null;
     final candidate = ToneCandidate(
       file: file ?? Uri(),
-      name: descriptor.fileName ?? (isVoice ? '${_voiceName()}.ogg' : ''),
+      name:
+          descriptor.fileName ??
+          (isVoice ? '${_voiceName()}$_voiceEnding' : ''),
       bytes: bytes,
       length: descriptor.duration,
       mimeType: descriptor.mimeType,

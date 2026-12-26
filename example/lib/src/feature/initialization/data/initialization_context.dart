@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dar
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_connection.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/message_sound_bytes.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sent_recordings.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
@@ -18,6 +19,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stac
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_files.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/platform/local_file.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
@@ -238,6 +240,14 @@ final class InitializationContext {
   /// What is known of the user's own recordings, those a page holds among
   /// [localTransfers].
   late final SentRecordings recordings;
+
+  /// The whole file of a voice, a round video or music, the user's own from
+  /// this device.
+  late final MessageSoundBytes soundBytes = MessageSoundBytes(
+    local: [sentFiles, outgoingMedia, recordings],
+    server: (key) async => (await known.file(key))?.bytes,
+    readFile: $readLocalFile,
+  );
 
   /// The platform's side of the sound, which the player and the recorder are
   /// made over too.

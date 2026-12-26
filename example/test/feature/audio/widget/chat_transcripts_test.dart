@@ -1,0 +1,133 @@
+/// The words of a voice in a chat: asked for with its button, shown under it,
+/// copied with the message.
+///
+/// **Seam:** the real chat screen over the composed dependencies, its
+/// recogniser a fake the test answers for.
+library;
+
+import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
+import 'package:flutter/material.dart' hide RichText;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:message_media/message_media.dart';
+
+import '../../../support/sound_screen_rig.dart';
+import '../../../support/speech_recogniser_fake.dart';
+
+void main() {
+  Finder button(SoundScreenRig rig, int message) => find.descendant(
+    of: rig.row(message),
+    matching: find.byType(MediaTranscriptGlyph),
+  );
+
+  Finder words(SoundScreenRig rig, int message) => find.descendant(
+    of: rig.row(message),
+    matching: find.byType(ChatPlainTextBody),
+  );
+
+  String? textOf(WidgetTester tester, Finder body) => body.evaluate().isEmpty
+      ? null
+      : tester.widget<ChatPlainTextBody>(body).text;
+
+  Future<void> openMenu(SoundScreenRig rig, int message) async {
+    final rect = rig.tester.getRect(rig.row(message));
+    await rig.tester.tapAt(rect.topRight + const Offset(-6, 6));
+    await rig.settle();
+  }
+
+  testWidgets('without a recogniser no voice has the button', (tester) async {
+    final rig = await SoundScreenRig.pump(tester);
+    expect(rig.row(58), findsOneWidget);
+    expect(find.byType(MediaTranscriptGlyph), findsNothing);
+    await rig.leave();
+  });
+
+  testWidgets('a tap asks once, and the words open under the voice', (
+    tester,
+  ) async {
+    final speech = SpeechRecogniser$Fake();
+    final rig = await SoundScreenRig.pump(tester, speech: speech);
+    expect(button(rig, 58), findsOneWidget);
+    expect(speech.asked, 0, reason: 'nothing leaves before the tap');
+
+    await tester.tap(button(rig, 58));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(button(rig, 58));
+    await rig.settle();
+    expect(speech.asked, 1);
+
+    await tester.runAsync(() => speech.answer('Привет, Ада', isFinal: true));
+    await rig.settle();
+    expect(textOf(tester, words(rig, 58)), 'Привет, Ада');
+    expect(words(rig, 59), findsNothing);
+
+    // The guard against a burst of taps counts the real time.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 600)),
+    );
+    await tester.tap(button(rig, 58));
+    await rig.settle();
+    expect(words(rig, 58), findsNothing, reason: 'closed again');
+    await rig.leave();
+  });
+
+  testWidgets('Copy takes the open words, and is not offered without them', (
+    tester,
+  ) async {
+    final speech = SpeechRecogniser$Fake();
+    final rig = await SoundScreenRig.pump(tester, speech: speech);
+    final copy = find.text('Copy');
+    await openMenu(rig, 58);
+    expect(find.text('Reply'), findsOneWidget);
+    expect(copy, findsNothing);
+    await tester.binding.handlePopRoute();
+    await rig.settle();
+
+    await tester.tap(button(rig, 58));
+    await rig.settle();
+    await tester.runAsync(() => speech.answer('2 * 2 * 2 _', isFinal: true));
+    await rig.settle();
+    await openMenu(rig, 58);
+    expect(copy, findsOneWidget);
+    await tester.tap(copy);
+    await rig.settle();
+
+    final clipboard = rig.dependencies.clipboard as FakeRichClipboard;
+    expect((await clipboard.read())?.plain, '2 * 2 * 2 _');
+    await rig.leave();
+  });
+
+  testWidgets('a recording the service finds too long is said over the chat', (
+    tester,
+  ) async {
+    final speech = SpeechRecogniser$Fake();
+    final rig = await SoundScreenRig.pump(tester, speech: speech);
+    await tester.tap(button(rig, 58));
+    await rig.settle();
+    await tester.runAsync(() => speech.refuse(TranscriptionFailure.tooLong));
+    await rig.settle(4);
+    expect(
+      find.text('This recording is too long to transcribe.'),
+      findsWidgets,
+    );
+    await rig.leave();
+  });
+
+  testWidgets(
+    'on a desktop a failure stands where the words would',
+    (tester) async {
+      final speech = SpeechRecogniser$Fake();
+      final rig = await SoundScreenRig.pump(tester, speech: speech);
+      await tester.tap(button(rig, 58));
+      await rig.settle();
+      await tester.runAsync(
+        () => speech.refuse(TranscriptionFailure.unreachable),
+      );
+      await rig.settle();
+      expect(textOf(tester, words(rig, 58)), 'Could not transcribe.');
+      await rig.leave();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+}

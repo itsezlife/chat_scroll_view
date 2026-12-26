@@ -9,6 +9,7 @@ import 'package:chat_scroll_view_example/src/common/platform/cache_directory.dar
 import 'package:chat_scroll_view_example/src/common/platform/database.dart'
     as database_platform;
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/transcription_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/data/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/emoji_glyph_cache.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/lottie_playback.dart';
@@ -70,6 +71,7 @@ final class InitializationEnvironment {
     this.presence = true,
     this.notifications = PlatformNotifications.platform,
     this.sound = SoundPorts.device,
+    this.speech = TranscriptionComposition.recogniser,
     this.startSaver = ChatSaveWiring.platform,
     this.fileOpener,
     this.mediaLibrary,
@@ -149,6 +151,10 @@ final class InitializationEnvironment {
   /// Starts the decoder the media editor reads videos with, as
   /// [startLottieEngine].
   final Future<VideoEngine> Function() startVideoEngine;
+
+  /// Makes what hears the voices the user asks the words of; the service
+  /// [config] has a key for, unless given.
+  final SpeechRecogniserStarter speech;
 
   /// The transport Giphy sends through; one is made (and closed) when null.
   final http.Client? giphyHttpClient;

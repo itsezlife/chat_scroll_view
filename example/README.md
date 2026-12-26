@@ -98,6 +98,7 @@ against the comments there.
 | `MESSAGE_LENGTH_MAX` | The most code points of plain text a message may have; 4096 by default. |
 | `CHAT_UPLOAD_SERVER` | The development upload server's address; without it uploads stay in the process. |
 | `GIPHY_API_KEY` | The Giphy API key; without it the GIF page lists the saved GIFs alone. |
+| `DEEPGRAM_SECRET` | The Deepgram key, for the transcripts of voices and round videos; without it their button does not show. |
 | `CHAT_CORPUS_DIR` | A directory of sticker pack folders, read from disk (desktop only). |
 | `RESOLVE_HISTORY_LINK_PREVIEWS` | `true` looks up the links of received messages that came without a preview. |
 | `WALLPAPER` | The chats' wallpaper: `mask` (the default), `softLight`, `freeform`, `linear`, `solid` or `none`. |
