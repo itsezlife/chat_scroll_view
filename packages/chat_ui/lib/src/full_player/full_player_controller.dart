@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:chat_ui/src/full_player/full_player_policy.dart';
 import 'package:chat_ui/src/full_player/full_player_seams.dart';
-import 'package:chat_ui/src/full_player/full_player_speed.dart';
 import 'package:chat_ui/src/full_player/full_player_state.dart';
 import 'package:chat_ui/src/player/player_bar_controller.dart';
 import 'package:chat_ui/src/player/player_bar_facts.dart';
 import 'package:chat_ui/src/player/player_bar_notice.dart';
 import 'package:chat_ui/src/player/player_bar_policy.dart';
 import 'package:chat_ui/src/player/player_bar_state.dart';
+import 'package:chat_ui/src/player/player_speed_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mpx_player/mpx_player.dart';
 
@@ -85,7 +85,7 @@ final class FullPlayerController implements ValueListenable<FullPlayerState> {
        _onAction = onAction,
        _cast = cast,
        _windowOf = windowOf {
-    _speed = FullPlayerSpeed(
+    _speed = PlayerSpeedButton(
       rule: () => _policy.speed,
       read: () => switch (_open) {
         final open? when open.controls.contains(FullPlayerControl.speed) =>
@@ -111,7 +111,7 @@ final class FullPlayerController implements ValueListenable<FullPlayerState> {
   final FullPlayerActionHandler? _onAction;
   final PlayerCast? _cast;
   final FullPlayerWindowOf _windowOf;
-  late final FullPlayerSpeed _speed;
+  late final PlayerSpeedButton _speed;
 
   final ValueNotifier<FullPlayerState> _$state = ValueNotifier(
     const FullPlayerState.closed(),

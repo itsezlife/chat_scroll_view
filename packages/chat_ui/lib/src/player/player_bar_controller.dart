@@ -4,8 +4,8 @@ import 'dart:math' as math;
 import 'package:chat_ui/src/player/player_bar_facts.dart';
 import 'package:chat_ui/src/player/player_bar_notice.dart';
 import 'package:chat_ui/src/player/player_bar_policy.dart';
-import 'package:chat_ui/src/player/player_bar_speed.dart';
 import 'package:chat_ui/src/player/player_bar_state.dart';
+import 'package:chat_ui/src/player/player_speed_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mpx_player/mpx_player.dart';
 
@@ -134,12 +134,28 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
        _policy = policy,
        _factsOf = factsOf,
        _mayAct = mayAct,
-       _otherSpeed = otherSpeed,
        _hint = hint,
        _onHint = onHint,
        _random = random ?? math.Random().nextDouble,
        _clock = clock ?? _elapsed,
        _filter = filter {
+    _speed = PlayerSpeedButton(
+      rule: () => _policy.speed,
+      read: () => switch (_shown) {
+        final shown? when shown.controls.contains(PlayerBarControl.speed) =>
+          shown.speed,
+        _ => null,
+      },
+      write: (speed) => _slot?.setSpeed(speed),
+      onNotice: (notice) => _tell(_noticeListeners, notice),
+      onMenu: () {
+        for (final listener in [..._speedMenuListeners]) {
+          listener();
+        }
+      },
+      onChanged: _refresh,
+      other: otherSpeed,
+    );
     for (final source in _sources) {
       source.addListener(_refresh);
     }
@@ -152,7 +168,7 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
   final ValueChanged<PlayerBarHintRecord>? _onHint;
   final ValueGetter<double> _random;
   final ValueGetter<Duration> _clock;
-  double? _otherSpeed;
+  late final PlayerSpeedButton _speed;
   PlayerBarHintRecord _hint;
 
   static final Stopwatch _stopwatch = Stopwatch()..start();
@@ -371,107 +387,30 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
   }
 
   /// The last speed used beside 1, for the host to keep.
-  double? get otherSpeed => _otherSpeed;
-
-  /// The bar while it has a speed button.
-  PlayerBarState$Shown? get _speeding => switch (_shown) {
-    final shown? when shown.controls.contains(PlayerBarControl.speed) => shown,
-    _ => null,
-  };
+  double? get otherSpeed => _speed.other;
 
   /// A press on the speed button.
   void tapSpeed() {
-    final speed = _speeding?.speed;
-    if (speed == null) return;
-    _keepOther(speed);
-    final next = _policy.speed.tap.next(speed, other: _otherSpeed);
-    if (next == null) return _openSpeedMenu();
-    _setSpeed(next);
-    _tellSpeed(speed, next, PlayerBarSpeedCause.tap);
-    _hintHold();
+    if (_speed.tap()) _hintHold();
   }
 
   /// The speed button is held.
-  void holdSpeed() => _speedGesture(PlayerBarMenuGesture.hold);
+  void holdSpeed() => _speed.gesture(PlayerBarMenuGesture.hold);
 
   /// A pointer rests on the speed button.
-  void hoverSpeed() => _speedGesture(PlayerBarMenuGesture.hover);
-
-  void _speedGesture(PlayerBarMenuGesture gesture) {
-    if (_speeding != null && _policy.speed.menu == gesture) _openSpeedMenu();
-  }
-
-  void _openSpeedMenu() {
-    for (final listener in [..._speedMenuListeners]) {
-      listener();
-    }
-  }
+  void hoverSpeed() => _speed.gesture(PlayerBarMenuGesture.hover);
 
   /// A step of the speed menu was pressed.
-  void pickSpeed(double speed) {
-    final from = _speeding?.speed;
-    if (from == null) return;
-    _slidFrom = null;
-    final to = PlayerBarSpeed.rounded(speed);
-    _setSpeed(to);
-    _tellSpeed(from, to, PlayerBarSpeedCause.pick);
-  }
-
-  void _setSpeed(double speed) {
-    _dropWaitingSpeed();
-    _keepOther(speed);
-    _slot?.setSpeed(speed);
-    _refresh();
-  }
-
-  void _keepOther(double speed) {
-    if (!PlayerBarSpeed.isSame(speed, 1)) _otherSpeed = speed;
-  }
-
-  void _tellSpeed(double from, double to, PlayerBarSpeedCause cause) {
-    final notice = _policy.speed.notices.of(from, to, cause);
-    if (notice != null) _tell(_noticeListeners, notice);
-  }
-
-  /// The speed before the slider first moved in the open menu.
-  double? _slidFrom;
-
-  /// The slider's speed until it is set.
-  double? _waitingSpeed;
-  Timer? _settling;
+  void pickSpeed(double speed) => _speed.pick(speed);
 
   /// The menu's slider was dragged to [speed].
-  void slideSpeed(double speed) {
-    final slider = _policy.speed.slider;
-    final from = _speeding?.speed;
-    if (slider == null || from == null) return;
-    _slidFrom ??= from;
-    final to = PlayerBarSpeed.rounded(slider.knobAt(speed));
-    if (slider.settlesAfter == Duration.zero) return _setSpeed(to);
-    _settling?.cancel();
-    _settling = Timer(slider.settlesAfter, endSpeedSlide);
-    _waitingSpeed = to;
-    _refresh();
-  }
+  void slideSpeed(double speed) => _speed.slide(speed);
 
   /// The menu's slider was let go.
-  void endSpeedSlide() {
-    if (_waitingSpeed case final speed?) _setSpeed(speed);
-  }
+  void endSpeedSlide() => _speed.endSlide();
 
   /// The speed menu closed.
-  void closeSpeedMenu() {
-    endSpeedSlide();
-    final (from, to) = (_slidFrom, _shown?.speed);
-    _slidFrom = null;
-    if (from == null || to == null) return;
-    _tellSpeed(from, to, PlayerBarSpeedCause.slider);
-  }
-
-  void _dropWaitingSpeed() {
-    _settling?.cancel();
-    _waitingSpeed = null;
-  }
+  void closeSpeedMenu() => _speed.closeMenu();
 
   Duration? _lastSpeedTap;
   bool _hasHinted = false;
@@ -618,7 +557,7 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
 
   void _follow(PlaybackItem? item) {
     _shownItem = item;
-    _dropWaitingSpeed();
+    _speed.drop();
     _facts?.removeListener(_refresh);
     _facts = item == null ? null : _factsOf(item);
     _facts?.addListener(_refresh);
@@ -670,7 +609,7 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
       duration: duration,
       seekPosition: _seekPosition,
       speed: held.speed,
-      menuSpeed: _waitingSpeed,
+      menuSpeed: _speed.waiting,
       repeat: held.repeat,
       opens: facts.isElsewhere ? rule.opensElsewhere : rule.opens,
     );
