@@ -44,6 +44,34 @@ sealed class NoticeAlert {
 
   const NoticeAlert._();
 
+  /// Whether something is heard of it.
+  bool get isAudible => switch (this) {
+    NoticeAlert$System(:final sound) ||
+    NoticeAlert$InApp(:final sound) ||
+    NoticeAlert$Banner(:final sound) => !sound.isSilent,
+    NoticeAlert$InChat() => true,
+    NoticeAlert$None() => false,
+  };
+
+  /// This alert without its sound: the rest of it stays.
+  NoticeAlert withoutSound() {
+    const none = NoticeSound.none();
+    return switch (this) {
+      NoticeAlert$System() => const NoticeAlert.system(sound: none),
+      NoticeAlert$InApp(:final vibrate, :final preview) => NoticeAlert.inApp(
+        sound: none,
+        vibrate: vibrate,
+        preview: preview,
+      ),
+      NoticeAlert$Banner(:final notice, :final vibrate) => NoticeAlert.banner(
+        notice,
+        sound: none,
+        vibrate: vibrate,
+      ),
+      NoticeAlert$InChat() || NoticeAlert$None() => const NoticeAlert.none(),
+    };
+  }
+
   /// Whether the alert makes no sound, vibration or banner.
   bool get isQuiet => switch (this) {
     NoticeAlert$None() => true,

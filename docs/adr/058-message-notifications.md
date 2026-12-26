@@ -382,6 +382,35 @@ in a player decides.
 | Web tabs of different accounts | Deviation: any two tabs of the app pause each other; the arbiter's cross-tab hand ignores the account. |
 | The desktop's sound override by a settings code | Out: samples are the host's already. |
 
+The gates as built (`MessageNotifications`, one table test over rows N-02 to
+N-06; the first gate that is closed decides):
+
+| Gate | Input | Android | iOS | Desktop | Web |
+| --- | --- | --- | --- | --- | --- |
+| the open chat's message is seen (`openChat`) | `visibleChat`, `readsOnArrival` | visible | visible | read on arrival, else it notifies | visible |
+| recording, call (`soundsWhileRecording`, `soundsInCall`) | `NoticeActivity Function()` | silent | silent | silent | silent |
+| quiet modes (`quietModes`) | the `QuietModes` seam: do not disturb, presenting, locked, away | none | none | all four; a macOS host gives no seam | none |
+| throttle (`soundThrottle`) | — | none | none | 500 ms per chat | 1 s for all |
+| group limit (`soundLimit`; a chat's own from the host's `soundLimitOf`) | — | 2 in a group or a channel, then none until 180 s have passed since the last one that sounded | none | none | none |
+| what goes with the sound (`silencing`) | — | everything: posted quietly | the sound; a banner stays | the sound | the sound |
+| the in-app sound switch reaches a hidden app (`soundSettingAlways`) | — | no | no | yes | yes |
+
+Muted chats and kinds, the user's own messages, catch-ups, edits and reactions
+make no alert at all, as before. A message sent silently
+(`SyncUpdate.newMessage(silent:)`) makes no sound anywhere; where a banner is
+all that shows it, the banner shows with no sound and no vibration.
+
+The defaults checked against rows N-01 to N-04, cell by cell: `openChatSound`
+and the in-app defaults stay as they are in all four presets. What changed is
+the reach of two of them, `openChat` and `soundSettingAlways` above.
+
+| Cell not built | Why |
+| --- | --- |
+| Android's hold of 1 s (3 s when online elsewhere), the desktop's of 100 / 500 ms | deferred with d16 |
+| iOS: nothing while the app is locked by a passcode | the model has no app lock; a host with one drops the sink's `alert` while locked |
+| desktop: other accounts by a setting | one model per account; the host decides which it runs |
+| the limit counting a chat with no sound chosen | ours counts sounds that are heard |
+
 **Who plays it.**
 
 | Area | Decision |
@@ -435,6 +464,3 @@ not protected), gated by capabilities.
 
 - A host that wants the choice on every device adds its own server columns
   and a wider `notify_settings` update; none of that is designed here.
-- Which of the per-platform defaults of `openChatSound` and the
-  in-app defaults the feature table's rows N-01 to N-04 change,
-  if any: to be checked cell by cell when the table test is written.

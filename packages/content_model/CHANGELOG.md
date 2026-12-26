@@ -16,6 +16,25 @@ package is pre-1.0.
   - `NotificationPolicy.choiceInFront`, `choiceHidden` and `choiceVolume` say
     how much of the choice a platform follows. The policy has a `copyWith`.
 
+- What takes a notice's sound, all of it in `NotificationPolicy`:
+  - `MessageNotifications` takes `activity` (a recording, a call; the host
+    feeds a plain `NoticeActivity`) and `quietModes`, a `QuietModes` seam over
+    the system's own, with a fake and a contract. `soundsWhileRecording`,
+    `soundsInCall`, `quietModes` and `silencing` say what they do.
+  - `soundLimit` (`NoticeSoundLimit`): in a group or a channel two sounds, and
+    then none until three minutes have passed without one. On in the Android
+    preset; a third message there is posted quietly now. `soundLimitOf` gives a
+    chat its own.
+  - `openChat`: a desktop chat that is open but does not read a message as it
+    arrives notifies of it. The host answers `readsOnArrival`; without it
+    nothing changes.
+  - `soundSettingAlways`: on the desktop and the web the in-app sound setting
+    turns the sound of every alert off, a hidden app's too.
+  - `SyncUpdate.newMessage` has `silent`: such a message makes no sound, and
+    where only a banner shows it, the banner is quiet.
+  - `NotificationOp.silenced` reports the gate. **Breaking** for an exhaustive
+    switch over `NotificationOp`.
+
 - Transcription (`src/transcription/`, ADR 063): the `Transcription` seam
   (a watchable `TranscriptionState` and the host's `TranscriptionAccess` per
   item, typed failures), `TranscriptionBoard` for its implementations,

@@ -29,12 +29,20 @@ final class _Device {
     this.policy, {
     NotificationSettings? settings,
     bool foreground = true,
+    NoticeSoundLimit? Function(CachedChatId chat)? soundLimitOf,
   }) : settings = ValueNotifier(settings ?? policy.defaults) {
     notifications = MessageNotifications(
       sink: sink,
       policy: policy,
       settings: this.settings,
       visibleChat: visible,
+      readsOnArrival: (chat) {
+        expect(chat, visible.value);
+        return reads;
+      },
+      soundLimitOf: soundLimitOf,
+      activity: () => activity,
+      quietModes: quietModes,
       now: () => _start.add(async.elapsed),
     )..foregroundChanged(foreground: foreground);
   }
@@ -45,6 +53,11 @@ final class _Device {
   final ValueNotifier<NotificationSettings> settings;
   final ValueNotifier<CachedChatId?> visible = ValueNotifier(null);
   late final MessageNotifications notifications;
+  final FakeQuietModes quietModes = FakeQuietModes();
+  NoticeActivity activity = NoticeActivity.idle;
+
+  /// Whether the open chat reads a message as it arrives.
+  bool reads = true;
   int _id = 0;
 
   /// A message arrives in [chat]; gives the alert it made, or null when the
@@ -53,6 +66,9 @@ final class _Device {
     CachedChatId chat = _chat,
     ChatKind kind = ChatKind.group,
     bool muted = false,
+    bool silent = false,
+    bool outgoing = false,
+    bool mention = false,
     bool catchUp = false,
   }) {
     sink.clearLog();
@@ -72,10 +88,19 @@ final class _Device {
               body: '',
             ),
             preview: MessagePreview.text('m$id'),
+            silent: silent,
+            outgoing: outgoing,
+            mentionsMe: mention,
           ),
         ],
         chats: [
-          ChatSummary(chat: chat, title: 'Chat', kind: kind, muted: muted),
+          ChatSummary(
+            chat: chat,
+            title: 'Chat',
+            kind: kind,
+            muted: muted,
+            unreadCount: id,
+          ),
         ],
         removedChats: const {},
       ),
@@ -201,6 +226,477 @@ void main() {
         );
 
         expect(device.arrive()?.sound, _bellAtHalf);
+      });
+    });
+  });
+
+  group('what takes the sound (V-49)', () {
+    const recording = NoticeActivity(isRecording: true);
+    const inCall = NoticeActivity(isInCall: true);
+    const platforms = [
+      ('Android', _android),
+      ('iOS', _ios),
+      ('desktop', _desktop),
+      ('web', _web),
+    ];
+
+    for (final (platform, policy) in platforms) {
+      for (final (busy, activity) in const [
+        ('a recording', recording),
+        ('a call', inCall),
+      ]) {
+        test('N-04 $platform: no sound during $busy, in front, hidden or in '
+            'the open chat; heard again after it', () {
+          fakeAsync((async) {
+            for (final foreground in const [true, false]) {
+              final device = _Device(
+                async,
+                policy,
+                settings: const NotificationSettings(),
+                foreground: foreground,
+              )..activity = activity;
+              expect(device.arrive()?.isAudible, isFalse);
+
+              device.activity = NoticeActivity.idle;
+              async.elapse(const Duration(minutes: 5));
+              expect(device.arrive()?.isAudible, isTrue);
+            }
+
+            final open = _Device(async, policy)
+              ..activity = activity
+              ..visible.value = _chat;
+            expect(open.arrive(), isNull);
+          });
+        });
+      }
+    }
+
+    test('N-04 iOS: during a recording the banner still shows, and '
+        'vibrates', () {
+      fakeAsync((async) {
+        final device = _Device(
+          async,
+          _ios,
+          settings: const NotificationSettings(),
+        )..activity = recording;
+
+        expect(
+          device.arrive(),
+          isA<NoticeAlert$Banner>()
+              .having((banner) => banner.sound, 'sound', _none)
+              .having((banner) => banner.vibrate, 'vibrate', isTrue),
+        );
+      });
+    });
+
+    test('N-04 Android: during a recording the notification is posted '
+        'quietly', () {
+      fakeAsync((async) {
+        final device = _Device(async, _android)..activity = recording;
+
+        expect(device.arrive(), const NoticeAlert.none());
+        expect(device.sink.shown, contains(_chat));
+      });
+    });
+
+    test('everything gone, a banner is still a banner', () {
+      fakeAsync((async) {
+        final device = _Device(
+          async,
+          _ios.copyWith(silencing: NoticeSilencing.everything),
+          settings: const NotificationSettings(),
+        )..activity = recording;
+
+        expect(
+          device.arrive(),
+          isA<NoticeAlert$Banner>()
+              .having((banner) => banner.sound, 'sound', _none)
+              .having((banner) => banner.vibrate, 'vibrate', isFalse),
+        );
+      });
+    });
+
+    test('a host lets notices sound during a recording', () {
+      fakeAsync((async) {
+        final device = _Device(
+          async,
+          _android.copyWith(soundsWhileRecording: true),
+        )..activity = recording;
+        expect(device.arrive()?.isAudible, isTrue);
+
+        device.activity = inCall;
+        expect(device.arrive()?.isAudible, isFalse);
+      });
+    });
+
+    for (final (platform, policy) in platforms) {
+      final silent = policy == _desktop;
+      for (final mode in QuietMode.values) {
+        test(
+          'N-06 $platform: ${mode.name} ${silent ? 'silences' : 'is the '
+                    'system\'s to obey'}',
+          () {
+            fakeAsync((async) {
+              final device = _Device(
+                async,
+                policy,
+                settings: const NotificationSettings(),
+              )..quietModes.report({mode});
+              expect(device.arrive()?.isAudible, !silent);
+
+              device.quietModes.report(const {});
+              async.elapse(const Duration(minutes: 5));
+              expect(device.arrive()?.isAudible, isTrue);
+            });
+          },
+        );
+      }
+    }
+
+    test('N-06 the notification itself is still posted, without its '
+        'sound', () {
+      fakeAsync((async) {
+        final device = _Device(async, _desktop)
+          ..quietModes.report({QuietMode.locked, QuietMode.away});
+
+        expect(device.arrive(), const NoticeAlert.system(sound: _none));
+      });
+    });
+
+    test('N-06 a host picks the modes that silence', () {
+      fakeAsync((async) {
+        final device = _Device(
+          async,
+          _desktop.copyWith(quietModes: {QuietMode.presenting}),
+        )..quietModes.report({QuietMode.locked});
+        expect(device.arrive()?.isAudible, isTrue);
+
+        device.quietModes.report({QuietMode.locked, QuietMode.presenting});
+        async.elapse(const Duration(seconds: 1));
+        expect(device.arrive()?.isAudible, isFalse);
+      });
+    });
+  });
+
+  group('what makes no sound to begin with (V-49, N-04): on every '
+      'platform', () {
+    for (final (platform, policy) in const [
+      ('Android', _android),
+      ('iOS', _ios),
+      ('desktop', _desktop),
+      ('web', _web),
+    ]) {
+      _Device device(FakeAsync async, {NotificationSettings? settings}) =>
+          _Device(
+            async,
+            policy,
+            settings: settings ?? const NotificationSettings(),
+          );
+
+      test('$platform: a message sent silently, in another chat or the open '
+          'one', () {
+        fakeAsync((async) {
+          final alert = device(async).arrive(silent: true);
+          if (policy == _ios) {
+            // Shown nowhere else in front, so the banner is still there.
+            expect(
+              alert,
+              isA<NoticeAlert$Banner>()
+                  .having((banner) => banner.sound, 'sound', _none)
+                  .having((banner) => banner.vibrate, 'vibrate', isFalse),
+            );
+          } else {
+            expect(alert, const NoticeAlert.none());
+          }
+
+          final open = device(async)..visible.value = _chat;
+          expect(open.arrive(silent: true), isNull);
+        });
+      });
+
+      test('$platform: a muted chat, a muted kind, but not a mention in the '
+          'muted chat', () {
+        fakeAsync((async) {
+          expect(device(async).arrive(muted: true), isNull);
+          expect(
+            device(async).arrive(muted: true, mention: true)?.isAudible,
+            isTrue,
+          );
+          final mutedKind = device(
+            async,
+            settings: NotificationSettings(
+              account: AccountNotifySettings(
+                group: KindNotifySettings(mute: ChatMute.forever),
+              ),
+            ),
+          );
+          expect(mutedKind.arrive(), isNull);
+        });
+      });
+
+      test('$platform: the user\'s own message, in any chat', () {
+        fakeAsync((async) {
+          expect(device(async).arrive(outgoing: true), isNull);
+        });
+      });
+
+      test('$platform: what a catch-up brings', () {
+        fakeAsync((async) {
+          final alert = device(async).arrive(catchUp: true);
+          expect(alert?.isAudible ?? false, isFalse);
+        });
+      });
+
+      test('$platform: a reaction and an edit are no notices', () {
+        fakeAsync((async) {
+          final it = device(async)..arrive();
+          it.sink.clearLog();
+          it.notifications.heard(
+            SyncCommit(
+              state: SyncState(pts: 2, date: _start),
+              updates: [
+                const SyncUpdate.messageReactions(_chat, 1, null),
+                SyncUpdate.editMessage(
+                  _chat,
+                  CachedMessage(
+                    id: 1,
+                    sender: 'Anna',
+                    createdAt: _start,
+                    updatedAt: _start,
+                    body: '',
+                  ),
+                  preview: MessagePreview.text('edited'),
+                ),
+              ],
+              chats: const [],
+              removedChats: const {},
+            ),
+          );
+          async.flushMicrotasks();
+
+          expect(it.sink.alerts, isEmpty);
+          expect(it.sink.posts, isEmpty);
+        });
+      });
+    }
+  });
+
+  group('the settings (V-48, N-03)', () {
+    for (final (platform, policy, inFront, hidden) in const [
+      ('Android', _android, false, true),
+      ('iOS', _ios, false, true),
+      ('desktop', _desktop, false, false),
+      ('web', _web, false, false),
+    ]) {
+      test('$platform: the in-app sound turned off, in front and hidden', () {
+        fakeAsync((async) {
+          for (final (foreground, heard) in [
+            (true, inFront),
+            (false, hidden),
+          ]) {
+            final device = _Device(
+              async,
+              policy,
+              settings: const NotificationSettings(
+                inApp: InAppNotifySettings(sound: false),
+              ),
+              foreground: foreground,
+            );
+            expect(device.arrive()?.isAudible, heard);
+          }
+        });
+      });
+    }
+
+    test('what a new device starts with', () {
+      final defaults = [
+        for (final policy in const [_android, _ios, _desktop, _web])
+          (
+            policy.defaults.inApp.sound,
+            policy.defaults.inApp.vibrate,
+            policy.defaults.inApp.preview,
+            policy.defaults.inChatSound,
+          ),
+      ];
+
+      expect(defaults, const [
+        (true, true, true, true),
+        (true, false, true, true),
+        (true, false, true, true),
+        (false, false, true, true),
+      ]);
+    });
+  });
+
+  group('a message of the open chat (V-48, N-02): platform x whether it is '
+      'read on arrival', () {
+    for (final (platform, policy, atEnd, scrolledUp) in const [
+      ('Android', _android, NoticeAlert.inChat(), NoticeAlert.inChat()),
+      ('iOS', _ios, NoticeAlert.inChat(), NoticeAlert.inChat()),
+      ('desktop', _desktop, null, NoticeAlert.system()),
+      ('web', _web, null, null),
+    ]) {
+      test(platform, () {
+        fakeAsync((async) {
+          final device = _Device(async, policy)..visible.value = _chat;
+          expect(device.arrive(), atEnd);
+          expect(device.sink.shown, isEmpty);
+
+          device.reads = false;
+          expect(device.arrive(), scrolledUp);
+        });
+      });
+
+      test('$platform, the app hidden: as any chat', () {
+        fakeAsync((async) {
+          final device = _Device(async, policy, foreground: false)
+            ..visible.value = _chat;
+
+          expect(device.arrive(), isA<NoticeAlert$System>());
+          expect(device.sink.shown, contains(_chat));
+        });
+      });
+    }
+
+    test('desktop: one not read on arrival goes as the chat reads it', () {
+      fakeAsync((async) {
+        final device = _Device(async, _desktop)
+          ..visible.value = _chat
+          ..reads = false
+          ..arrive();
+        expect(device.sink.shown, contains(_chat));
+
+        device.notifications.readHere(_chat, 1);
+        async.flushMicrotasks();
+        expect(device.sink.shown, isEmpty);
+      });
+    });
+  });
+
+  group('the limit of a busy chat (V-49, N-05)', () {
+    const window = Duration(minutes: 3);
+    const gap = Duration(seconds: 10);
+
+    /// Whether each of [count] messages, [gap] apart, is heard.
+    List<bool?> heard(_Device device, int count, {ChatKind? kind}) => [
+      for (var i = 0; i < count; i++)
+        () {
+          if (i > 0) device.async.elapse(gap);
+          return device.arrive(kind: kind ?? ChatKind.group)?.isAudible;
+        }(),
+    ];
+
+    test('Android: a third sound of one group is dropped, whole', () {
+      fakeAsync((async) {
+        final device = _Device(async, _android);
+        expect(heard(device, 2), [true, true]);
+        async.elapse(gap);
+
+        expect(device.arrive(), const NoticeAlert.none());
+        expect(device.sink.shown[_chat]?.notices, hasLength(3));
+      });
+    });
+
+    test('Android: each group is counted alone, a private chat never', () {
+      fakeAsync((async) {
+        final device = _Device(async, _android);
+        expect(heard(device, 3), [true, true, false]);
+
+        expect(
+          device.arrive(chat: const CachedChatId('other'))?.isAudible,
+          isTrue,
+        );
+        expect(heard(device, 4, kind: ChatKind.direct), everyElement(isTrue));
+        expect(heard(device, 1, kind: ChatKind.channel), [false]);
+      });
+    });
+
+    test('Android: it sounds again when the window has gone by since the '
+        'last sound, a silent message not counted', () {
+      fakeAsync((async) {
+        final device = _Device(async, _android);
+        expect(heard(device, 3), [true, true, false]);
+
+        // The last sound was one gap ago.
+        async.elapse(window - gap);
+        expect(device.arrive()?.isAudible, isFalse);
+        async.elapse(const Duration(milliseconds: 1));
+        expect(heard(device, 3), [true, true, false]);
+      });
+    });
+
+    test('Android: one a gate silenced, or with no sound chosen, uses none '
+        'of it up', () {
+      fakeAsync((async) {
+        final device = _Device(async, _android)
+          ..activity = const NoticeActivity(isRecording: true);
+        expect(heard(device, 3), everyElement(isFalse));
+
+        device
+          ..activity = NoticeActivity.idle
+          ..settings.value = _choosing(_none);
+        expect(heard(device, 3), everyElement(isFalse));
+
+        device.settings.value = _choosing(_bell);
+        expect(heard(device, 3), [true, true, false]);
+      });
+    });
+
+    for (final (platform, policy) in const [
+      ('iOS', _ios),
+      ('desktop', _desktop),
+      ('web', _web),
+    ]) {
+      test('$platform has none', () {
+        fakeAsync((async) {
+          final device = _Device(
+            async,
+            policy,
+            settings: const NotificationSettings(),
+          );
+          expect(heard(device, 5), everyElement(isTrue));
+        });
+      });
+    }
+
+    test('a host gives each chat its own', () {
+      fakeAsync((async) {
+        final device = _Device(
+          async,
+          _android,
+          soundLimitOf: (chat) =>
+              chat == _chat ? const NoticeSoundLimit(sounds: 1) : null,
+        );
+        expect(heard(device, 2), [true, false]);
+        expect([
+          for (var i = 0; i < 4; i++)
+            device.arrive(chat: const CachedChatId('free'))?.isAudible,
+        ], everyElement(isTrue));
+      });
+    });
+
+    test('a host gives its own, or none', () {
+      fakeAsync((async) {
+        final once = _Device(
+          async,
+          _ios.copyWith(
+            soundLimit: () => const NoticeSoundLimit(
+              sounds: 1,
+              window: Duration(seconds: 15),
+              kinds: {ChatKind.direct},
+            ),
+          ),
+        );
+        expect(heard(once, 4, kind: ChatKind.direct), [
+          true,
+          false,
+          true,
+          false,
+        ]);
+        expect(heard(once, 2), [true, true]);
+
+        final free = _Device(async, _android.copyWith(soundLimit: () => null));
+        expect(heard(free, 5), everyElement(isTrue));
       });
     });
   });

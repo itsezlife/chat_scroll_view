@@ -40,6 +40,7 @@ import 'media/waveform_test.dart' as waveform_test;
 import 'notifications/message_notifications_test.dart'
     as message_notifications_test;
 import 'notifications/notice_alert_rules_test.dart' as notice_alert_rules_test;
+import 'notifications/notice_alert_test.dart' as notice_alert_test;
 import 'notifications/notice_board_test.dart' as notice_board_test;
 import 'notifications/notice_payload_codec_test.dart'
     as notice_payload_codec_test;
@@ -47,6 +48,8 @@ import 'notifications/notice_sound_test.dart' as notice_sound_test;
 import 'notifications/notice_sounds_codec_test.dart'
     as notice_sounds_codec_test;
 import 'notifications/notice_text_test.dart' as notice_text_test;
+import 'notifications/notification_policy_test.dart'
+    as notification_policy_test;
 import 'pack/pack_test.dart' as pack_test;
 import 'presence/presence_test.dart' as presence_test;
 import 'reactions/effective_reactions_test.dart' as effective_reactions_test;
@@ -103,6 +106,7 @@ import 'testing/fake_notification_sink_test.dart'
     as fake_notification_sink_test;
 import 'testing/fake_pack_source_test.dart' as fake_pack_source_test;
 import 'testing/fake_preference_store_test.dart' as fake_preference_store_test;
+import 'testing/fake_quiet_modes_test.dart' as fake_quiet_modes_test;
 import 'testing/fake_recents_store_test.dart' as fake_recents_store_test;
 import 'testing/fake_rich_clipboard_test.dart' as fake_rich_clipboard_test;
 import 'testing/fake_search_source_test.dart' as fake_search_source_test;
@@ -165,6 +169,7 @@ void main() {
     'notifications/notice_alert_rules_test.dart',
     notice_alert_rules_test.main,
   );
+  group('notifications/notice_alert_test.dart', notice_alert_test.main);
   group('notifications/notice_board_test.dart', notice_board_test.main);
   group(
     'notifications/notice_payload_codec_test.dart',
@@ -176,6 +181,10 @@ void main() {
     notice_sounds_codec_test.main,
   );
   group('notifications/notice_text_test.dart', notice_text_test.main);
+  group(
+    'notifications/notification_policy_test.dart',
+    notification_policy_test.main,
+  );
   group('pack/pack_test.dart', pack_test.main);
   group('presence/presence_test.dart', presence_test.main);
   group(
@@ -281,6 +290,7 @@ void main() {
     'testing/fake_preference_store_test.dart',
     fake_preference_store_test.main,
   );
+  group('testing/fake_quiet_modes_test.dart', fake_quiet_modes_test.main);
   group('testing/fake_recents_store_test.dart', fake_recents_store_test.main);
   group('testing/fake_rich_clipboard_test.dart', fake_rich_clipboard_test.main);
   group('testing/fake_search_source_test.dart', fake_search_source_test.main);
