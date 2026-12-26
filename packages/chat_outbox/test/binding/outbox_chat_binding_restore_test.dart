@@ -346,7 +346,7 @@ void main() {
 
       host.binding.addOpenedListener(listener);
       host.server.append([
-        SyncUpdate.contentOpened(const CachedChatId('c1'), const [95, 3]),
+        const SyncUpdate.contentOpened(CachedChatId('c1'), [95, 3]),
       ]);
       await pumpEventQueue();
       expect(heard, unorderedEquals([(95, 3), (3, null)]));
@@ -354,7 +354,7 @@ void main() {
       heard.clear();
       host.binding.removeOpenedListener(listener);
       host.server.append([
-        SyncUpdate.contentOpened(const CachedChatId('c1'), const [96]),
+        const SyncUpdate.contentOpened(CachedChatId('c1'), [96]),
       ]);
       await pumpEventQueue();
       expect(heard, isEmpty);
