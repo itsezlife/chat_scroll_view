@@ -2361,6 +2361,38 @@
     }
   },
   "playerHoldForSpeeds": "Удерживайте для более точного выбора скорости.",
+  "playerControlPlay": "Воспроизвести",
+  "playerControlPause": "Пауза",
+  "playerControlRetry": "Повторить попытку",
+  "playerControlClose": "Закрыть плеер",
+  "playerControlPrevious": "Предыдущий",
+  "playerControlNext": "Следующий",
+  "playerControlOpen": "Открыть то, что играет",
+  "playerControlPosition": "Позиция",
+  "playerControlVolume": "Громкость",
+  "playerControlMute": "Выключить звук",
+  "playerControlUnmute": "Включить звук",
+  "playerControlRepeatOff": "Повтор: выключен",
+  "playerControlRepeatAll": "Повтор: все",
+  "playerControlRepeatOne": "Повтор: один",
+  "playerControlOrder": "Порядок",
+  "playerControlReversed": "Обратный порядок",
+  "playerControlShuffled": "Случайный порядок",
+  "playerControlSpeedSlider": "Скорость",
+  "playerControlSpeedButton": "Скорость: {speed}x",
+  "@playerControlSpeedButton": {
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
+  "playerControlSpeedSlow": "Медленно",
+  "playerControlSpeedNormal": "Обычная",
+  "playerControlSpeedMedium": "Средняя",
+  "playerControlSpeedFast": "Быстро",
+  "playerControlSpeedVeryFast": "Очень быстро",
+  "playerControlSpeedSuperFast": "Сверхбыстро",
   "playerSentToday": "в {time}",
   "@playerSentToday": {
     "description": "When what plays was sent, after its sender.",

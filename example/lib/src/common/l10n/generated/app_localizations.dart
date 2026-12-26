@@ -6134,6 +6134,156 @@ abstract class AppLocalizations {
   /// **'Удерживайте для более точного выбора скорости.'**
   String get playerHoldForSpeeds;
 
+  /// No description provided for @playerControlPlay.
+  ///
+  /// In ru, this message translates to:
+  /// **'Воспроизвести'**
+  String get playerControlPlay;
+
+  /// No description provided for @playerControlPause.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пауза'**
+  String get playerControlPause;
+
+  /// No description provided for @playerControlRetry.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повторить попытку'**
+  String get playerControlRetry;
+
+  /// No description provided for @playerControlClose.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрыть плеер'**
+  String get playerControlClose;
+
+  /// No description provided for @playerControlPrevious.
+  ///
+  /// In ru, this message translates to:
+  /// **'Предыдущий'**
+  String get playerControlPrevious;
+
+  /// No description provided for @playerControlNext.
+  ///
+  /// In ru, this message translates to:
+  /// **'Следующий'**
+  String get playerControlNext;
+
+  /// No description provided for @playerControlOpen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть то, что играет'**
+  String get playerControlOpen;
+
+  /// No description provided for @playerControlPosition.
+  ///
+  /// In ru, this message translates to:
+  /// **'Позиция'**
+  String get playerControlPosition;
+
+  /// No description provided for @playerControlVolume.
+  ///
+  /// In ru, this message translates to:
+  /// **'Громкость'**
+  String get playerControlVolume;
+
+  /// No description provided for @playerControlMute.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выключить звук'**
+  String get playerControlMute;
+
+  /// No description provided for @playerControlUnmute.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включить звук'**
+  String get playerControlUnmute;
+
+  /// No description provided for @playerControlRepeatOff.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повтор: выключен'**
+  String get playerControlRepeatOff;
+
+  /// No description provided for @playerControlRepeatAll.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повтор: все'**
+  String get playerControlRepeatAll;
+
+  /// No description provided for @playerControlRepeatOne.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повтор: один'**
+  String get playerControlRepeatOne;
+
+  /// No description provided for @playerControlOrder.
+  ///
+  /// In ru, this message translates to:
+  /// **'Порядок'**
+  String get playerControlOrder;
+
+  /// No description provided for @playerControlReversed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обратный порядок'**
+  String get playerControlReversed;
+
+  /// No description provided for @playerControlShuffled.
+  ///
+  /// In ru, this message translates to:
+  /// **'Случайный порядок'**
+  String get playerControlShuffled;
+
+  /// No description provided for @playerControlSpeedSlider.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скорость'**
+  String get playerControlSpeedSlider;
+
+  /// No description provided for @playerControlSpeedButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скорость: {speed}x'**
+  String playerControlSpeedButton(String speed);
+
+  /// No description provided for @playerControlSpeedSlow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Медленно'**
+  String get playerControlSpeedSlow;
+
+  /// No description provided for @playerControlSpeedNormal.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обычная'**
+  String get playerControlSpeedNormal;
+
+  /// No description provided for @playerControlSpeedMedium.
+  ///
+  /// In ru, this message translates to:
+  /// **'Средняя'**
+  String get playerControlSpeedMedium;
+
+  /// No description provided for @playerControlSpeedFast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Быстро'**
+  String get playerControlSpeedFast;
+
+  /// No description provided for @playerControlSpeedVeryFast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Очень быстро'**
+  String get playerControlSpeedVeryFast;
+
+  /// No description provided for @playerControlSpeedSuperFast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сверхбыстро'**
+  String get playerControlSpeedSuperFast;
+
   /// When what plays was sent, after its sender.
   ///
   /// In ru, this message translates to:

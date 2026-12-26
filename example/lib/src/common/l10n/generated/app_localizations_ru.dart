@@ -4095,6 +4095,83 @@ class AppLocalizationsRu extends AppLocalizations {
       'Удерживайте для более точного выбора скорости.';
 
   @override
+  String get playerControlPlay => 'Воспроизвести';
+
+  @override
+  String get playerControlPause => 'Пауза';
+
+  @override
+  String get playerControlRetry => 'Повторить попытку';
+
+  @override
+  String get playerControlClose => 'Закрыть плеер';
+
+  @override
+  String get playerControlPrevious => 'Предыдущий';
+
+  @override
+  String get playerControlNext => 'Следующий';
+
+  @override
+  String get playerControlOpen => 'Открыть то, что играет';
+
+  @override
+  String get playerControlPosition => 'Позиция';
+
+  @override
+  String get playerControlVolume => 'Громкость';
+
+  @override
+  String get playerControlMute => 'Выключить звук';
+
+  @override
+  String get playerControlUnmute => 'Включить звук';
+
+  @override
+  String get playerControlRepeatOff => 'Повтор: выключен';
+
+  @override
+  String get playerControlRepeatAll => 'Повтор: все';
+
+  @override
+  String get playerControlRepeatOne => 'Повтор: один';
+
+  @override
+  String get playerControlOrder => 'Порядок';
+
+  @override
+  String get playerControlReversed => 'Обратный порядок';
+
+  @override
+  String get playerControlShuffled => 'Случайный порядок';
+
+  @override
+  String get playerControlSpeedSlider => 'Скорость';
+
+  @override
+  String playerControlSpeedButton(String speed) {
+    return 'Скорость: ${speed}x';
+  }
+
+  @override
+  String get playerControlSpeedSlow => 'Медленно';
+
+  @override
+  String get playerControlSpeedNormal => 'Обычная';
+
+  @override
+  String get playerControlSpeedMedium => 'Средняя';
+
+  @override
+  String get playerControlSpeedFast => 'Быстро';
+
+  @override
+  String get playerControlSpeedVeryFast => 'Очень быстро';
+
+  @override
+  String get playerControlSpeedSuperFast => 'Сверхбыстро';
+
+  @override
   String playerSentToday(String time) {
     return 'в $time';
   }

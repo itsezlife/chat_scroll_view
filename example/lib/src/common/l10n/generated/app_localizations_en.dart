@@ -4122,6 +4122,83 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerHoldForSpeeds => 'Long tap for more speed values.';
 
   @override
+  String get playerControlPlay => 'Play';
+
+  @override
+  String get playerControlPause => 'Pause';
+
+  @override
+  String get playerControlRetry => 'Try again';
+
+  @override
+  String get playerControlClose => 'Close player';
+
+  @override
+  String get playerControlPrevious => 'Previous';
+
+  @override
+  String get playerControlNext => 'Next';
+
+  @override
+  String get playerControlOpen => 'Open what is playing';
+
+  @override
+  String get playerControlPosition => 'Position';
+
+  @override
+  String get playerControlVolume => 'Volume';
+
+  @override
+  String get playerControlMute => 'Mute';
+
+  @override
+  String get playerControlUnmute => 'Unmute';
+
+  @override
+  String get playerControlRepeatOff => 'Repeat: off';
+
+  @override
+  String get playerControlRepeatAll => 'Repeat: all';
+
+  @override
+  String get playerControlRepeatOne => 'Repeat: one';
+
+  @override
+  String get playerControlOrder => 'Order';
+
+  @override
+  String get playerControlReversed => 'Reverse order';
+
+  @override
+  String get playerControlShuffled => 'Shuffle';
+
+  @override
+  String get playerControlSpeedSlider => 'Speed';
+
+  @override
+  String playerControlSpeedButton(String speed) {
+    return 'Speed: ${speed}x';
+  }
+
+  @override
+  String get playerControlSpeedSlow => 'Slow';
+
+  @override
+  String get playerControlSpeedNormal => 'Normal';
+
+  @override
+  String get playerControlSpeedMedium => 'Medium';
+
+  @override
+  String get playerControlSpeedFast => 'Fast';
+
+  @override
+  String get playerControlSpeedVeryFast => 'Very fast';
+
+  @override
+  String get playerControlSpeedSuperFast => 'Super fast';
+
+  @override
   String playerSentToday(String time) {
     return 'at $time';
   }
