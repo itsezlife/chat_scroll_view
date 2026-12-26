@@ -42,15 +42,11 @@ final class MessageChangesSource$Fake implements MessageChangesSource {
   Future<MessageChange> _changeOf(ChatId chatId, int id) async {
     if (_server.messageAt(chatId, id) case final sent?) {
       return MessageChange.upsert(
-        _codec.encode(
-          _rows.rowOf(sent, reactions: _server.reactionsOf(chatId, id)),
-        ),
+        _codec.encode(_rows.rowOf(sent, _server.marksOf(chatId, id))),
       );
     }
     return switch (await _server.messages.startingAt(chatId, id)) {
-      final kept? => MessageChange.upsert(
-        _codec.encode(kept).withReactions(_server.reactionsOf(chatId, id)),
-      ),
+      final kept? => MessageChange.upsert(_codec.encode(kept)),
       null => MessageChange.delete(id),
     };
   }

@@ -66,10 +66,7 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
       [
         ...starting,
         for (final message in sent)
-          _rows.rowOf(
-            message,
-            reactions: _server.reactionsOf(chatId, message.id),
-          ),
+          _rows.rowOf(message, _server.marksOf(chatId, message.id)),
       ],
       oldestId: ends?.oldest,
       newestId: ends?.newest,
@@ -82,7 +79,10 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
   @override
   IChatMessage rowOf(CachedMessage row) =>
       switch (_server.bodies.tryDecode(row.body)) {
-        final stored? => _rows.rowOf(stored, reactions: row.reactions),
+        final stored? => _rows.rowOf(stored, (
+          reactions: row.reactions,
+          contentOpened: row.contentOpened,
+        )),
         null => const ChatMessageCacheCodec().decode(row),
       };
 
@@ -140,8 +140,5 @@ final class OutboxHistory$Fake implements OutboxHistory {
   ];
 
   OutboxStoredMessage _storedOf(ChatId chatId, ChatServerMessage message) =>
-      _rows.storedOf(
-        message,
-        reactions: _server.reactionsOf(chatId, message.id),
-      );
+      _rows.storedOf(message, _server.marksOf(chatId, message.id));
 }

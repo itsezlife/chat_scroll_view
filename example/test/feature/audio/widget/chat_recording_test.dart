@@ -5,6 +5,7 @@
 /// and fake engines.
 library;
 
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/testing.dart';
@@ -56,6 +57,13 @@ void main() {
     expect(item.kind, MediaItemKind.voice);
     expect(item.descriptor.duration, const Duration(seconds: 3));
     expect(item.audio, isA<AudioDetails$Voice>());
+    // What the server got of it draws the row on a device without the file.
+    await rig.publish();
+    final [stored] = rig.server.history(SoundScreenRig.chat);
+    final kept = ChatServerRows.storedItem(stored.media.values.single)!;
+    expect((kept.kind, kept.duration), (item.kind, item.descriptor.duration));
+    expect(kept.audio, item.audio);
+    expect(kept.mimeType, 'audio/ogg');
 
     await rig.press(sent.messageId!);
     expect(rig.engines.live, hasLength(1));

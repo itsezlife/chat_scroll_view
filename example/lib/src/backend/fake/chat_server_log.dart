@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart';
 
 /// One chat of the fake server as a store keeps it: its counter, how far a
 /// peer has read it, its messages, the changes it keeps to the history the
-/// client shipped with, and the reactions.
+/// client shipped with, the reactions, and what was opened.
 @immutable
 final class ChatServerLog {
   /// A chat whose next message takes [nextId].
@@ -19,6 +19,7 @@ final class ChatServerLog {
     this.messages = const [],
     this.changes = const {},
     this.reactions = const {},
+    this.opened = const {},
   });
 
   /// The id the chat's next message takes.
@@ -37,6 +38,9 @@ final class ChatServerLog {
   /// The reactions, the shipped messages' too ([ChatServerReactions.toJson]).
   final Map<String, Object?> reactions;
 
+  /// The messages whose content was opened, the shipped ones too.
+  final Set<int> opened;
+
   @override
   bool operator ==(Object other) =>
       other is ChatServerLog &&
@@ -44,7 +48,8 @@ final class ChatServerLog {
       other.readUpTo == readUpTo &&
       listEquals(other.messages, messages) &&
       mapEquals(other.changes, changes) &&
-      _$json.equals(other.reactions, reactions);
+      _$json.equals(other.reactions, reactions) &&
+      setEquals(other.opened, opened);
 
   @override
   int get hashCode => Object.hash(
@@ -55,6 +60,7 @@ final class ChatServerLog {
       changes.entries.map((entry) => Object.hash(entry.key, entry.value)),
     ),
     _$json.hash(reactions),
+    Object.hashAllUnordered(opened),
   );
 
   // The reactions are a JSON value: nested maps and lists compare by value.
@@ -75,6 +81,7 @@ final class ChatServerLog {
 /// | `messages` | [ChatServerLog.messages], a list of [ChatServerMessageCodec] objects |
 /// | `changes` | [ChatServerLog.changes], an object of [HistoryChangeCodec] objects by message id; left out when empty |
 /// | `reactions` | [ChatServerLog.reactions], [ChatServerReactions]' form; left out when empty |
+/// | `opened` | [ChatServerLog.opened], a list of ints, ascending; left out when empty |
 ///
 /// Text that is not JSON, or not that shape, throws a [FormatException], the
 /// latter naming the field.
@@ -105,6 +112,7 @@ abstract final class _LogKey {
   static const String messages = 'messages';
   static const String changes = 'changes';
   static const String reactions = 'reactions';
+  static const String opened = 'opened';
 }
 
 final class _StateEncoder
@@ -128,6 +136,8 @@ final class _StateEncoder
               '$key': const HistoryChangeCodec().encode(value),
           },
         if (value.reactions.isNotEmpty) _LogKey.reactions: value.reactions,
+        if (value.opened.isNotEmpty)
+          _LogKey.opened: value.opened.toList()..sort(),
       },
   };
 }
@@ -167,6 +177,14 @@ final class _StateDecoder
         reactions: ChatServerReactions.fromJson(
           value[_LogKey.reactions],
         ).toJson(),
+        opened: switch (value[_LogKey.opened]) {
+          null => const {},
+          final List<Object?> ids when ids.every((id) => id is int) =>
+            ids.cast<int>().toSet(),
+          _ => throw FormatException(
+            'Server chat $chatId "${_LogKey.opened}" is not a list of ints',
+          ),
+        },
       ),
     _ => throw FormatException(
       'Server chat $chatId needs an int "${_LogKey.nextId}" and a list '

@@ -14,6 +14,7 @@ import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/account_library.dart';
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/backend/notify_settings_server.dart';
+import 'package:chat_scroll_view_example/src/backend/opened_content_server.dart';
 import 'package:chat_scroll_view_example/src/backend/push_devices.dart';
 import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
@@ -63,6 +64,9 @@ abstract interface class AccountBackend {
   /// Which reactions there are, who reacted to the account's messages, and
   /// what the user may do with reactions.
   AccountReactions get reactions;
+
+  /// Which voices and round videos were opened.
+  OpenedContentServer get openedContent;
 
   /// The account's notification settings per kind of chat.
   NotifySettingsServer get notifySettings;

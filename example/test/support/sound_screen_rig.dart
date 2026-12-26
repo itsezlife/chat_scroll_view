@@ -1,6 +1,9 @@
 /// A chat's screen whose sounds are fakes: what plays, and what records.
 library;
 
+import 'package:chat_outbox/testing.dart' show FakeOutboxTransfers;
+import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_sounds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
@@ -25,6 +28,7 @@ import 'package:mpx_core/testing.dart';
 import 'package:mpx_cues/testing.dart';
 import 'package:mpx_player/mpx_player.dart';
 import 'package:mpx_player/testing.dart';
+import 'package:mpx_transfer/mpx_transfer.dart' show PublishJobState;
 
 import 'soft_keyboard_port_fake.dart';
 import 'test_dependencies.dart';
@@ -32,7 +36,13 @@ import 'test_dependencies.dart';
 /// A [ChatScreen] of sixty messages, the last two voices of Ada's (58 and 59),
 /// over the composed dependencies with a fake player and recorder.
 final class SoundScreenRig {
-  SoundScreenRig._(this.tester, this.dependencies, this.engines, this._session);
+  SoundScreenRig._(
+    this.tester,
+    this.dependencies,
+    this.engines,
+    this._transfers,
+    this._session,
+  );
 
   /// The chat.
   static const ChatId chat = ChatId('chat');
@@ -51,9 +61,11 @@ final class SoundScreenRig {
     final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
     FakeRecordSession? session;
+    final transfers = FakeOutboxTransfers();
     final dependencies = (await tester.runAsync(
       () => createTestDependencies(
         accountSync: true,
+        outboxTransfers: transfers,
         sound: () => SoundPorts(
           platform: platform,
           hands: FakeSoundHands(),
@@ -155,7 +167,13 @@ final class SoundScreenRig {
         ),
       ),
     );
-    final rig = SoundScreenRig._(tester, dependencies, engines, () => session!);
+    final rig = SoundScreenRig._(
+      tester,
+      dependencies,
+      engines,
+      transfers,
+      () => session!,
+    );
     await rig.settle();
     return rig;
   }
@@ -166,7 +184,23 @@ final class SoundScreenRig {
   /// The players made.
   final FakePlayerBackend engines;
 
+  final FakeOutboxTransfers _transfers;
+
   final FakeRecordSession Function() _session;
+
+  /// The account's server.
+  ChatServer$Fake get server =>
+      (dependencies.account.backend as AccountBackend$Fake).server;
+
+  /// What was sent last reaches the server.
+  Future<void> publish() async {
+    _transfers.setState(
+      _transfers.jobs.last.id,
+      const PublishJobState.publishing(),
+    );
+    await tester.runAsync(pumpEventQueue);
+    await settle();
+  }
 
   /// The recorder, made with the screen.
   FakeRecordSession get session => _session();

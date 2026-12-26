@@ -58,6 +58,9 @@ enum ChatServerRequest {
   /// The user's reading of the reactions on their messages.
   readReactions,
 
+  /// [ChatServer$Fake.openContent].
+  openContent,
+
   /// A command of the chat list (a pin, a mute, a deleted chat).
   chatCommand,
 

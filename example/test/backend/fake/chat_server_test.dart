@@ -447,6 +447,25 @@ void main() {
       expect(second.unreadReactionsIn(chat), 1);
     });
 
+    test('what was opened outlives the server, until it is deleted', () async {
+      final storage = FakeKeyValueStore();
+      final first = await ChatServer$Fake.load(storage, seed: TestAccount.seed)
+        ..open(chat, nextId: 10)
+        ..openContent(chat, [3, 4])
+        ..deleteMessages(chat, [4]);
+      first.dispose();
+      await pumpEventQueue();
+
+      final second = await ChatServer$Fake.load(
+        storage,
+        seed: TestAccount.seed,
+      );
+      addTearDown(second.dispose);
+
+      expect(second.isContentOpened(chat, 3), isTrue);
+      expect(second.openedIn(chat), {3});
+    });
+
     test('deletes and edits outlive the server: a stored message changes '
         'in place, one it does not store is kept as a change', () async {
       final storage = FakeKeyValueStore();
@@ -548,6 +567,26 @@ void main() {
       expect(codec.encode(state), kept);
       expect(codec.decode(kept)[const ChatId('ada')], ada);
       expect(codec.decode(kept)[const ChatId('ada')].hashCode, ada.hashCode);
+    });
+
+    test('what was opened is kept in order, and a bad value is named', () {
+      const codec = ChatServerStateCodec();
+      final text = codec.encode({
+        chat: const ChatServerLog(nextId: 3, opened: {2, 1}),
+      });
+
+      expect(text, '{"$chat":{"nextId":3,"messages":[],"opened":[1,2]}}');
+      expect(codec.decode(text)[chat]!.opened, {1, 2});
+      expect(
+        () => codec.decode(text.replaceFirst('[1,2]', '["1"]')),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            contains('"opened"'),
+          ),
+        ),
+      );
     });
 
     test('the state codec round-trips and names a bad field', () {

@@ -13,10 +13,12 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_link.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/notify_settings_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/opened_content_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
+import 'package:chat_scroll_view_example/src/backend/opened_content_server.dart';
 import 'package:chat_scroll_view_example/src/backend/push_devices.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -159,6 +161,9 @@ final class AccountBackend$Fake implements AccountBackend {
 
   @override
   AccountReactions get reactions => AccountReactions$Fake(server);
+
+  @override
+  OpenedContentServer get openedContent => OpenedContentServer$Fake(server);
 
   @override
   NotifySettingsServer$Fake get notifySettings =>

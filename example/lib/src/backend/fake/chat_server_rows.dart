@@ -1,5 +1,6 @@
 import 'package:chat_outbox/chat_outbox.dart'
     show ClientMessageId, OutboxStoredMessage;
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_marks.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
@@ -19,12 +20,9 @@ final class ChatServerRows {
 
   final OutgoingMediaRegistry _media;
 
-  /// [message]'s row, with the [reactions] the server tells of it. An item
-  /// the codec cannot read is left out.
-  ChatMessage$User rowOf(
-    ChatServerMessage message, {
-    MessageReactions? reactions,
-  }) {
+  /// [message]'s row, with the [marks] the server tells of it. An item the
+  /// codec cannot read is left out.
+  ChatMessage$User rowOf(ChatServerMessage message, ChatServerMarks marks) {
     final at = message.sentAt.toLocal();
     return ChatMessage$User(
       id: message.id,
@@ -35,17 +33,18 @@ final class ChatServerRows {
       content: message.body,
       payload: message.extras,
       media: mediaOf(message),
-      reactions: reactions,
+      reactions: marks.reactions,
+      contentOpened: marks.contentOpened,
     );
   }
 
-  /// [message], its [reactions] with it, as the outbox's rows are matched
-  /// with it.
+  /// [message], its [marks] with it, as the outbox's rows are matched with
+  /// it.
   OutboxStoredMessage storedOf(
-    ChatServerMessage message, {
-    MessageReactions? reactions,
-  }) => OutboxStoredMessage(
-    rowOf(message, reactions: reactions),
+    ChatServerMessage message,
+    ChatServerMarks marks,
+  ) => OutboxStoredMessage(
+    rowOf(message, marks),
     clientMessageId: switch (message.clientMessageId) {
       final id? => ClientMessageId(id),
       null => null,

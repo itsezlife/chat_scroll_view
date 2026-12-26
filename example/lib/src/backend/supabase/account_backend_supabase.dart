@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view_example/src/backend/account_library.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
+import 'package:chat_scroll_view_example/src/backend/opened_content_server.dart';
 import 'package:chat_scroll_view_example/src/backend/push_devices.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_chats_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
@@ -13,6 +14,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.da
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_transport_observed.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/chat_history_remote_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/notify_settings_server_supabase.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/opened_content_server_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/presence_source_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/push_registry_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
@@ -74,6 +76,7 @@ final class AccountBackend$Supabase implements AccountBackend {
       ),
       commands: commands,
       reactions: AccountReactions$Supabase(client, session: joined),
+      openedContent: OpenedContentServer$Supabase(client),
       notifySettings: NotifySettingsServer$Supabase(client),
       push: (
         registry: PushRegistry$Supabase(client),
@@ -94,6 +97,7 @@ final class AccountBackend$Supabase implements AccountBackend {
     required this.messages,
     required this.commands,
     required this.reactions,
+    required this.openedContent,
     required this.notifySettings,
     required this.push,
     required this.uploads,
@@ -125,6 +129,9 @@ final class AccountBackend$Supabase implements AccountBackend {
 
   @override
   final AccountReactions reactions;
+
+  @override
+  final OpenedContentServer openedContent;
 
   @override
   final NotifySettingsServer$Supabase notifySettings;
