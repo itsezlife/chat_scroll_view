@@ -135,6 +135,11 @@ dependencies:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_svg
       ref: a3de65fee5e687b1e5b2f89ae361b104beb0f3a0
+  mpx_opus:
+    git:
+      url: https://github.com/itsezlife/mpx.git
+      path: packages/mpx_opus
+      ref: a3de65fee5e687b1e5b2f89ae361b104beb0f3a0
   mpx_player:
     git:
       url: https://github.com/itsezlife/mpx.git
@@ -269,6 +274,7 @@ flutter:
     # The short sounds of the chat, a file per sound slot: placeholders to
     # replace; see README.md there.
     - assets/cues/
+    - assets/sounds/
     # Frame counter clips, each frame numbered in pixels; made by
     # tool/frame_counter.dart, whose header has the frame's layout.
     - assets/frame_counter/

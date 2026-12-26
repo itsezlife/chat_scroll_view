@@ -4,6 +4,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_sounds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/chat_member_counts.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
@@ -48,6 +49,7 @@ final class AccountChats$Fake implements AccountChats {
   List<BundledItem> get bundledFiles => const [
     ...BundledDocuments.all,
     ...BundledPhotos.all,
+    ...BundledSounds.all,
   ];
 
   @override

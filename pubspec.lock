@@ -888,6 +888,15 @@ packages:
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
+  mpx_opus:
+    dependency: transitive
+    description:
+      path: "packages/mpx_opus"
+      ref: a3de65fee5e687b1e5b2f89ae361b104beb0f3a0
+      resolved-ref: a3de65fee5e687b1e5b2f89ae361b104beb0f3a0
+      url: "https://github.com/itsezlife/mpx.git"
+    source: git
+    version: "0.0.1"
   mpx_player:
     dependency: transitive
     description:

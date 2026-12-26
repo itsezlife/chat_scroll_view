@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_sounds.dart';
 import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -15,15 +16,20 @@ typedef SeedMediaPart = ({
   bool spoiler,
 });
 
+/// A recording a [SeedMediaMessage] is sent with, and how long it can be
+/// heard.
+typedef SeedSoundPart = ({BundledSound sound, MediaLifetime lifetime});
+
 /// A media message of the demo chat, before the chat gives it an id: its
 /// caption, its items, its link preview and where its media sits.
 @immutable
 final class SeedMediaMessage {
-  /// A message of [parts] under [body], with [linkPreview] and
+  /// A message of [parts] and [sounds] under [body], with [linkPreview] and
   /// [invertMedia].
   const SeedMediaMessage({
     this.body = '',
     this.parts = const [],
+    this.sounds = const [],
     this.linkPreview,
     this.invertMedia = false,
   });
@@ -34,6 +40,9 @@ final class SeedMediaMessage {
 
   /// The items, in order.
   final List<SeedMediaPart> parts;
+
+  /// The voices, music and round videos, after the [parts].
+  final List<SeedSoundPart> sounds;
 
   /// The link preview the sender attached: options and, when the sender had
   /// it, the page.
@@ -74,6 +83,14 @@ final class SeedMediaMessage {
             kind: part.kind,
             spoiler: part.spoiler,
           ),
+        for (final (index, part) in sounds.indexed)
+          MediaItem(
+            id: MediaItemId('$id.${parts.length + index}'),
+            descriptor: part.sound.descriptor,
+            kind: part.sound.kind,
+            audio: part.sound.audio,
+            lifetime: part.lifetime,
+          ),
       ],
       payload: payload,
     );
@@ -83,7 +100,8 @@ final class SeedMediaMessage {
 /// The media messages the demo chat ends with: a photo, a video, a GIF,
 /// albums of two to ten, a mixed list, file stacks with and without
 /// thumbnails, spoilers, captions above and below, and link previews small,
-/// large, above the text and looked up by the receiver.
+/// large, above the text and looked up by the receiver. Then voices, music and
+/// round videos.
 abstract final class SeedMediaMessages {
   static SeedMediaPart _photo(BundledPhoto photo, {bool spoiler = false}) =>
       (descriptor: photo.descriptor, kind: null, spoiler: spoiler);
@@ -128,6 +146,13 @@ abstract final class SeedMediaMessages {
       spoiler: false,
     );
   }
+
+  // Recordings that stay.
+  static SeedMediaMessage _sound(BundledSound sound, {String body = ''}) =>
+      SeedMediaMessage(
+        body: body,
+        sounds: [(sound: sound, lifetime: MediaLifetime.none)],
+      );
 
   // The bundled files' sizes, as a backend would say them.
   static const Map<String, int> _byteSizes = {
@@ -277,6 +302,16 @@ abstract final class SeedMediaMessages {
       linkPreview: MessageLinkPreview(
         options: LinkPreviewOptions(url: Uri.parse('https://pub.dev')),
       ),
+    ),
+    _sound(BundledSounds.hello),
+    _sound(BundledSounds.answer),
+    _sound(BundledSounds.plan),
+    _sound(BundledSounds.sunrise),
+    _sound(BundledSounds.tide),
+    _sound(BundledSounds.morning),
+    _sound(BundledSounds.evening, body: 'And one for the evening.'),
+    const SeedMediaMessage(
+      sounds: [(sound: BundledSounds.hello, lifetime: MediaLifetime.once)],
     ),
   ]);
 }
