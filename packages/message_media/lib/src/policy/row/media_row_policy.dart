@@ -175,7 +175,8 @@ final class MediaRowPolicy {
   /// | playing | pause |
   /// | paused | play |
   /// | not here, and all of it is needed | [transfer]'s own: download, or cancel in its arc |
-  /// | loading | pause, in a turning arc |
+  /// | loading, its bytes on their way | pause, in a turning arc |
+  /// | loading, all of it here | pause: what is here is not waited for |
   /// | anything else | play |
   MediaStatus controlOf(
     MediaItemKind kind,
@@ -196,9 +197,12 @@ final class MediaRowPolicy {
       ),
       MediaPlaybackPhase.paused => const MediaStatus.icon(MediaStatusIcon.play),
       _ when absent && needsWholeFile(kind) => transfer,
-      MediaPlaybackPhase.loading => const MediaStatus.progress(
+      MediaPlaybackPhase.loading when absent => const MediaStatus.progress(
         null,
         icon: MediaStatusIcon.pause,
+      ),
+      MediaPlaybackPhase.loading => const MediaStatus.icon(
+        MediaStatusIcon.pause,
       ),
       null => const MediaStatus.icon(MediaStatusIcon.play),
     };
