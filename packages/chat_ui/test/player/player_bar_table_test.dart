@@ -583,9 +583,12 @@ void main() {
       expect(menusOf(PlayerBarPolicy.web), [1, 0, 0]);
     });
 
-    test('B-16, P-19: a desktop press goes back to the last other speed', () {
-      final rig = PlayerBarRig(policy: PlayerBarPolicy.desktop, otherSpeed: 1.2)
-        ..bar;
+    test('B-16, P-19, R-06: a desktop press goes back to the last other speed '
+        'the player keeps, one of an earlier run too', () {
+      final rig = PlayerBarRig(policy: PlayerBarPolicy.desktop);
+      rig.player.voice
+        ..setSpeed(1.2)
+        ..setSpeed(1);
       rig.player.play(_voice);
       rig.bar.tapSpeed();
       expect(rig.shown.speed, 1.2);
@@ -680,6 +683,17 @@ void main() {
   });
 
   group('the hint to hold the speed button:', () {
+    test('P-24: what the host read after the bar was made counts', () {
+      final rig = PlayerBarRig()..bar;
+      rig.hint = const PlayerBarHintRecord(taps: 9, shown: 3);
+      rig.player.play(_voice);
+      rig.bar.tapSpeed();
+      expect(
+        rig.notices,
+        isNot(contains(const PlayerBarNotice.holdForSpeeds())),
+      );
+    });
+
     const quiet = Duration(milliseconds: 301);
     int hints(PlayerBarRig rig) =>
         rig.notices.whereType<PlayerBarNotice$HoldForSpeeds>().length;
@@ -1056,7 +1070,7 @@ final class _Slower implements PlayerBarSpeedTap {
   const _Slower();
 
   @override
-  double? next(double speed, {double? other}) => speed - 0.1;
+  double? next(double speed, {required double other}) => speed - 0.1;
 }
 
 /// A music slot that writes down how its position is held and moved.

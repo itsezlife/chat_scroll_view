@@ -569,6 +569,24 @@ void main() {
     });
   });
 
+  test('a listener added twice hears a change once', () {
+    fakeAsync((async) {
+      final rig = opened(async, ViewOncePolicy.android);
+      var heard = 0;
+      void listener() => heard++;
+      rig.once
+        ..addListener(listener)
+        ..addListener(listener)
+        ..close();
+      expect(heard, 1);
+      rig.once
+        ..removeListener(listener)
+        ..left();
+      expect(heard, 1);
+      rig.once.dispose();
+    });
+  });
+
   test('after dispose nothing sounds, holds or answers', () {
     fakeAsync((async) {
       final rig = opened(async, ViewOncePolicy.android);

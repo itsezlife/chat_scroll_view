@@ -141,6 +141,21 @@ void main() {
     });
   });
 
+  test('a listener added twice hears once', () async {
+    final rig = await _open();
+    var heard = 0;
+    void listener() => heard++;
+    rig.actions
+      ..addListener(listener)
+      ..addListener(listener)
+      ..toggle(_one.id);
+    expect(heard, 1);
+    rig.actions
+      ..removeListener(listener)
+      ..toggle(_one.id);
+    expect(heard, 1);
+  });
+
   group('a selection', () {
     test("takes the user's own tones, in the list's order", () async {
       final rig = await _open();

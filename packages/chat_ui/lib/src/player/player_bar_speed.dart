@@ -6,8 +6,8 @@ import 'package:flutter/foundation.dart';
 /// this.
 abstract interface class PlayerBarSpeedTap {
   /// The speed after [speed], or null when the press opens the menu.
-  /// [other] is the last one used beside 1, or null when there was none.
-  double? next(double speed, {double? other});
+  /// [other] is the last one used beside 1, as the player keeps it.
+  double? next(double speed, {required double other});
 }
 
 /// Goes through its steps, one a press.
@@ -31,7 +31,7 @@ final class PlayerBarSpeedTap$Cycle implements PlayerBarSpeedTap {
   final bool countsUp;
 
   @override
-  double? next(double speed, {double? other}) {
+  double? next(double speed, {required double other}) {
     final at = countsUp
         ? steps.indexWhere(
             (step) => step >= PlayerBarSpeed.rounded(speed - 0.1),
@@ -45,15 +45,12 @@ final class PlayerBarSpeedTap$Cycle implements PlayerBarSpeedTap {
 /// Switches between 1 and the last other speed.
 @immutable
 final class PlayerBarSpeedTap$Switch implements PlayerBarSpeedTap {
-  /// Switches to [initial] while no other speed was used.
-  const PlayerBarSpeedTap$Switch({this.initial = 1.7});
-
-  /// The other speed before the user chose one.
-  final double initial;
+  /// The rule.
+  const PlayerBarSpeedTap$Switch();
 
   @override
-  double? next(double speed, {double? other}) =>
-      PlayerBarSpeed.isSame(speed, 1) ? other ?? initial : 1;
+  double? next(double speed, {required double other}) =>
+      PlayerBarSpeed.isSame(speed, 1) ? other : 1;
 }
 
 /// Opens the menu.
@@ -63,7 +60,7 @@ final class PlayerBarSpeedTap$Menu implements PlayerBarSpeedTap {
   const PlayerBarSpeedTap$Menu();
 
   @override
-  double? next(double speed, {double? other}) => null;
+  double? next(double speed, {required double other}) => null;
 }
 
 /// The slider in the speed menu.

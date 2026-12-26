@@ -174,7 +174,8 @@ void main() {
   _row(
     'P-19, V-26: a press on the speed, from each step and between',
     (p) => [
-      for (final speed in [0.5, 1.0, 1.2, 1.5, 2.0]) p.speed.tap.next(speed),
+      for (final speed in [0.5, 1.0, 1.2, 1.5, 2.0])
+        p.speed.tap.next(speed, other: 1.7),
     ],
     const [
       [1.5, 1.5, 2, 2, 1],

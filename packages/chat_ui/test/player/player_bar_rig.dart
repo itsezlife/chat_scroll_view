@@ -14,7 +14,6 @@ final class PlayerBarRig {
     this.policy = PlayerBarPolicy.android,
     this.filter,
     this.mayAct,
-    this.otherSpeed,
     SharedPlayer? player,
   }) : _player =
            player ?? FakeSharedPlayer(policy: SharedPlayerPolicy.$Android);
@@ -22,7 +21,6 @@ final class PlayerBarRig {
   final PlayerBarPolicy policy;
   final PlayerBarFilter? filter;
   final PlayerBarVeto? mayAct;
-  final double? otherSpeed;
   final SharedPlayer _player;
 
   /// The fake, unless the test gave a player of its own.
@@ -64,8 +62,7 @@ final class PlayerBarRig {
     factsOf: factsOf,
     filter: filter,
     mayAct: mayAct,
-    otherSpeed: otherSpeed,
-    hint: hint,
+    hint: () => hint,
     onHint: (record) => hint = record,
     random: () => chance,
     clock: () => now,

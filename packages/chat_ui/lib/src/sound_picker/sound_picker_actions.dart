@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_ui/src/listeners/controller_listeners.dart';
 import 'package:chat_ui/src/sound_picker/sound_picker_controller.dart';
 import 'package:chat_ui/src/sound_picker/sound_picker_events.dart';
 import 'package:chat_ui/src/sound_picker/sound_picker_state.dart';
@@ -19,9 +20,10 @@ typedef ToneDeletionQuestion = Future<bool> Function(List<NoticeTone> tones);
 /// nothing, while a question is open [delete] does nothing. The [picker] keeps
 /// its rules; this only hands it what the user came to.
 ///
-/// After [dispose] every call is a silent no-op. The [picker] is not disposed
+/// A listener added twice hears once. After [dispose] every call is a silent
+/// no-op. The [picker] is not disposed
 /// here.
-final class SoundPickerActions extends ChangeNotifier {
+final class SoundPickerActions implements Listenable {
   /// The actions over [picker].
   ///
   /// [pickFile] is the host's, null where it has none and nothing can be
@@ -37,7 +39,7 @@ final class SoundPickerActions extends ChangeNotifier {
        _onShare = onShare,
        _onNotice = onNotice {
     picker
-      ..addListener(notifyListeners)
+      ..addListener(_tell)
       ..addNoticeListener(_notify);
   }
 
@@ -81,7 +83,7 @@ final class SoundPickerActions extends ChangeNotifier {
     final pick = _pickFile;
     if (_isDisposed || pick == null || !canUpload || isUploading) return;
     _isPicking = true;
-    notifyListeners();
+    _tell();
     ToneCandidate? file;
     try {
       file = await pick();
@@ -91,14 +93,14 @@ final class SoundPickerActions extends ChangeNotifier {
     if (_isDisposed) return;
     _isPicking = false;
     if (file != null) unawaited(picker.add(file));
-    notifyListeners();
+    _tell();
   }
 
   /// Selects the tone of [id], or no longer; whether it can be selected.
   bool toggle(NoticeToneId id) {
     if (_isDisposed || !_own.any((tone) => tone.id == id)) return false;
     if (!_selected.remove(id)) _selected.add(id);
-    notifyListeners();
+    _tell();
     return true;
   }
 
@@ -106,7 +108,7 @@ final class SoundPickerActions extends ChangeNotifier {
   void clearSelection() {
     if (_isDisposed || _selected.isEmpty) return;
     _selected.clear();
-    notifyListeners();
+    _tell();
   }
 
   /// Shares the selected tones and ends the selection.
@@ -148,19 +150,23 @@ final class SoundPickerActions extends ChangeNotifier {
 
   void _notify(SoundPickerNotice notice) => _onNotice?.call(notice);
 
-  // A surface on its way out may be built again after the picker was left.
-  @override
-  void addListener(VoidCallback listener) {
-    if (!_isDisposed) super.addListener(listener);
-  }
+  final ControllerListeners<VoidCallback> _listeners = ControllerListeners();
+
+  void _tell() => _listeners.tell((listener) => listener());
 
   @override
+  void addListener(VoidCallback listener) => _listeners.add(listener);
+
+  @override
+  void removeListener(VoidCallback listener) => _listeners.remove(listener);
+
+  /// Lets go of the [picker].
   void dispose() {
     if (_isDisposed) return;
     _isDisposed = true;
     picker
-      ..removeListener(notifyListeners)
+      ..removeListener(_tell)
       ..removeNoticeListener(_notify);
-    super.dispose();
+    _listeners.close();
   }
 }

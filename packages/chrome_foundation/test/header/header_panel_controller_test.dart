@@ -47,6 +47,41 @@ void main() {
   HeaderPanelSlot slot(HeaderPanelRow row) =>
       stack.slots.singleWhere((slot) => slot.row.id == row.id);
 
+  testWidgets('a listener added twice hears once, and one that left nothing', (
+    tester,
+  ) async {
+    open(tester, [_pinned]);
+    var heard = 0;
+    void listener() => heard++;
+    stack
+      ..addListener(listener)
+      ..addListener(listener)
+      ..update([], animate: false);
+    expect(heard, 1);
+    stack
+      ..removeListener(listener)
+      ..update([_pinned], animate: false);
+    expect(heard, 1);
+    stack.dispose();
+  });
+
+  testWidgets('after dispose every call does nothing', (tester) async {
+    open(tester, [_pinned]);
+    var heard = 0;
+    stack.dispose();
+    expect(() {
+      stack
+        ..addListener(() => heard++)
+        ..update([_pinned, _playing])
+        ..policy = HeaderPanelPolicy.androidChat
+        ..measured('playing', 20)
+        ..dispose();
+    }, returnsNormally);
+    expect(heard, 0);
+    expect(stack.slots, hasLength(1));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
   testWidgets('rule 9: the rows a screen opens with are open, with no '
       'motion', (tester) async {
     open(tester, [_playing, _pinned]);

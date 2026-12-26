@@ -118,6 +118,28 @@ const FloatingMediaState _out = FloatingMediaState.absent(
 );
 
 void main() {
+  test('a listener added twice hears once, and one that left nothing', () {
+    final rig = _Rig(FloatingMediaPolicy.desktop)..shown();
+    var heard = 0;
+    final revealed = <PlaybackItem>[];
+    void listener() => heard++;
+    void reveals(PlaybackItem item) => revealed.add(item);
+    rig.float
+      ..addListener(listener)
+      ..addListener(listener)
+      ..addRevealListener(reveals)
+      ..addRevealListener(reveals)
+      ..reveal();
+    expect(revealed, [_a]);
+    expect(heard, 1, reason: 'the first tap of the two is undone');
+    rig.float
+      ..removeListener(listener)
+      ..removeRevealListener(reveals)
+      ..reveal();
+    expect(revealed, [_a]);
+    expect(heard, 1);
+  });
+
   test('F-01 a round no row can show floats after two frames', () {
     final rig = _Rig()..float;
     rig.player.play(_a);

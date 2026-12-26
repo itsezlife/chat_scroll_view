@@ -4,6 +4,7 @@ import 'package:chat_ui/src/floating/floating_media_places.dart';
 import 'package:chat_ui/src/floating/floating_media_policy.dart';
 import 'package:chat_ui/src/floating/floating_media_release.dart';
 import 'package:chat_ui/src/floating/floating_media_state.dart';
+import 'package:chat_ui/src/listeners/controller_listeners.dart';
 import 'package:chat_ui/src/playback/chat_playback_entry.dart';
 import 'package:content_model/content_model.dart' show MediaItemId;
 import 'package:flutter/foundation.dart';
@@ -84,12 +85,13 @@ final class FloatingMediaController
   /// The name its place is kept under.
   final String slot;
 
-  final ValueNotifier<FloatingMediaState> _state = ValueNotifier(
+  final ControllerValue<FloatingMediaState> _state = ControllerValue(
     const FloatingMediaState.absent(),
   );
-  final ValueNotifier<Object?> _window = ValueNotifier(null);
+  final ControllerValue<Object?> _window = ControllerValue(null);
 
-  final List<ValueChanged<PlaybackItem>> _revealListeners = [];
+  final ControllerListeners<ValueChanged<PlaybackItem>> _revealListeners =
+      ControllerListeners();
   final Map<FloatingMediaPlaceKey, FloatingMediaPlace> _kept = {};
   // The windows, the one the user was in last at the end.
   final List<Object> _windows = [];
@@ -234,9 +236,7 @@ final class FloatingMediaController
     if (_isDisposed || !policy.reveals) return;
     if (_state.value case FloatingMediaState$Shown(:final item)) {
       toggle();
-      for (final listener in _revealListeners.toList()) {
-        listener(item);
-      }
+      _revealListeners.tell((listener) => listener(item));
     }
   }
 
@@ -359,7 +359,7 @@ final class FloatingMediaController
     }
     _isDisposed = true;
     _wait = null;
-    _revealListeners.clear();
+    _revealListeners.close();
     _state.dispose();
     _window.dispose();
   }

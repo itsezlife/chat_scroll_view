@@ -51,9 +51,10 @@ final class HeaderPanelSlot {
 /// opens while something is live shows it open, with no appear motion.
 ///
 /// It notifies on every step of a change; [height] only when it is another
-/// value. Neither [update] nor [policy] may be called while the tree builds:
+/// value. A listener added twice hears once, and after [dispose] every call
+/// is a silent no-op. Neither [update] nor [policy] may be called while the tree builds:
 /// what listens to [height] is laid out by it.
-class HeaderPanelController extends ChangeNotifier {
+final class HeaderPanelController implements Listenable {
   /// A stack of [rows] under [policy], ticking on [vsync].
   HeaderPanelController({
     required TickerProvider vsync,
@@ -67,6 +68,7 @@ class HeaderPanelController extends ChangeNotifier {
   late final AnimationController _clock;
   final List<_Entry> _entries = [];
   final ValueNotifier<double> _height = ValueNotifier(0);
+  final List<VoidCallback> _listeners = [];
   List<HeaderPanelRow> _rows = const [];
   final _Track _total = _Track(0);
   final _Track _presence = _Track(0);
@@ -80,7 +82,7 @@ class HeaderPanelController extends ChangeNotifier {
   HeaderPanelPolicy get policy => _policy;
   HeaderPanelPolicy _policy;
   set policy(HeaderPanelPolicy value) {
-    if (value == _policy) return;
+    if (_disposed || value == _policy) return;
     _policy = value;
     _settle(_rows, animate: false);
   }
@@ -124,7 +126,24 @@ class HeaderPanelController extends ChangeNotifier {
     }
   }
 
+  @override
+  void addListener(VoidCallback listener) {
+    if (_disposed || _listeners.contains(listener)) return;
+    _listeners.add(listener);
+  }
+
+  @override
+  void removeListener(VoidCallback listener) => _listeners.remove(listener);
+
+  // From a copy: a listener may leave as it is told.
+  void _notify() {
+    for (final listener in [..._listeners]) {
+      if (_listeners.contains(listener)) listener();
+    }
+  }
+
   void _settle(List<HeaderPanelRow> rows, {required bool animate}) {
+    if (_disposed) return;
     assert(
       {for (final row in rows) row.id}.length == rows.length,
       'each row of a stack has an id of its own',
@@ -235,7 +254,7 @@ class HeaderPanelController extends ChangeNotifier {
 
     if (!changed) {
       _sweep();
-      notifyListeners();
+      _notify();
       return;
     }
     final spec = _policy.motion.change.withSpeed(speed);
@@ -250,7 +269,7 @@ class HeaderPanelController extends ChangeNotifier {
     }
     _clock.duration = spec.duration;
     unawaited(_clock.forward(from: 0));
-    notifyListeners();
+    _notify();
   }
 
   Iterable<_Track> get _tracks sync* {
@@ -275,7 +294,7 @@ class HeaderPanelController extends ChangeNotifier {
       track.move(t);
     }
     if (t >= 1) _sweep();
-    notifyListeners();
+    _notify();
     _height.value = rowsHeight + _padding.now * presence;
   }
 
@@ -283,15 +302,16 @@ class HeaderPanelController extends ChangeNotifier {
     (entry) => !entry.present && entry.visibility.now == 0,
   );
 
-  @override
+  /// Ends the motion and lets go of the listeners.
   void dispose() {
+    if (_disposed) return;
     _disposed = true;
     for (final entry in _entries) {
       entry.hold?.cancel();
     }
     _clock.dispose();
     _height.dispose();
-    super.dispose();
+    _listeners.clear();
   }
 }
 

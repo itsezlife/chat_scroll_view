@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chat_ui/src/listeners/controller_listeners.dart';
 import 'package:chat_ui/src/record/chat_record_desk.dart';
 import 'package:chat_ui/src/record/chat_record_focus_policy.dart';
 import 'package:chat_ui/src/record/chat_record_policy.dart';
@@ -194,11 +195,11 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
   static final Stopwatch _$stopwatch = Stopwatch()..start();
   static Duration _elapsed() => _$stopwatch.elapsed;
 
-  final ValueNotifier<ChatRecordState> _$state = ValueNotifier(
+  final ControllerValue<ChatRecordState> _$state = ControllerValue(
     const ChatRecordState(),
   );
-  final List<VoidCallback> _$listeners = [];
-  final List<ValueChanged<RecordIntent>> _$requestListeners = [];
+  final ControllerListeners<ValueChanged<RecordIntent>> _$requestListeners =
+      ControllerListeners();
   late final StreamSubscription<RecordCue> _$cues;
   bool _$disposed = false;
 
@@ -253,23 +254,16 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
   bool get isDisposed => _$disposed;
 
   @override
-  void addListener(VoidCallback listener) {
-    if (_$disposed || _$listeners.contains(listener)) return;
-    _$listeners.add(listener);
-    _$state.addListener(listener);
-  }
+  void addListener(VoidCallback listener) => _$state.addListener(listener);
 
   @override
-  void removeListener(VoidCallback listener) {
-    if (_$listeners.remove(listener)) _$state.removeListener(listener);
-  }
+  void removeListener(VoidCallback listener) =>
+      _$state.removeListener(listener);
 
   /// Hears the intents that are the control's to carry out
   /// (`RecordIntent.isForControl`): the hint to show, the kinds to offer.
-  void addRequestListener(ValueChanged<RecordIntent> listener) {
-    if (_$disposed || _$requestListeners.contains(listener)) return;
-    _$requestListeners.add(listener);
-  }
+  void addRequestListener(ValueChanged<RecordIntent> listener) =>
+      _$requestListeners.add(listener);
 
   /// The session's answers for a skin: which hints there are and how often.
   RecordSkinPolicy get skinPolicy => _session.skin;
@@ -515,8 +509,7 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
     _session.phase.removeListener(_onPhase);
     unawaited(_$cues.cancel());
     _capabilities?.removeListener(_refresh);
-    _$listeners.clear();
-    _$requestListeners.clear();
+    _$requestListeners.close();
     _regions.clear();
     _inside.clear();
     _$state.dispose();
@@ -971,9 +964,7 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
   }
 
   void _request(RecordIntent intent) {
-    for (final listener in List.of(_$requestListeners)) {
-      listener(intent);
-    }
+    _$requestListeners.tell((listener) => listener(intent));
   }
 
   /// The session is the app's: an intent never reaches another's recording.

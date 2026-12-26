@@ -270,7 +270,7 @@ void main() {
       await mouse.down(tester.getCenter(button));
       await mouse.up();
       await tester.pumpAndSettle();
-      expect(rig.rig.shown.speed, 1.7);
+      expect(rig.rig.shown.speed, rig.rig.player.policy.speeds.other);
     });
 
     testWidgets('a host puts its own rows in', (tester) async {

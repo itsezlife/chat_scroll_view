@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:chat_ui/src/full_player/full_player_policy.dart';
 import 'package:chat_ui/src/full_player/full_player_seams.dart';
 import 'package:chat_ui/src/full_player/full_player_state.dart';
+import 'package:chat_ui/src/listeners/controller_listeners.dart';
 import 'package:chat_ui/src/player/player_bar_controller.dart';
 import 'package:chat_ui/src/player/player_bar_facts.dart';
 import 'package:chat_ui/src/player/player_bar_notice.dart';
@@ -70,7 +71,6 @@ final class FullPlayerController
   /// its gate in [gates] is open, and never without one; [onAction] does it.
   /// [cast] is the host's way to other devices, null where it has none.
   /// [windowOf] finds the list of a queue, for a host with a queue of its own.
-  /// [otherSpeed] is the last speed beside 1 the host kept.
   FullPlayerController({
     required SharedPlayer player,
     required FullPlayerPolicy policy,
@@ -79,7 +79,6 @@ final class FullPlayerController
     FullPlayerActionHandler? onAction,
     PlayerCast? cast,
     FullPlayerWindowOf windowOf = FullPlayerWindow.of,
-    double? otherSpeed,
   }) : _player = player,
        _policy = policy,
        _factsOf = factsOf,
@@ -95,10 +94,11 @@ final class FullPlayerController
         _ => null,
       },
       write: _slot.setSpeed,
-      onNotice: (notice) => _tell(_noticeListeners, notice),
-      onMenu: () => _call(_speedMenuListeners),
+      onNotice: (notice) =>
+          _noticeListeners.tell((listener) => listener(notice)),
+      onMenu: () => _speedMenuListeners.tell((listener) => listener()),
       onChanged: _refresh,
-      other: otherSpeed,
+      readOther: () => _slot.otherSpeed,
     );
     for (final source in _sources) {
       source.addListener(_refresh);
@@ -115,13 +115,15 @@ final class FullPlayerController
   final FullPlayerWindowOf _windowOf;
   late final PlayerSpeedButton _speed;
 
-  final ValueNotifier<FullPlayerState> _$state = ValueNotifier(
+  final ControllerValue<FullPlayerState> _$state = ControllerValue(
     const FullPlayerState.closed(),
   );
-  final List<VoidCallback> _listeners = [];
-  final List<ValueChanged<PlayerBarNotice>> _noticeListeners = [];
-  final List<VoidCallback> _speedMenuListeners = [];
-  final List<VoidCallback> _closeListeners = [];
+  final ControllerListeners<ValueChanged<PlayerBarNotice>> _noticeListeners =
+      ControllerListeners();
+  final ControllerListeners<VoidCallback> _speedMenuListeners =
+      ControllerListeners();
+  final ControllerListeners<VoidCallback> _closeListeners =
+      ControllerListeners();
 
   PlaybackSlot get _slot => _player.music;
 
@@ -165,19 +167,16 @@ final class FullPlayerController
   }
 
   @override
-  void addListener(VoidCallback listener) {
-    if (_add(_listeners, listener)) _$state.addListener(listener);
-  }
+  void addListener(VoidCallback listener) => _$state.addListener(listener);
 
   @override
-  void removeListener(VoidCallback listener) {
-    if (_listeners.remove(listener)) _$state.removeListener(listener);
-  }
+  void removeListener(VoidCallback listener) =>
+      _$state.removeListener(listener);
 
   /// Hears what to tell the user: a new speed.
   @override
   void addNoticeListener(ValueChanged<PlayerBarNotice> listener) =>
-      _add(_noticeListeners, listener);
+      _noticeListeners.add(listener);
 
   /// Stops [listener] from hearing it.
   @override
@@ -187,7 +186,7 @@ final class FullPlayerController
   /// Hears that the speed menu opens.
   @override
   void addSpeedMenuListener(VoidCallback listener) =>
-      _add(_speedMenuListeners, listener);
+      _speedMenuListeners.add(listener);
 
   /// Stops [listener] from hearing it.
   @override
@@ -195,30 +194,11 @@ final class FullPlayerController
       _speedMenuListeners.remove(listener);
 
   /// Hears that the panel is to close, as the pointer is gone from it.
-  void addCloseListener(VoidCallback listener) =>
-      _add(_closeListeners, listener);
+  void addCloseListener(VoidCallback listener) => _closeListeners.add(listener);
 
   /// Stops [listener] from hearing it.
   void removeCloseListener(VoidCallback listener) =>
       _closeListeners.remove(listener);
-
-  bool _add<T>(List<T> listeners, T listener) {
-    if (_isDisposed || listeners.contains(listener)) return false;
-    listeners.add(listener);
-    return true;
-  }
-
-  static void _tell<T>(List<ValueChanged<T>> listeners, T event) {
-    for (final listener in [...listeners]) {
-      listener(event);
-    }
-  }
-
-  static void _call(List<VoidCallback> listeners) {
-    for (final listener in [...listeners]) {
-      listener();
-    }
-  }
 
   // --- The track ---
 
@@ -319,9 +299,6 @@ final class FullPlayerController
 
   static T _after<T>(List<T> offered, T now) =>
       offered[(offered.indexOf(now) + 1) % offered.length];
-
-  /// The last speed used beside 1, for the host to keep.
-  double? get otherSpeed => _speed.other;
 
   /// A press on the speed button.
   @override
@@ -611,7 +588,7 @@ final class FullPlayerController
     if (isOver || _isDisposed) return;
     final FullPlayerPanelRule(:leavesAfter, :leavesAfterAction) = _policy.panel;
     _leaving = Timer(_wasPressed ? leavesAfterAction : leavesAfter, () {
-      _call(_closeListeners);
+      _closeListeners.tell((listener) => listener());
     });
     _wasPressed = false;
   }
@@ -721,10 +698,9 @@ final class FullPlayerController
     for (final source in _sources) {
       source.removeListener(_refresh);
     }
-    _listeners.clear();
-    _noticeListeners.clear();
-    _speedMenuListeners.clear();
-    _closeListeners.clear();
+    _noticeListeners.close();
+    _speedMenuListeners.close();
+    _closeListeners.close();
     _$state.dispose();
   }
 }

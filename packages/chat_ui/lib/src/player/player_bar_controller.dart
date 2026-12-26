@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:chat_ui/src/listeners/controller_listeners.dart';
 import 'package:chat_ui/src/player/player_bar_facts.dart';
 import 'package:chat_ui/src/player/player_bar_notice.dart';
 import 'package:chat_ui/src/player/player_bar_policy.dart';
@@ -114,10 +115,10 @@ final class PlayerBarController
   /// is asked before the actions in [PlayerBarPolicy.asks]; without it all of
   /// them happen.
   ///
-  /// [otherSpeed] is the last speed beside 1 the host kept, for a button that
-  /// switches between the two. [hint] is what the user has seen of the hint
-  /// to hold the speed button, and [onHint] hears what to keep from now on;
-  /// without them each bar counts for itself.
+  /// [hint] reads what the user has seen of the hint to hold the speed
+  /// button, at each press, so a host may bring its record later; [onHint]
+  /// hears what to keep from now on. Without [hint] each bar counts for
+  /// itself.
   ///
   /// [random] gives the hint's chance, from 0 to 1, and [clock] a time that
   /// never goes back, for tests.
@@ -127,8 +128,7 @@ final class PlayerBarController
     required PlayerBarFactsOf factsOf,
     PlayerBarFilter? filter,
     PlayerBarVeto? mayAct,
-    double? otherSpeed,
-    PlayerBarHintRecord hint = const PlayerBarHintRecord(),
+    ValueGetter<PlayerBarHintRecord>? hint,
     ValueChanged<PlayerBarHintRecord>? onHint,
     ValueGetter<double>? random,
     ValueGetter<Duration>? clock,
@@ -136,7 +136,7 @@ final class PlayerBarController
        _policy = policy,
        _factsOf = factsOf,
        _mayAct = mayAct,
-       _hint = hint,
+       _readHint = hint,
        _onHint = onHint,
        _random = random ?? math.Random().nextDouble,
        _clock = clock ?? _elapsed,
@@ -149,14 +149,11 @@ final class PlayerBarController
         _ => null,
       },
       write: (speed) => _slot?.setSpeed(speed),
-      onNotice: (notice) => _tell(_noticeListeners, notice),
-      onMenu: () {
-        for (final listener in [..._speedMenuListeners]) {
-          listener();
-        }
-      },
+      onNotice: (notice) =>
+          _noticeListeners.tell((listener) => listener(notice)),
+      onMenu: () => _speedMenuListeners.tell((listener) => listener()),
       onChanged: _refresh,
-      other: otherSpeed,
+      readOther: () => _slot?.otherSpeed ?? 1,
     );
     for (final source in _sources) {
       source.addListener(_refresh);
@@ -171,18 +168,23 @@ final class PlayerBarController
   final ValueGetter<double> _random;
   final ValueGetter<Duration> _clock;
   late final PlayerSpeedButton _speed;
-  PlayerBarHintRecord _hint;
+  final ValueGetter<PlayerBarHintRecord>? _readHint;
+
+  /// What this bar counted, for a host that keeps none.
+  PlayerBarHintRecord _ownHint = const PlayerBarHintRecord();
 
   static final Stopwatch _stopwatch = Stopwatch()..start();
   static Duration _elapsed() => _stopwatch.elapsed;
 
-  final ValueNotifier<PlayerBarState> _$state = ValueNotifier(
+  final ControllerValue<PlayerBarState> _$state = ControllerValue(
     const PlayerBarState.hidden(),
   );
-  final List<VoidCallback> _listeners = [];
-  final List<ValueChanged<PlayerBarDestination>> _openListeners = [];
-  final List<ValueChanged<PlayerBarNotice>> _noticeListeners = [];
-  final List<VoidCallback> _speedMenuListeners = [];
+  final ControllerListeners<ValueChanged<PlayerBarDestination>> _openListeners =
+      ControllerListeners();
+  final ControllerListeners<ValueChanged<PlayerBarNotice>> _noticeListeners =
+      ControllerListeners();
+  final ControllerListeners<VoidCallback> _speedMenuListeners =
+      ControllerListeners();
 
   /// The slot the bar shows, null while it is hidden.
   PlaybackSlot? _slot;
@@ -247,18 +249,15 @@ final class PlayerBarController
   }
 
   @override
-  void addListener(VoidCallback listener) {
-    if (_add(_listeners, listener)) _$state.addListener(listener);
-  }
+  void addListener(VoidCallback listener) => _$state.addListener(listener);
 
   @override
-  void removeListener(VoidCallback listener) {
-    if (_listeners.remove(listener)) _$state.removeListener(listener);
-  }
+  void removeListener(VoidCallback listener) =>
+      _$state.removeListener(listener);
 
   /// Hears where the user wants to go.
   void addOpenListener(ValueChanged<PlayerBarDestination> listener) =>
-      _add(_openListeners, listener);
+      _openListeners.add(listener);
 
   /// Stops [listener] from hearing it.
   void removeOpenListener(ValueChanged<PlayerBarDestination> listener) =>
@@ -268,7 +267,7 @@ final class PlayerBarController
   /// surface the bar is on.
   @override
   void addNoticeListener(ValueChanged<PlayerBarNotice> listener) =>
-      _add(_noticeListeners, listener);
+      _noticeListeners.add(listener);
 
   /// Stops [listener] from hearing it.
   @override
@@ -278,24 +277,12 @@ final class PlayerBarController
   /// Hears that the speed menu opens.
   @override
   void addSpeedMenuListener(VoidCallback listener) =>
-      _add(_speedMenuListeners, listener);
+      _speedMenuListeners.add(listener);
 
   /// Stops [listener] from hearing it.
   @override
   void removeSpeedMenuListener(VoidCallback listener) =>
       _speedMenuListeners.remove(listener);
-
-  bool _add<T>(List<T> listeners, T listener) {
-    if (_isDisposed || listeners.contains(listener)) return false;
-    listeners.add(listener);
-    return true;
-  }
-
-  static void _tell<T>(List<ValueChanged<T>> listeners, T event) {
-    for (final listener in [...listeners]) {
-      listener(event);
-    }
-  }
 
   /// Pauses what plays or loads, plays what is paused, tries again what
   /// failed.
@@ -376,7 +363,10 @@ final class PlayerBarController
       PlayerBarOpens.nothing || null => null,
     };
     if (destination == null) return;
-    _act(PlayerBarAction.open, () => _tell(_openListeners, destination));
+    _act(
+      PlayerBarAction.open,
+      () => _openListeners.tell((listener) => listener(destination)),
+    );
   }
 
   bool _isAsking = false;
@@ -407,9 +397,6 @@ final class PlayerBarController
     }
     if (isAllowed && !_isDisposed) act();
   }
-
-  /// The last speed used beside 1, for the host to keep.
-  double? get otherSpeed => _speed.other;
 
   /// A press on the speed button.
   @override
@@ -449,7 +436,7 @@ final class PlayerBarController
     final (now, last) = (_clock(), _lastSpeedTap);
     _lastSpeedTap = now;
     if (rule == null) return;
-    var PlayerBarHintRecord(:taps, :shown) = _hint;
+    var PlayerBarHintRecord(:taps, :shown) = _readHint?.call() ?? _ownHint;
     taps++;
     final isDue =
         !_hasHinted &&
@@ -460,11 +447,13 @@ final class PlayerBarController
             now - last > rule.quietFor) &&
         _random() < rule.chance;
     if (isDue) shown++;
-    _hint = PlayerBarHintRecord(taps: taps, shown: shown);
-    _onHint?.call(_hint);
+    final hint = _ownHint = PlayerBarHintRecord(taps: taps, shown: shown);
+    _onHint?.call(hint);
     if (!isDue) return;
     _hasHinted = true;
-    _tell(_noticeListeners, const PlayerBarNotice.holdForSpeeds());
+    _noticeListeners.tell(
+      (listener) => listener(const PlayerBarNotice.holdForSpeeds()),
+    );
   }
 
   /// The slot whose position the user holds, or null.
@@ -531,7 +520,9 @@ final class PlayerBarController
       final item = _shownItem;
       if (item == null) return;
       if (_policy.kindOf(item.kind).hoverOpens == null) return;
-      _tell(_openListeners, PlayerBarDestination.player(item));
+      _openListeners.tell(
+        (listener) => listener(PlayerBarDestination.player(item)),
+      );
     });
   }
 
@@ -684,10 +675,9 @@ final class PlayerBarController
     for (final source in _sources) {
       source.removeListener(_refresh);
     }
-    _listeners.clear();
-    _openListeners.clear();
-    _noticeListeners.clear();
-    _speedMenuListeners.clear();
+    _openListeners.close();
+    _noticeListeners.close();
+    _speedMenuListeners.close();
     _$state.dispose();
   }
 }

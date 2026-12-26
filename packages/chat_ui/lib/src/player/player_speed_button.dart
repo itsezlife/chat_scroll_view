@@ -16,14 +16,17 @@ final class PlayerSpeedButton {
     required this.onNotice,
     required this.onMenu,
     required this.onChanged,
-    double? other,
-  }) : _other = other;
+    required this.readOther,
+  });
 
   /// The rules now; null for no button.
   final ValueGetter<PlayerBarSpeedRule?> rule;
 
   /// The speed now.
   final ValueGetter<double?> read;
+
+  /// The last speed beside 1, or the one that stands for it.
+  final ValueGetter<double> readOther;
 
   /// Sets the speed.
   final ValueChanged<double> write;
@@ -37,12 +40,8 @@ final class PlayerSpeedButton {
   /// Hears that [waiting] is another one.
   final VoidCallback onChanged;
 
-  double? _other;
   double? _slidFrom;
   Timer? _settling;
-
-  /// The last speed beside 1.
-  double? get other => _other;
 
   /// The slider's speed until it is set.
   double? get waiting => _waiting;
@@ -59,8 +58,7 @@ final class PlayerSpeedButton {
     final now = _now;
     if (now == null) return false;
     final (rule, speed) = now;
-    _keep(speed);
-    final next = rule.tap.next(speed, other: _other);
+    final next = rule.tap.next(speed, other: readOther());
     if (next == null) {
       onMenu();
       return false;
@@ -122,13 +120,8 @@ final class PlayerSpeedButton {
 
   void _set(double speed) {
     drop();
-    _keep(speed);
     write(speed);
     onChanged();
-  }
-
-  void _keep(double speed) {
-    if (!PlayerBarSpeed.isSame(speed, 1)) _other = speed;
   }
 
   void _tell(double from, double to, PlayerBarSpeedCause cause) {

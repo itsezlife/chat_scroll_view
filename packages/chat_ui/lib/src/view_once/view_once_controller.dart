@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_ui/src/listeners/controller_listeners.dart';
 import 'package:chat_ui/src/view_once/view_once_playback.dart';
 import 'package:chat_ui/src/view_once/view_once_policy.dart';
 import 'package:chat_ui/src/view_once/view_once_request.dart';
@@ -96,7 +97,7 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
   final ViewOnceDevice _device;
   final ViewOnceHintStore _hints;
 
-  final ValueNotifier<ViewOnceState> _$state = ValueNotifier(
+  final ControllerValue<ViewOnceState> _$state = ControllerValue(
     const ViewOnceState.closed(),
   );
 
@@ -492,14 +493,11 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
   }
 
   @override
-  void addListener(VoidCallback listener) {
-    if (!_isDisposed) _$state.addListener(listener);
-  }
+  void addListener(VoidCallback listener) => _$state.addListener(listener);
 
   @override
-  void removeListener(VoidCallback listener) {
-    if (!_isDisposed) _$state.removeListener(listener);
-  }
+  void removeListener(VoidCallback listener) =>
+      _$state.removeListener(listener);
 
   /// The surface is not needed any more: an open item falls silent, and is
   /// spent no further.

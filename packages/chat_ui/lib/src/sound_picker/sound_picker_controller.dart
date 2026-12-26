@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_ui/src/listeners/controller_listeners.dart';
 import 'package:chat_ui/src/sound_picker/sound_picker_events.dart';
 import 'package:chat_ui/src/sound_picker/sound_picker_policy.dart';
 import 'package:chat_ui/src/sound_picker/sound_picker_scope.dart';
@@ -124,7 +125,7 @@ final class SoundPickerController implements ValueListenable<SoundPickerState> {
   static final Stopwatch _stopwatch = Stopwatch()..start();
   static Duration _elapsed() => _stopwatch.elapsed;
 
-  final ValueNotifier<SoundPickerState> _$state = ValueNotifier(
+  final ControllerValue<SoundPickerState> _$state = ControllerValue(
     const SoundPickerState.loading(chosen: NoticeSound.none()),
   );
 
@@ -138,37 +139,26 @@ final class SoundPickerController implements ValueListenable<SoundPickerState> {
   bool get isDisposed => _isDisposed;
   bool _isDisposed = false;
 
-  final List<VoidCallback> _listeners = [];
-  final List<ValueChanged<SoundPickerNotice>> _noticeListeners = [];
+  final ControllerListeners<ValueChanged<SoundPickerNotice>> _noticeListeners =
+      ControllerListeners();
 
   @override
-  void addListener(VoidCallback listener) {
-    if (_add(_listeners, listener)) _$state.addListener(listener);
-  }
+  void addListener(VoidCallback listener) => _$state.addListener(listener);
 
   @override
-  void removeListener(VoidCallback listener) {
-    if (_listeners.remove(listener)) _$state.removeListener(listener);
-  }
-
-  bool _add<T>(List<T> listeners, T listener) {
-    if (_isDisposed || listeners.contains(listener)) return false;
-    listeners.add(listener);
-    return true;
-  }
+  void removeListener(VoidCallback listener) =>
+      _$state.removeListener(listener);
 
   /// Hears what to tell the user, on the surface the picker is on.
   void addNoticeListener(ValueChanged<SoundPickerNotice> listener) =>
-      _add(_noticeListeners, listener);
+      _noticeListeners.add(listener);
 
   /// Stops [listener] from hearing it.
   void removeNoticeListener(ValueChanged<SoundPickerNotice> listener) =>
       _noticeListeners.remove(listener);
 
   void _notify(SoundPickerNotice notice) {
-    for (final listener in [..._noticeListeners]) {
-      listener(notice);
-    }
+    _noticeListeners.tell((listener) => listener(notice));
   }
 
   /// Brings the tones up to date again, after [SoundPickerState.failed].
@@ -375,8 +365,7 @@ final class SoundPickerController implements ValueListenable<SoundPickerState> {
     if (policy.saves == SoundPickerSaves.onLeave) _save();
     _isDisposed = true;
     if (policy.offersTones) _catalog.tones.removeListener(_refresh);
-    _listeners.clear();
-    _noticeListeners.clear();
+    _noticeListeners.close();
     _$state.dispose();
   }
 }
