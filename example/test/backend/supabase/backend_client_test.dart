@@ -74,6 +74,14 @@ void main() {
         .then((_) => null),
     'unregister_push_device': (c) =>
         c.unregisterPushDevice('t').then((_) => null),
+    'get_available_reactions': (c) => c.availableReactions(),
+    'get_installed_packs': (c) => c.installedPacks(limit: 1),
+    'get_pack': (c) => c.pack('p'),
+    'get_pack_contents': (c) => c.packContents('p', limit: 1),
+    'search_content': (c) => c.searchContent('q', limit: 1),
+    'describe_content': (c) => c.describeContent(['document:1']),
+    'get_content_file': (c) => c.contentFile('document:1'),
+    'library/a.webp': (c) => c.downloadContent('a.webp'),
   };
 
   for (final MapEntry(key: function, value: call) in calls.entries) {
@@ -91,7 +99,11 @@ void main() {
       });
       Never drop(String _, Map<String, Object?> _) =>
           throw const BackendFailure.unreachable('dropped');
-      final wire = BackendTransport$Fake(invoke: drop, rpc: drop);
+      final wire = BackendTransport$Fake(
+        invoke: drop,
+        rpc: drop,
+        download: drop,
+      );
       final client = BackendClient(BackendTransport$Observed(wire, link: link));
 
       await expectLater(
@@ -134,6 +146,14 @@ void main() {
     await expectLater(wire.client.state(), throwsMalformed);
     await expectLater(wire.client.chatFilters(), throwsMalformed);
     await expectLater(wire.client.notifySettings(), throwsMalformed);
+    await expectLater(wire.client.pack('p'), throwsMalformed);
+    await expectLater(wire.client.availableReactions(), throwsMalformed);
+    await expectLater(
+      BackendTransport$Fake(
+        rpc: (_, _) => ['unicode:1F44D', 7],
+      ).client.availableReactions(),
+      throwsMalformed,
+    );
   });
 
   test('a log row that does not decode is dropped, the next one heard', () {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
@@ -15,15 +16,19 @@ typedef BackendAnswer<T> =
 /// A body `{error}` is thrown as the failure it tells, as the real transport
 /// does. For a server that keeps state, see `BackendServer$Fake`.
 final class BackendTransport$Fake implements BackendTransport {
-  /// Edge Functions answered by the first argument, RPCs by the second.
+  /// Edge Functions answered by [invoke], RPCs by [rpc], files by [download]
+  /// (its path first, the range as the body).
   BackendTransport$Fake({
     BackendAnswer<Map<String, dynamic>>? invoke,
     BackendAnswer<Object?>? rpc,
+    BackendAnswer<Uint8List>? download,
   }) : _invoke = invoke ?? _unexpected,
-       _rpc = rpc ?? _unexpected;
+       _rpc = rpc ?? _unexpected,
+       _download = download ?? _unexpected;
 
   final BackendAnswer<Map<String, dynamic>> _invoke;
   final BackendAnswer<Object?> _rpc;
+  final BackendAnswer<Uint8List> _download;
 
   /// Every call in order, its function first.
   final List<(String, Map<String, Object?>)> calls = [];
@@ -67,6 +72,18 @@ final class BackendTransport$Fake implements BackendTransport {
   Future<Object?> rpc(String function, Map<String, Object?> params) async {
     calls.add((function, params));
     return await _rpc(function, params);
+  }
+
+  @override
+  Future<Uint8List> download(
+    String bucket,
+    String path, {
+    int start = 0,
+    int? end,
+  }) async {
+    final range = {'start': start, 'end': end};
+    calls.add(('$bucket/$path', range));
+    return await _download('$bucket/$path', range);
   }
 
   @override

@@ -12,13 +12,36 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.d
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_reactions_supabase.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
+import 'package:chat_scroll_view_example/src/feature/message/controller/available_reactions_controller.dart';
+import 'package:chat_scroll_view_example/src/feature/message/data/available_reactions_setting.dart';
 import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/backend_server_fake.dart';
 import '../support/test_account.dart';
+
+/// A Supabase project with [reactions], and what the app asks of it.
+({BackendServer$Fake server, AccountReactions reactions}) _supabaseOf(
+  List<Reaction> reactions,
+) {
+  final server = BackendServer$Fake()..library.reactions = reactions;
+  return (
+    server: server,
+    reactions: AccountReactions$Supabase(
+      server.client,
+      session: BackendSession(
+        client: server.client,
+        store: FakeKeyValueStore(),
+      ),
+    ),
+  );
+}
 
 void main() {
   AccountReactions fakeOf(AccountSeed seed) {
@@ -46,10 +69,14 @@ void main() {
       () => fakeOf(TestAccount.seed),
       <Reaction>[],
     ),
-    // Its schema has the rules of each chat and no list of the account's.
     (
-      'Supabase names none',
-      () => AccountReactions$Supabase(BackendServer$Fake().client),
+      'a Supabase project answers its own, in its order',
+      () => _supabaseOf([heart, thumb]).reactions,
+      [heart, thumb],
+    ),
+    (
+      'a Supabase project not seeded answers none',
+      () => _supabaseOf(const []).reactions,
       <Reaction>[],
     ),
   ]) {
@@ -140,6 +167,85 @@ void main() {
         async.elapse(const Duration(seconds: 1));
         expect(ended, AvailableReactions(const [heart]));
       });
+    });
+  });
+
+  group('a Supabase project answers a request:', () {
+    test(
+      'after its latency, and not at all when the network is cut under way',
+      () {
+        fakeAsync((async) {
+          final (:server, :reactions) = _supabaseOf([heart]);
+          server.library.latency = const Duration(seconds: 1);
+          Object? ended;
+          void ask() {
+            ended = null;
+            reactions.available().then<void>(
+              (answer) => ended = answer,
+              onError: (Object error) => ended = error,
+            );
+          }
+
+          ask();
+          async.elapse(const Duration(milliseconds: 999));
+          expect(ended, isNull);
+          async.elapse(const Duration(milliseconds: 1));
+          expect(ended, AvailableReactions(const [heart]));
+
+          ask();
+          async.elapse(const Duration(milliseconds: 500));
+          server.reachable = false;
+          async.elapse(const Duration(milliseconds: 500));
+          expect(ended, isA<ReactionsUnreachable>());
+        });
+      },
+    );
+
+    test('as a refusal of its own', () async {
+      final (:server, :reactions) = _supabaseOf([heart]);
+      server.refuse['get_available_reactions'] = 'forbidden';
+      await expectLater(
+        reactions.available(),
+        throwsA(
+          isA<BackendFailure$Refused>().having(
+            (refused) => refused.slug,
+            'slug',
+            'forbidden',
+          ),
+        ),
+      );
+    });
+
+    test('and one without the migration leaves the last answer on the device, '
+        'to be asked again as the connection is back', () async {
+      final (:server, :reactions) = _supabaseOf([heart, thumb]);
+      server.library.deployed = false;
+      final kept = await AvailableReactionsSetting.declaration.load(
+        FakeKeyValueStore(),
+      );
+      await kept.set(AvailableReactions(const [heart]));
+      final connection = ValueNotifier(ConnectionStatus.online);
+      final controller = AvailableReactionsController(
+        kept: kept,
+        server: reactions,
+        connection: connection,
+      );
+      addTearDown(() {
+        controller.dispose();
+        kept.dispose();
+        connection.dispose();
+      });
+
+      await controller.refresh();
+      expect(controller.state.error, isA<ReactionsUnreachable>());
+      expect(controller.available.value.order, [heart]);
+
+      server.library.deployed = true;
+      connection
+        ..value = ConnectionStatus.connecting
+        ..value = ConnectionStatus.online;
+      await pumpEventQueue();
+      expect(controller.available.value.order, [heart, thumb]);
     });
   });
 }

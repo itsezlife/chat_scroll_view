@@ -4,6 +4,7 @@ import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/backend/push_devices.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_chats_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/account_library_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_reactions_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
@@ -70,7 +71,7 @@ final class AccountBackend$Supabase implements AccountBackend {
         commands: commands,
       ),
       commands: commands,
-      reactions: AccountReactions$Supabase(client),
+      reactions: AccountReactions$Supabase(client, session: joined),
       notifySettings: NotifySettingsServer$Supabase(client),
       push: (
         registry: PushRegistry$Supabase(client),
@@ -79,6 +80,7 @@ final class AccountBackend$Supabase implements AccountBackend {
       uploads: uploads,
       link: link,
       chats: const AccountChats$Supabase(),
+      library: AccountLibrary$Supabase(client: client, session: joined),
     );
   }
 
@@ -95,6 +97,7 @@ final class AccountBackend$Supabase implements AccountBackend {
     required this.uploads,
     required this.link,
     required this.chats,
+    required this.library,
   });
 
   @override
@@ -140,9 +143,8 @@ final class AccountBackend$Supabase implements AccountBackend {
   @override
   MentionDirectory get mentions => const MentionDirectory.none();
 
-  /// The server keeps no packs yet.
   @override
-  final AccountLibrary library = AccountLibrary.none();
+  final AccountLibrary library;
 
   bool _$disposed = false;
 

@@ -9,6 +9,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_s
 import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_reactions_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
@@ -65,7 +66,13 @@ void main() {
         session: TestAccount.session,
         commands: AccountCommands$Supabase(server.transport.client),
       ),
-      reactions: AccountReactions$Supabase(server.transport.client),
+      reactions: AccountReactions$Supabase(
+        server.transport.client,
+        session: BackendSession(
+          client: server.transport.client,
+          store: FakeKeyValueStore(),
+        ),
+      ),
       describe: BundledPacks.describe,
     );
   }

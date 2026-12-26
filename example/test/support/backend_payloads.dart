@@ -115,4 +115,61 @@ abstract final class BackendPayloads {
     'never': [4],
     'pinned': [5, 6],
   };
+
+  /// A sticker of a pack, every fact told, as `content_item_json` writes it.
+  static Map<String, dynamic> contentItem({
+    String key = 'document:corgi',
+    Map<String, dynamic>? preview,
+  }) => {
+    'key': key,
+    'semantic_kind': 'sticker',
+    'media_form': 'video',
+    'animated': true,
+    'tintable': true,
+    'locked': true,
+    'streamable': true,
+    'width': 512,
+    'height': 256,
+    'byte_size': 20480,
+    'duration_ms': 1500,
+    'preview': preview,
+    'spoken_name': 'a corgi',
+    'shortcode': ':corgi:',
+    'pack_id': 'dogs',
+    'file_name': 'corgi.webm',
+    'mime_type': 'video/webm',
+    'emoji': '\u{1F415}',
+  };
+
+  /// Content of no pack of which the server says the least it can.
+  static Map<String, dynamic> bareItem() => {
+    'key': 'document:wave',
+    'semantic_kind': 'gif',
+    'media_form': 'still',
+    'animated': false,
+    'tintable': false,
+    'locked': false,
+    'streamable': false,
+    'width': null,
+    'height': null,
+    'byte_size': null,
+    'duration_ms': null,
+    'preview': null,
+    'spoken_name': null,
+    'shortcode': null,
+    'pack_id': null,
+    'file_name': null,
+    'mime_type': null,
+    'emoji': null,
+  };
+
+  /// `get_pack`'s answer.
+  static Map<String, dynamic> pack() => {
+    'id': 'dogs',
+    'kind': 'stickers',
+    'title': 'Dogs',
+    'cover': 'document:corgi',
+    'official': true,
+    'items': [contentItem()],
+  };
 }
