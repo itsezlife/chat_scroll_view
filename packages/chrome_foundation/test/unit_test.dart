@@ -34,6 +34,10 @@ import 'glass/glass_strategy_test.dart' as glass_strategy_test;
 import 'glass/glass_style_test.dart' as glass_style_test;
 import 'glass/glass_surface_route_test.dart' as glass_surface_route_test;
 import 'glass/glass_surface_test.dart' as glass_surface_test;
+import 'header/header_panel_controller_test.dart'
+    as header_panel_controller_test;
+import 'header/header_panel_policy_test.dart' as header_panel_policy_test;
+import 'header/header_panel_stack_test.dart' as header_panel_stack_test;
 import 'icons/animated_chrome_icon_frames_test.dart'
     as animated_chrome_icon_frames_test;
 import 'icons/chrome_icon_registry_test.dart' as chrome_icon_registry_test;
@@ -154,6 +158,12 @@ void main() {
   group('glass/glass_surface_route_test.dart', glass_surface_route_test.main);
   group('glass/glass_material_test.dart', glass_material_test.main);
   group('glass/glass_surface_test.dart', glass_surface_test.main);
+  group(
+    'header/header_panel_controller_test.dart',
+    header_panel_controller_test.main,
+  );
+  group('header/header_panel_policy_test.dart', header_panel_policy_test.main);
+  group('header/header_panel_stack_test.dart', header_panel_stack_test.main);
   group(
     'icons/animated_chrome_icon_frames_test.dart',
     animated_chrome_icon_frames_test.main,

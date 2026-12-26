@@ -45,6 +45,7 @@ import 'connection/connection_status_line_test.dart'
     as connection_connection_status_line_test;
 import 'header/chat_header_controller_test.dart'
     as header_chat_header_controller_test;
+import 'header/header_panel_inset_test.dart' as header_header_panel_inset_test;
 import 'header/header_tap_guard_test.dart' as header_header_tap_guard_test;
 import 'interaction/emoji_interaction_batcher_test.dart'
     as interaction_emoji_interaction_batcher_test;
@@ -274,6 +275,7 @@ void main() {
     'header_chat_header_controller_test',
     header_chat_header_controller_test.main,
   );
+  group('header_header_panel_inset_test', header_header_panel_inset_test.main);
   group('header_header_tap_guard_test', header_header_tap_guard_test.main);
   group(
     'interaction_emoji_interaction_batcher_test',

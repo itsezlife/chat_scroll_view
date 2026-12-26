@@ -6,6 +6,16 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the header panel stack)
+
+- `HeaderPanelController`: the rows under a screen's header with no widgets:
+  which show, where each is as they come, go and stand in for each other, and
+  one `height` for the list's inset. `HeaderPanelStack` draws them on one
+  card.
+- `HeaderPanelPolicy`: the order, the places several kinds share, the motion
+  and the padding, with presets per platform for a chat and a chat list;
+  `HeaderPanelMotion`, `HeaderPanelStyle` and the open `HeaderPanelKind`.
+
 ### Added (the cue door)
 
 - `ChromeCues`: one door for haptics and short sounds. Code names a

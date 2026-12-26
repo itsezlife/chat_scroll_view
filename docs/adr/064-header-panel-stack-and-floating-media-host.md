@@ -13,7 +13,7 @@ Playback is owned above navigation: these surfaces observe and command, and
 none can stop it by closing.
 
 **Status**: Proposed (2026-12-26, audio; decided with the maintainer in the
-audio map, 2026-12-25; nothing is built or measured)  
+audio map, 2026-12-25; the stack is built, the rest is not)  
 **Date**: 2026-12-26  
 **Relates to**: [ADR 063](063-audio-in-the-chat.md) (audio in the chat),
 [ADR 020](020-package-topology.md) (amended: no new package),
@@ -54,6 +54,29 @@ lost the picture, so the float took it.
 | Motion | Enter and leave from a platform preset (rule 8). |
 | Output | One: the total height. The screen gives it to its list as an inset; the stack floats over the list and the content keeps its place (rule 7). |
 | A screen entering during playback | Builds the row already open, with no appear motion; the row travels with its screen's transition (rule 9). |
+
+### The stack as built
+
+Built 2026-12-26: `HeaderPanelController` (headless), `HeaderPanelPolicy`,
+`HeaderPanelMotion`, `HeaderPanelStyle`, `HeaderPanelStack`.
+
+| Point | Settled as |
+| ----- | ---------- |
+| Order key | An open `HeaderPanelKind` per row; the policy's `order` lists the kinds from the top. A row's `id` is apart from its kind, so the bar may turn from a voice to music and keep its state |
+| Replacement | **Places**: a place lists the kinds that share it, strongest first, and only the strongest shows. Android has one: call, listening (a voice), import, group call, playing (music). It is section 1.2's order of the one view, so music gives way to the group call too, which rule 6 does not say |
+| Motion | One clock per change moves the rows, the height and the card together, started over from where everything is by a change during it. Android: 420 ms ease-out-quint, fade and scale from 0.95. iOS: 0.4 s, a fade as the height opens; the "spring" of a 0.4 s transition is the cubic (0.38, 0.7, 0.125, 1), the real spring is used only at 0.5 s. Desktop: 150 ms linear, the height opens. Web: 250 ms, a slide from above |
+| A replaced row | Leaves in place while the other comes in the same place; the height goes from the one to the other |
+| Hold before the leave | The row's (`leaveHold`), zero by default, since only the bar has it. 200 ms was inferred; the maintainer's Android recording shows it (the finger lifts, the card starts to close about 0.21 s later) |
+| Height | The rows and the vertical padding, which comes with the first row and goes with the last |
+| Measured rows | A row says its `extent` or is measured, which arrives one frame late |
+
+On Android the enter was compared with the recording frame by frame: the
+card's lower edge follows the curve within a few pixels of 95. There is no
+iOS, desktop or web recording yet: those motions are from source only.
+
+The chat viewport keeps its rows in place when the inset changes, except a
+place a jump has just made: that one stands at the inset's edge and moves
+with it until the reader scrolls (`ChatScrollView.topPadding`).
 
 ### The player bar
 
@@ -127,8 +150,8 @@ The tickets record no rejected alternative for these components.
 
 ## Unverified
 
-Nothing was built. The motion values per platform (rule 8) and the float's
-place rules are read from source, not seen side by side.
+The float's place rules, and the motion values of every platform but Android
+(rule 8), are read from source, not seen side by side.
 
 ## Open
 
