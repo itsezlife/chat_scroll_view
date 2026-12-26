@@ -39,7 +39,7 @@ class ChatRecordButton extends StatefulWidget {
     required this.child,
     this.circleBuilder,
     this.lockBuilder,
-    this.cancelBuilder,
+    this.leaveBuilder,
     this.onFocusHighlight,
     super.key,
   });
@@ -57,8 +57,9 @@ class ChatRecordButton extends StatefulWidget {
   /// this widget's to hear.
   final ChatRecordPartBuilder? lockBuilder;
 
-  /// The way of a cancelled recording; null for the stock grains and bin.
-  final ChatRecordPartBuilder? cancelBuilder;
+  /// What outlives the row as the recording leaves: the dot of a sent one, the
+  /// grains and the bin of a cancelled one; null for the stock ones.
+  final ChatRecordPartBuilder? leaveBuilder;
 
   /// Hears whether the keyboard's focus is to be shown on the button.
   final ValueChanged<bool>? onFocusHighlight;
@@ -163,7 +164,7 @@ class _ChatRecordButtonState extends State<ChatRecordButton> {
             children: [
               if (_style.lock != null) _part(widget.lockBuilder, _stockLock),
               _part(widget.circleBuilder, _stockCircle),
-              _part(widget.cancelBuilder, _stockCancel),
+              _part(widget.leaveBuilder, _stockLeave),
               Positioned.fill(
                 child: _Taps(skin: _skin, mirrored: _mirrored),
               ),
@@ -211,9 +212,9 @@ class _ChatRecordButtonState extends State<ChatRecordButton> {
         ),
       );
 
-  static Widget _stockCancel(BuildContext context, ChatRecordSkin skin) =>
+  static Widget _stockLeave(BuildContext context, ChatRecordSkin skin) =>
       CustomPaint(
-        painter: RecordCancelPainter(
+        painter: RecordLeavePainter(
           skin: skin,
           tokens: ChromeThemeScope.recordOf(context),
           icons: ChromeIconScope.of(context),

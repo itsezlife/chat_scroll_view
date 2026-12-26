@@ -237,7 +237,7 @@ void main() {
             GestureDetector(onTap: skin.cancel, child: part('stop')),
         circleBuilder: (context, skin) => part('circle'),
         lockBuilder: (context, skin) => part('lock'),
-        cancelBuilder: (context, skin) => part('gone'),
+        leaveBuilder: (context, skin) => part('gone'),
       );
       await rig.lock();
       for (final name in ['dot', 'time', 'hint', 'circle', 'lock', 'gone']) {

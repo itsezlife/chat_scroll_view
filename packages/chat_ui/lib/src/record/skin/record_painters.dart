@@ -330,11 +330,11 @@ final class RecordLockPainter extends RecordPainter {
       oldDelegate.spec != spec || super.shouldRepaint(oldDelegate);
 }
 
-/// Draws a cancelled recording on its way: the crumbling button, its grains
-/// and the bin.
-final class RecordCancelPainter extends RecordCirclePainter {
-  /// A painter of [skin]'s cancel.
-  RecordCancelPainter({
+/// Draws what outlives the row as a recording leaves: the dot of a sent one;
+/// of a cancelled one the crumbling button, its grains and the bin.
+final class RecordLeavePainter extends RecordCirclePainter {
+  /// A painter of [skin]'s leave.
+  RecordLeavePainter({
     required super.skin,
     required super.tokens,
     required super.icons,
@@ -372,11 +372,19 @@ final class RecordCancelPainter extends RecordCirclePainter {
   void paint(Canvas canvas, Size size) {
     final moment = skin.moment;
     final motion = skin.style.motion;
+    final place = skin.dotPlace;
+    if (moment.leaving == RecordLeaving.sent && place != null) {
+      RecordDotPainter.paintDot(
+        canvas,
+        size.center(Offset(along(place.dx), place.dy)),
+        RecordRowFrame.at(moment, skin.style),
+        tokens.dot,
+      );
+    }
     if (moment.leaving != RecordLeaving.cancelled ||
         motion.cancel == RecordCancelForm.shrink) {
       return;
     }
-    final place = skin.dotPlace;
     final bin = RecordBinFrame.at(
       moment.leftFor,
       skin.style,
@@ -490,10 +498,25 @@ final class RecordDotPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (!skin.moment.isShown) return;
-    final frame = RecordRowFrame.at(skin.moment, skin.style);
+    final moment = skin.moment;
+    // A sent one's dot outlives the row: the leave painter has it.
+    if (!moment.isShown || moment.leaving == RecordLeaving.sent) return;
+    RecordDotPainter.paintDot(
+      canvas,
+      size.center(Offset.zero),
+      RecordRowFrame.at(moment, skin.style),
+      color,
+    );
+  }
+
+  /// Draws the dot of [frame] around [centre] in [color].
+  static void paintDot(
+    Canvas canvas,
+    Offset centre,
+    RecordRowFrame frame,
+    Color color,
+  ) {
     if (frame.dotRadius <= 0) return;
-    final centre = size.center(Offset.zero);
     if (frame.glowAlpha > 0) {
       canvas.drawCircle(
         centre,

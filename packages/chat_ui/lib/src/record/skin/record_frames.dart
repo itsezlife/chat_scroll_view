@@ -205,19 +205,20 @@ final class RecordLockFrame {
     final double top;
     switch (moment.lockedFor) {
       case null:
-        up = moment.lift;
+        up = spec.liftAt(moment.lift);
         snap = 0;
         top = _mix(spec.heldTop, spec.liftedTop, up);
         length = _mix(spec.heldLength, spec.lockedLength, up);
       case final locked:
         snap = RecordMoment.progressOf(motion.snap, locked);
-        up =
-            moment.lift *
-            (1 -
-                RecordMoment.progressOf(
-                  motion.settle,
-                  _after(locked, motion.settleDelay),
-                ));
+        up = spec.liftAt(
+          moment.lift *
+              (1 -
+                  RecordMoment.progressOf(
+                    motion.settle,
+                    _after(locked, motion.settleDelay),
+                  )),
+        );
         top = _mix(spec.lockedTop, spec.liftedTop, up);
         length = spec.lockedLength;
     }
@@ -402,7 +403,14 @@ final class RecordRowFrame {
                         moment.age.inMicroseconds /
                         row.dotPeriod.inMicroseconds,
                   );
-    final scale = becomesBin ? 0.0 : came * (1 - left);
+    // Sent, the dot goes only as the button in its place comes back.
+    final dotLeft = moment.leaving == RecordLeaving.sent
+        ? RecordMoment.progressOf(
+            motion.buttonBack,
+            _after(moment.leftFor, motion.buttonBackDelay),
+          )
+        : left;
+    final scale = becomesBin ? 0.0 : came * (1 - dotLeft);
     final radius = row.dotRadius * _mix(row.dotLowScale, 1, breath) * scale;
     final way = switch (moment.leaving) {
       RecordLeaving.sent => motion.rowSendShift,
@@ -726,11 +734,15 @@ final class RecordButtonFrame {
         alpha: 1 - RecordMoment.progressOf(motion.rowEnter, moment.age),
       );
     }
+    final back = RecordMoment.progressOf(
+      motion.buttonBack,
+      _after(moment.leftFor, motion.buttonBackDelay),
+    );
     return RecordButtonFrame(
-      alpha: RecordMoment.progressOf(
-        motion.buttonBack,
-        _after(moment.leftFor, motion.buttonBackDelay),
-      ),
+      alpha: back,
+      scale: moment.leaving == RecordLeaving.sent
+          ? _mix(motion.leadingBackScale, 1, back)
+          : 1,
     );
   }
 

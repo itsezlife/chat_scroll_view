@@ -152,9 +152,10 @@ void main() {
 
     for (final (lift, top, bottom) in [
       (0.0, -124.0, -60.0),
-      (0.25, -134.75, -77.75),
-      (0.5, -145.5, -95.5),
-      (0.75, -156.25, -113.25),
+      // The first 5 of the 57 are slack.
+      (5 / 57, -124.0, -60.0),
+      (31 / 57, -145.5, -95.5),
+      (44 / 57, -156.25, -113.25),
       (1.0, -167.0, -131.0),
     ]) {
       test('lifted by $lift', () {
@@ -162,7 +163,7 @@ void main() {
         expect(frame.pill.top, closeTo(top, 1e-9));
         expect(frame.pill.bottom, closeTo(bottom, 1e-9));
         expect(frame.pill.width, 36);
-        expect(frame.turn, closeTo(9 * lift, 1e-9));
+        expect(frame.turn, closeTo(9 * spec.liftAt(lift), 1e-9));
         expect(frame.isPause, isFalse);
       });
     }
@@ -170,8 +171,10 @@ void main() {
     test('shut, it snaps, goes down and becomes the pause', () {
       expect(at(locked(0)).pill.top, -167);
       expect(at(locked(100)).pill.top, -167);
-      // Shut for long enough to be seen, then half way at half the time.
-      expect(at(locked(275)).pill.top, closeTo(-131.5, 1e-9));
+      // Shut for long enough to be seen; the slack ends the way early.
+      expect(at(locked(265)).pill.top, closeTo(-131.5, 0.5));
+      expect(at(locked(375)).pill.top, greaterThan(-98));
+      expect(at(locked(385)).pill.top, -96);
       final settled = at(locked(450));
       expect(settled.pill, const Rect.fromLTWH(-18, -96, 36, 36));
       expect(settled.turn, 0);
@@ -192,7 +195,7 @@ void main() {
 
     test('the arrow sways and goes as the finger lifts', () {
       expect(at(held()).chevronAlpha, closeTo(1, 1e-9));
-      expect(at(held(lift: 0.45)).chevronAlpha, closeTo(0, 1e-9));
+      expect(at(held(lift: 29 / 57)).chevronAlpha, 0);
       expect(at(locked(0)).chevronAlpha, 0);
       final low = at(held()).chevronY;
       final high = at(held(clock: ms(1000))).chevronY;
@@ -243,6 +246,18 @@ void main() {
       expect(at(left(RecordLeaving.sent, 75)).shift, closeTo(20, 1e-9));
       expect(at(left(RecordLeaving.sent, 150)).shift, 40);
       expect(at(left(RecordLeaving.sent, 150)).alpha, 0);
+    });
+
+    test('sent, the dot waits for the button in its place', () {
+      expect(at(left(RecordLeaving.sent, 200)).dotRadius, greaterThan(4));
+      expect(at(left(RecordLeaving.sent, 350)).dotRadius, 0);
+      final back = RecordButtonFrame.leading(
+        left(RecordLeaving.sent, 275),
+        style,
+        const RecordBinTimes(),
+      );
+      expect(back.alpha, closeTo(0.5, 1e-9));
+      expect(back.scale, closeTo(0.5, 1e-9));
     });
 
     test('cancelled, the dot is the bin at once', () {

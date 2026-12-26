@@ -257,6 +257,7 @@ final class RecordLockSpec extends Equatable {
     this.lockedTop = 96,
     this.lockedLength = 36,
     this.travel = 57,
+    this.slack = 5,
     this.floor = 24,
     this.drop = 72,
     this.enterDrop = 30,
@@ -298,6 +299,10 @@ final class RecordLockSpec extends Equatable {
 
   /// How far up the finger closes the lock, for a gesture that goes by place.
   final double travel;
+
+  /// How much of [travel] the finger goes before the lock moves, and the shut
+  /// lock before it rests.
+  final double slack;
 
   /// Nothing of the lock is drawn below this height: it goes behind the
   /// composer.
@@ -357,6 +362,11 @@ final class RecordLockSpec extends Equatable {
   /// It comes back where the slide leaves more than this.
   final double showAbove;
 
+  /// How far up the lock is with the finger at [lift] of [travel], 0 to 1.
+  double liftAt(double lift) => travel <= slack
+      ? lift.clamp(0.0, 1.0)
+      : ((lift * travel - slack) / (travel - slack)).clamp(0.0, 1.0);
+
   /// A copy with the given values replaced.
   RecordLockSpec copyWith({
     double? width,
@@ -366,6 +376,7 @@ final class RecordLockSpec extends Equatable {
     double? lockedTop,
     double? lockedLength,
     double? travel,
+    double? slack,
     double? floor,
     double? drop,
     double? enterDrop,
@@ -393,6 +404,7 @@ final class RecordLockSpec extends Equatable {
     lockedTop: lockedTop ?? this.lockedTop,
     lockedLength: lockedLength ?? this.lockedLength,
     travel: travel ?? this.travel,
+    slack: slack ?? this.slack,
     floor: floor ?? this.floor,
     drop: drop ?? this.drop,
     enterDrop: enterDrop ?? this.enterDrop,
@@ -423,6 +435,7 @@ final class RecordLockSpec extends Equatable {
     lockedTop,
     lockedLength,
     travel,
+    slack,
     floor,
     drop,
     enterDrop,
@@ -826,7 +839,8 @@ final class RecordMotion extends Equatable {
       Curves.easeOut,
     ),
     this.buttonBackScale = 0.6,
-    this.fieldBackDelay = const Duration(milliseconds: 450),
+    this.leadingBackScale = 0,
+    this.fieldBackDelay = const Duration(milliseconds: 150),
     this.fieldBack = const MotionSpec(
       Duration(milliseconds: 200),
       accelerateDecelerate,
@@ -921,6 +935,9 @@ final class RecordMotion extends Equatable {
   /// The scale it comes back from after a cancel.
   final double buttonBackScale;
 
+  /// The scale the button in the dot's place comes back from after a send.
+  final double leadingBackScale;
+
   /// When the composer's text comes back after a send.
   final Duration fieldBackDelay;
 
@@ -973,6 +990,7 @@ final class RecordMotion extends Equatable {
     Duration? cancelBackDelay,
     MotionSpec? cancelBack,
     double? buttonBackScale,
+    double? leadingBackScale,
     Duration? fieldBackDelay,
     MotionSpec? fieldBack,
     MotionSpec? fieldAfterCancel,
@@ -1005,6 +1023,7 @@ final class RecordMotion extends Equatable {
     cancelBackDelay: cancelBackDelay ?? this.cancelBackDelay,
     cancelBack: cancelBack ?? this.cancelBack,
     buttonBackScale: buttonBackScale ?? this.buttonBackScale,
+    leadingBackScale: leadingBackScale ?? this.leadingBackScale,
     fieldBackDelay: fieldBackDelay ?? this.fieldBackDelay,
     fieldBack: fieldBack ?? this.fieldBack,
     fieldAfterCancel: fieldAfterCancel ?? this.fieldAfterCancel,
@@ -1040,6 +1059,7 @@ final class RecordMotion extends Equatable {
     cancelBackDelay,
     cancelBack,
     buttonBackScale,
+    leadingBackScale,
     fieldBackDelay,
     fieldBack,
     fieldAfterCancel,
@@ -1168,6 +1188,7 @@ final class ChatRecordStyle extends Equatable {
       lockedTop: 122,
       lockedLength: 40,
       travel: 105,
+      slack: 0,
       drop: 100,
       enterDrop: 0,
       leaveDrop: 100,
@@ -1275,6 +1296,7 @@ final class ChatRecordStyle extends Equatable {
       lockedTop: 116,
       lockedLength: 67,
       travel: 133,
+      slack: 0,
       tilt: 15,
       snapTilt: 0,
       drop: 133,
@@ -1330,6 +1352,7 @@ final class ChatRecordStyle extends Equatable {
       ),
       buttonBack: MotionSpec(Duration(milliseconds: 120), Curves.linear),
       buttonBackScale: 1,
+      leadingBackScale: 1,
       cancel: RecordCancelForm.shrink,
       cancelLeave: MotionSpec(Duration(milliseconds: 120), Curves.linear),
     ),
@@ -1378,6 +1401,7 @@ final class ChatRecordStyle extends Equatable {
         Curves.easeInOut,
       ),
       buttonBackScale: 1,
+      leadingBackScale: 1,
       cancel: RecordCancelForm.shrink,
       cancelLeave: MotionSpec(Duration(milliseconds: 150), Curves.ease),
     ),
