@@ -18,9 +18,32 @@ this package is pre-1.0.
   and performer, clock and seek line, per platform. An `audio` item was a
   plain file row before; without a `MediaItemPlaybackScope` its control does
   nothing.
+- A drag on the waveform and on the audio row's seek line moves the position
+  (`MediaRowSeek`: `grip`, `slop`, `holdsAtPress`, `live`, `movesClock`,
+  `settle`), and on the desktop the clock tells the time under a mouse. The
+  player is sent `beginScrub`, `seek` and `endScrub`. A cell or slot of a
+  host's follows the held place with `MediaRowHoldScope`.
+- Transcripts: `MediaTranscripts` (the transcription seam, the policy and what
+  is open, for one chat) with its scope and `MediaTranscriptsBuilder`; the
+  transcribe button's states (`MediaTranscriptGlyph`, `MediaOutlineRun`); the
+  open text under the row (`MediaLayoutInput.transcripts`,
+  `MediaFileRow.transcriptBox`), a text body of the message; the tint over the
+  word being said; `MediaTranscriptLook.copyOf` for the message's Copy.
 - `MediaAudioRowLook` (geometry and type), `MediaAudioWords` (the host's words
   for an unnamed track), `MediaSeekBar`, and the seek line's colours in
   `MediaFileRowColors`.
+- The voice row (`MediaVoiceRowCell`, `MediaCellBuilders.voice`): play
+  control with the level behind it, waveform (`MediaWaveformView`), time,
+  unlistened dot, view-once mark, and the speed and transcribe buttons where
+  the policy and the layout's input put them. A `voice` item was a plain file
+  row before. Its look is `MediaVoiceRowLook`, its parts are replaceable by
+  `MediaVoiceRowSlots`, and its motions are values with no widget
+  (`MediaWaveformFrame`, `MediaPlayMorph`, `MediaLevelLook`).
+- `MessageMediaView`: `contentOpened`, `isOutgoing`, `onPlaybackRefused` and
+  `onSpeedMenu`. `MediaLayoutInput.transcripts` and
+  `MessageMediaState.noteSent`.
+- `MediaItemPlayback.levelOf`, and a refused start is told each time: an
+  implementation clears the old refusal first.
 - Body part hits on `control`, `seek`, `speed`, `transcriptButton` and
   `transcriptText`, and `MessageMediaState.setTranscriptOpen`.
 

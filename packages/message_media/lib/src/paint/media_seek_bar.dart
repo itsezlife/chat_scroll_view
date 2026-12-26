@@ -97,7 +97,7 @@ class _SeekBarPainter extends CustomPainter {
   @override
   bool shouldRepaint(_SeekBarPainter oldDelegate) =>
       oldDelegate.bar.line != bar.line ||
-      !identical(oldDelegate.bar.state, bar.state) ||
+      oldDelegate.bar.state != bar.state ||
       oldDelegate.bar.total != bar.total ||
       oldDelegate.bar.played != bar.played ||
       oldDelegate.bar.buffered != bar.buffered ||

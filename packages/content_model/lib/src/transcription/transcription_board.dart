@@ -24,9 +24,13 @@ final class TranscriptionBoard {
       _of(item);
 
   /// Puts a transcript the host kept: [item] is done with [text].
-  void restore(TranscribedItem item, String text) {
+  void restore(
+    TranscribedItem item,
+    String text, {
+    List<TranscribedWord> words = const [],
+  }) {
     _$runs.remove(item);
-    _of(item).value = TranscriptionState.done(text);
+    _of(item).value = TranscriptionState.done(text, words: words);
   }
 
   /// Begins a request for [item] and answers its run, or null when one runs
@@ -83,10 +87,17 @@ final class TranscriptionRun {
   final TranscribedItem item;
 
   /// Heard [text], the whole of it so far, which replaces what was heard
-  /// before; [isFinal] ends the run with it.
-  void hear(String text, {bool isFinal = false}) => _board._move(
+  /// before; [isFinal] ends the run with it, and with its [words] where the
+  /// recogniser knows when each is said.
+  void hear(
+    String text, {
+    bool isFinal = false,
+    List<TranscribedWord> words = const [],
+  }) => _board._move(
     this,
-    isFinal ? TranscriptionState.done(text) : TranscriptionState.partial(text),
+    isFinal
+        ? TranscriptionState.done(text, words: words)
+        : TranscriptionState.partial(text),
   );
 
   /// Ends the run for [reason].

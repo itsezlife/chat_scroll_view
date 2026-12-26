@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:chat_scroll_view/src/chat_scroll/chat_double_press_policy.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_controller.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_diagnostics.dart';
+import 'package:chat_scroll_view/src/chat_widgets/chat_body_part_drag_recognizer.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_selection_gesture_exclusion.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_selection_metrics.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_viewport_cue.dart';
@@ -47,7 +48,10 @@ import 'package:flutter/services.dart';
 /// the host's (`ChatBodyPartActivated`) and a `menu` part opens the message
 /// menu through the policy's menu entry (the idle message tap where a primary
 /// tap opens the menu, the secondary message tap elsewhere). A long press on a
-/// part is the message's.
+/// part is the message's. A part may claim the horizontal drag that starts on
+/// it (`ChatBodyPartDrag`): outside message selection the drag, once it is
+/// one, is the body's alone, and no scroll, span, tap or long press comes of
+/// that pointer.
 ///
 /// Two presses on a message are a **double press** ([onDoublePress]) where
 /// [ChatDoublePressPolicy] takes both. On touch the idle message tap of a
@@ -146,6 +150,11 @@ class ChatSelectionPointer {
   /// Latest viewport-local pointer position during a live span.
   Offset? get spanPointerLocal => _spanPointerLocal;
 
+  /// The device's gesture settings, for how far a claimed drag moves before
+  /// it is one.
+  DeviceGestureSettings? gestureSettings;
+
+  ChatBodyPartDragRecognizer? _partDrag;
   LongPressGestureRecognizer? _longPress;
   PanGestureRecognizer? _pan;
   TapGestureRecognizer? _tap;
@@ -263,6 +272,7 @@ class ChatSelectionPointer {
       _route(_tap, event);
       return;
     }
+    _offerPartDrag(event);
     if (selection != null) {
       final policy =
           selection?.selectionPolicy ?? const ChatSelectionPolicy.mobile();
@@ -328,6 +338,7 @@ class ChatSelectionPointer {
               switch (_pointerDownInlineHit) {
                 null => false,
                 // A part whose tap is the message's own.
+                ChatInlineHit$BodyPart(isText: true) => false,
                 ChatInlineHit$BodyPart(:final role) =>
                   !policy.delaysSinglePress || role != ChatBodyPartRole.menu,
                 _ => true,
@@ -378,6 +389,44 @@ class ChatSelectionPointer {
   void _idleTap(int id, Offset local) =>
       onIdleMessageTap?.call(id, local, ChatMessageMenuGesture.primaryTap);
 
+  // The part under the press may take a horizontal drag. Offered first: a
+  // claim that is won at the press leaves nothing to the others, and one that
+  // passes the slop in the same move as theirs goes before them.
+  void _offerPartDrag(PointerDownEvent event) {
+    final selection = this.selection;
+    final hit = _pointerDownInlineHit;
+    if (selection == null || hit is! ChatInlineHit$BodyPart) return;
+    final claim = hit.drag;
+    if (claim == null ||
+        selection.isSelectionMode ||
+        (flingCancelSuppresses?.call() ?? false)) {
+      return;
+    }
+    (_partDrag ??= ChatBodyPartDragRecognizer(
+        debugOwner: debugOwner,
+        onBegin: _onPartDragBegin,
+      ))
+      ..gestureSettings = gestureSettings
+      ..claim(claim, event);
+  }
+
+  // Message selection may have begun under the press.
+  bool _onPartDragBegin() {
+    final selection = this.selection;
+    final hit = _pointerDownInlineHit;
+    if (selection == null || selection.isSelectionMode) return false;
+    if (hit is! ChatInlineHit$BodyPart) return false;
+    if (hit.messageId != selection.textSelectionSubject) {
+      selection.clearTextSelection();
+    }
+    _reportBodyPartHit(
+      hit,
+      ChatBodyPartOutcome.drag,
+      gesture: ChatBodyPartGesture.drag,
+    );
+    return true;
+  }
+
   void _route(GestureRecognizer? recognizer, PointerDownEvent event) {
     if (recognizer == null) return;
     recognizer.addPointer(event);
@@ -416,6 +465,8 @@ class ChatSelectionPointer {
     _pressIsSecond = false;
     _onSecondaryMessageTap = null;
     _tap?.onSecondaryTapUp = null;
+    _partDrag?.dispose();
+    _partDrag = null;
     _longPress?.dispose();
     _longPress = null;
     _pan?.dispose();
@@ -806,7 +857,10 @@ class ChatSelectionPointer {
     final selection = this.selection;
     final id = _pointerDownId;
     final hit = _pointerDownInlineHit;
-    if (hit is ChatInlineHit$BodyPart && selection != null && id != null) {
+    if (hit is ChatInlineHit$BodyPart &&
+        !hit.isText &&
+        selection != null &&
+        id != null) {
       final inSelection = selection.isSelectionMode;
       final outcome = _arbitrateBodyPartTap(selection, id, hit);
       _reportBodyPartHit(hit, outcome, inSelection: inSelection);

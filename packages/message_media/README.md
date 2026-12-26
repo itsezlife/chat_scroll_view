@@ -107,7 +107,7 @@ values.
 `MediaItemId`, so a cell keeps its element and binding across any
 re-layout. A cell is built by the policy's builder for its shape: `box`
 (photo, video, animation; default `MediaBoxCell`), `audio` (default
-`MediaAudioRowCell`, see Rows that play) or `row` (file and
+`MediaAudioRowCell`, see Rows that play), `voice` (default `MediaVoiceRowCell`) or `row` (file and
 custom kinds; default `MediaRowCell`, which draws a `MediaFileRow`: the
 control, or the thumbnail with the control centred on it, the name cut in
 the middle (`MiddleElidedText`; a tooltip with the full name on desktop),
@@ -162,8 +162,9 @@ In normal mode the view performs the part's action
 | --- | --- | --- | --- | --- |
 | content | opens the viewer (`onOpenViewer`) | the same; a loading item cancels | the same; a loading item cancels | the same; a loading item cancels |
 | status | downloads, cancels, retries | the same | the same | the same |
-| an audio row's control, or the rest of the row | plays, pauses; downloads first where the policy needs the whole file | the same | the same | the same |
-| an audio row's seek line | moves the position | no line | no line | as on Android |
+| an audio or voice row's control, or the rest of the row | plays, pauses; downloads first where the policy needs the whole file | the same | the same | the same |
+| an audio row's seek line | moves the position, by a drag too | no line | no line | as on Android; a mouse holds it from its press |
+| a voice row's waveform | a tap plays or pauses; a drag moves the position by as much as the finger went, in any state, once at the end | the same, for the item that plays or is paused | a press holds it under the mouse, the item is silent until the release and plays on; the clock tells the held or hovered time | a mouse holds it from its press and the player follows; a finger taps or drags while it plays |
 | hidden spoiler | reveals only | the same | the same | the same |
 | cursor, hover | none | none | click cursor over a part, a 200 ms highlight on the item; plain in selection | as on desktop for a mouse; none for a touch screen or a stylus, read from each event's pointer kind |
 
@@ -265,6 +266,80 @@ policy.copyWith(
   ),
 );
 ```
+
+A `voice` item is a row of its own (`MediaVoiceRowCell`): the play control
+with the sound's level behind it, the waveform, the time, and a dot until the
+message was listened to. Tell the view what the message knows, and hear what
+the row cannot do:
+
+```dart
+MessageMediaView(
+  // ...
+  isOutgoing: message.isOwn,
+  contentOpened: message.contentOpened,
+  onPlaybackRefused: (id, refusal) => denials.show(refusal),
+);
+```
+
+An item heard once (`MediaItem.lifetime`) never plays in the row: a tap opens
+your viewer, or is refused where the policy plays it elsewhere. Call
+`MessageMediaState.noteSent` when a recording is sent, and its bars come in
+from the start.
+
+`MediaVoiceRowPolicy` has the bars, the clock and the speed button;
+`look` (`MediaVoiceRowLook`) the geometry, the width rule, the level and the
+motion; `slots` (`MediaVoiceRowSlots`) a builder for each part:
+
+```dart
+voice: policy.rows.voice.copyWith(
+  bars: policy.rows.voice.bars.copyWith(width: 3, gap: 2),
+  slots: MediaVoiceRowSlots(dot: (context, data, stock) => const NewBadge()),
+);
+```
+
+#### The seek
+
+`MediaRowSeek` (`voice.seek`, `voice.touchSeek`, `audio.seekLine`) says when a
+position can be moved, by a tap or a drag, where a drag takes it (`grip`),
+whether a mouse holds it from its press, and whether the player follows
+(`live`, `interval`) or hears of it once at the end. The viewport gives the
+drag to the row past the slop and never in message selection.
+
+While it is held the row shows the held place, not the player's. A cell or a
+slot of your own reads it the same way:
+
+```dart
+final bar = MediaRowHoldScope.barOf(context, id, total: length);
+final clock = MediaRowHoldScope.clockOf(context, id, total: length);
+```
+
+#### Transcripts
+
+Back `Transcription` (`content_model`) with your recogniser, make one
+`MediaTranscripts` per chat and put it over the list. Each message then builds
+with its transcripts, which its layout needs:
+
+```dart
+MediaTranscriptsScope(transcripts: transcripts, child: chatList);
+
+MediaTranscriptsBuilder(
+  items: items,
+  message: messageId,
+  traits: {if (isSecret) TranscriptionBar.secret},
+  builder: (context, transcripts) => MessageMediaView(
+    layout: policy.layout(
+      MediaLayoutInput(transcripts: transcripts, listHeight: listHeight, ...),
+    ),
+    ...
+  ),
+);
+```
+
+`accessTo` decides who sees the button, who sees it locked, and whose tap ends
+in `onRefused`. An open transcript is a text body of the message
+(`ChatTextBody.transcript`); `MediaTranscriptLook` says where it is selected,
+its type and motion, and `copyOf` what the message's Copy takes. Dispose
+`MediaTranscripts` with the chat.
 
 Tests use `FakeMediaItemPlayback` from `testing.dart`, and an implementation
 runs the cases of `MediaItemPlaybackContract`.

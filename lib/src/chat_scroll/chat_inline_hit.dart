@@ -1,5 +1,6 @@
 import 'dart:ui' show Offset, Path, Rect;
 
+import 'package:chat_scroll_view/src/chat_scroll/chat_body_part_drag.dart';
 import 'package:content_model/content_model.dart' show ContentKey;
 import 'package:flutter/foundation.dart';
 
@@ -109,12 +110,14 @@ sealed class ChatInlineHit {
   /// the body's and the host's to act on, [ChatBodyPartRole.menu] parts open
   /// the message menu. In message selection every part toggles its message,
   /// and a long press is always the message's. [rect] is the part's rectangle
-  /// in global coordinates when the hit was read.
+  /// in global coordinates when the hit was read. With a [drag] a horizontal
+  /// drag that starts at the place of the hit is the part's.
   const factory ChatInlineHit.bodyPart({
     required int messageId,
     required Object partId,
     required ChatBodyPartRole role,
     required Rect rect,
+    ChatBodyPartDrag? drag,
   }) = ChatInlineHit$BodyPart;
 
   /// The message ID whose body contains the hit element.
@@ -485,7 +488,7 @@ final class ChatInlineHit$Sticker extends ChatInlineHit {
 }
 
 /// What a primary tap on a [ChatInlineHit$BodyPart] does outside message
-/// selection; in message selection both toggle the message.
+/// selection; in message selection each toggles the message.
 enum ChatBodyPartRole {
   /// The body and the host act on it: the viewport reports a
   /// `ChatBodyPartActivated` and does nothing else.
@@ -495,6 +498,12 @@ enum ChatBodyPartRole {
   /// (the idle message tap under a policy that opens the menu on a primary
   /// tap). An options affordance is one.
   menu,
+
+  /// It is text of the message with a body of its own
+  /// (`ChatTextBody.transcript`): a tap, a long press and a character range
+  /// go as on any text of a message, and the part only tells the message
+  /// menu what was pressed.
+  text,
 }
 
 /// A hit on a part of a body that paints no text; see
@@ -510,6 +519,7 @@ final class ChatInlineHit$BodyPart extends ChatInlineHit {
     required this.partId,
     required this.role,
     required this.rect,
+    this.drag,
   });
 
   @override
@@ -522,8 +532,17 @@ final class ChatInlineHit$BodyPart extends ChatInlineHit {
   /// How the viewport arbitrates a tap on the part.
   final ChatBodyPartRole role;
 
+  /// Whether the part is text, so nothing on it is activated and a character
+  /// range may start there.
+  bool get isText => role == ChatBodyPartRole.text;
+
   /// Where the part is drawn, in global coordinates, when the hit was read.
   final Rect rect;
+
+  /// The part's claim on a horizontal drag that starts here, or null where
+  /// such a drag is anyone's. It does not depend on [role], which is about a
+  /// tap.
+  final ChatBodyPartDrag? drag;
 
   @override
   Path? get contourPath => null;
@@ -538,10 +557,11 @@ final class ChatInlineHit$BodyPart extends ChatInlineHit {
           other.messageId == messageId &&
           other.partId == partId &&
           other.role == role &&
-          other.rect == rect;
+          other.rect == rect &&
+          other.drag == drag;
 
   @override
-  int get hashCode => Object.hash(messageId, partId, role, rect);
+  int get hashCode => Object.hash(messageId, partId, role, rect, drag);
 
   @override
   String toString() =>

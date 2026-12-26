@@ -78,7 +78,7 @@ void main() {
   });
 
   test('a host step keeps the file rows and the card the policy holds: it '
-      'is handed them, with the audio form of its rows', () {
+      'is handed them, with the forms of its rows that play', () {
     final step = _ConstantStep();
     const rows = MediaFileStackPolicy.ios();
     const card = LinkPreviewCardPolicy.desktop();
@@ -88,7 +88,13 @@ void main() {
       linkPreview: card,
     );
     policy.layout(empty());
-    expect(step.fileStacks, [rows.copyWith(audio: policy.rows.audio)]);
+    expect(step.fileStacks, [
+      rows.copyWith(
+        audio: policy.rows.audio,
+        voice: policy.rows.voice,
+        transcript: policy.rows.transcript,
+      ),
+    ]);
     expect(policy.fileRows, step.fileStacks.single);
     expect(step.cards, [same(card)]);
     expect(policy.fileStack, same(rows));

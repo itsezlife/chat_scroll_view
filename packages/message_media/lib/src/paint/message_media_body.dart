@@ -4,11 +4,13 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatInlineHit,
         ChatNonTextBody,
         ChatSelectionController,
-        ChatSelectionInteraction;
+        ChatSelectionInteraction,
+        ChatTailFold;
 import 'package:chrome_foundation/chrome_foundation.dart'
-    show ChromeStringsScope;
+    show ChromeInputClass, ChromeStringsScope, ChromeThemeScope, MediaStrings;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, PointerExitEvent, PointerHoverEvent;
 import 'package:flutter/rendering.dart';
@@ -23,6 +25,8 @@ import 'package:message_media/src/layout/link_preview_card.dart';
 import 'package:message_media/src/layout/media_corner_radii.dart';
 import 'package:message_media/src/layout/media_file_row.dart';
 import 'package:message_media/src/layout/media_layout.dart';
+import 'package:message_media/src/layout/media_layout_text.dart';
+import 'package:message_media/src/layout/media_transcript.dart';
 import 'package:message_media/src/message_media_hit_part.dart';
 import 'package:message_media/src/outgoing/media_send_state.dart';
 import 'package:message_media/src/outgoing/media_sent_check.dart';
@@ -31,11 +35,16 @@ import 'package:message_media/src/paint/media_box_cell.dart';
 import 'package:message_media/src/paint/media_cell_builders.dart';
 import 'package:message_media/src/paint/media_playback_select.dart';
 import 'package:message_media/src/paint/media_row_cell.dart';
+import 'package:message_media/src/paint/media_row_hold.dart';
+import 'package:message_media/src/paint/media_seek_drag.dart';
+import 'package:message_media/src/paint/media_transcript_view.dart';
 import 'package:message_media/src/playback/media_item_playback.dart';
 import 'package:message_media/src/playback/media_playback_state.dart';
 import 'package:message_media/src/policy/message_media_policy.dart';
 import 'package:message_media/src/policy/row/media_row_clock.dart';
 import 'package:message_media/src/policy/row/media_row_seek.dart';
+import 'package:message_media/src/policy/row/media_transcript_look.dart';
+import 'package:message_media/src/state/media_transcripts.dart';
 import 'package:message_media/src/state/message_media_state.dart';
 import 'package:meta/meta.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -73,6 +82,10 @@ typedef MediaChromeHitTest = ChatInlineHit? Function(Offset globalOffset);
 /// button's action ([LinkPreviewZone.button]).
 typedef LinkPreviewActivated =
     void Function(LinkPreviewHitPart part, LinkPreview page);
+
+/// Called when the item [id] the user asked to play did not start, with why.
+typedef MediaPlaybackRefused =
+    void Function(MediaItemId id, MediaPlaybackRefusal refusal);
 
 /// The media of one message as the viewport sees it: a non-text body whose
 /// parts are body part hits, the actions those parts take in normal mode,
@@ -130,6 +143,7 @@ class MessageMediaBody extends StatefulWidget {
     this.onItemMenu,
     this.onLinkPreview,
     this.linkPreviewColors,
+    this.fileRowColors,
     this.cardOpacity = 1,
     this.leavingCard,
     this.leavingCardOpacity = 0,
@@ -138,6 +152,9 @@ class MessageMediaBody extends StatefulWidget {
     this.sendState = MediaSendState.none,
     this.onItemCancelled,
     this.chromeHitAt,
+    this.contentOpened = true,
+    this.onPlaybackRefused,
+    this.onSpeedMenu,
     super.key,
   });
 
@@ -183,6 +200,9 @@ class MessageMediaBody extends StatefulWidget {
   /// The link preview card's colours.
   final LinkPreviewCardColors? linkPreviewColors;
 
+  /// The rows' colours, which the tint over a transcript takes.
+  final MediaFileRowColors? fileRowColors;
+
   /// The card's opacity while it fades in.
   final double cardOpacity;
 
@@ -204,12 +224,21 @@ class MessageMediaBody extends StatefulWidget {
   /// The host's chrome over the media, asked before the media's parts.
   final MediaChromeHitTest? chromeHitAt;
 
+  /// Whether the message's media was listened to.
+  final bool contentOpened;
+
+  /// Hears why an item did not start.
+  final MediaPlaybackRefused? onPlaybackRefused;
+
+  /// Opens the host's menu of speeds from the button's global rect.
+  final void Function(MediaItemId id, Rect rect)? onSpeedMenu;
+
   @override
   State<MessageMediaBody> createState() => _MessageMediaBodyState();
 }
 
 class _MessageMediaBodyState extends State<MessageMediaBody>
-    implements ChatNonTextBody {
+    implements ChatNonTextBody, MediaSeekDragOwner {
   static const double _seekStep = 0.05;
 
   final Map<MediaItemId, AssetBinding> _bindings = {};
@@ -229,6 +258,20 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   final GlobalKey<LinkPreviewCardViewState> _cardKey = GlobalKey();
 
   MediaItemPlayback? _playback;
+  MediaTranscripts? _transcripts;
+
+  // The transcripts that opened since the last layout, and come in.
+  Set<MediaItemId> _opened = const {};
+
+  // The user's hold on an item's position.
+  final MediaSeekSession _seek = MediaSeekSession();
+
+  // The item asked to play whose answer is not here yet.
+  MediaItemId? _asked;
+  ValueListenable<MediaPlaybackState>? _askedState;
+
+  // The last speed other than 1 an item of the message played at.
+  double? _lastOtherSpeed;
 
   // The kind of the last pointer that went down or hovered over the media:
   // the tap the viewport resolves follows its own press.
@@ -253,7 +296,13 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _playback = MediaItemPlaybackScope.maybeOf(context);
+    final playback = MediaItemPlaybackScope.maybeOf(context);
+    if (!identical(playback, _playback)) {
+      _forgetAsked();
+      _seek.drop();
+    }
+    _playback = playback;
+    _transcripts = MediaTranscriptsScope.maybeOf(context);
     _syncBindings();
   }
 
@@ -262,6 +311,14 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     super.didUpdateWidget(oldWidget);
     // The row was built again: its chrome may have moved.
     _$chromeAnswer = null;
+    if (!identical(oldWidget.layout, widget.layout)) {
+      final open = _openIn(widget.layout);
+      _opened = open.isEmpty
+          ? const {}
+          : open
+                .difference(_openIn(oldWidget.layout))
+                .union(_opened.intersection(open));
+    }
     if (!identical(oldWidget.state, widget.state)) {
       oldWidget.state.detachOrigins(_placeOf);
       widget.state.attachOrigins(_placeOf);
@@ -289,10 +346,19 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     widget.state.attachOrigins(_placeOf);
   }
 
+  static Set<MediaItemId> _openIn(MediaLayout layout) => {
+    for (final block in layout.blocks)
+      if (block case MediaBlock$FileStack(:final rows))
+        for (final row in rows)
+          if (row.transcriptBox != null) row.itemId,
+  };
+
   @override
   void dispose() {
+    _seek.dispose();
     widget.state.detachOrigins(_placeOf);
     _unregister();
+    _forgetAsked();
     _detachAll();
     super.dispose();
   }
@@ -462,6 +528,16 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     }
   }
 
+  Iterable<(MediaFileRow, MediaTranscriptBox)> get _transcriptBoxes sync* {
+    for (final block in widget.layout.blocks) {
+      if (block case MediaBlock$FileStack(:final rows)) {
+        for (final row in rows) {
+          if (row.transcriptBox case final box?) yield (row, box);
+        }
+      }
+    }
+  }
+
   RenderBox? get _box => switch (context.findRenderObject()) {
     final RenderBox box when box.hasSize && box.attached => box,
     _ => null,
@@ -596,7 +672,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   Rect? _statusRectOf(MediaBlock block, MediaCell cell) {
     if (widget.sendState == MediaSendState.failed) return null;
     // A row that plays has its one control for both.
-    if (cell.kind == MediaItemKind.audio) return null;
+    if (_plays(cell.kind)) return null;
     final load = _loadOf(cell.itemId);
     // The check stands where the control was and has no action.
     if (load.transfer is AssetTransfer$Sent && MediaSentCheck.shownIn(block)) {
@@ -633,12 +709,20 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
 
   // --- Rows that play -----------------------------------------------------
 
+  // The kinds whose row has a play control.
+  static bool _plays(MediaItemKind kind) =>
+      kind == MediaItemKind.audio || kind == MediaItemKind.voice;
+
+  MediaRowClock? _clockOf(MediaItemKind kind) => kind == MediaItemKind.voice
+      ? widget.policy.rows.voice.clock
+      : widget.policy.rows.audio.clock;
+
   MediaPlaybackState _playbackOf(MediaItemId id) =>
       _playback?.stateOf(id).value ?? const MediaPlaybackState.idle();
 
   /// What the play control of [item] shows, or null for an item whose row
   /// does not play.
-  MediaStatus? _controlOf(MediaItem item) => item.kind == MediaItemKind.audio
+  MediaStatus? _controlOf(MediaItem item) => _plays(item.kind)
       ? widget.policy.rows.controlOf(
           item.kind,
           widget.sendState == MediaSendState.failed
@@ -651,16 +735,26 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   /// How the position of [item] is moved on its row, or null while it is
   /// not.
   MediaRowSeek? _seekOf(MediaItem item) {
-    final line = widget.policy.rows.audio.seekLine;
-    if (item.kind != MediaItemKind.audio || line == null) return null;
+    final rows = widget.policy.rows;
     final state = _playbackOf(item.id);
-    return line.shows(state) && line.seek.allows(state, lifetime: item.lifetime)
-        ? line.seek
+    final seek = switch (item.kind) {
+      MediaItemKind.voice => rows.voice.seekBy(
+        ChromeInputClass.fromPointerKind(_pointer) ?? ChromeInputClass.mouse,
+      ),
+      MediaItemKind.audio => switch (rows.audio.seekLine) {
+        final line? when line.shows(state) => line.seek,
+        _ => null,
+      },
+      _ => null,
+    };
+    return seek != null && seek.allows(state, lifetime: item.lifetime)
+        ? seek
         : null;
   }
 
-  /// The play control's and the seek line's part of the row of [item] in
-  /// [cell] at [local], in layout coordinates, or null for the rest of it.
+  /// The part of the row of [item] in [cell] that has an action of its own
+  /// (the play control, the speed button, the transcribe button, the seek
+  /// line) at [local], in layout coordinates, or null for the rest of it.
   (MediaHitPart, Rect)? _rowPartAt(
     MediaBlock block,
     MediaCell cell,
@@ -674,6 +768,21 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     final control = placed(row.control);
     if (control.contains(local)) {
       return (MediaHitPart(item.id, part: MediaPart.control), control);
+    }
+    if (row.voice?.speed case final speed?
+        when _playbackOf(item.id) is MediaPlaybackState$Active) {
+      final rect = placed(speed);
+      if (rect.contains(local)) {
+        return (MediaHitPart(item.id, part: MediaPart.speed), rect);
+      }
+    }
+    if (row.voice?.transcriptButton case final button?) {
+      final rect = placed(
+        button.inflate(widget.policy.rows.transcript.touchOutset),
+      );
+      if (rect.contains(local)) {
+        return (MediaHitPart(item.id, part: MediaPart.transcriptButton), rect);
+      }
     }
     if ((row.seek, _seekOf(item)) case (
       final seek?,
@@ -695,10 +804,35 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       )
       .shift(cell.rect.topLeft);
 
-  // The share of the seek line the last hit was read at.
-  double? _seekFractionOf(MediaItemId id) {
+  /// The claim of the waveform or the seek line under [local], in layout
+  /// coordinates, or null where no drag moves a position.
+  MediaSeekDrag? _seekDragAt(Offset local) {
+    for (final (block, cell) in _cells) {
+      if (!cell.rect.contains(local)) continue;
+      final item = widget.items[cell.itemId];
+      if (item == null || _controlOf(item) == null) return null;
+      final row = _fileRowOf(block, cell);
+      final (bar, seek) = (row?.seek, _seekOf(item));
+      if (row == null || bar == null || seek == null || !seek.drags) {
+        return null;
+      }
+      return _placedIn(row, cell, bar).contains(local)
+          ? MediaSeekDrag(
+              owner: this,
+              item: item.id,
+              slop: seek.slop,
+              startsAtMousePress: seek.holdsAtPress,
+            )
+          : null;
+    }
+    return null;
+  }
+
+  // Where [global] is along the seek line of [id]: 0 to 1 on it, and beyond
+  // at its sides.
+  double? _seekFractionOf(MediaItemId id, Offset? global) {
     final box = _box;
-    final query = _lastQuery;
+    final query = global;
     if (box == null || query == null) return null;
     for (final (block, cell) in _cells) {
       if (cell.itemId != id) continue;
@@ -714,6 +848,67 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     return null;
   }
 
+  @override
+  void seekStarted(MediaItemId item, Offset press, Offset global) {
+    final of = widget.items[item];
+    final playback = _playback;
+    if (!mounted || of == null || playback == null) return;
+    final seek = _seekOf(of);
+    final (from, at) = (
+      _seekFractionOf(item, press),
+      _seekFractionOf(item, global),
+    );
+    if (seek == null || from == null || at == null) return;
+    _seek.begin(
+      item,
+      press: from,
+      pointer: at,
+      seek: seek,
+      playback: playback,
+      total: of.descriptor.duration,
+      now: widget.selection?.monotonicClock(),
+    );
+  }
+
+  @override
+  void seekMoved(MediaItemId item, Offset global) {
+    if (!mounted || _seek.itemId != item) return;
+    final at = _seekFractionOf(item, global);
+    if (at != null) _seek.move(at, now: widget.selection?.monotonicClock());
+  }
+
+  @override
+  void seekEnded(MediaItemId item, {required bool cancelled}) {
+    if (!mounted || _seek.itemId != item) return;
+    _seek.end(cancelled: cancelled);
+    _emitOutcome(
+      MediaHitPart(item, part: MediaPart.seek),
+      cancelled ? MediaHitOutcome.cancel : MediaHitOutcome.seek,
+    );
+  }
+
+  // A mouse over the waveform is told the time under it, where the policy
+  // says so.
+  void _pointTime(Offset? local) {
+    MediaRowHold? hold;
+    if (local != null) {
+      final item = _seekDragAt(local)?.item;
+      final seek = item == null ? null : _seekOf(widget.items[item]!);
+      if (item != null && (seek?.hoverTime ?? false)) {
+        final at = _seekFractionOf(item, _hoverAt);
+        if (at != null) {
+          hold = MediaRowHold(
+            item,
+            at.clamp(0.0, 1.0),
+            movesBar: false,
+            movesClock: true,
+          );
+        }
+      }
+    }
+    _seek.point(hold);
+  }
+
   void _seekTo(MediaItemId id, double? fraction) {
     final item = widget.items[id];
     final playback = _playback;
@@ -727,6 +922,68 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     ) when seek.playsAfter) {
       playback.toggle(id);
     }
+  }
+
+  // Asks [id] to play, pause or go on, and tells the host if it is refused.
+  void _toggle(MediaItemId id) {
+    final playback = _playback;
+    if (playback == null) return;
+    _forgetAsked();
+    if (_playbackOf(id) is! MediaPlaybackState$Active &&
+        widget.onPlaybackRefused != null) {
+      _asked = id;
+      _askedState = playback.stateOf(id)..addListener(_onAsked);
+    }
+    playback.toggle(id);
+  }
+
+  void _onAsked() {
+    final id = _asked;
+    switch (_askedState?.value) {
+      case MediaPlaybackState$Active() || null:
+        _forgetAsked();
+      case MediaPlaybackState$Idle(:final refusal?) when id != null:
+        _forgetAsked();
+        widget.onPlaybackRefused?.call(id, refusal);
+      case MediaPlaybackState$Idle() || MediaPlaybackState$Queued():
+        break;
+    }
+  }
+
+  void _forgetAsked() {
+    _askedState?.removeListener(_onAsked);
+    _askedState = null;
+    _asked = null;
+  }
+
+  void _nextSpeed(MediaItemId id, Rect? rect) {
+    final state = _playbackOf(id);
+    if (state is! MediaPlaybackState$Active) return;
+    if (state.speed != 1) _lastOtherSpeed = state.speed;
+    final next = widget.policy.rows.voice.speed.next(
+      state.speed,
+      lastOther: _lastOtherSpeed,
+    );
+    if (next != null) {
+      _playback?.setSpeed(id, next);
+    } else if (rect != null) {
+      widget.onSpeedMenu?.call(id, rect);
+    }
+  }
+
+  // The speed button of [id] on screen, or null while it has none.
+  Rect? _speedRectOf(MediaItemId id) {
+    final box = _box;
+    if (box == null) return null;
+    for (final (block, cell) in _cells) {
+      if (cell.itemId != id) continue;
+      final row = _fileRowOf(block, cell);
+      return switch (row?.voice?.speed) {
+        final speed? => _toGlobal(box, _placedIn(row!, cell, speed)),
+        null => null,
+      };
+    }
+    return null;
   }
 
   /// The part under [local] (layout coordinates) and its rect there.
@@ -779,6 +1036,14 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
         }
       }
       return (MediaHitPart(item.id, part: MediaPart.content), cell.rect);
+    }
+    for (final (row, box) in _transcriptBoxes) {
+      if (box.rect.contains(local)) {
+        return (
+          MediaHitPart(row.itemId, part: MediaPart.transcriptText),
+          box.rect,
+        );
+      }
     }
     if (_cardBlock case MediaBlock$LinkPreview(
       card: final card?,
@@ -842,6 +1107,11 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       partId: part,
       role: part.role,
       rect: _toGlobal(box, rect),
+      drag:
+          part is MediaHitPart &&
+              (part.part == MediaPart.seek || part.part == MediaPart.content)
+          ? _seekDragAt(local)
+          : null,
     );
   }
 
@@ -915,6 +1185,9 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
         final item? => _controlOf(item),
         null => null,
       },
+      once: widget.items[id]?.lifetime.isLimited ?? false
+          ? widget.policy.rows.viewOnce
+          : null,
     )) {
       case MediaPartAction.reveal:
         widget.state.revealSpoiler(id, at: _revealOrigin(id));
@@ -932,13 +1205,37 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       case MediaPartAction.openViewer:
         _openViewer(id, rect);
       case MediaPartAction.toggle:
-        _playback?.toggle(id);
+        _toggle(id);
         _emitOutcome(part, MediaHitOutcome.toggle);
+      case MediaPartAction.speed:
+        _nextSpeed(id, rect);
+        _emitOutcome(part, MediaHitOutcome.speed);
+      case MediaPartAction.refuse:
+        widget.onPlaybackRefused?.call(id, MediaPlaybackRefusal.elsewhereOnly);
+        _emitOutcome(part, MediaHitOutcome.refused);
       case MediaPartAction.seek:
-        _seekTo(id, _seekFractionOf(id));
+        _seekTo(id, _seekFractionOf(id, _lastQuery));
         _emitOutcome(part, MediaHitOutcome.seek);
+      case MediaPartAction.transcript:
+        _transcribe(id);
+        _emitOutcome(part, MediaHitOutcome.transcript);
       case MediaPartAction.none:
         break;
+    }
+  }
+
+  // The chat's transcripts answer the button; without them the host does.
+  void _transcribe(MediaItemId id) {
+    final item = widget.items[id];
+    final message = widget.messageId;
+    if ((_transcripts, item, message) case (
+      final transcripts?,
+      final item?,
+      final message?,
+    )) {
+      transcripts.tap(item, message: message);
+    } else {
+      _playback?.openTranscript(id);
     }
   }
 
@@ -1097,6 +1394,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
             _chromeAt(global) != null
         ? null
         : _partAt(box.globalToLocal(global));
+    _pointTime(found == null ? null : box!.globalToLocal(global!));
     _hovered = switch (found?.$1) {
       MediaHitPart(:final itemId) => itemId,
       _ => null,
@@ -1117,7 +1415,10 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   }
 
   void _onExit(PointerExitEvent event) {
-    if (_hovered == null && _cursor == MouseCursor.defer) return;
+    if (_hovered == null && _cursor == MouseCursor.defer) {
+      _pointTime(null);
+      return;
+    }
     setState(() => _updateHover(null));
   }
 
@@ -1127,15 +1428,15 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     final item = widget.items[cell.itemId];
     if (item == null) return child;
     final binding = _bindings[item.id];
-    Widget build(AssetLoadState load) => item.kind == MediaItemKind.audio
+    Widget build(AssetLoadState load) => _plays(item.kind)
         ? MediaPlaybackSelect(
             state: MediaPlaybackSelect.stateOf(context, item.id),
             select: (state) => (
               state is MediaPlaybackState$Active ? state.phase : null,
-              widget.policy.rows.audio.clock?.textOf(
-                state,
-                total: item.descriptor.duration,
-              ),
+              _clockOf(
+                item.kind,
+              )?.textOf(state, total: item.descriptor.duration),
+              state is MediaPlaybackState$Active ? state.speed : null,
             ),
             builder: (context, _) => _semantics(block, cell, item, load, child),
           )
@@ -1159,7 +1460,9 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     final strings = ChromeStringsScope.mediaOf(context);
     final descriptor = item.descriptor;
     final box = item.kind.isPicture;
-    final plays = item.kind == MediaItemKind.audio;
+    final plays = _plays(item.kind);
+    final voice = item.kind == MediaItemKind.voice;
+    final clock = _clockOf(item.kind);
     final audio = widget.policy.rows.audio;
     final kindLabel = strings.label(
       kind: item.kind,
@@ -1172,7 +1475,9 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     );
     // A track is told by its name, and its performer where the row has it on
     // a line of its own.
-    final label = !plays
+    final label = voice
+        ? [kindLabel, if (!widget.contentOpened) ?strings.unlistened].join(', ')
+        : !plays
         ? kindLabel
         : [
             audio.nameOf(item, strings),
@@ -1214,7 +1519,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
         : null;
     String? clockAt(double by) => switch (playback) {
       final MediaPlaybackState$Active state when stepOf(by) != null =>
-        (audio.clock ?? const MediaRowClock()).textOf(
+        (clock ?? const MediaRowClock()).textOf(
           MediaPlaybackState.active(
             state.phase,
             position:
@@ -1235,7 +1540,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
                 playback.phase != MediaPlaybackPhase.paused
           : null,
       value: plays && playback is MediaPlaybackState$Active
-          ? audio.clock?.textOf(playback, total: total) ?? clockAt(0)
+          ? clock?.textOf(playback, total: total) ?? clockAt(0)
           : null,
       increasedValue: clockAt(_seekStep),
       decreasedValue: clockAt(-_seekStep),
@@ -1264,6 +1569,20 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
             MediaHitPart(item.id, part: MediaPart.status),
             _rectOf(item.id),
           ),
+        if ((_speedRectOf(item.id), strings.speedAction, playback) case (
+          _?,
+          final action?,
+          MediaPlaybackState$Active(:final speed),
+        ))
+          CustomSemanticsAction(label: action(speed)): () => _activate(
+            MediaHitPart(item.id, part: MediaPart.speed),
+            _speedRectOf(item.id),
+          ),
+        if (_transcriptActionOf(block, cell, strings) case final action?)
+          CustomSemanticsAction(label: action): () => _activate(
+            MediaHitPart(item.id, part: MediaPart.transcriptButton),
+            null,
+          ),
         if (affordance != null && onItemMenu != null)
           CustomSemanticsAction(label: strings.optionsAction): () {
             if (_box case final box?) {
@@ -1276,6 +1595,59 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       },
       child: ExcludeSemantics(child: child),
     );
+  }
+
+  // What a screen reader is offered of the transcribe button of [cell].
+  String? _transcriptActionOf(
+    MediaBlock block,
+    MediaCell cell,
+    MediaStrings strings,
+  ) => switch (_fileRowOf(block, cell)?.transcript) {
+    null => null,
+    MediaTranscript(isOpen: true) => strings.closeTranscriptAction,
+    _ => strings.transcribeAction,
+  };
+
+  // --- Transcripts --------------------------------------------------------
+
+  Iterable<Widget> _transcriptViews(BuildContext context) sync* {
+    final look = widget.policy.rows.transcript;
+    for (final (row, box) in _transcriptBoxes) {
+      final text = row.transcript?.text;
+      final item = widget.items[row.itemId];
+      if (text == null || item == null) continue;
+      if (box.keepsTop) {
+        // What opens under this line does not move the row from it.
+        yield Positioned(
+          left: 0,
+          top: box.rect.top,
+          child: const ChatTailFold(),
+        );
+      }
+      final selects = switch (look.selection) {
+        MediaTranscriptSelection.none => false,
+        MediaTranscriptSelection.menuPreview => widget.chromeContext.preview,
+        MediaTranscriptSelection.inPlace => true,
+      };
+      yield Positioned.fromRect(
+        key: ValueKey(('transcript', row.itemId)),
+        rect: box.rect,
+        child: MediaTranscriptView(
+          text: text,
+          look: look,
+          type: MediaLayoutText.of(context),
+          state: MediaPlaybackSelect.stateOf(context, row.itemId),
+          held: _seek.isHeld,
+          tint:
+              widget.fileRowColors?.seekPlayed ??
+              widget.fileRowColors?.disc ??
+              ChromeThemeScope.paletteOf(context).accent,
+          selection: selects ? widget.selection : null,
+          messageId: widget.messageId,
+          comesIn: _opened.contains(row.itemId),
+        ),
+      );
+    }
   }
 
   // --- Build --------------------------------------------------------------
@@ -1320,6 +1692,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
         for (final (block, cell) in _cells)
           if (block case MediaBlock$Mosaic() || MediaBlock$FileStack())
             widget.cellBuilder(context, block, cell, _decorate),
+        ..._transcriptViews(context),
         if (_cardBlock
             case final MediaBlock$LinkPreview block &&
                 MediaBlock$LinkPreview(card: final card?))
@@ -1356,7 +1729,8 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
           ),
       ],
     );
-    if (widget.selection == null) return stack;
+    final rows = MediaRowHoldScope(hold: _seek.hold, child: stack);
+    if (widget.selection == null) return rows;
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (event) => _pointer = event.kind,
@@ -1365,7 +1739,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
         opaque: false,
         onHover: _onHover,
         onExit: _onExit,
-        child: stack,
+        child: rows,
       ),
     );
   }

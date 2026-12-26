@@ -28,7 +28,8 @@ sealed class MessageMediaHitPart implements ChatDiagnosablePart {
   }) = LinkPreviewHitPart;
 
   /// How the viewport arbitrates a tap on this part: the options affordance
-  /// opens the message menu, every other part is the body's to act on.
+  /// opens the message menu, the transcript is text of the message, every
+  /// other part is the body's to act on.
   ChatBodyPartRole get role;
 }
 
@@ -94,8 +95,8 @@ final class MediaHitPart extends MessageMediaHitPart {
     MediaPart.control ||
     MediaPart.seek ||
     MediaPart.speed ||
-    MediaPart.transcriptButton ||
-    MediaPart.transcriptText => ChatBodyPartRole.activate,
+    MediaPart.transcriptButton => ChatBodyPartRole.activate,
+    MediaPart.transcriptText => ChatBodyPartRole.text,
   };
 
   @override

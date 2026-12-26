@@ -22,10 +22,16 @@ import 'gesture/media_audio_row_gestures_test.dart'
 import 'gesture/media_gesture_rules_test.dart'
     as gesture_media_gesture_rules_test;
 import 'gesture/media_gestures_test.dart' as gesture_media_gestures_test;
+import 'gesture/media_row_seek_test.dart' as gesture_media_row_seek_test;
+import 'gesture/media_transcript_test.dart' as gesture_media_transcript_test;
+import 'gesture/media_voice_row_gestures_test.dart'
+    as gesture_media_voice_row_gestures_test;
 import 'goldens/media_audio_row_golden_test.dart'
     as goldens_media_audio_row_golden_test;
 import 'goldens/media_geometry_golden_test.dart'
     as goldens_media_geometry_golden_test;
+import 'goldens/media_voice_row_golden_test.dart'
+    as goldens_media_voice_row_golden_test;
 import 'goldens/message_media_view_golden_test.dart'
     as goldens_message_media_view_golden_test;
 import 'grouped_messages_calculate_test.dart'
@@ -34,11 +40,18 @@ import 'media_item_keying_test.dart' as media_item_keying_test;
 import 'message_media_hit_part_test.dart' as message_media_hit_part_test;
 import 'message_media_state_test.dart' as message_media_state_test;
 import 'mosaic_layout_test.dart' as mosaic_layout_test;
+import 'motion/media_level_blobs_test.dart' as motion_media_level_blobs_test;
+import 'motion/media_outline_run_test.dart' as motion_media_outline_run_test;
+import 'motion/media_play_morph_test.dart' as motion_media_play_morph_test;
+import 'motion/media_waveform_frame_test.dart'
+    as motion_media_waveform_frame_test;
 import 'outgoing/media_outgoing_test.dart' as outgoing_media_outgoing_test;
 import 'paint/link_preview_card_test.dart' as paint_link_preview_card_test;
 import 'paint/media_audio_row_cell_test.dart'
     as paint_media_audio_row_cell_test;
 import 'paint/media_row_cell_test.dart' as paint_media_row_cell_test;
+import 'paint/media_voice_row_cell_test.dart'
+    as paint_media_voice_row_cell_test;
 import 'paint/message_media_view_test.dart' as paint_message_media_view_test;
 import 'playback/media_item_playback_test.dart'
     as playback_media_item_playback_test;
@@ -80,9 +93,9 @@ void main() {
     bubble_message_media_bubble_layout_test.main,
   );
   group('chrome/media_cell_chrome_test', chrome_media_cell_chrome_test.main);
-  group('chrome/media_watch_bar_test', chrome_media_watch_bar_test.main);
   group('chrome/media_cell_states_test', chrome_media_cell_states_test.main);
   group('chrome/media_chrome_rules_test', chrome_media_chrome_rules_test.main);
+  group('chrome/media_watch_bar_test', chrome_media_watch_bar_test.main);
   group('diagnostics/media_trace_test', diagnostics_media_trace_test.main);
   group(
     'gesture/media_audio_row_gestures_test',
@@ -93,6 +106,12 @@ void main() {
     gesture_media_gesture_rules_test.main,
   );
   group('gesture/media_gestures_test', gesture_media_gestures_test.main);
+  group('gesture/media_row_seek_test', gesture_media_row_seek_test.main);
+  group('gesture/media_transcript_test', gesture_media_transcript_test.main);
+  group(
+    'gesture/media_voice_row_gestures_test',
+    gesture_media_voice_row_gestures_test.main,
+  );
   group(
     'goldens/media_audio_row_golden_test',
     goldens_media_audio_row_golden_test.main,
@@ -100,6 +119,10 @@ void main() {
   group(
     'goldens/media_geometry_golden_test',
     goldens_media_geometry_golden_test.main,
+  );
+  group(
+    'goldens/media_voice_row_golden_test',
+    goldens_media_voice_row_golden_test.main,
   );
   group(
     'goldens/message_media_view_golden_test',
@@ -113,6 +136,13 @@ void main() {
   group('message_media_hit_part_test', message_media_hit_part_test.main);
   group('message_media_state_test', message_media_state_test.main);
   group('mosaic_layout_test', mosaic_layout_test.main);
+  group('motion/media_level_blobs_test', motion_media_level_blobs_test.main);
+  group('motion/media_outline_run_test', motion_media_outline_run_test.main);
+  group('motion/media_play_morph_test', motion_media_play_morph_test.main);
+  group(
+    'motion/media_waveform_frame_test',
+    motion_media_waveform_frame_test.main,
+  );
   group('outgoing/media_outgoing_test', outgoing_media_outgoing_test.main);
   group('paint/link_preview_card_test', paint_link_preview_card_test.main);
   group(
@@ -120,6 +150,10 @@ void main() {
     paint_media_audio_row_cell_test.main,
   );
   group('paint/media_row_cell_test', paint_media_row_cell_test.main);
+  group(
+    'paint/media_voice_row_cell_test',
+    paint_media_voice_row_cell_test.main,
+  );
   group('paint/message_media_view_test', paint_message_media_view_test.main);
   group(
     'playback/media_item_playback_test',
@@ -137,14 +171,14 @@ void main() {
     'policy/ios_mosaic_algorithm_test',
     policy_ios_mosaic_algorithm_test.main,
   );
+  group(
+    'policy/link_preview_card_policy_test',
+    policy_link_preview_card_policy_test.main,
+  );
   group('policy/media_box_sizing_test', policy_media_box_sizing_test.main);
   group(
     'policy/media_corner_policy_test',
     policy_media_corner_policy_test.main,
-  );
-  group(
-    'policy/link_preview_card_policy_test',
-    policy_link_preview_card_policy_test.main,
   );
   group(
     'policy/media_file_stack_policy_test',

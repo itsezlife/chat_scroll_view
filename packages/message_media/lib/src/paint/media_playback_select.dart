@@ -53,7 +53,7 @@ class _MediaPlaybackSelectState<T> extends State<MediaPlaybackSelect<T>> {
   @override
   void didUpdateWidget(MediaPlaybackSelect<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.state, widget.state)) {
+    if (oldWidget.state != widget.state) {
       oldWidget.state.removeListener(_changed);
       widget.state.addListener(_changed);
     }

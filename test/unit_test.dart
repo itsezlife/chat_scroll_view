@@ -85,6 +85,8 @@ import 'widgets/chat_body_copy_shortcut_platform_test.dart'
     as chat_body_copy_shortcut_platform_test;
 import 'widgets/chat_body_mount_notify_test.dart'
     as chat_body_mount_notify_test;
+import 'widgets/chat_body_part_drag_test.dart'
+    as widgets_chat_body_part_drag_test;
 import 'widgets/chat_body_part_hit_test.dart' as chat_body_part_hit_test;
 import 'widgets/chat_bottom_padding_compensation_test.dart'
     as chat_bottom_padding_compensation_test;
@@ -221,6 +223,7 @@ import 'widgets/chat_text_copy_writer_test.dart' as chat_text_copy_writer_test;
 import 'widgets/chat_text_only_policy_test.dart' as chat_text_only_policy_test;
 import 'widgets/chat_top_padding_oldest_test.dart'
     as chat_top_padding_oldest_test;
+import 'widgets/chat_two_text_bodies_test.dart' as chat_two_text_bodies_test;
 import 'widgets/chat_unread_separator_test.dart' as chat_unread_separator_test;
 import 'widgets/chat_unselect_span_test.dart' as chat_unselect_span_test;
 import 'widgets/chat_viewport_stable_delete_test.dart'
@@ -478,6 +481,10 @@ void main() {
     'widgets/chat_message_menu_request_test.dart',
     chat_message_menu_request_test.main,
   );
+  group(
+    'widgets/chat_body_part_drag_test.dart',
+    widgets_chat_body_part_drag_test.main,
+  );
   group('widgets/chat_body_part_hit_test.dart', chat_body_part_hit_test.main);
   group(
     'widgets/chat_caption_link_hit_test.dart',
@@ -624,6 +631,10 @@ void main() {
   group(
     'widgets/chat_unread_separator_test.dart',
     chat_unread_separator_test.main,
+  );
+  group(
+    'widgets/chat_two_text_bodies_test.dart',
+    chat_two_text_bodies_test.main,
   );
   group('widgets/chat_unselect_span_test.dart', chat_unselect_span_test.main);
   group(

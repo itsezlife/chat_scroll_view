@@ -124,6 +124,15 @@ enum MediaHitOutcome {
 
   /// An item's position was moved.
   seek,
+
+  /// An item's speed was changed, or its menu asked for.
+  speed,
+
+  /// An item's transcript was asked for, opened or closed.
+  transcript,
+
+  /// An item that is not played here was asked to.
+  refused,
 }
 
 /// When an item's rectangle was missing; the `at` of a

@@ -5,7 +5,8 @@
 /// translation. Sizes, durations and progress are functions so a host can
 /// apply its language's number and unit forms.
 final class MediaStrings {
-  /// Media strings with every member given.
+  /// Media strings; the members of voice messages may be left out, and then
+  /// what they name is told as a file or not offered.
   const MediaStrings({
     required this.photoKind,
     required this.videoKind,
@@ -23,6 +24,14 @@ final class MediaStrings {
     required this.fileDownload,
     required this.fileOpenWith,
     required this.fileCancel,
+    this.voiceKind,
+    this.speedAction,
+    this.unlistened,
+    this.transcribeAction,
+    this.closeTranscriptAction,
+    this.transcriptEmpty,
+    this.transcriptFailed,
+    this.transcriptTooLong,
   });
 
   /// A photo as a screen reader names it.
@@ -77,4 +86,35 @@ final class MediaStrings {
 
   /// A file row's link line while the file downloads.
   final String fileCancel;
+
+  /// A voice message as a screen reader names it; null names it a file.
+  final String? voiceKind;
+
+  /// The spoken action of a voice message's speed button, from the speed it
+  /// plays at; null offers none.
+  final String Function(double speed)? speedAction;
+
+  /// What a screen reader hears of a voice message nobody heard yet; null
+  /// says nothing.
+  final String? unlistened;
+
+  /// The spoken action of a transcribe button that makes or opens the
+  /// transcript; null offers none.
+  final String? transcribeAction;
+
+  /// The spoken action of a transcribe button whose transcript is open;
+  /// null offers none.
+  final String? closeTranscriptAction;
+
+  /// What stands in place of a transcript in which nothing was recognised;
+  /// null shows none.
+  final String? transcriptEmpty;
+
+  /// What stands in place of a transcript that could not be made, where the
+  /// platform says so in the row; null shows nothing.
+  final String? transcriptFailed;
+
+  /// As [transcriptFailed], for a recording too long to transcribe; null is
+  /// [transcriptFailed].
+  final String? transcriptTooLong;
 }

@@ -10,6 +10,7 @@ import 'package:message_media/src/paint/media_box_cell.dart';
 import 'package:message_media/src/paint/media_cell_builders.dart';
 import 'package:message_media/src/paint/media_playback_select.dart';
 import 'package:message_media/src/paint/media_row_cell.dart';
+import 'package:message_media/src/paint/media_row_hold.dart';
 import 'package:message_media/src/paint/media_seek_bar.dart';
 import 'package:message_media/src/paint/middle_elided_text.dart';
 import 'package:message_media/src/playback/media_playback_state.dart';
@@ -92,8 +93,9 @@ class MediaAudioRowCell extends StatelessWidget {
     final faint = color.withValues(alpha: color.a * 0.6);
     final nameStyle = policy.audioText.nameOver(type.style);
     final align = mirrored ? TextAlign.right : TextAlign.left;
-    final state = MediaPlaybackSelect.stateOf(context, item.id);
     final total = item.descriptor.duration;
+    final state = MediaRowHoldScope.barOf(context, item.id, total: total);
+    final time = MediaRowHoldScope.clockOf(context, item.id, total: total);
     Widget line(String text, TextStyle style) => Text(
       text,
       style: style.copyWith(color: faint),
@@ -146,7 +148,7 @@ class MediaAudioRowCell extends StatelessWidget {
                 scope: ContentAssetProvider.maybeOf(context)?.media,
                 downloadContext: data.downloadContext,
                 builder: (context, load, _) => MediaPlaybackSelect(
-                  state: state,
+                  state: time,
                   select: (state) => audio.clockReplacesInfo(state)
                       ? audio.clock?.textOf(state, total: total)
                       : null,
@@ -158,11 +160,11 @@ class MediaAudioRowCell extends StatelessWidget {
               ),
             ),
           ),
-          if (row.time case final time?)
+          if (row.time case final timeLine?)
             Positioned.fromRect(
-              rect: place(time),
+              rect: place(timeLine),
               child: MediaPlaybackSelect(
-                state: state,
+                state: time,
                 select: (state) =>
                     audio.clock?.textOf(state, total: total) ?? '',
                 builder: (context, clock) =>
@@ -322,7 +324,7 @@ class _AudioControl extends StatelessWidget {
 
   Widget _status(BuildContext context, AssetLoadState load, Widget? _) =>
       MediaPlaybackSelect(
-        state: MediaPlaybackSelect.stateOf(context, data.item.id),
+        state: MediaRowHoldScope.controlOf(context, data.item.id),
         select: (state) =>
             (data.rows ?? const MediaRowPolicy.android()).controlOf(
               data.item.kind,

@@ -14,6 +14,7 @@ final class MediaItemPlaybackHarness {
     required this.other,
     required this.settle,
     required this.tick,
+    this.refused,
   });
 
   /// The seam under test.
@@ -24,6 +25,9 @@ final class MediaItemPlaybackHarness {
 
   /// Another one.
   final MediaItemId other;
+
+  /// An item whose start is refused, or null when the host refuses none.
+  final MediaItemId? refused;
 
   /// Waits until the last intent took effect.
   final FutureOr<void> Function() settle;
@@ -115,6 +119,27 @@ abstract final class MediaItemPlaybackContract {
           );
           state.removeListener(_ignore);
         },
+    'a refused start is told each time': (MediaItemPlaybackHarness on) async {
+      final refused = on.refused;
+      if (refused == null) return;
+      final state = on.playback.stateOf(refused);
+      var told = 0;
+      void hear() {
+        if (state.value case MediaPlaybackState$Idle(refusal: _?)) told++;
+      }
+
+      state.addListener(hear);
+      for (var tap = 1; tap <= 2; tap++) {
+        on.playback.toggle(refused);
+        await on.settle();
+        _holds(told == tap, 'told $told times after $tap taps');
+      }
+      state.removeListener(hear);
+    },
+    'an item at rest has no level': (MediaItemPlaybackHarness on) async {
+      final level = on.playback.levelOf(on.other).value;
+      _holds(level == null, 'was $level');
+    },
     'an intent for an idle item throws nothing':
         (MediaItemPlaybackHarness on) async {
           on.playback

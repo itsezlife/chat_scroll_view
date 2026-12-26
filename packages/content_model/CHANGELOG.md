@@ -10,7 +10,8 @@ package is pre-1.0.
   (a watchable `TranscriptionState` and the host's `TranscriptionAccess` per
   item, typed failures), `TranscriptionBoard` for its implementations,
   `TranscriptionPolicy` (where the button is, what a tap does, how an empty
-  transcript shows), a fake and a contract.
+  transcript shows), a fake and a contract. A finished transcript may say
+  when its words are said (`TranscribedWord`).
 
 - Content opened (a message's media was played or viewed, ADR 063):
   - `CachedMessage.contentOpened` and `withContentOpened`. A put or a write

@@ -1,13 +1,15 @@
 import 'dart:ui';
 
 import 'package:content_model/content_model.dart';
+import 'package:message_media/src/layout/media_transcript.dart';
+import 'package:message_media/src/layout/media_voice_parts.dart';
 import 'package:meta/meta.dart';
 
 /// One file row of a file stack laid out: where its leading control or
 /// thumbnail, its name, its info line and its link line sit, and where its
 /// caption goes.
 ///
-/// Every rect but [captionSlot] is in the row's own coordinates (origin at
+/// Every rect but [captionSlot] and [transcriptBox] is in the row's own coordinates (origin at
 /// its cell's top left) and physical (left to right); a row that
 /// [mirrorsInRtl] is flipped by the paint step in a right-to-left list.
 @immutable
@@ -26,7 +28,10 @@ final class MediaFileRow {
     this.link,
     this.time,
     this.seek,
+    this.voice,
     this.captionSlot,
+    this.transcript,
+    this.transcriptBox,
     this.carriesTime = false,
     this.mirrorsInRtl = false,
   }) : assert(nameLines >= 1, 'A name takes at least one line.');
@@ -71,14 +76,26 @@ final class MediaFileRow {
   /// The time line's box in an audio row that has one; null otherwise.
   final Rect? time;
 
-  /// The seek line's box in an audio row whose policy has one, as wide as
-  /// its bar and as high as answers the pointer; null otherwise.
+  /// The seek line's box in an audio row whose policy has one, or a voice
+  /// row's waveform: as wide as its bar or bars and as high as answers the
+  /// pointer; null otherwise.
   final Rect? seek;
+
+  /// The parts only a voice row has; null in any other.
+  final MediaVoiceParts? voice;
 
   /// Where the item's own caption goes, in layout coordinates: under the
   /// row, the stack's width and the caption's measured height; null when
   /// the item has no caption of its own.
   final Rect? captionSlot;
+
+  /// The item's transcribe button and what it opened; null for an item
+  /// without the button.
+  final MediaTranscript? transcript;
+
+  /// Where the item's open transcript goes, in layout coordinates: under the
+  /// row; null while it has none or it is closed.
+  final MediaTranscriptBox? transcriptBox;
 
   /// Whether the message's time sits on this row (the last file).
   final bool carriesTime;
@@ -109,7 +126,10 @@ final class MediaFileRow {
       other.link == link &&
       other.time == time &&
       other.seek == seek &&
+      other.voice == voice &&
       other.captionSlot == captionSlot &&
+      other.transcript == transcript &&
+      other.transcriptBox == transcriptBox &&
       other.carriesTime == carriesTime &&
       other.mirrorsInRtl == mirrorsInRtl;
 
@@ -127,7 +147,10 @@ final class MediaFileRow {
     link,
     time,
     seek,
+    voice,
     captionSlot,
+    transcript,
+    transcriptBox,
     carriesTime,
     mirrorsInRtl,
   );

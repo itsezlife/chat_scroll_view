@@ -184,6 +184,7 @@ final class MessageMediaState {
   final MediaItemRect? _sendOrigin;
   final Map<MediaItemId, ValueNotifier<MediaItemState>> _items = {};
   final Map<MediaItemId, Offset> _revealOrigins = {};
+  final Set<MediaItemId> _sent = {};
   final List<MediaItemPlaceLookup> _origins = [];
   bool _disposed = false;
   ({ChromeWidthClass width, ChromeInputClass input})? _$webClasses;
@@ -287,6 +288,19 @@ final class MessageMediaState {
   Offset? takeRevealOrigin(MediaItemId id) {
     _assertAlive();
     return _revealOrigins.remove(id);
+  }
+
+  /// The user just sent [id], a voice message: its bars come in when its
+  /// row is first drawn.
+  void noteSent(MediaItemId id) {
+    _assertAlive();
+    _sent.add(id);
+  }
+
+  /// Whether [noteSent] told of [id], once.
+  bool takeSent(MediaItemId id) {
+    _assertAlive();
+    return _sent.remove(id);
   }
 
   /// Hands out the send origin of [id] once, or null when there is none.

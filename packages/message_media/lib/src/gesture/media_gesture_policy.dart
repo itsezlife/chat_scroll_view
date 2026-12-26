@@ -4,6 +4,7 @@ import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeInputClass, ChromeTapTiming;
 import 'package:flutter/foundation.dart';
 import 'package:message_media/src/message_media_hit_part.dart';
+import 'package:message_media/src/policy/row/media_row_policy.dart';
 import 'package:mpx_core/mpx_core.dart'
     show AssetLoadState, AssetTransfer$Sent, MediaStatus, MediaStatusIcon;
 
@@ -48,8 +49,20 @@ enum MediaPartAction {
   /// (`MediaItemPlayback.seek`).
   seek,
 
+  /// The item plays at the next speed, or the host's menu of speeds opens
+  /// (`MediaRowSpeed.next`, `MediaItemPlayback.setSpeed`).
+  speed,
+
+  /// The item's transcript is asked for, opened or closed
+  /// (`MediaTranscripts.tap`).
+  transcript,
+
+  /// The item is not played here: the host tells why
+  /// (`MessageMediaView.onPlaybackRefused`).
+  refuse,
+
   /// Nothing: the part is the viewport's (the options affordance opens the
-  /// message menu).
+  /// message menu, the transcript is text of the message).
   none,
 }
 
@@ -93,6 +106,8 @@ final class MediaHoverLook {
 /// | Tap on a file row that loads | nothing (its control cancels) | cancels | cancels | cancels |
 /// | Tap on a row that plays ([actionOf]'s `control`) | as on its play control | the same | the same | the same |
 /// | Tap on its seek line | moves the position | the same | the same | the same |
+/// | Tap on its speed button | the next speed, or the menu (`MediaRowSpeed.tap`) | the same | the same | the same |
+/// | Tap that would play an item seen or heard once ([actionOf]'s `once`) | opens its own surface, as the viewer | the same | the same | refused: it plays elsewhere |
 /// | Click cursor over a part ([clickCursor]) | no | no | yes, plain in selection | with a mouse ([hoverNeedsMouse]) |
 /// | Hover ([hover]) | none | none | cell-local highlight, 200 ms | the same, with a mouse |
 /// | Repeated activation ([activationGuard]) | dropped for 400 ms | the same | the same | the same |
@@ -212,6 +227,10 @@ final class MediaGesturePolicy {
   /// play control, and a tap elsewhere on the row, does what the control
   /// shows. A load or an upload the control would stop is stopped from the
   /// rest of the row only where [loadingTap] and [sendingTap] say so.
+  ///
+  /// An item seen or heard [once] never plays in its row: what would start
+  /// it opens the host's surface, or is refused, as the policy says
+  /// (`MediaRowPolicy.viewOnce`).
   MediaPartAction actionOf(
     MediaPart part,
     AssetLoadState state, {
@@ -219,20 +238,20 @@ final class MediaGesturePolicy {
     bool sentCheck = false,
     bool fileRow = false,
     MediaStatus? control,
+    MediaViewOncePlay? once,
   }) => switch (part) {
     MediaPart.spoiler => MediaPartAction.reveal,
     MediaPart.seek => MediaPartAction.seek,
-    MediaPart.options ||
-    MediaPart.speed ||
-    MediaPart.transcriptButton ||
-    MediaPart.transcriptText => MediaPartAction.none,
+    MediaPart.speed => MediaPartAction.speed,
+    MediaPart.transcriptButton => MediaPartAction.transcript,
+    MediaPart.options || MediaPart.transcriptText => MediaPartAction.none,
     MediaPart.status || MediaPart.content || MediaPart.control
         when sentCheck && state.transfer is AssetTransfer$Sent =>
       MediaPartAction.none,
-    MediaPart.control => _controlActionOf(control),
+    MediaPart.control => _controlActionOf(control, once),
     MediaPart.content
         when control != null && control.icon != MediaStatusIcon.cancel =>
-      _controlActionOf(control),
+      _controlActionOf(control, once),
     MediaPart.status => switch (state.status().icon) {
       MediaStatusIcon.download => MediaPartAction.download,
       MediaStatusIcon.cancel => MediaPartAction.cancel,
@@ -258,15 +277,21 @@ final class MediaGesturePolicy {
     MediaPart.content => MediaPartAction.openViewer,
   };
 
-  static MediaPartAction _controlActionOf(MediaStatus? control) =>
-      switch (control?.icon) {
-        MediaStatusIcon.play || MediaStatusIcon.pause => MediaPartAction.toggle,
-        MediaStatusIcon.download => MediaPartAction.download,
-        MediaStatusIcon.cancel => MediaPartAction.cancel,
-        MediaStatusIcon.check ||
-        MediaStatusIcon.none ||
-        null => MediaPartAction.none,
-      };
+  static MediaPartAction _controlActionOf(
+    MediaStatus? control,
+    MediaViewOncePlay? once,
+  ) => switch (control?.icon) {
+    MediaStatusIcon.play || MediaStatusIcon.pause => switch (once) {
+      null => MediaPartAction.toggle,
+      MediaViewOncePlay.ownSurface => MediaPartAction.openViewer,
+      MediaViewOncePlay.elsewhere => MediaPartAction.refuse,
+    },
+    MediaStatusIcon.download => MediaPartAction.download,
+    MediaStatusIcon.cancel => MediaPartAction.cancel,
+    MediaStatusIcon.check ||
+    MediaStatusIcon.none ||
+    null => MediaPartAction.none,
+  };
 
   MediaSendingTap _sendingTapOf(PointerDeviceKind pointer) =>
       ChromeInputClass.fromPointerKind(pointer) == ChromeInputClass.touch

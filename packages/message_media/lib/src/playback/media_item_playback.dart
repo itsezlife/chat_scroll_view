@@ -1,6 +1,7 @@
 import 'package:content_model/content_model.dart' show MediaItemId;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
+import 'package:message_media/src/playback/media_playback_level.dart';
 import 'package:message_media/src/playback/media_playback_state.dart';
 
 /// How rows read and drive the playback of their media items.
@@ -26,7 +27,16 @@ abstract interface class MediaItemPlayback {
   /// place shows it at a time.
   ValueListenable<WidgetBuilder?> pictureOf(MediaItemId id);
 
+  /// How loud [id] is now, or null while it does not play or the player
+  /// tells no level. A row that shows a level reads it as often as its
+  /// policy says (`MediaRowLevel.interval`), so it may change with every
+  /// buffer.
+  ValueListenable<MediaPlaybackLevel?> levelOf(MediaItemId id);
+
   /// Starts [id], pauses it, or goes on with it.
+  ///
+  /// A start that is refused says so in the item's state, each time anew: an
+  /// earlier refusal is cleared first, so a second tap is told again.
   void toggle(MediaItemId id);
 
   /// Moves [id] to [fraction] of its length, 0 to 1. For an idle item it

@@ -73,12 +73,38 @@ ADR 013's line "character-range text stays one message" is unchanged, and the
 contract of the amendment above (a model, a mounted surface, the one per-body
 scope) holds for each text body.
 
-### Open
+### Settled while building
 
-- The body registry keys a message's model by the message id alone: several
-  mounts of one body share an entry, and there is no key for a second body.
-  How the second one is named is decided at the issue that builds it, with
-  whether the facade names the body a range is in.
-- Whether Copy of a message with both a caption and a transcript copies one
-  or both: the feature table has it per platform for the transcript alone
-  (V-53).
+- **The registry has an entry per message and body.** A body is named by
+  `ChatTextBody` (`message`, `transcript`), an optional argument of the
+  facade's body members (`putBody`, `removeBody`, `bodyOf`, `surfaceFor`, …)
+  that defaults to `message`, so a host with one text per message changes
+  nothing. To the markdown library the message's own text is still the
+  document of its message id (its spoilers are keyed by it); the transcript is
+  a document of its own, which the library then treats as it does another
+  message's.
+- **The facade names the body a range is in**
+  (`ChatSelectionController.textSelectionBody`, `ChatTextCopy.body`). The host
+  needs it: Select All, a quote and a rich copy are of that body, and the
+  message alone does not say which.
+- **A drag stays in the body it began in to its end.** A range that crosses is
+  put back to its last form in its own body, as between messages. A range that
+  shrinks to nothing under a pointer still down is kept until the pointer
+  leaves: cleared at once, the rest of the drag would begin a range in the
+  other body, or in another message.
+- **A press on a transcript is a press on text.** Its hit has the role
+  `ChatBodyPartRole.text`: the part is named to the message menu, and tap, long
+  press, double press and selection go as on any text of the message.
+- **The word being said is an underlay, not a selection**
+  (`ChatTextUnderlay`): it is told where the engine laid the text out, paints
+  under it, and repaints without it.
+- **Copy of the message copies both**, the caption, then the open transcript
+  as a paragraph of its own, where V-53 has the transcript copied (Android,
+  iOS, desktop); the web copies the caption alone. A closed transcript and a
+  notice are never copied. The user copies what the bubble shows, and the
+  message menu has one Copy; either body alone is still a range away. The
+  helper is `MediaTranscriptLook.copyOf`: the host writes the clipboard.
+- **Selection in the list follows the platform**: in place on the desktop and
+  the web, in the message menu's preview on iOS
+  (`MediaChromeContext.preview`), nowhere on Android. Where it cannot be
+  selected the transcript is not registered, and the message has one body.

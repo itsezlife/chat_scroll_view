@@ -36,6 +36,9 @@ enum ChatBodyPartGesture {
   /// A long press: the message's (message selection, span), never the
   /// part's.
   longPress,
+
+  /// A horizontal drag the part claims (`ChatBodyPartDrag`), as it is won.
+  drag,
 }
 
 /// What the viewport did with a gesture on a body part; the `outcome` of a
@@ -50,6 +53,9 @@ enum ChatBodyPartOutcome {
 
   /// The message menu was requested, the request carrying the part.
   menu,
+
+  /// The drag went to the body.
+  drag,
 
   /// The tap dismissed a live text selection and did nothing else.
   dismiss,

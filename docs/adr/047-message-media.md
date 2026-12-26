@@ -293,10 +293,56 @@ V-43, V-51 to V-53).
 - The words for an unnamed track are the host's (`MediaAudioWords` on the
   policy). Without them the row says the file's name or kind, and the size.
   They move to the chrome strings when a player surface needs the same words.
-- The row takes taps on the seek line; the horizontal drag needs the
-  viewport's arbitration and comes with the waveform's.
+- The waveform and the seek line take the drag through the viewport's
+  arbitration ([ADR 015](015-per-body-scope-owns-continuous-text-gestures.md)
+  amendment). `MediaRowSeek` has all of it: where the position goes as the
+  drag begins (`grip`: Android from the press, the slop with it; iOS from the
+  slop on; the desktop and the web under the pointer), the slop, a mouse's
+  press, live or at the end, silence, whether the clock follows.
+- A held place is the row's own (`MediaRowHold`, over `MediaItemPlayback`): the
+  player is told of it only as the policy says, and the row stays there after
+  the release until the player is within a hundredth, at most `settle`. The
+  control goes on showing that the item plays while it is silent only for the
+  hold.
+- Checked against a recorded take: the played part follows by as much as the
+  finger moved since its press, stays where the finger let go, and the clock
+  does not follow.
 - The seam's contract cases need no test framework, so the package's
   dependencies stay as they were.
+- A voice item is a row of the file stack too (`MediaFileStackPolicy.voice`),
+  with its own parts in `MediaFileRow.voice`; hits, semantics and paint read
+  the same rects. Its look (`MediaVoiceRowLook`), its bars and each part's
+  builder (`MediaVoiceRowSlots`) are the policy's.
+- A row's transcribe button and its open transcript are the layout's input
+  (`MediaLayoutInput.transcripts`): both take room, and who may transcribe is
+  the host's answer.
+- The transcript is laid out and drawn by the media view, under the row
+  (`MediaFileRow.transcriptBox`), in the text engine (`ChatPlainTextBody`):
+  it is text of the item, not of the message, and the row's width, the place
+  of the message's time and the row's top depend on it. The caption stays the
+  host's.
+- `MediaTranscripts` stands between the transcription seam and the rows of one
+  chat, without a widget: button states, what a tap does, the shortest time at
+  work, what is dropped with the chat. `MediaItemPlayback.openTranscript` is
+  the tap of a host that does without it.
+- "Keeps the row's top" is the viewport's tail fold at the transcript's top
+  (`ChatTailFold`): only the newest row ever moves as it grows, so only there
+  is there something to keep.
+- The word tint needs the times of words. The transcription seam had none:
+  `TranscriptionState.done` takes them as an option (`TranscribedWord`), and
+  without them there is no tint.
+- `MediaItemPlayback.levelOf` gives the level behind the control. The row
+  reads it on its own frame clock at the policy's interval and delay, so a
+  player tells it as often as it likes.
+- A refused start is told by `MessageMediaView.onPlaybackRefused` to the row
+  the user tapped, each time anew: the seam clears an old refusal before a
+  new start. The host shows it on the surface on top.
+- An item heard once opens the host's viewer from its row, or is refused with
+  `elsewhereOnly`, as `MediaRowPolicy.viewOnce` says; it never toggles.
+- Checked against a recorded frame: the resampled bars, their heights, and
+  the transcribe button's box (30 × 24). The table had other values.
+- A voice row has no options affordance: its corner is the transcribe
+  button's.
 
 ### Open
 

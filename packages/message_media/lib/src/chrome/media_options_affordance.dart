@@ -84,6 +84,7 @@ final class MediaOptionsPlacement {
   const MediaOptionsPlacement({
     this.boxKinds = const [],
     this.onRows = false,
+    this.rowsWithout = const [MediaItemKind.voice],
     this.boxIconOffset = const Offset(-14, 8.1),
     this.boxIconSize = const Size(6, 18),
     this.rowIconOffset = const Offset(-27, 4),
@@ -107,6 +108,10 @@ final class MediaOptionsPlacement {
 
   /// Whether a file stack's first row carries it.
   final bool onRows;
+
+  /// The kinds whose rows have none even so: a voice row's corner is its
+  /// transcribe button's.
+  final List<MediaItemKind> rowsWithout;
 
   /// The icon's top-left from a box's top-right corner.
   final Offset boxIconOffset;
@@ -155,10 +160,11 @@ final class MediaOptionsPlacement {
     }
     final (offset, size) = switch (cell.kind.isPicture) {
       true when boxKinds.contains(cell.kind) => (boxIconOffset, boxIconSize),
-      false when onRows && _isFirstRow(cell, block) => (
-        rowIconOffset,
-        rowIconSize,
-      ),
+      false
+          when onRows &&
+              !rowsWithout.contains(cell.kind) &&
+              _isFirstRow(cell, block) =>
+        (rowIconOffset, rowIconSize),
       _ => (null, null),
     };
     if (offset == null || size == null) return null;
@@ -180,6 +186,7 @@ final class MediaOptionsPlacement {
       other is MediaOptionsPlacement &&
       listEquals(other.boxKinds, boxKinds) &&
       other.onRows == onRows &&
+      listEquals(other.rowsWithout, rowsWithout) &&
       other.boxIconOffset == boxIconOffset &&
       other.boxIconSize == boxIconSize &&
       other.rowIconOffset == rowIconOffset &&
@@ -190,6 +197,7 @@ final class MediaOptionsPlacement {
   int get hashCode => Object.hash(
     Object.hashAll(boxKinds),
     onRows,
+    Object.hashAll(rowsWithout),
     boxIconOffset,
     boxIconSize,
     rowIconOffset,

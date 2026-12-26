@@ -9,6 +9,7 @@ import 'package:chat_scroll_view/src/chat_scroll/chat_selection_diagnostics.dart
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_interaction.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_policy.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_spoiler_dust.dart';
+import 'package:chat_scroll_view/src/chat_scroll/chat_text_body.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_text_copy.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_text_selection.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_span_feedback.dart';
@@ -626,6 +627,15 @@ class ChatSelectionController implements Listenable {
   /// inactive.
   int? get textSelectionSubject => _text.subjectId;
 
+  /// Which text of [textSelectionSubject] the range is in, or null when
+  /// inactive. The range never leaves it.
+  ChatTextBody? get textSelectionBody => _text.subjectBody;
+
+  /// Whether [body] of [messageId] is where the active **text selection**
+  /// is.
+  bool isTextSelectionIn(int messageId, ChatTextBody body) =>
+      _text.subjectId == messageId && _text.subjectBody == body;
+
   /// Character-range on the markdown selection model, or null when none.
   ///
   /// Endpoints stay on one message. A collapsed or missing range is not
@@ -645,8 +655,16 @@ class ChatSelectionController implements Listenable {
   /// Returns an ownership token. Pass it back on later updates and to
   /// [removeBody]. Several mounts may share one [messageId]; only the last
   /// [removeBody] drops the registry entry. Silent after [dispose].
-  Object? putBody(int messageId, Markdown model, {int? order, Object? token}) =>
-      _text.putBody(messageId, model, order: order, token: token);
+  ///
+  /// [body] says which text of the message it is: a transcript is registered
+  /// beside the caption, each with its own entry.
+  Object? putBody(
+    int messageId,
+    Markdown model, {
+    int? order,
+    Object? token,
+    ChatTextBody body = ChatTextBody.message,
+  }) => _text.putBody(messageId, model, order: order, token: token, body: body);
 
   /// Registers [model] for [messageId]. Convenience alias for [putBody].
   Object? registerBody(
@@ -711,11 +729,15 @@ class ChatSelectionController implements Listenable {
         _ => null,
       };
 
-  /// Returns the mounted [MarkdownSelectionSurface] for [messageId], if any.
-  MarkdownSelectionSurface? surfaceFor(int messageId) =>
-      _text.surfaceFor(messageId);
+  /// Returns the mounted [MarkdownSelectionSurface] for [body] of
+  /// [messageId], if any.
+  MarkdownSelectionSurface? surfaceFor(
+    int messageId, {
+    ChatTextBody body = ChatTextBody.message,
+  }) => _text.surfaceFor(messageId, body: body);
 
-  /// Whether [globalOffset] hits the selectable body text of [messageId].
+  /// Whether [globalOffset] hits the selectable text of [messageId], in any
+  /// of its bodies.
   ///
   /// Returns `false` when disposed, no body is registered for [messageId],
   /// or hit-testing against registered selectable document surfaces misses
@@ -771,8 +793,12 @@ class ChatSelectionController implements Listenable {
   /// When [token] is non-null, drops only that owner. When [messageId] is
   /// the active subject and the entry is fully removed, clears **text
   /// selection**. Silent after [dispose].
-  void removeBody(int messageId, {Object? token}) {
-    if (_text.removeBody(messageId, token: token)) {
+  void removeBody(
+    int messageId, {
+    Object? token,
+    ChatTextBody body = ChatTextBody.message,
+  }) {
+    if (_text.removeBody(messageId, token: token, body: body)) {
       _notify();
     }
   }
@@ -787,13 +813,20 @@ class ChatSelectionController implements Listenable {
   /// the next frame (surface attach). When [globalOffset] is null, selects
   /// the entire subject body on the markdown model immediately.
   ///
+  /// [body] picks the text of the message; without it, it is the one under
+  /// [globalOffset], else the first the message has.
+  ///
   /// Programmatic / test entry only — mobile gesture entry is owned by the
   /// per-body markdown scope after the viewport yields (ADR 015).
   ///
   /// Returns `false` when disposed, entry is blocked by policy / missing
   /// body, or (without [globalOffset]) select-all produced no range.
   /// Pre-arm failures leave prior text-selection state unchanged.
-  bool enterTextSelection(int messageId, {Offset? globalOffset}) {
+  bool enterTextSelection(
+    int messageId, {
+    Offset? globalOffset,
+    ChatTextBody? body,
+  }) {
     if (_disposed) return false;
     if (!selectionPolicy.allowsTextEntryWithoutMessageSelection &&
         !isSelected(messageId)) {
@@ -801,7 +834,11 @@ class ChatSelectionController implements Listenable {
     }
     _hasEstablishedTextRange = false;
     _lastSameDocTextSelection = null;
-    if (!_text.arm(messageId)) return false;
+    final target =
+        body ??
+        (globalOffset == null ? null : _text.bodyAt(messageId, globalOffset)) ??
+        _text.firstBodyOf(messageId);
+    if (target == null || !_text.arm(messageId, body: target)) return false;
 
     if (globalOffset == null) {
       final selected = _text.selectAllSubject();
@@ -822,14 +859,17 @@ class ChatSelectionController implements Listenable {
     return _scheduleWordAtGlobal(messageId, globalOffset);
   }
 
-  /// Arms [messageId] as the active text selection subject without immediately
+  /// Arms [body] of [messageId] as the active text selection subject without immediately
   /// selecting a range, enabling direct desktop mouse click/drag and multi-click
   /// text selection gestures.
   ///
   /// Pre-arm failures leave prior text selection state unchanged.
   /// Under desktop/web policy, refuses while **message selection** is active
   /// (modes are exclusive once message multi-select is settled).
-  bool armTextSelection(int messageId) {
+  bool armTextSelection(
+    int messageId, {
+    ChatTextBody body = ChatTextBody.message,
+  }) {
     if (_disposed) return false;
     if (selectionPolicy.allowsTextEntryWithoutMessageSelection &&
         isSelectionMode) {
@@ -839,12 +879,12 @@ class ChatSelectionController implements Listenable {
         !isSelected(messageId)) {
       return false;
     }
-    if (_text.isActive && _text.subjectId == messageId) {
+    if (_text.isActive && isTextSelectionIn(messageId, body)) {
       return true;
     }
     _hasEstablishedTextRange = false;
     _lastSameDocTextSelection = null;
-    if (!_text.arm(messageId)) return false;
+    if (!_text.arm(messageId, body: body)) return false;
     selectionPolicy.applyEnterMembership(
       replaceSelectedIds: replaceSelectedIds,
       clearMessageSelection: _clearMessageIds,
@@ -854,7 +894,8 @@ class ChatSelectionController implements Listenable {
     return true;
   }
 
-  /// Selects the entire text of the currently armed text selection subject.
+  /// Selects the entire text of the body the text selection is in
+  /// ([textSelectionBody]).
   ///
   /// Returns `false` when text selection is not active, disposed, or select-all
   /// produces no range. Marks toolbar as wanted so mounted selection chrome
@@ -915,6 +956,7 @@ class ChatSelectionController implements Listenable {
     _hasEstablishedTextRange = false;
     _pendingWordSelect = false;
     _lastSameDocTextSelection = null;
+    _textDragHeld = false;
     _isDisarming = true;
     try {
       if (!_text.disarm()) return;
@@ -940,9 +982,12 @@ class ChatSelectionController implements Listenable {
   /// activation, the text cursor and a press that retargets the **text
   /// selection subject** must keep working on every other message without a
   /// dismiss first.
-  bool exposesSelectionSurface(int messageId) {
+  bool exposesSelectionSurface(
+    int messageId, {
+    ChatTextBody body = ChatTextBody.message,
+  }) {
     if (_disposed) return false;
-    if (!_text.hasBody(messageId)) return false;
+    if (!_text.hasBody(messageId, body: body)) return false;
     if (selectionPolicy.nestsTextSubjectInMessageSelection) {
       if (_text.isActive) {
         return _text.subjectId == messageId || isSelected(messageId);
@@ -966,9 +1011,13 @@ class ChatSelectionController implements Listenable {
   /// Bodies call this so [containsGlobal] / retarget still work when the
   /// selection surface is unmounted for non-subjects. Pass `null` on unmount.
   /// Hit-tests resolve live global geometry at query time (scroll-safe).
-  void reportBodyPaintBounds(int messageId, RenderBox? box) {
+  void reportBodyPaintBounds(
+    int messageId,
+    RenderBox? box, {
+    ChatTextBody body = ChatTextBody.message,
+  }) {
     if (_disposed) return;
-    _text.reportBodyPaintBounds(messageId, box);
+    _text.reportBodyPaintBounds(messageId, box, body: body);
   }
 
   /// Records the painted **message surface** (bubble chrome) [RenderBox] for
@@ -1008,10 +1057,12 @@ class ChatSelectionController implements Listenable {
       _disposed ? null : _text.messageSurfaceGlobal(messageId);
 
   /// Registered markdown model for [messageId], or null when none.
-  Markdown? bodyOf(int messageId) => _text.bodyOf(messageId);
+  Markdown? bodyOf(int messageId, {ChatTextBody body = ChatTextBody.message}) =>
+      _text.bodyOf(messageId, body: body);
 
-  /// Whether [messageId] has at least one registered markdown body.
-  bool hasBody(int messageId) => _text.hasBody(messageId);
+  /// Whether [messageId] has [body] registered, or any text body without it.
+  bool hasBody(int messageId, {ChatTextBody? body}) =>
+      _text.hasBody(messageId, body: body);
 
   /// Whether [messageId] is currently the armed text-selection subject.
   bool isDocumentArmed(int messageId) => _text.isDocumentArmed(messageId);
@@ -1039,6 +1090,7 @@ class ChatSelectionController implements Listenable {
       plainText: text,
       origin: ChatCopyOrigin.textSelection,
       messageId: currentSubject,
+      body: _text.subjectBody,
       // Only a host writer reads the structure.
       content: copyWriter == null
           ? null
@@ -1276,6 +1328,18 @@ class ChatSelectionController implements Listenable {
         rect: rect,
       ),
     ChatInlineHit$BodyPart() => null,
+  };
+
+  /// Whether a tap on [hit] does something of its own: every kind, except an
+  /// embed the host does not act on and a part that is text (both are part of
+  /// the text: no highlight, no click cursor, and a selection may start
+  /// there).
+  @internal
+  bool actsOnTap(ChatInlineHit? hit) => switch (hit) {
+    null => false,
+    ChatInlineHit$Embed() => handlesEmbedHits,
+    ChatInlineHit$BodyPart(:final isText) => !isText,
+    _ => true,
   };
 
   // --- Copy refusal ---
@@ -1640,6 +1704,27 @@ class ChatSelectionController implements Listenable {
   /// The range the markdown controller held at its previous notification.
   MarkdownSelection? _seenTextRange;
 
+  /// Whether a pointer that has made a range is still down.
+  bool _textDragHeld = false;
+
+  /// A pointer that went down on a text body moved: with a range live, it is
+  /// a text drag until [endTextDrag].
+  @internal
+  void holdTextDrag() {
+    if (_disposed) return;
+    if (_text.range case final range? when !range.isCollapsed) {
+      _textDragHeld = _text.isActive;
+    }
+  }
+
+  /// The pointer of [holdTextDrag] left; a range that is empty now is over.
+  @internal
+  void endTextDrag() {
+    if (_disposed || !_textDragHeld) return;
+    _textDragHeld = false;
+    if (_text.range?.isCollapsed ?? true) clearTextSelection();
+  }
+
   void _onTextRangeChanged() {
     final previous = _seenTextRange;
     final range = _seenTextRange = _text.range;
@@ -1656,18 +1741,16 @@ class ChatSelectionController implements Listenable {
       case final sel? when !sel.isCollapsed:
         final docId = sel.base.documentId;
         final extentId = sel.extent.documentId;
-        // Character ranges stay one message. A handle / drag that walks onto
-        // a sibling mount must not clear text and must not pin to document
-        // edges (full-body / reverse flash). Restore the last on-subject range.
+        // Character ranges stay one message, and one text of it. A handle /
+        // drag that walks onto a sibling mount must not clear text and must
+        // not pin to document edges (full-body / reverse flash). Restore the last on-subject range.
         if (docId != extentId) {
           final last = _lastSameDocTextSelection;
-          final subject = _text.subjectId;
           if (_text.isActive &&
               _hasEstablishedTextRange &&
               last != null &&
-              subject != null &&
-              last.base.documentId == subject &&
-              last.extent.documentId == subject) {
+              _isSubject(last.base.documentId) &&
+              _isSubject(last.extent.documentId)) {
             if (_text.range != last) {
               // Public setter arms toolbarWanted on mobile. This restore is a
               // mid-gesture same-document clamp when a drag hit a sibling
@@ -1681,15 +1764,20 @@ class ChatSelectionController implements Listenable {
           clearTextSelection();
           return;
         }
-        if (docId is int) {
-          if (!_text.isActive || _text.subjectId != docId) {
-            if (!_adoptTextSubject(docId)) {
+        if (ChatTextBodyDocument.read(docId) case (final id, final body)) {
+          if (!_text.isActive || !isTextSelectionIn(id, body)) {
+            if (!_adoptTextSubject(id, body)) {
               return;
             }
           }
           _hasEstablishedTextRange = true;
           _lastSameDocTextSelection = sel;
         }
+      // Under a pointer that is still down, a range that shrank to where it
+      // began is the drag passing its start: cleared here, the rest of the
+      // drag would begin a range in whatever text it is over next.
+      case final caret? when _textDragHeld && _isSubject(caret.base.documentId):
+        break;
       case _ when _text.isActive && _hasEstablishedTextRange:
         clearTextSelection();
         return;
@@ -1699,12 +1787,18 @@ class ChatSelectionController implements Listenable {
     _notify();
   }
 
+  bool _isSubject(Object documentId) =>
+      switch (ChatTextBodyDocument.read(documentId)) {
+        (final id, final body) => isTextSelectionIn(id, body),
+        null => false,
+      };
+
   /// Adopts a scope-created range as the active **text selection subject**.
   ///
   /// Preserves the markdown range. Applies [selectionPolicy] enter membership
   /// (mobile nest / desktop exclusive clear). Returns `false` when policy or
   /// registration refuses the subject.
-  bool _adoptTextSubject(int messageId) {
+  bool _adoptTextSubject(int messageId, ChatTextBody body) {
     if (_disposed) return false;
     if (!selectionPolicy.allowsTextEntryWithoutMessageSelection &&
         !isSelected(messageId)) {
@@ -1713,8 +1807,8 @@ class ChatSelectionController implements Listenable {
     final retargeting =
         _text.isActive &&
         _text.subjectId != null &&
-        _text.subjectId != messageId;
-    if (!_text.adopt(messageId)) return false;
+        !isTextSelectionIn(messageId, body);
+    if (!_text.adopt(messageId, body: body)) return false;
     if (retargeting) {
       // Prior subject left toolbarWanted set; the new scope must not restore
       // that toolbar mid long-press (gesture showToolbar runs on settle).

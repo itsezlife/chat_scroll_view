@@ -19,12 +19,20 @@ final class FakeTranscription implements Transcription {
       _accessOf(item).value = access;
 
   /// A transcript kept from an earlier launch.
-  void restore(TranscribedItem item, String text) => _board.restore(item, text);
+  void restore(
+    TranscribedItem item,
+    String text, {
+    List<TranscribedWord> words = const [],
+  }) => _board.restore(item, text, words: words);
 
   /// The recogniser heard [text] so far in [item], or in all with [isFinal].
   /// Says nothing when it was never asked; a dropped request stays dropped.
-  void hear(TranscribedItem item, String text, {bool isFinal = false}) =>
-      _$runs[item]?.hear(text, isFinal: isFinal);
+  void hear(
+    TranscribedItem item,
+    String text, {
+    bool isFinal = false,
+    List<TranscribedWord> words = const [],
+  }) => _$runs[item]?.hear(text, isFinal: isFinal, words: words);
 
   /// The recogniser gave up on [item].
   void fail(TranscribedItem item, TranscriptionFailure reason) =>
