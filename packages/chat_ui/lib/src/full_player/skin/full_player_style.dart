@@ -41,10 +41,13 @@ final class FullPlayerStyle extends Equatable {
 
   static const PlayerBarMenuSpec _menuUp = PlayerBarMenuSpec(
     look: ChromeMenuLook.classic(
-      cornerRadius: 6,
-      dim: 0.15,
+      dim: 0.2,
       pinsOnLift: true,
-      placement: ChromeMenuPlacement(side: ChromeMenuSide.above),
+      placement: ChromeMenuPlacement(
+        side: ChromeMenuSide.above,
+        offset: 8,
+        inset: 4,
+      ),
     ),
   );
 
@@ -52,15 +55,14 @@ final class FullPlayerStyle extends Equatable {
     head: FullPlayerHeadSpec(textSwitch: PlayerBarTextSwitch()),
     transport: FullPlayerTransportSpec(
       buttons: [
-        FullPlayerButtonSpec(FullPlayerPart.modes, ink: 18),
+        FullPlayerButtonSpec(FullPlayerPart.modes, glyph: 21.5, ink: 18),
         FullPlayerButtonSpec(FullPlayerPart.previous),
         FullPlayerButtonSpec(FullPlayerPart.toggle, ink: 24),
         FullPlayerButtonSpec(FullPlayerPart.next),
-        FullPlayerButtonSpec(FullPlayerPart.actions, ink: 18),
+        FullPlayerButtonSpec(FullPlayerPart.actions, glyph: 21, ink: 18),
       ],
     ),
-    // The morph's square of 44 at 28 over its glyph of 16.
-    toggle: PlayerBarToggleSpec(size: Size(56, 56), ring: 40),
+    toggle: PlayerBarToggleSpec(size: Size(64, 64), ring: 40),
   );
 
   /// Android.
@@ -70,9 +72,26 @@ final class FullPlayerStyle extends Equatable {
     // The page does not go dark behind it.
     modeMenu: PlayerBarMenuSpec(
       look: ChromeMenuLook.classic(
+        style: ChromeMenuStyle(gapHeight: 4),
+        pinsOnLift: true,
+        placement: ChromeMenuPlacement(
+          side: ChromeMenuSide.above,
+          covers: true,
+          align: ChromeMenuAlign.start,
+          offset: 3,
+          inset: 4,
+        ),
+      ),
+    ),
+    speedMenu: PlayerBarMenuSpec(
+      look: ChromeMenuLook.classic(
+        style: ChromeMenuStyle(gapHeight: 6.5, cards: ChromeMenuCards()),
+        dim: 0.15,
         pinsOnLift: true,
         placement: ChromeMenuPlacement(side: ChromeMenuSide.above),
       ),
+      hasSliderLabel: false,
+      stops: [],
     ),
   );
 

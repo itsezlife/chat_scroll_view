@@ -82,11 +82,13 @@ final class PlayerBarStyle extends Equatable {
     toggle: PlayerBarToggleSpec(size: Size(36.457, 37.714)),
     menu: PlayerBarMenuSpec(
       look: ChromeMenuLook.classic(
-        cornerRadius: 6,
+        style: ChromeMenuStyle(gapHeight: 6.5, cards: ChromeMenuCards()),
         dim: 0.3,
         pinsOnLift: true,
-        placement: ChromeMenuPlacement(),
+        placement: ChromeMenuPlacement(offset: 2),
       ),
+      hasSliderLabel: false,
+      stops: [],
     ),
     hint: PlayerBarHintSpec(gap: -6),
     leaveHold: HeaderPanelMotion.leaveHold,

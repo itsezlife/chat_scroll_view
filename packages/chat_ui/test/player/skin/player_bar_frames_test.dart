@@ -1,7 +1,8 @@
-import 'dart:ui';
-
 import 'package:chat_ui/src/player/skin/player_bar_frames.dart';
 import 'package:chat_ui/src/player/skin/player_bar_specs.dart';
+import 'package:chat_ui/src/player/skin/player_bar_text_view.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Duration _ms(int ms) => Duration(milliseconds: ms);
@@ -102,5 +103,46 @@ void main() {
       );
       expect(at(150, hasPrevious: false, velocity: 900).step, 0);
     });
+  });
+
+  testWidgets('a title is wiped off from its own end, not from the line\'s', (
+    tester,
+  ) async {
+    const key = ValueKey('line');
+    Widget line(String title) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: RepaintBoundary(
+          key: key,
+          child: SizedBox(
+            width: 400,
+            child: PlayerBarSwitchingLine(
+              words: PlayerBarWords([(text: title, isStrong: false)]),
+              of: title,
+              style: const TextStyle(
+                fontFamily: 'FlutterTest',
+                fontSize: 20,
+                color: Color(0xFFFFFFFF),
+              ),
+              strong: const TextStyle(),
+              motion: const PlayerBarTextSwitch(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(line('AAAA'));
+    await tester.pumpWidget(line('BB'));
+    // The new one has not begun to come.
+    await tester.pump(const Duration(milliseconds: 75));
+    final render = tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
+    final data = await tester.runAsync(() async {
+      final image = await render.toImage();
+      return image.toByteData();
+    });
+    int alphaAt(int x) => data!.getUint8((10 * 400 + x) * 4 + 3);
+    expect(alphaAt(4), 255);
+    expect(alphaAt(78), lessThan(200), reason: 'its end goes first');
   });
 }

@@ -149,6 +149,49 @@ void main() {
     expect(find.text('Shuffle'), findsNothing);
   });
 
+  testWidgets('its menu lies over the button, the groups close together', (
+    tester,
+  ) async {
+    await android(tester);
+    final button = tester.getRect(part(FullPlayerPart.modes));
+    await tester.tap(part(FullPlayerPart.modes));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    final menu = _menuRect(tester);
+    expect(menu.left, button.left + 4);
+    expect(menu.bottom, button.bottom + 3);
+    // Four rows and two gaps.
+    expect(menu.height, 4 * 48 + 2 * 4);
+  });
+
+  testWidgets('the menu of the actions stands over its button', (tester) async {
+    await android(tester);
+    final button = tester.getRect(part(FullPlayerPart.actions));
+    await tester.tap(part(FullPlayerPart.actions));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    final menu = _menuRect(tester);
+    expect(menu.right, button.right - 4);
+    expect(menu.bottom, button.top - 8);
+  });
+
+  testWidgets('the glyphs to the next and the previous are full', (
+    tester,
+  ) async {
+    final rig = await android(tester);
+    expect(find.byType(FullPlayerStepGlyph), findsNWidgets(2));
+    expect(
+      tester.getSize(find.byType(PlayerBarToggleGlyph)),
+      const Size(64, 64),
+    );
+    const style = FullPlayerStyle.android;
+    rig.style.value = style.copyWith(
+      controls: style.controls.copyWith(
+        transport: style.controls.transport.copyWith(hasFullSteps: false),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(FullPlayerStepGlyph), findsNothing);
+  });
+
   testWidgets('iOS: a button each, that goes through them', (tester) async {
     final rig = await ios(tester);
     await tester.tap(part(FullPlayerPart.order));
@@ -297,3 +340,9 @@ void main() {
     });
   });
 }
+
+/// Where the menu that is up stands: its rows, from the first to the last.
+Rect _menuRect(WidgetTester tester) => tester
+    .renderObjectList<RenderBox>(find.byType(ChromeMenuRow))
+    .map((row) => row.localToGlobal(Offset.zero) & row.size)
+    .reduce((a, b) => a.expandToInclude(b));

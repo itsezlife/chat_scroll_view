@@ -195,10 +195,14 @@ class _ClassicMenuViewState extends State<_ClassicMenuView>
     final look = widget.look;
     final palette = ChromeThemeScope.paletteOf(context);
     final radius = BorderRadius.circular(look.cornerRadius);
-    final card = ClipRRect(
-      borderRadius: radius,
-      child: ColoredBox(color: palette.surface, child: widget.rows),
-    );
+    // The groups that stand apart bring their own cards.
+    final isParted = look.style.cards != null;
+    final card = isParted
+        ? widget.rows
+        : ClipRRect(
+            borderRadius: radius,
+            child: ColoredBox(color: palette.surface, child: widget.rows),
+          );
     return AnimatedBuilder(
       animation: Listenable.merge([_$clock, _stage]),
       builder: (context, child) {
@@ -232,8 +236,8 @@ class _ClassicMenuViewState extends State<_ClassicMenuView>
                 frame: frame,
                 origin: origin,
                 borderRadius: radius,
-                revealColor: palette.surface,
-                shadows: look.shadowsOf(palette),
+                revealColor: isParted ? null : palette.surface,
+                shadows: isParted ? const [] : look.shadowsOf(palette),
                 child: child!,
               ),
             ),

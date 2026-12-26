@@ -29,6 +29,7 @@ abstract final class PlayerBarSpeedMenu {
             builder: (context, _) => ChromeMenuSpeedSlider(
               speed: (player.reading ?? reading).menuSpeed,
               label: strings.speedSlider,
+              writesLabel: menu.hasSliderLabel,
               range: ChromeMenuSpeedRange(
                 min: slider.slowest,
                 max: slider.fastest,
@@ -65,11 +66,49 @@ abstract final class PlayerBarSpeedMenu {
   }) => ChromeMenuEntry.action(
     id: 'player-speed-$step',
     label: label,
-    icon: menu.hasIcons ? PlayerBarDial(speed: step) : null,
+    icon: switch (menu.stepIcon) {
+      _ when !menu.hasIcons => null,
+      PlayerBarStepIcon.digits => PlayerBarStepDigits(
+        '${PlayerBarSpeed.format(step)}${menu.suffix}',
+      ),
+      PlayerBarStepIcon.dial => PlayerBarDial(speed: step),
+    },
     checked: menu.mark == PlayerBarMenuMark.check ? isOn : null,
     accented: menu.mark == PlayerBarMenuMark.accent && isOn,
     onSelected: onSelected,
   );
+}
+
+/// The digits of a speed in the place of an icon, as wide as they are.
+class PlayerBarStepDigits extends StatelessWidget {
+  /// [digits], with what stands after them.
+  const PlayerBarStepDigits(this.digits, {super.key});
+
+  /// Them.
+  final String digits;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = IconTheme.of(context);
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: theme.size ?? 24,
+        child: OverflowBox(
+          maxWidth: double.infinity,
+          child: Text(
+            digits,
+            maxLines: 1,
+            textScaler: TextScaler.noScaling,
+            style: ChromeTypography.of(context).copyWith(
+              fontSize: (theme.size ?? 24) * 0.52,
+              fontWeight: FontWeight.w700,
+              color: theme.color,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// A dial whose hand stands further round the faster the speed.

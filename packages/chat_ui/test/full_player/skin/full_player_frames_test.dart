@@ -22,10 +22,10 @@ void main() {
     test('Android: the cover is at the end and the text goes up to it', () {
       final rects = at(FullPlayerStyle.android);
       expect(rects[FullPlayerPart.cover], const Rect.fromLTWH(296, 20, 44, 44));
-      expect(rects[FullPlayerPart.title], const Rect.fromLTRB(20, 20, 296, 42));
+      expect(rects[FullPlayerPart.title], const Rect.fromLTRB(20, 22, 296, 44));
       expect(
         rects[FullPlayerPart.second],
-        const Rect.fromLTRB(20, 47, 296, 64),
+        const Rect.fromLTRB(20, 49, 296, 66),
       );
       final bare = at(FullPlayerStyle.android, hasCover: false);
       expect(bare, isNot(contains(FullPlayerPart.cover)));
@@ -35,7 +35,7 @@ void main() {
     test('Android: the line, its times and the speed button', () {
       final rects = at(FullPlayerStyle.android);
       expect(rects[FullPlayerPart.line], const Rect.fromLTRB(5, 67, 355, 111));
-      expect(rects[FullPlayerPart.elapsed]!.topLeft, const Offset(20, 98));
+      expect(rects[FullPlayerPart.elapsed]!.topLeft, const Offset(20, 96));
       expect(
         rects[FullPlayerPart.total],
         const Rect.fromLTRB(310, 96, 340, 112),

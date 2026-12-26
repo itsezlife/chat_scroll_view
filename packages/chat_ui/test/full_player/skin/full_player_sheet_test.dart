@@ -267,7 +267,11 @@ void main() {
       );
       rig.rig.source.failNext = Exception('no network');
       final list = tester_(tester);
-      for (var i = 0; i < 30 && find.text('Try again').evaluate().isEmpty; i++) {
+      for (
+        var i = 0;
+        i < 30 && find.text('Try again').evaluate().isEmpty;
+        i++
+      ) {
         list.jumpTo(list.maxScrollExtent);
         await tester.pump(const Duration(milliseconds: 50));
       }

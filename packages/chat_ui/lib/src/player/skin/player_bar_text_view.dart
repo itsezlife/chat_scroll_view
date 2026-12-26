@@ -564,10 +564,12 @@ class _RenderSwitch extends RenderBox {
     );
     title.paint(canvas, _placeOf(title));
     if (wipe > 0) {
-      final end = size.width * (1 - wipe);
+      // Of the title's own width, from its own end.
+      final at = _placeOf(title).dx;
+      final end = title.width * (1 - wipe);
       final (from, to) = _of.isRtl
-          ? (size.width - end, size.width - end - _of.edge)
-          : (end, end + _of.edge);
+          ? (at + title.width - end, at + title.width - end - _of.edge)
+          : (at + end, at + end + _of.edge);
       canvas.drawRect(
         box,
         Paint()

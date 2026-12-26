@@ -191,19 +191,87 @@ class _FullPlayerStepButtonState extends State<FullPlayerStepButton> {
           onTap: _onTap,
           child: Center(
             child: ExcludeSemantics(
-              child: ChromeIcon(
-                widget.isForward
-                    ? ChromeIconId.skipNext
-                    : ChromeIconId.skipPrevious,
-                size: widget.spec.glyph,
-                color: isOpen ? tokens.icon : tokens.iconOff,
-              ),
+              child: widget.view.style.controls.transport.hasFullSteps
+                  ? FullPlayerStepGlyph(
+                      isForward: widget.isForward,
+                      size: widget.spec.glyph,
+                      color: isOpen ? tokens.icon : tokens.iconOff,
+                    )
+                  : ChromeIcon(
+                      widget.isForward
+                          ? ChromeIconId.skipNext
+                          : ChromeIconId.skipPrevious,
+                      size: widget.spec.glyph,
+                      color: isOpen ? tokens.icon : tokens.iconOff,
+                    ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// The full glyph of a step: a triangle against a bar.
+class FullPlayerStepGlyph extends StatelessWidget {
+  /// The glyph in [color], in a square of [size].
+  const FullPlayerStepGlyph({
+    required this.isForward,
+    required this.size,
+    required this.color,
+    super.key,
+  });
+
+  /// Whether it is that of the next one.
+  final bool isForward;
+
+  /// The side of its square.
+  final double size;
+
+  /// Its colour.
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.square(size),
+    painter: _StepPainter(isForward: isForward, color: color),
+  );
+}
+
+class _StepPainter extends CustomPainter {
+  const _StepPainter({required this.isForward, required this.color});
+
+  final bool isForward;
+  final Color color;
+
+  // Of the previous one, in a square of 24: the bar at the left, the
+  // triangle's tip against it, its corners round.
+  static final Path _glyph = Path()
+    ..addRRect(
+      RRect.fromLTRBR(3.65, 3.65, 6.15, 20.35, const Radius.circular(0.9)),
+    )
+    ..moveTo(18.9, 5.3)
+    ..quadraticBezierTo(20.35, 4.4, 20.35, 6.1)
+    ..lineTo(20.35, 17.9)
+    ..quadraticBezierTo(20.35, 19.6, 18.9, 18.7)
+    ..lineTo(9.1, 12.75)
+    ..quadraticBezierTo(7.9, 12, 9.1, 11.25)
+    ..close();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 24, size.height / 24);
+    if (isForward) {
+      canvas
+        ..translate(24, 0)
+        ..scale(-1, 1);
+    }
+    canvas.drawPath(_glyph, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_StepPainter oldDelegate) =>
+      oldDelegate.isForward != isForward || oldDelegate.color != color;
 }
 
 /// The buttons of repeat and of the order: each goes through what is offered,

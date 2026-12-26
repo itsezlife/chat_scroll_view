@@ -73,11 +73,11 @@ final class FullPlayerHeadSpec extends Equatable {
     this.start = 20,
     this.end = 20,
     this.endBesideCover = 64,
-    this.titleTop = 20,
+    this.titleTop = 22,
     this.titleHeight = 22,
     this.titleSize = 17,
     this.titleWeight = FontWeight.w600,
-    this.secondTop = 47,
+    this.secondTop = 49,
     this.secondHeight = 17,
     this.secondSize = 13,
     this.secondWeight = FontWeight.w400,
@@ -388,7 +388,7 @@ final class FullPlayerTimeSpec extends Equatable {
   /// The spec.
   const FullPlayerTimeSpec({
     this.inset = 20,
-    this.elapsedTop = 98,
+    this.elapsedTop = 96,
     this.totalTop = 96,
     this.height = 16,
     this.size = 12,
@@ -530,6 +530,7 @@ final class FullPlayerTransportSpec extends Equatable {
     this.top = 120,
     this.inset = 4,
     this.band,
+    this.hasFullSteps = true,
   });
 
   /// Them, from the left. One the player does not have now leaves its place
@@ -546,21 +547,27 @@ final class FullPlayerTransportSpec extends Equatable {
   /// them over the row.
   final FullPlayerBand? band;
 
+  /// Whether the glyphs of the next and the previous are full; else the
+  /// outlines of the stock icons.
+  final bool hasFullSteps;
+
   /// A copy with the given parts replaced.
   FullPlayerTransportSpec copyWith({
     List<FullPlayerButtonSpec>? buttons,
     double? top,
     double? inset,
     FullPlayerBand? Function()? band,
+    bool? hasFullSteps,
   }) => FullPlayerTransportSpec(
     buttons: buttons ?? this.buttons,
     top: top ?? this.top,
     inset: inset ?? this.inset,
     band: band == null ? this.band : band(),
+    hasFullSteps: hasFullSteps ?? this.hasFullSteps,
   );
 
   @override
-  List<Object?> get props => [buttons, top, inset, band];
+  List<Object?> get props => [buttons, top, inset, band, hasFullSteps];
 }
 
 /// The middle of a row, with a widest width.
@@ -1049,7 +1056,7 @@ final class FullPlayerRowSpec extends Equatable {
     this.coverInset = 12,
     this.coverRadius = 22,
     this.glyph = FullPlayerRowGlyph.always,
-    this.toggle = const PlayerBarToggleSpec(size: Size(36, 36), ring: 38),
+    this.toggle = const PlayerBarToggleSpec(size: Size(44, 44), ring: 38),
     this.start = 72,
     this.titleTop = 9,
     this.titleSize = 15,
