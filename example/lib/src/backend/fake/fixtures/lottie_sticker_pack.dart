@@ -7,13 +7,21 @@ import 'package:flutter/foundation.dart';
 /// One sticker of the [LottieStickerPack]: a Lottie file in the app bundle.
 @immutable
 final class LottieSticker implements BundledItem {
-  const LottieSticker._(this.name, this.spokenName, this.outline);
+  const LottieSticker._(
+    this.name,
+    this.spokenName,
+    this.byteSize,
+    this.outline,
+  );
 
   /// The file's name, without its extension.
   final String name;
 
   /// The name read aloud for it.
   final String spokenName;
+
+  /// How long its file is.
+  final int byteSize;
 
   /// Its outline, packed as the wire sends it (`PackedPath`): what a
   /// surface draws before the animation is there.
@@ -38,6 +46,7 @@ final class LottieSticker implements BundledItem {
       LottieStickerPack._pixelSize,
       LottieStickerPack._pixelSize,
     ),
+    byteSize: byteSize,
     spokenName: spokenName,
     pack: LottieStickerPack.packId,
     preview: PackedPath.outlineOf(outline),
@@ -91,7 +100,7 @@ abstract final class LottieStickerPack {
   /// in for what a backend sends with each sticker: its silhouette in the
   /// wire's packed form.
   static const List<LottieSticker> stickers = [
-    LottieSticker._('bounce', 'bouncing ball', [
+    LottieSticker._('bounce', 'bouncing ball', 2287, [
       25,
       250,
       138,
@@ -149,7 +158,7 @@ abstract final class LottieStickerPack {
       138,
       250,
     ]),
-    LottieSticker._('star', 'turning star', [
+    LottieSticker._('star', 'turning star', 1434, [
       25,
       250,
       190,
@@ -198,7 +207,7 @@ abstract final class LottieStickerPack {
       147,
       253,
     ]),
-    LottieSticker._('heart', 'beating heart', [
+    LottieSticker._('heart', 'beating heart', 1573, [
       25,
       250,
       172,
@@ -282,7 +291,7 @@ abstract final class LottieStickerPack {
       172,
       244,
     ]),
-    LottieSticker._('dots', 'hopping dots', [
+    LottieSticker._('dots', 'hopping dots', 2372, [
       11,
       246,
       148,

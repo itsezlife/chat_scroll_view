@@ -9,16 +9,16 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/platform/librar
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/library_files.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:mpx/mpx.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_library/mpx_library.dart';
-import 'package:mpx_player/mpx_player.dart' show PlayerPool;
+import 'package:mpx_player/mpx_player.dart' show PlayerPool, PlayerSource;
 import 'package:mpx_transfer/mpx_transfer.dart' show SourceBytes;
 import 'package:mpx_ui/mpx_ui.dart' show EditedFetcher;
 
@@ -29,7 +29,7 @@ import 'package:mpx_ui/mpx_ui.dart' show EditedFetcher;
 /// The fetcher is a chain, each link taking its own keys and handing the
 /// rest on: the user's outgoing media, the edited photos, the device library,
 /// the camera's captures, the files picked in the confirm box, the stickers
-/// the user made, then Giphy, the corpus and the bundle.
+/// the user made, then Giphy, the corpus and the account's server.
 abstract final class MediaPipelineComposition {
   /// Composes the pipeline over [decoders] and the stores, and registers
   /// what it makes on [teardowns].
@@ -37,12 +37,13 @@ abstract final class MediaPipelineComposition {
   /// [bytesClient] is the bytes store's HTTP client when Giphy made one; the
   /// captures read through it, or through one made here. Everything [known]
   /// describes is told to the pipeline now and as it is learned, and
-  /// fetched from where [known] says it is; a key it does not describe is
-  /// resolved through it. A file added beside the packs is told by whoever
-  /// adds it ([know]). [edits] holds the edited photos.
+  /// fetched from its own place, the server's from [files]; a key it does not
+  /// describe is resolved through it. A file added beside the packs is told by
+  /// whoever adds it ([know]). [edits] holds the edited photos.
   static ({
     AssetPipeline pipeline,
     ContentFetcher fetcher,
+    MediaResolver resolver,
     OutgoingMedia outgoingMedia,
   })
   compose({
@@ -53,6 +54,7 @@ abstract final class MediaPipelineComposition {
     required DecoderRegistry decoders,
     required GiphyContent? giphy,
     required KnownContent known,
+    required LibraryFiles files,
     required EditFiles edits,
   }) {
     // The camera's captures are kept in the bytes store under local keys:
@@ -73,11 +75,17 @@ abstract final class MediaPipelineComposition {
       warmPreview: (descriptor) => pipeline.warmPreview(descriptor),
     );
     deviceLibrary
-      ..captures = bytes
-      ..fileOf = known.fileOf
+      ..ranged = files.ranged
+      ..clipsOf = ((key) => switch (key.contentKey) {
+        final key? => switch (known.describe(key)) {
+          final content? => files.playerSourcesOf(content),
+          null => const [],
+        },
+        null => const [],
+      })
       ..outgoing = outgoingMedia;
-    // Giphy first, then the corpus, then the bundle: each takes its own
-    // keys and hands the rest on.
+    // Giphy first, then the corpus, then the server's files: each takes its
+    // own keys and hands the rest on.
     final fetcher = outgoingMedia.route(
       _EditedRoute(
         EditedFetcher(edits),
@@ -89,13 +97,16 @@ abstract final class MediaPipelineComposition {
             otherwise: deviceLibrary.picked.route(
               CreatedStickers.fetcher(
                 edits,
-                otherwise: known.fetcher(rootBundle),
+                otherwise: known.fetcher(library: files.fetcher),
               ),
               readBlob: (handle) => SourceBytes.blob(handle).read(),
             ),
           ),
         ),
       ),
+    );
+    final resolver = ContentMediaResolver(
+      giphy?.resolver(otherwise: known) ?? known,
     );
     pipeline = teardowns.own(
       AssetPipeline(
@@ -105,9 +116,7 @@ abstract final class MediaPipelineComposition {
         // preview stays decoded (about 6 KB each, 6 MB in all), so content
         // scrolled back to draws its preview at once, before its picture.
         limits: const AssetPipelineLimits(decodedPreviews: 1024),
-        resolver: ContentMediaResolver(
-          giphy?.resolver(otherwise: known) ?? known,
-        ),
+        resolver: resolver,
         previews: BytesCachePreviewStore(bytes),
       ),
       (pipeline) => pipeline.dispose(),
@@ -118,7 +127,12 @@ abstract final class MediaPipelineComposition {
     tell();
     known.changes.addListener(tell);
     teardowns.add(() => known.changes.removeListener(tell));
-    return (pipeline: pipeline, fetcher: fetcher, outgoingMedia: outgoingMedia);
+    return (
+      pipeline: pipeline,
+      fetcher: fetcher,
+      resolver: resolver,
+      outgoingMedia: outgoingMedia,
+    );
   }
 
   /// Tells [pipeline] of the media [descriptors] describe.
@@ -171,8 +185,8 @@ final class DeviceLibrary {
   /// without a native player.
   PlayerPool? get editorPlayers => $libraryPlayers(
     library,
-    fileOf: (key) async => fileOf?.call(key),
-    captures: captures,
+    ranged: ranged,
+    clipsOf: clipsOf,
     route: (sourcesOf) =>
         pickedVideos.route(outgoing?.players(sourcesOf) ?? sourcesOf),
   );
@@ -186,20 +200,23 @@ final class DeviceLibrary {
   /// The videos picked as files that are open in the editor.
   final AttachVideoFiles pickedVideos = AttachVideoFiles();
 
-  /// The capture cache's store, where the players read captured videos.
-  IBytesStore? captures;
+  /// The bytes store's ranged resources, where the players read the captured
+  /// videos and the server's clips.
+  RangedBytes? ranged;
 
-  /// Where the app bundle holds a clip's file.
-  Future<String?> Function(ContentKey key)? fileOf;
+  /// Where a player reads a clip of the account's server; nothing for any
+  /// other key.
+  List<PlayerSource> Function(MediaKey key)? clipsOf;
 
   /// The user's outgoing media: an item's video plays from where it was
   /// picked until the server has it.
   OutgoingMedia? outgoing;
 
-  /// Frees the players and the library, if they were made.
-  void dispose() {
-    $disposeLibraryPlayers();
+  /// Frees the players and the library, if they were made; completes once
+  /// nothing reads [ranged] through them.
+  Future<void> dispose() async {
     unawaited(_$library?.dispose());
+    await $disposeLibraryPlayers();
   }
 }
 

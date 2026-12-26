@@ -64,7 +64,7 @@ abstract final class ShowcaseBodies {
     '\u{1F600}\u{1F602}\u{1F60D}\u{1F929}\u{1F970}\u{1F973}'
         '\u{1F60E}\u{1F913}\u{1F914}\u{1F644}\u{1F62C}\u{1F631}',
     '\u{1F44D}\n\n\u{1F44D} \u{1F44D}',
-    // Documents: an SVG one shows its drawing (its bytes are here), any
+    // Documents: an SVG one shows its drawing once it was downloaded, any
     // other keeps its file icon.
     BundledDocuments.bodyOf('diagram'),
     BundledDocuments.bodyOf('notes'),

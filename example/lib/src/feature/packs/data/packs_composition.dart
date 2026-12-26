@@ -15,6 +15,7 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/installed_packs_
 import 'package:chat_scroll_view_example/src/feature/packs/data/joined_collection_source.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/library_content_source.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/library_files.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_seed.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:content_assets/content_assets.dart' show ContentAssetScope;
@@ -98,6 +99,20 @@ abstract final class PacksComposition {
     );
     return (giphy: giphy, bytesClient: bytesClient);
   }
+
+  /// The files of the account's server, kept in [bytes] and asked for through
+  /// [known], which follows the server.
+  static LibraryFiles files({
+    required IBytesStore bytes,
+    required KnownContent known,
+    required TeardownStack teardowns,
+  }) => teardowns.ownAsync(
+    LibraryFiles(store: bytes, ask: known.file),
+    (files) => files.close(),
+    what: "the server's files",
+    // The players read through it.
+    afterDependents: true,
+  );
 
   /// The emoji collections and their search over [catalog], those
   /// [glyphSupport] says the system draws. What the panel lists of the

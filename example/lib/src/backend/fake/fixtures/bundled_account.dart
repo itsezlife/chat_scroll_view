@@ -11,6 +11,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/discussion_au
 import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
     show BundledMessages;
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
@@ -23,10 +24,11 @@ abstract final class BundledAccount {
   static const SelfUser me = SelfUser(UserId(1), 'Hixie');
 
   /// The account, its chats opening with [messages], a showcase with
-  /// [showcaseClips] among its bodies.
+  /// [showcaseClips] among its bodies, whose files are [showcaseFiles].
   static AccountSeed seed({
     BundledMessages messages = BundledMessages.commentsWithShowcase,
     List<String> showcaseClips = const [],
+    List<BundledItem> showcaseFiles = const [],
   }) => AccountSeed(
     self: me,
     // The same chat id is another conversation in each, so the device's copy
@@ -46,7 +48,7 @@ abstract final class BundledAccount {
       for (final document in BundledDocuments.all)
         document.id: document.document,
     },
-    files: const [...BundledDocuments.all, ...BundledPhotos.all],
+    files: [...BundledDocuments.all, ...BundledPhotos.all, ...showcaseFiles],
     packs: BundledPacks.packs,
     content: BundledPacks.items,
     handles: BundledMentions.users,

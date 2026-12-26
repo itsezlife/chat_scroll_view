@@ -12,16 +12,6 @@ import 'package:mpx_core/testing.dart';
 
 import '../../../support/bundled_packs_fetcher.dart';
 
-/// A bundle whose every read fails with [error].
-final class _BrokenBundle extends CachingAssetBundle {
-  _BrokenBundle(this.error);
-
-  final Error error;
-
-  @override
-  Future<ByteData> load(String key) async => throw error;
-}
-
 /// The app bundle as the files under `assets/` on disk.
 final class _DiskBundle extends CachingAssetBundle {
   @override
@@ -32,14 +22,6 @@ final class _DiskBundle extends CachingAssetBundle {
     return ByteData.sublistView(await file.readAsBytes());
   }
 }
-
-FetchRequest _request(ContentDescriptor descriptor, {FetchPart? part}) =>
-    FetchRequest(
-      descriptor: descriptor.mediaDescriptor!,
-      part: part ?? FetchPart.content,
-      priority: AssetPriority.visible,
-      cancellation: CancellationToken(),
-    );
 
 void main() {
   // The asset cache tells of a finished picture through the scheduler: with
@@ -118,60 +100,6 @@ void main() {
       for (final item in contents.items) item.descriptor,
     ], AnimatedEmojiPack.descriptors.toList());
     expect(contents.nextPageToken, isNull);
-  });
-
-  group('the fetcher', () {
-    final fetcher = BundledPacksFetcher.of(_DiskBundle());
-
-    test('reads an emoji of the pack from the bundle', () async {
-      final item = AnimatedEmojiPack.emoji.first;
-
-      final content = await fetcher.fetch(_request(item.descriptor));
-
-      expect(
-        (content as FetchedBytes).bytes,
-        File('assets/animated_emoji/${item.code}.webp').readAsBytesSync(),
-      );
-    });
-
-    test('fails a file the bundle lacks for good, and lets a bundle that '
-        'breaks report its own error', () async {
-      final heart = AnimatedEmojiPack.emoji.first.descriptor;
-
-      await expectLater(
-        BundledPacksFetcher.of(
-          _BrokenBundle(FlutterError('Unable to load asset')),
-        ).fetch(_request(heart)),
-        throwsA(
-          isA<FetchFailure>().having(
-            (failure) => failure.kind,
-            'kind',
-            AssetFailureKind.permanent,
-          ),
-        ),
-      );
-      await expectLater(
-        BundledPacksFetcher.of(
-          _BrokenBundle(StateError('a bug')),
-        ).fetch(_request(heart)),
-        throwsA(isA<StateError>()),
-      );
-    });
-
-    test('fails content that is not the pack\'s, for good', () async {
-      const other = ContentDescriptor(key: ContentKey.document('other'));
-
-      await expectLater(
-        fetcher.fetch(_request(other)),
-        throwsA(
-          isA<FetchFailure>().having(
-            (failure) => failure.kind,
-            'kind',
-            AssetFailureKind.permanent,
-          ),
-        ),
-      );
-    });
   });
 
   test('an emoji of the pack plays through the pipeline', () async {

@@ -1571,8 +1571,8 @@ collection is retried by `CollectionSource.load`); a search that found nothing
 shows `gifsEmpty`. `attribution` is a line the page heads its list with, for a
 provider whose terms ask for one. Content that is fetched rather than bundled
 reaches the pipeline through a `ContentFetcher` and a `ContentResolver` of the
-host's (the demo host's Giphy and local-corpus ones sit in front of the
-bundled ones and hand on any key that is not theirs), and a message that
+host's (the demo host's Giphy and local-corpus ones sit in front of the ones
+of the account's server and hand on any key that is not theirs), and a message that
 references it carries the key (`![alt](document:<id>)`), so the resolver must
 be able to describe it again after a restart.
 
@@ -1642,7 +1642,7 @@ A name with no folder is in the folder named before it.
 | Step helpers, one per owner: the stores; the diagnostics journal; the bytes store, decoders, auto-download, asset cache and glyph probe; the asset pipeline, the device library and its route; the outbox and its engine; the connection status, account sync and presence; the notifications; the emoji sources, the corpus, Giphy and the panel's page sources | `example/lib/src/feature/app/data/app_stores.dart`, `example/lib/src/feature/diagnostics/data/diagnostics_composition.dart`, `example/lib/src/feature/media_stack/data/media_stack_composition.dart`, `media_pipeline_composition.dart`, `example/lib/src/feature/outbox/data/outbox_composition.dart`, `example/lib/src/feature/account/data/account_composition.dart`, `example/lib/src/feature/notifications/data/notifications_composition.dart`, `example/lib/src/feature/packs/data/packs_composition.dart` |
 | Video decoder probe and start (VM and web forks) | `example/lib/src/feature/media_stack/data/video_playback.dart`, `example/lib/src/feature/media_stack/platform/` (`video_playback.dart`, `video_playback_vm.dart`, `video_playback_js.dart`) |
 | Lottie decoder probe and start, the frame cache and its folder (VM and web forks) | `example/lib/src/feature/media_stack/data/lottie_playback.dart`, `example/lib/src/feature/media_stack/platform/` (`lottie_playback.dart`, `lottie_playback_vm.dart`, `lottie_playback_js.dart`), `example/lib/src/common/platform/` (`cache_directory.dart`, `cache_directory_vm.dart`, `cache_directory_js.dart`) |
-| The account's packs: the server's seams, the app's requests with their loading and failed states, the copy kept on the device, what is known of a key, the demo packs the in-process server starts with | `example/lib/src/backend/account_library.dart`, `example/lib/src/feature/packs/data/` (`account_packs.dart`, `held_content.dart`, `known_content.dart`), `example/lib/src/backend/fake/fixtures/bundled_packs.dart` |
+| The account's packs: the server's seams, the app's requests with their loading and failed states, the copy kept on the device, what is known of a key, the files downloaded by range into the bytes store, the demo packs the in-process server starts with | `example/lib/src/backend/account_library.dart`, `example/lib/src/feature/packs/data/` (`account_packs.dart`, `held_content.dart`, `known_content.dart`, `library_files.dart`), `example/lib/src/backend/fake/fixtures/bundled_packs.dart` |
 | `Listenable.onError` policy, installed at boot | `example/lib/src/feature/initialization/data/listener_errors.dart`, `example/lib/src/feature/initialization/data/initialize_dependencies.dart` |
 | App scopes | `example/lib/src/feature/app/widget/app_chrome.dart` |
 | Opening a chat: the open as a process (its states, the spinner's grace, retry, what the outbox tells before the chat shows); its source, read mark, open position, draft and what it offers, as one value; the steps every repository shares; the account's chats, and a harness's own | `example/lib/src/feature/chat/controller/` (`chat_open_controller.dart`, `chat_open_state.dart`), `example/lib/src/feature/outbox/model/outbox_notice.dart`, `example/lib/src/feature/chat/data/` (`chat_repository.dart`, `chat_opening.dart`, `chat_open_position_resolver.dart`, `chat_composition.dart`), `example/lib/src/feature/chat/model/` (`opened_chat.dart`, `chat_open_position.dart`), `example/lib/src/feature/lab/data/chat_repository_lab.dart` |
@@ -1737,8 +1737,10 @@ Rules the interfaces do not show in their signatures:
   `chats.facts`; an open chat then hears of a change within a minute. A chat
   the user was removed from is `chatRemoved` in the log.
 - **The saved chat** is the one whose summary has `saved` set.
-- **Files.** `library.fileOf` is for a server whose files ship in the app
-  bundle. Any other answers null.
+- **Files.** `library.file` answers a range of the bytes of any key the chats
+  show, a pack's or a message's: null for a file the server does not have,
+  which is not asked for again, and a failure for one that could not be
+  answered now, which is. Each answer names the whole file's length.
 
 Test `sync` and `presence` with `SyncSourceContract` and
 `PresenceSourceContract` from `content_model/testing.dart`. For `messages`,

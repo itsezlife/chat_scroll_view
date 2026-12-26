@@ -33,9 +33,12 @@ Future<Object?> _ask(ChatServer$Fake server, ChatServerRequest request) =>
       ),
       ChatServerRequest.searchContent => server.library.search('a', limit: 1),
       ChatServerRequest.describeContent => server.library.describe(const []),
+      ChatServerRequest.file => server.library.file(_pack.items.first.key),
     };
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   for (final request in ChatServerRequest.values) {
     for (final (name, cut)
         in <(String, void Function(ConnectionMonitor, AccountBackend$Fake))>[
@@ -52,7 +55,11 @@ void main() {
       test('${request.name}: answered, and not with $name', () async {
         final monitor = ConnectionMonitor(network: true);
         final server = ChatServer$Fake(
-          seed: AccountSeed(self: TestAccount.me, packs: BundledPacks.packs),
+          seed: AccountSeed(
+            self: TestAccount.me,
+            packs: BundledPacks.packs,
+            content: BundledPacks.items,
+          ),
         );
         final backend = await AccountBackend$Fake.open(
           server: server,

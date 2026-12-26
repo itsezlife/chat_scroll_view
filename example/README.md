@@ -150,7 +150,7 @@ reactions there are). For `sync`, `presence`, `reactions` and `library` (see
 | Uploads | kept in the process | the same in-process stand-in |
 | Recently sent files on the attach sheet's Files page | the chat's sent documents | none: its messages carry no media; the device's own files are listed |
 | `@` and `#` suggestions | a fixed list | none, and a pasted mention stays plain text |
-| Packs of stickers and custom emoji | the bundled demo packs, asked for like a real server's | none, and a sticker of one is not described: the panel lists the emoji, the local corpus and Giphy, a lone emoji does not move, the empty file pages show their own icon |
+| Packs of stickers and custom emoji, and their files | the bundled demo packs, asked for like a real server's | none, and a sticker of one is not described: the panel lists the emoji, the local corpus and Giphy, a lone emoji does not move, the empty file pages show their own icon |
 | The user's rights in a chat | set per chat, told with its summary | not in a summary; told for reactions alone (`get_reaction_rules`): a channel is read-only, everything else is allowed, files up to 2000 MB |
 | Which reactions there are | a list in the server's order | none named: the message menu has no emoji strip where the chat allows all, the settings no quick reaction to choose, and a chip shows the emoji's glyph; a chat with a list of its own (`reactions_list`) offers that list |
 | The saved chat | one | none |
@@ -247,7 +247,21 @@ them before the first frame, whatever the server does. On a first launch the
 stickers page shows a loading section until the server answers. A request that
 failed is made again when the server is reached and as the panel opens. A key
 of no pack held, a clip in a message for one, is asked for once and kept
-(`KnownContent`). The files are still read from the app bundle.
+(`KnownContent`).
+
+A file (a sticker, a clip, a photo or a document of a message) is asked of the
+server too, by its key and by range (`AccountLibrary.file`), and kept in the
+bytes store (`LibraryFiles`): a second showing, a later launch, a save or an
+open reads it there. The in-process server answers from the app bundle, which
+is its storage.
+
+| The server | A sticker, a clip, a photo | A file row, a save |
+| --- | --- | --- |
+| is slow | its preview or outline until it comes | the ring |
+| is not reached, or refuses | keeps the preview; asked again once the server is reached | the download button again |
+| has no such file | keeps the preview | the download button again |
+
+A clip plays from the store while the rest of it is still downloaded.
 
 The pages list the installed packs (`ContentLibrary.installedPacks`), not
 every pack the app knows. The packs the account comes with (each corpus

@@ -4,7 +4,10 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/video_sticker_pack.dart';
@@ -643,6 +646,78 @@ void main() {
         expect(binding.readiness.stage, AssetStage.full, reason: '$key');
         expect(binding.paintable.isAnimated, animated, reason: '$key');
       }
+    });
+  });
+
+  group("the server's files", () {
+    const photo = BundledPhotos.harbour;
+
+    // What the photo is is known by then, as of one in a message: its file is
+    // what the server is asked for.
+    Future<AssetBinding> attach(
+      Dependencies dependencies, {
+      void Function()? before,
+    }) async {
+      await dependencies.panel.known.resolve([photo.key]);
+      before?.call();
+      final binding = dependencies.assets.attach(
+        photo.key,
+        const AssetSpec(pixelWidth: 96, pixelHeight: 96),
+        const AssetProfile(animate: false),
+      );
+      addTearDown(binding.detach);
+      return binding;
+    }
+
+    Future<void> until(bool Function() isSo) async {
+      for (var i = 0; i < 500 && !isSo(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    }
+
+    test('a picture whose server does not answer keeps the preview it came '
+        'with, and is whole once the server is reached', () async {
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
+      final silent = (dependencies.account.backend as AccountBackend$Fake)
+          .serverLink
+          .silent;
+      final binding = await attach(
+        dependencies,
+        before: () => silent.value = true,
+      );
+
+      await until(() => binding.lastError != null);
+      expect(binding.lastError, isNotNull);
+      expect(binding.readiness.stage, AssetStage.preview);
+
+      silent.value = false;
+      await until(() => binding.readiness.stage == AssetStage.full);
+      expect(binding.readiness.stage, AssetStage.full);
+    });
+
+    test('one the server refuses keeps its preview too', () async {
+      final dependencies = await createTestDependencies(
+        serverRefusals: {ChatServerRequest.file: 'not_now'},
+      );
+      addTearDown(dependencies.dispose);
+      final binding = await attach(dependencies);
+
+      await until(() => binding.lastError != null);
+      expect(binding.readiness.stage, AssetStage.preview);
+    });
+
+    test('a slow one shows its preview meanwhile', () async {
+      final dependencies = await createTestDependencies(
+        serverLatency: const Duration(milliseconds: 100),
+      );
+      addTearDown(dependencies.dispose);
+      final binding = await attach(dependencies);
+
+      await until(() => binding.readiness.stage != AssetStage.none);
+      expect(binding.readiness.stage, AssetStage.preview);
+      await until(() => binding.readiness.stage == AssetStage.full);
+      expect(binding.readiness.stage, AssetStage.full);
     });
   });
 

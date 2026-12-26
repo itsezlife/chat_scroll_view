@@ -422,6 +422,8 @@ import 'feature/media_save/controller/viewer_save_test.dart'
     as viewer_save_test;
 import 'feature/media_save/data/chat_save_wiring_test.dart'
     as chat_save_wiring_test;
+import 'feature/media_save/data/library_file_save_test.dart'
+    as library_file_save_test;
 import 'feature/media_save/data/local_content_save_test.dart'
     as local_content_save_test;
 import 'feature/media_save/data/own_item_save_test.dart' as own_item_save_test;
@@ -431,8 +433,6 @@ import 'feature/media_stack/controller/scrolling_surfaces_test.dart'
     as scrolling_surfaces_test;
 import 'feature/media_stack/controller/system_reduced_motion_test.dart'
     as system_reduced_motion_test;
-import 'feature/media_stack/data/bundled_video_sources_test.dart'
-    as bundled_video_sources_test;
 import 'feature/media_stack/data/capture_media_test.dart' as capture_media_test;
 import 'feature/media_stack/data/glyph_probe_wiring_test.dart'
     as glyph_probe_wiring_test;
@@ -642,6 +642,7 @@ import 'feature/packs/data/joined_collection_source_test.dart'
 import 'feature/packs/data/known_content_test.dart' as known_content_test;
 import 'feature/packs/data/library_content_source_test.dart'
     as library_content_source_test;
+import 'feature/packs/data/library_files_test.dart' as library_files_test;
 import 'feature/packs/data/lottie_sticker_pipeline_test.dart'
     as lottie_sticker_pipeline_test;
 import 'feature/packs/data/shipped_packs_seed_test.dart'
@@ -1517,10 +1518,6 @@ void main() {
     deferred_library_view_test.main,
   );
   group(
-    'feature/media_stack/data/bundled_video_sources_test.dart',
-    bundled_video_sources_test.main,
-  );
-  group(
     'feature/packs/data/library_content_source_test.dart',
     library_content_source_test.main,
   );
@@ -2026,5 +2023,10 @@ void main() {
   group(
     'feature/message/widget/message_reaction_answer_test.dart',
     message_reaction_answer_test.main,
+  );
+  group('feature/packs/data/library_files_test.dart', library_files_test.main);
+  group(
+    'feature/media_save/data/library_file_save_test.dart',
+    library_file_save_test.main,
   );
 }

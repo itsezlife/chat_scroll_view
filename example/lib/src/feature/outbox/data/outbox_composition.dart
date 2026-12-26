@@ -48,6 +48,9 @@ abstract final class OutboxComposition {
   /// does) and the outbox over it, and registers both on [teardowns]: the
   /// outbox closes first, the engine once it has, its jobs journaled.
   ///
+  /// What a cell, a save or an opened file downloads goes through
+  /// [downloads].
+  ///
   /// Every message goes out as [session]'s user, through [messages].
   ///
   /// The engine journals in [directory] whatever the disk switch says: the
@@ -66,6 +69,7 @@ abstract final class OutboxComposition {
     required AccountReactions reactions,
     required UploadTransport uploads,
     required IBytesStore bytes,
+    required TransferDownloads downloads,
     required DeviceLibrary deviceLibrary,
     required OutgoingMedia outgoingMedia,
     required DescribeContent describe,
@@ -120,6 +124,7 @@ abstract final class OutboxComposition {
           ),
           online: network.value != NetworkClass.none,
           store: bytes,
+          downloads: downloads,
           preparation: sendPreparation,
           envelope: envelope,
           l10n: l10n,

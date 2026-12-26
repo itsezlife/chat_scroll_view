@@ -12,6 +12,7 @@ final class VideoPackItem implements BundledItem {
     this.spokenName, {
     required this.extension,
     required this.kind,
+    required this.byteSize,
     required int width,
     required int height,
   }) : _width = width,
@@ -29,6 +30,9 @@ final class VideoPackItem implements BundledItem {
   /// What it is to the user: a sticker (WebM), or a gif (an MP4 clip or a GIF
   /// file, both "a short loop sent as a message").
   final SemanticKind kind;
+
+  /// How long its file is.
+  final int byteSize;
 
   final int _width;
   final int _height;
@@ -48,6 +52,11 @@ final class VideoPackItem implements BundledItem {
     mediaForm: MediaForm.video,
     animated: true,
     size: ContentSize(_width, _height),
+    byteSize: byteSize,
+    mimeType: switch (extension) {
+      'gif' => 'image/gif',
+      final extension => 'video/$extension',
+    },
     spokenName: spokenName,
     // A WebM sticker is the pack's; a clip or a GIF is sent outside any pack.
     pack: kind == SemanticKind.sticker ? VideoStickerPack.packId : null,
@@ -94,6 +103,7 @@ abstract final class VideoStickerPack {
       'orbit',
       'an orbiting ball',
       extension: 'webm',
+      byteSize: 43156,
       kind: SemanticKind.sticker,
       width: 512,
       height: 512,
@@ -102,6 +112,7 @@ abstract final class VideoStickerPack {
       'pulse',
       'a pulsing ring',
       extension: 'webm',
+      byteSize: 116149,
       kind: SemanticKind.sticker,
       width: 512,
       height: 512,
@@ -110,6 +121,7 @@ abstract final class VideoStickerPack {
       'slide',
       'a sliding square',
       extension: 'webm',
+      byteSize: 7541,
       kind: SemanticKind.sticker,
       width: 512,
       height: 512,
@@ -123,6 +135,7 @@ abstract final class VideoStickerPack {
       'gradient',
       'a drifting gradient',
       extension: 'mp4',
+      byteSize: 6485,
       kind: SemanticKind.gif,
       width: 256,
       height: 256,
@@ -131,6 +144,7 @@ abstract final class VideoStickerPack {
       'spiral',
       'a turning spiral',
       extension: 'mp4',
+      byteSize: 9495,
       kind: SemanticKind.gif,
       width: 256,
       height: 256,
@@ -139,6 +153,7 @@ abstract final class VideoStickerPack {
       'wave',
       'a rippling wave',
       extension: 'mp4',
+      byteSize: 5677,
       kind: SemanticKind.gif,
       width: 320,
       height: 180,
@@ -147,6 +162,7 @@ abstract final class VideoStickerPack {
       'tunnel',
       'a tunnel of rings',
       extension: 'mp4',
+      byteSize: 5329,
       kind: SemanticKind.gif,
       width: 180,
       height: 240,
@@ -159,6 +175,7 @@ abstract final class VideoStickerPack {
       'bars',
       'a test pattern',
       extension: 'gif',
+      byteSize: 42616,
       kind: SemanticKind.gif,
       width: 128,
       height: 128,
@@ -167,6 +184,7 @@ abstract final class VideoStickerPack {
       'plasma',
       'a colour plasma',
       extension: 'gif',
+      byteSize: 25990,
       kind: SemanticKind.gif,
       width: 128,
       height: 128,
@@ -175,6 +193,7 @@ abstract final class VideoStickerPack {
       'ticker',
       'a scrolling ticker',
       extension: 'gif',
+      byteSize: 26922,
       kind: SemanticKind.gif,
       width: 192,
       height: 96,
