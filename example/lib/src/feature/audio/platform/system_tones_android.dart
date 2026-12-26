@@ -32,4 +32,11 @@ final class SystemTones$Android implements SystemTones {
         final path? => Uri.file(path),
         null => null,
       };
+
+  @override
+  Future<Uri?> nameOf(Uri file) async =>
+      switch (await _channel.invokeMethod<String>('name', file.toFilePath())) {
+        final uri? => Uri.parse(uri),
+        null => null,
+      };
 }

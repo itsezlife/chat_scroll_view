@@ -61,6 +61,17 @@
         <receiver
             android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
+        <!-- The notification tones the user added, for the system to play on
+             a channel. -->
+        <provider
+            android:authorities="${applicationId}.tones"
+            android:exported="false"
+            android:grantUriPermissions="true"
+            android:name=".ToneFileProvider">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/tone_paths" />
+        </provider>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

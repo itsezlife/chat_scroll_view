@@ -17,6 +17,10 @@ abstract interface class SystemTones {
   /// Makes a file of [tone] the app can read, for one that has none;
   /// completes with where, or null when it cannot be read.
   Future<Uri?> bring(SystemTone tone);
+
+  /// Names the app's own [file] so that a notification the system plays finds
+  /// it; null where the system plays no file of an app's.
+  Future<Uri?> nameOf(Uri file);
 }
 
 final class _NoSystemTones implements SystemTones {
@@ -27,6 +31,9 @@ final class _NoSystemTones implements SystemTones {
 
   @override
   Future<Uri?> bring(SystemTone tone) async => null;
+
+  @override
+  Future<Uri?> nameOf(Uri file) async => null;
 }
 
 /// Where the files of the tones the user added are kept.

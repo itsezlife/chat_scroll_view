@@ -53,6 +53,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stac
 import 'package:chat_scroll_view_example/src/feature/message/data/reactions_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/app_notice_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notifications_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
@@ -807,6 +808,13 @@ _dependencySteps = <String, _InitializationStep>{
         policy: policy,
         store: dependencies.keyValueStore,
         envelope: context.envelope,
+        // Asked as a notice is posted, once the account is there.
+        toneUri: (id) async => switch (dependencies.notifications) {
+          NotificationsGroup$Synced(:final tones) => await tones.systemUriOf(
+            id,
+          ),
+          NotificationsGroup$Unsynced() => null,
+        },
       ),
       policy: policy,
       storage: dependencies.keyValueStore,

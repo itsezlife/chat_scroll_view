@@ -152,4 +152,32 @@ void main() {
       expect(await file, ToneFile.ready(Uri.file('/cache/chime.ogg')));
     },
   );
+
+  test(
+    'the system finds its own tones and the added ones, and no other',
+    () async {
+      final catalog = open();
+      expect(
+        await catalog.systemUriOf(ToneCatalog$Device.idOfSystem(_bell)),
+        _bell.uri,
+        reason: 'before the list was ever shown, as a notice may be',
+      );
+
+      await catalog.add(_note);
+      final uri = await catalog.systemUriOf(ToneCatalog$Device.idOf(_note));
+      expect(uri?.scheme, 'content');
+      expect(uri?.path, endsWith('.mp3'));
+
+      expect(await catalog.systemUriOf(const NoticeToneId('gone')), isNull);
+    },
+  );
+
+  test('a system that does not answer has no tone to play', () async {
+    system.failure = Exception('unreachable');
+
+    expect(
+      await open().systemUriOf(ToneCatalog$Device.idOfSystem(_bell)),
+      isNull,
+    );
+  });
 }

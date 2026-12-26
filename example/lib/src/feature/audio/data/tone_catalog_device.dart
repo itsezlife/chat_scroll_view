@@ -80,9 +80,21 @@ final class ToneCatalog$Device implements ToneCatalog {
   @override
   listen.ValueListenable<List<NoticeTone>> get tones => _$tones;
 
-  /// How the system names the tone [id]; null for one that is not the
-  /// system's.
-  Uri? systemUriOf(NoticeToneId id) => _systemTone(id)?.uri;
+  /// How the system finds the tone [id] to play it itself; null for one it
+  /// cannot.
+  Future<Uri?> systemUriOf(NoticeToneId id) async {
+    try {
+      final file = await resolve(id);
+      return _systemTone(id)?.uri ??
+          switch (file) {
+            ToneFile$Ready(:final uri) => await _system.nameOf(uri),
+            ToneFile$Pending() || ToneFile$Missing() => null,
+          };
+    } on Object catch (error, stackTrace) {
+      l.w('The system was not given a tone: $error', stackTrace);
+      return null;
+    }
+  }
 
   SystemTone? _systemTone(NoticeToneId id) {
     for (final tone in _$known) {

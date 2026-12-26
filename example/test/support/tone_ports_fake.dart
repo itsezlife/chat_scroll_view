@@ -24,6 +24,10 @@ final class FakeSystemTones implements SystemTones {
 
   @override
   Future<Uri?> bring(SystemTone tone) => (asked[tone.uri] = Completer()).future;
+
+  @override
+  Future<Uri?> nameOf(Uri file) async =>
+      Uri.parse('content://app/${file.pathSegments.last}');
 }
 
 /// The added tones' files, in memory.

@@ -66,4 +66,18 @@ void main() {
     );
     expect(asked, [('copy', 'content://media/internal/audio/media/8')]);
   });
+
+  test("an added tone's file is named for the system", () async {
+    final asked = <Object?>[];
+    answer((call) async {
+      asked.add((call.method, call.arguments));
+      return 'content://dev.itsezlife.chat.tones/tones/a.mp3';
+    });
+
+    expect(
+      await const SystemTones$Android().nameOf(Uri.file('/files/tones/a.mp3')),
+      Uri.parse('content://dev.itsezlife.chat.tones/tones/a.mp3'),
+    );
+    expect(asked, [('name', '/files/tones/a.mp3')]);
+  });
 }

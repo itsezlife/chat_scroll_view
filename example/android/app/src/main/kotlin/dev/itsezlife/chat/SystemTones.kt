@@ -5,13 +5,14 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import androidx.core.content.FileProvider
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.util.concurrent.Executors
 
-/// The notification tones the device has, and a copy of one for the app's own
-/// player. Read off the main thread: both ask the media provider.
+/// The notification tones the device has, a copy of one for the app's own
+/// player, and a name for the app's own files the system can play. Read off the main thread: both ask the media provider.
 internal class SystemTones(private val context: Context) : MethodChannel.MethodCallHandler {
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -20,6 +21,7 @@ internal class SystemTones(private val context: Context) : MethodChannel.MethodC
         val work: () -> Any? = when (call.method) {
             "list" -> ::list
             "copy" -> { -> copy(Uri.parse(call.arguments as String)) }
+            "name" -> { -> name(File(call.arguments as String)) }
             else -> return result.notImplemented()
         }
         worker.execute {
@@ -50,6 +52,12 @@ internal class SystemTones(private val context: Context) : MethodChannel.MethodC
         return tones
     }
 
+    /// The added tone's [file] as a content URI: the system plays a channel's
+    /// sound in a process of its own, which may not open the app's files.
+    private fun name(file: File): String = FileProvider
+        .getUriForFile(context, "${context.packageName}.tones", file)
+        .toString()
+
     private fun copyOf(uri: String) =
         File(File(context.cacheDir, "tones"), Integer.toHexString(uri.hashCode()))
 
@@ -66,3 +74,7 @@ internal class SystemTones(private val context: Context) : MethodChannel.MethodC
         return file.path
     }
 }
+
+/// A provider of its own class: two of one class, a plugin's and the app's,
+/// cannot stand in one manifest.
+internal class ToneFileProvider : FileProvider()
