@@ -12,6 +12,7 @@ library;
 
 export 'src/fast_scroll_target.dart';
 export 'src/fast_scrollbar.dart';
+export 'src/fast_scrollbar_cue.dart';
 export 'src/fast_scrollbar_policy.dart';
 export 'src/fast_scrollbar_style.dart';
 export 'src/viewport_scroll_keys.dart';

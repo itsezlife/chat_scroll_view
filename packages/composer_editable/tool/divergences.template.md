@@ -260,6 +260,14 @@ slop and otherwise wins a drag only when nothing around it takes it, as
 stock iOS does. Handles live in the overlay, outside the field's gesture
 area, and keep their drags. Desktop platforms are unchanged.
 
+### N. The field's feedback goes through a hook
+
+Stock calls the platform's haptics itself: `Feedback.forLongPress` when a long
+press selects a word, a selection click when a dragged handle moves on
+Android. A host with one door for its haptics and sounds could not reach
+either. The field names an `ExtendedFieldCue` to `ExtendedFieldCues.play`
+instead; its default, `ExtendedFieldCues.system`, makes stock's calls.
+
 ### Seams not in stock
 
 - `clipboardTextBuilder` / `pasteTextTransformer` (`ExtendedClipboardTextBuilder`,

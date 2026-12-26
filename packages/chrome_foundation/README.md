@@ -118,6 +118,10 @@ Without it the door plays the system's haptics by the platform's preset. A
 slot with no file is silent, and the moment's haptic still plays. A host's own
 moments and slots are any other names.
 
+Every package of the chat plays through it. The chat viewport sees no chrome,
+so a host joins its cues to the door once, beside the bind:
+`ChatUiCues.bindViewport()` (`chat_ui`).
+
 ### Motion, strings and icons
 
 ```dart

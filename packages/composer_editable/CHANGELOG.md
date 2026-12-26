@@ -6,6 +6,11 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a hook for the field's feedback)
+
+- `ExtendedFieldCues.play`: what plays a long press on a word and a moved
+  handle (`ExtendedFieldCue`), stock's calls by default. Divergence N.
+
 ### Changed (a horizontal touch drag over a caret is not the field's)
 
 - On Android and iOS a horizontal touch drag that starts on the field over a caret no longer belongs to the field at the touch slop: a horizontal drag around the field (a page's back swipe) takes it, and the field moves its caret by the drag only when nothing else does. Over a selection the field claims the drag at once on both platforms, as Android stock did. Stock Android moved the caret on any such drag; a host whose field sits inside a horizontal drag of its own now gets that drag. Divergence M in `DIVERGENCES.md`.

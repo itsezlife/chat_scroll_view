@@ -173,7 +173,7 @@ class _ChipState extends State<_Chip> {
         child: GestureDetector(
           onLongPress: switch (hold) {
             final hold? => () {
-              ChromeHaptics.longPress().ignore();
+              ChromeCues.play(ChromeMoment.reactionHeld);
               hold();
             },
             null => null,

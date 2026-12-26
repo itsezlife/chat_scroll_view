@@ -108,6 +108,7 @@ export 'src/chat_list/chat_list_swipe_cell.dart';
 export 'src/chat_list/chat_list_view.dart';
 export 'src/chat_list/chat_mute_choices.dart';
 export 'src/connection/connection_status_line.dart';
+export 'src/cue/chat_ui_cues.dart';
 export 'src/header/chat_header_controller.dart';
 export 'src/header/chat_header_state.dart';
 export 'src/header/header_tap_guard.dart';

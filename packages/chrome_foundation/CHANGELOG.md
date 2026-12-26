@@ -22,6 +22,8 @@ package is pre-1.0.
   `ChromeMoment`; the `ChromeCueTable` of the platform gives its haptic and its
   sound; a host replaces rows, the table or the `ChromeCueSink`. The default
   sink plays the system's haptics, as before, and no samples.
+- The menu and the peek play through it. `ChromeHaptics` is gone: name a
+  moment (`rowHeld`, `swipeArmed`, ...) to `ChromeCues.play`.
 - `testing.dart`: `RecordingChromeCueSink` and `ChromeCueSinkContract`.
 
 ### Added (the attach overflow menu)

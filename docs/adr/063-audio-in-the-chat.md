@@ -216,6 +216,8 @@ do nothing there). A browser has the column of the system it runs on.
 | The gap | Per row, leading: a sound inside it is dropped and does not extend it; the haptic is not held. "Received" gets a real 500 ms gap (B-01) |
 | Volume | On the row (the web's sent sound is 0.2, V-45) |
 | Speed slider | Two moments: every step, and beside it a marked speed; each platform gives a cue to one |
+| Packages that see no chrome | A hook each, with the old calls as its default. `viewport_scroll`: the scrollbar's `cues`, which `attach_sheet` points at the door. `composer_editable`: `ExtendedFieldCues`, which `chat_composer` points at it as a field mounts. The root package: `ChatViewportCues`; none of its dependents is always there, so the host joins it once with `ChatUiCues.bindViewport` |
+| `ChromeHaptics` | Removed once every call named a moment |
 | Platform | A preset per platform; with no table bound the door follows the platform it runs on |
 | The system's click | A slot of its own, `systemClick`, the only one the default sink fills: a long press on an iOS input clicks today, and the click has no file |
 | Kinds the framework lacks | The default sink plays soft as light and rigid as medium |

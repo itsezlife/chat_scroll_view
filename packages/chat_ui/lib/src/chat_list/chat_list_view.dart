@@ -78,7 +78,7 @@ typedef ChatDeliveryOf = ChatDeliveryMark? Function(ChatSummary summary);
 /// A tap is the controller's ([ChatListController.activate]: opens, one at
 /// a time, or toggles while selecting), a long press selects, or toggles
 /// while selecting ([ChatListController.hold]), and is felt once
-/// (`ChromeHaptics.longPress`; a tap is not felt). With a [preview], a long press on a row's
+/// (`ChromeMoment.rowHeld`; a tap is not felt). With a [preview], a long press on a row's
 /// avatar ([ChatPreviewHit]) shows the chat in a card instead, while
 /// nothing is selected and no open runs; the finger's moves and lift go to
 /// the card (a pull, the pin), and its expand opens the chat under the
@@ -663,7 +663,7 @@ class _ChatListViewState extends State<ChatListView>
       ArchivePullFeel.armed => ChatListArchivePullOp.pullArmed,
       ArchivePullFeel.disarmed => ChatListArchivePullOp.pullDisarmed,
     });
-    unawaited(ChromeHaptics.threshold());
+    ChromeCues.play(ChromeMoment.pullArmed);
   }
 
   // One pull event: offsets and states, never a title.
@@ -949,7 +949,7 @@ class _ChatListViewState extends State<ChatListView>
     // One lift at a time: a dropped row still gliding home is not lifted.
     if (_lift != null) return null;
     if (!_controller.lift(chat.chat, _pinned)) return null;
-    unawaited(ChromeHaptics.longPress());
+    ChromeCues.play(ChromeMoment.rowLifted);
     final top = list.globalToLocal(Offset(0, rowTop)).dy;
     setState(() {
       _lift = _Lift(
@@ -1213,7 +1213,7 @@ class _ChatListViewState extends State<ChatListView>
       // A long press that selects, or flips a chat while selecting, is
       // felt once; a tap that flips one is not. A preview is felt by its
       // peek, so the two never play together.
-      if (_controller.hold(chat)) unawaited(ChromeHaptics.longPress());
+      if (_controller.hold(chat)) ChromeCues.play(ChromeMoment.rowHeld);
       return null;
     }
     final pinned = _data

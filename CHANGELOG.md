@@ -1,5 +1,10 @@
 ## Unreleased
 
+### Haptics: one hook
+- **ADDED**: `ChatViewportCues.play`, what plays a held message and the
+  message menu's reaction strip (`ChatViewportCue`). The default is the
+  system's haptics, as before; a host points it at its own door.
+
 ### Chat list: files dragged over the rows
 - **ADDED**: `ChatListController.dropTarget` (`lightDropTarget`, its
   listeners), the one row lit for a drag, and `chatAt`, the chat whose row is

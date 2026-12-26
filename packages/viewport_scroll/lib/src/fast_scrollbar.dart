@@ -5,9 +5,9 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:viewport_scroll/src/fast_scroll_target.dart';
+import 'package:viewport_scroll/src/fast_scrollbar_cue.dart';
 import 'package:viewport_scroll/src/fast_scrollbar_policy.dart';
 import 'package:viewport_scroll/src/fast_scrollbar_style.dart';
 
@@ -42,6 +42,7 @@ class FastScrollbar extends StatefulWidget {
     this.labelsChanged,
     this.enabled = true,
     this.padding = EdgeInsets.zero,
+    this.cues = FastScrollbarCue.system,
     super.key,
   });
 
@@ -83,6 +84,9 @@ class FastScrollbar extends StatefulWidget {
   /// Insets of the track from the edges of [child] (a header or a bar
   /// laid over the content).
   final EdgeInsets padding;
+
+  /// Plays what the hand feels of a drag, where [policy] has it felt.
+  final FastScrollbarCuePlayer cues;
 
   @override
   State<FastScrollbar> createState() => _FastScrollbarState();
@@ -250,7 +254,7 @@ class _FastScrollbarState extends State<FastScrollbar>
         thumbWanted && shownLabel != null && (_labelRecent || _press != null);
     if (label != null && label != _label && progress != null) {
       if (_label != null && dragging && policy.labelChangeHaptic) {
-        unawaited(HapticFeedback.selectionClick());
+        widget.cues(FastScrollbarCue.labelChanged);
       }
       _labelForward = progress >= _labelProgress;
       _labelProgress = progress;
@@ -329,7 +333,7 @@ class _FastScrollbarState extends State<FastScrollbar>
     _target.dragStarted();
     FastScrollbar._log('drag start from progress ${press.progress}');
     final policy = _policy;
-    if (policy.dragStartHaptic) unawaited(HapticFeedback.mediumImpact());
+    if (policy.dragStartHaptic) widget.cues(FastScrollbarCue.grabbed);
     unawaited(
       _$shift.animateTo(
         1,

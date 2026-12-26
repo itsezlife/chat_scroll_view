@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view/src/chat_widgets/chat_scroll_theme.dart';
+import 'package:chat_scroll_view/src/chat_widgets/chat_viewport_cue.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_actions.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_picker.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_slots.dart';
@@ -13,7 +14,6 @@ import 'package:content_model/content_model.dart'
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 
 /// Horizontal reactions strip above the action card.
 ///
@@ -220,7 +220,9 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions>
     final was = _pull.value;
     final now = how.after(was, -_startSign * details.delta.dx);
     _pull.value = now;
-    if ((was > 1) != (now > 1)) HapticFeedback.selectionClick().ignore();
+    if ((was > 1) != (now > 1)) {
+      ChatViewportCues.play(ChatViewportCue.reactionStripTurned);
+    }
   }
 
   void _onPullEnd(ChatMessageMenuStripPull how, {required bool lifted}) {

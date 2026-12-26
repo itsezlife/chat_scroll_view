@@ -88,7 +88,6 @@ export 'src/motion/chrome_counter_motion.dart';
 export 'src/motion/chrome_cue_timing.dart';
 export 'src/motion/chrome_filter_tabs_timing.dart';
 export 'src/motion/chrome_glyph_timing.dart';
-export 'src/motion/chrome_haptics.dart';
 export 'src/motion/chrome_header_timing.dart';
 export 'src/motion/chrome_hint_timing.dart';
 export 'src/motion/chrome_ink.dart';

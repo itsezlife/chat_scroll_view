@@ -6,6 +6,11 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (haptics through the cue door)
+
+- The draft options and the field's long press and handles name a
+  `ChromeMoment` to `ChromeCues`; what plays by default is the same.
+
 ### Added (a raw pointer action)
 
 - `ActionDescriptor.onPointer`: an action may take the raw events of a press
