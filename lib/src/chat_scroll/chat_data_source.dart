@@ -1450,6 +1450,11 @@ abstract class ChatDataSource {
   bool coversChunkInFlight(int chunkIndex) =>
       _rangeFetch.coversChunkInFlight(chunkIndex);
 
+  /// Whether [chunkIndex] is in a range that failed and is fetched again when
+  /// its backoff ends.
+  @internal
+  bool awaitsRetry(int chunkIndex) => _rangeFetch.awaitsRetry(chunkIndex);
+
   /// Whether any range fetch token or retry timer is armed.
   @internal
   bool get hasInFlightFetch => _rangeFetch.hasInFlightFetch;
