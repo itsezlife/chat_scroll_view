@@ -26,6 +26,10 @@ PODS:
   - mpx_core (0.0.1):
     - Flutter
     - FlutterMacOS
+  - mpx_cues (0.0.1):
+    - Flutter
+    - FlutterMacOS
+    - mpx_core
   - mpx_library (0.0.1):
     - Flutter
     - FlutterMacOS
@@ -64,6 +68,7 @@ DEPENDENCIES:
   - mpx (from `.symlinks/plugins/mpx/darwin`)
   - mpx_capture (from `.symlinks/plugins/mpx_capture/darwin`)
   - mpx_core (from `.symlinks/plugins/mpx_core/darwin`)
+  - mpx_cues (from `.symlinks/plugins/mpx_cues/darwin`)
   - mpx_library (from `.symlinks/plugins/mpx_library/darwin`)
   - mpx_player (from `.symlinks/plugins/mpx_player/darwin`)
   - mpx_segmentation (from `.symlinks/plugins/mpx_segmentation/darwin`)
@@ -99,6 +104,8 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/mpx_capture/darwin"
   mpx_core:
     :path: ".symlinks/plugins/mpx_core/darwin"
+  mpx_cues:
+    :path: ".symlinks/plugins/mpx_cues/darwin"
   mpx_library:
     :path: ".symlinks/plugins/mpx_library/darwin"
   mpx_player:
@@ -130,7 +137,8 @@ SPEC CHECKSUMS:
   keyboard_insets_mobile: 5647380b488cc18e5ffe6b8f333f9da6afa8558b
   mpx: ee4afd6125f6ec5d05f9bf3da39c91adde91c282
   mpx_capture: 69eac42b668b78e2df95ac4933c790450bef5c8c
-  mpx_core: 711d889f9451225da18dd9200d806ce331157da6
+  mpx_core: 06759f063b32c810792f0ff2b0820d1f40d9d11c
+  mpx_cues: a044cf9aa18db631359f681b3caff2a47c2e31d6
   mpx_library: d6b1109c3e147aa0656bc9b1e40f3b016a287935
   mpx_player: bb392ebd2d528d339531684a4127e27cd87e8975
   mpx_segmentation: 8b3b296b93f61e81686de30ffee2627daed2c763
