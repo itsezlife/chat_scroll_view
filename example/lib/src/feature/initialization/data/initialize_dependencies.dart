@@ -49,6 +49,8 @@ import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_composit
 import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/data/app_wallpaper.dart';
+import 'package:chrome_foundation/chrome_foundation.dart'
+    show ValueListenableBridge;
 import 'package:content_assets/content_assets.dart';
 import 'package:control/control.dart';
 import 'package:emoji_catalog_pack/emoji_catalog_pack.dart'
@@ -414,6 +416,7 @@ _dependencySteps = <String, _InitializationStep>{
       ..known = KnownContent(
         corpus: context.corpus,
         giphy: giphy?.giphy,
+        held: context.stores.heldContent,
         items: dependencies.lab.bundledItems,
         kept: context.stores.keptEdits,
       );
@@ -519,13 +522,14 @@ _dependencySteps = <String, _InitializationStep>{
       AppBackend.fake => await AccountBackend$Fake.open(
         server: context.teardowns.own(
           await ChatServer$Fake.load(
-            dependencies.keyValueStore,
-            seed: context.environment.serverSeed(
-              messages: config.bundledMessages,
-              showcaseClips: dependencies.lab.showcaseBodies,
-            ),
-            readDelay: context.environment.peerReadDelay,
-          ),
+              dependencies.keyValueStore,
+              seed: context.environment.serverSeed(
+                messages: config.bundledMessages,
+                showcaseClips: dependencies.lab.showcaseBodies,
+              ),
+              readDelay: context.environment.peerReadDelay,
+            )
+            ..requests.hold = context.environment.serverHold,
           (server) => server.dispose(),
         ),
         // Without account sync nothing reads the log: it lists no chat
@@ -555,7 +559,16 @@ _dependencySteps = <String, _InitializationStep>{
     // What the chats the server ships show is in the bundle: nothing for a
     // server whose files are its own.
     final files = backend.chats.bundledFiles;
-    context.known.add(files);
+    // What the device holds is another account's until it is followed: the
+    // server's packs are asked for behind it.
+    context.known
+      ..add(files)
+      ..follow(
+        backend.library,
+        account: backend.session.account,
+        reachable: ValueListenableBridge(backend.link),
+      );
+    context.teardowns.add(context.known.dispose);
     MediaPipelineComposition.know(context.pipeline, [
       for (final file in files) file.descriptor,
     ]);
@@ -786,14 +799,20 @@ _dependencySteps = <String, _InitializationStep>{
       preferences: context.stores.preferences,
       glyphSupport: context.glyphs.probe,
       languages: context.environment.languages,
+      known: context.known,
     );
   },
-  // Awaited, in memory only: the shipped packs are installed in the library
-  // and looked up, so a sticker the first chat shows is described at once.
+  // Awaited, on the device only: the user's packs it holds are looked up, so
+  // the panel's first open and a sticker the first chat shows have them at
+  // once. The server is asked behind it, started: before the first frame only
+  // where the device holds nothing to show meanwhile.
   'Make the panel sources': (dependencies, context) async {
     final InitializationContext(:teardowns, :stores, :emoji, :giphy) = context;
     final sources = await PacksComposition.panel(
       teardowns: teardowns,
+      server: context.backend.library,
+      reachable: ValueListenableBridge(context.backend.link),
+      held: stores.heldContent,
       library: stores.library,
       seed: stores.packSeed,
       corpus: context.corpus,
@@ -801,6 +820,13 @@ _dependencySteps = <String, _InitializationStep>{
       known: context.known,
       emojiSource: emoji.source,
       firstGifs: dependencies.lab.firstGifs,
+    );
+    unawaited(
+      context.start(
+        "the account's packs",
+        afterFirstFrame: stores.heldContent.record.value.installed.isNotEmpty,
+        sources.packs.load,
+      ),
     );
     final previews = teardowns.own(
       ContentPreviewController(library: stores.library),
@@ -844,7 +870,7 @@ _dependencySteps = <String, _InitializationStep>{
           context.outgoingMedia,
           ChatSaveWiring.bundled(
             bundle: rootBundle,
-            pathOf: (key) => context.known.itemOf(key)?.assetPath,
+            pathOf: context.known.fileOf,
           ),
         ],
       ),

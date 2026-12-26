@@ -63,6 +63,7 @@ final class InitializationEnvironment {
     this.outboxTransfers,
     this.peerReadDelay = ChatServer$Fake.peerReadDelay,
     this.serverSeed = BundledAccount.seed,
+    this.serverHold,
     this.openSupabase = SupabaseProject.open,
     this.accountSync = true,
     this.presence = true,
@@ -175,6 +176,11 @@ final class InitializationEnvironment {
     List<String> showcaseClips,
   })
   serverSeed;
+
+  /// Awaited by the in-process server on each request it is asked: a test
+  /// makes it late, or fails it. Null answers as the backend's own latency
+  /// says.
+  final Future<void> Function()? serverHold;
 
   /// Opens the Supabase project where [config] names that backend; a test
   /// answers one over an in-memory server.

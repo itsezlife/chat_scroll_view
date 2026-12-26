@@ -86,6 +86,7 @@ final class _Rig {
     final dock = ChatCaptionDock(
       emoji: dependencies.panel.emoji,
       recents: dependencies.panel.recents,
+      textOf: dependencies.panel.known.textOf,
       keyboardHeights: dependencies.panel.keyboardHeights,
       view: tester.view,
       caption: caption,

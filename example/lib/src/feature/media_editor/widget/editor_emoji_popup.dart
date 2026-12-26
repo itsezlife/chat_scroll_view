@@ -96,7 +96,12 @@ final class EditorEmojiPopup implements EditorTextEmoji {
   void _onEvent(PanelEvent event) {
     final text = _text;
     if (_isDisposed || text == null) return;
-    EditorTextEmoji.type(event, text, recents: content.recents);
+    EditorTextEmoji.type(
+      event,
+      text,
+      recents: content.recents,
+      textOf: content.known.textOf,
+    );
   }
 
   // Where the window is another, the button is elsewhere.

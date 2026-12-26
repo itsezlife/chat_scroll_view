@@ -179,12 +179,12 @@ void main() {
 
   group('the demo\'s documents', () {
     test('are bundled, so a preview draws from bytes already here, and '
-        'the SVG one is a vector image', () {
+        'the SVG one is a vector image', () async {
       final diagram = BundledDocuments.document('diagram')!;
       final notes = BundledDocuments.document('notes')!;
 
       final known = KnownContent(items: BundledDocuments.all);
-      expect(known.itemOf(diagram.key)?.assetPath, isNotNull);
+      expect(await known.fileOf(diagram.key), isNotNull);
       expect(known.describe(diagram.key)?.mediaForm, MediaForm.vectorImage);
       expect(SvgDocumentPreview.isSvg(name: notes.name), isFalse);
       expect(BundledDocuments.document('missing'), isNull);

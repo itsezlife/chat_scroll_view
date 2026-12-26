@@ -332,6 +332,8 @@ import 'feature/diagnostics/data/diagnostics_journal_test.dart'
 import 'feature/diagnostics/widget/diagnostics_page_test.dart'
     as diagnostics_page_test;
 import 'feature/feature_layers_test.dart' as feature_layers_test;
+import 'feature/initialization/data/account_packs_launch_test.dart'
+    as account_packs_launch_test;
 import 'feature/initialization/data/app_binding_test.dart' as app_binding_test;
 import 'feature/initialization/data/app_migrator_test.dart'
     as app_migrator_test;
@@ -594,6 +596,7 @@ import 'feature/outbox/data/send_progress_test.dart' as send_progress_test;
 import 'feature/outbox/data/sent_files_test.dart' as sent_files_test;
 import 'feature/outbox/widget/source_lost_prompt_test.dart'
     as source_lost_prompt_test;
+import 'feature/packs/data/account_packs_test.dart' as account_packs_test;
 import 'feature/packs/data/bundled_packs_test.dart' as bundled_packs_test;
 import 'feature/packs/data/chat_pack_targets_test.dart'
     as chat_pack_targets_test;
@@ -604,6 +607,7 @@ import 'feature/packs/data/deferred_library_view_test.dart'
 import 'feature/packs/data/giphy_client_test.dart' as giphy_client_test;
 import 'feature/packs/data/giphy_content_test.dart' as giphy_content_test;
 import 'feature/packs/data/giphy_gif_source_test.dart' as giphy_gif_source_test;
+import 'feature/packs/data/held_content_test.dart' as held_content_test;
 import 'feature/packs/data/installed_packs_source_test.dart'
     as installed_packs_source_test;
 import 'feature/packs/data/joined_collection_source_test.dart'
@@ -790,6 +794,10 @@ void main() {
   group(
     'feature/app/model/app_platform_policy_test.dart',
     app_platform_policy_test.main,
+  );
+  group(
+    'feature/initialization/data/account_packs_launch_test.dart',
+    account_packs_launch_test.main,
   );
   group(
     'feature/initialization/data/initialization_awaits_test.dart',
@@ -1350,6 +1358,7 @@ void main() {
     'backend/supabase/backend_message_cache_test.dart',
     backend_message_cache_test.main,
   );
+  group('feature/packs/data/account_packs_test.dart', account_packs_test.main);
   group('feature/packs/data/bundled_packs_test.dart', bundled_packs_test.main);
   group(
     'feature/packs/data/lottie_sticker_pipeline_test.dart',
@@ -1473,6 +1482,7 @@ void main() {
     'feature/packs/data/chat_pack_targets_test.dart',
     chat_pack_targets_test.main,
   );
+  group('feature/packs/data/held_content_test.dart', held_content_test.main);
   group(
     'feature/packs/data/installed_packs_source_test.dart',
     installed_packs_source_test.main,

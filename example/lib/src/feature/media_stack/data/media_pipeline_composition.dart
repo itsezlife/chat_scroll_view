@@ -7,7 +7,6 @@ import 'package:chat_scroll_view_example/src/feature/media_editor/data/created_s
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/capture_media.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/platform/library_players.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:content_assets/content_assets.dart';
@@ -37,10 +36,10 @@ abstract final class MediaPipelineComposition {
   ///
   /// [bytesClient] is the bytes store's HTTP client when Giphy made one; the
   /// captures read through it, or through one made here. Everything [known]
-  /// describes is told to the pipeline now, so it needs no content resolver
-  /// for it, and fetched from where [known] says it is; what [known] learns
-  /// later is fetched too, and told to the pipeline by whoever adds it
-  /// ([know]). [edits] holds the edited photos.
+  /// describes is told to the pipeline now and as it is learned, and
+  /// fetched from where [known] says it is; a key it does not describe is
+  /// resolved through it. A file added beside the packs is told by whoever
+  /// adds it ([know]). [edits] holds the edited photos.
   static ({
     AssetPipeline pipeline,
     ContentFetcher fetcher,
@@ -75,6 +74,7 @@ abstract final class MediaPipelineComposition {
     );
     deviceLibrary
       ..captures = bytes
+      ..fileOf = known.fileOf
       ..outgoing = outgoingMedia;
     // Giphy first, then the corpus, then the bundle: each takes its own
     // keys and hands the rest on.
@@ -105,17 +105,19 @@ abstract final class MediaPipelineComposition {
         // preview stays decoded (about 6 KB each, 6 MB in all), so content
         // scrolled back to draws its preview at once, before its picture.
         limits: const AssetPipelineLimits(decodedPreviews: 1024),
-        resolver: switch (giphy) {
-          final giphy? => ContentMediaResolver(
-            giphy.resolver(otherwise: BundledPacks.resolver()),
-          ),
-          null => null,
-        },
+        resolver: ContentMediaResolver(
+          giphy?.resolver(otherwise: known) ?? known,
+        ),
         previews: BytesCachePreviewStore(bytes),
       ),
       (pipeline) => pipeline.dispose(),
     );
-    know(pipeline, known.descriptors);
+    // Each descriptor once: what is learned is told as it comes.
+    final told = <ContentDescriptor>{};
+    void tell() => know(pipeline, known.descriptors.where(told.add));
+    tell();
+    known.changes.addListener(tell);
+    teardowns.add(() => known.changes.removeListener(tell));
     return (pipeline: pipeline, fetcher: fetcher, outgoingMedia: outgoingMedia);
   }
 
@@ -169,6 +171,7 @@ final class DeviceLibrary {
   /// without a native player.
   PlayerPool? get editorPlayers => $libraryPlayers(
     library,
+    fileOf: (key) async => fileOf?.call(key),
     captures: captures,
     route: (sourcesOf) =>
         pickedVideos.route(outgoing?.players(sourcesOf) ?? sourcesOf),
@@ -185,6 +188,9 @@ final class DeviceLibrary {
 
   /// The capture cache's store, where the players read captured videos.
   IBytesStore? captures;
+
+  /// Where the app bundle holds a clip's file.
+  Future<String?> Function(ContentKey key)? fileOf;
 
   /// The user's outgoing media: an item's video plays from where it was
   /// picked until the server has it.

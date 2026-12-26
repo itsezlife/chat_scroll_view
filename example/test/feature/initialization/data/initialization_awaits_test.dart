@@ -148,6 +148,7 @@ const _asked = {
     'store app_settings',
     'store message_quick_reaction',
     'store kept_edits',
+    'store held_content',
     'store recents',
     'store library',
     'store preferences',
@@ -175,6 +176,7 @@ const _asked = {
   ],
   'Open the asset cache': ['start the device memory read'],
   'Probe the glyphs': ['start the emoji font wait'],
+  'Make the panel sources': ["start the account's packs"],
   'Start the saver': ['saver', 'start the saver report'],
   "Load the panel's collections": ["start the panel's collections"],
 };
@@ -190,6 +192,7 @@ const _waits = {
   'store app_settings': 'Load the stores',
   'store message_quick_reaction': 'Load the stores',
   'store kept_edits': 'Load the stores',
+  'store held_content': 'Load the stores',
   'store recents': 'Load the stores',
   'store library': 'Load the stores',
   'store preferences': 'Load the stores',

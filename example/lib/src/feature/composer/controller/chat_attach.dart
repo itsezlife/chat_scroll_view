@@ -1001,6 +1001,7 @@ final class ChatAttach extends AttachSheetHost {
     dock = ChatCaptionDock(
       emoji: dependencies.emoji,
       recents: dependencies.recents,
+      textOf: dependencies.editor.panel.known.textOf,
       keyboardHeights: dependencies.keyboardHeights,
       view: view,
       caption: caption,

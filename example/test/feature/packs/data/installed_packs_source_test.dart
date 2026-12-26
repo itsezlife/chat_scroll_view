@@ -4,9 +4,11 @@
 /// pack source, read through the collections it publishes.
 library;
 
+import 'package:chat_scroll_view_example/src/feature/packs/data/account_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/installed_packs_source.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Pack _pack(String id, {PackKind kind = PackKind.stickers}) => Pack(
@@ -116,5 +118,68 @@ void main() {
     await pumpEventQueue();
 
     expect(ids(), isEmpty);
+  });
+
+  test('a pack that was not answered is listed failed, and asked for again '
+      'when the page loads it', () async {
+    packs.failure = Exception('offline');
+    install('a');
+    source = InstalledPacksSource(
+      kind: PackKind.stickers,
+      library: library,
+      packs: packs,
+    );
+    await pumpEventQueue();
+    expect(
+      source.collections.value.single.contents,
+      isA<CollectionContents$Failed>(),
+    );
+
+    packs.failure = null;
+    await source.load(const CollectionId.set('a'));
+    expect(
+      source.collections.value.single.contents,
+      isA<CollectionContents$Loaded>(),
+    );
+  });
+
+  group('while nothing is installed, the server\'s list stands in', () {
+    late ValueNotifier<AccountPacksState> listing;
+    late int retries;
+
+    setUp(() {
+      listing = ValueNotifier(const AccountPacksState.loading());
+      addTearDown(listing.dispose);
+      retries = 0;
+      source = InstalledPacksSource(
+        kind: PackKind.stickers,
+        library: library,
+        packs: packs,
+        listing: (state: listing, load: () async => retries++),
+      );
+    });
+
+    CollectionContents? standIn() =>
+        source.collections.value.singleOrNull?.contents;
+
+    test('loading, then failed with a retry, then gone', () async {
+      expect(standIn(), CollectionContents.loading);
+
+      final error = Exception('offline');
+      listing.value = AccountPacksState.failed(error);
+      expect(standIn(), CollectionContents.failed(error));
+
+      await source.load(source.collections.value.single.id);
+      expect(retries, 1);
+
+      listing.value = const AccountPacksState.loaded();
+      expect(standIn(), isNull);
+    });
+
+    test('never beside a pack the user has', () async {
+      install('a');
+      await pumpEventQueue();
+      expect(ids(), [const CollectionId.set('a')]);
+    });
   });
 }

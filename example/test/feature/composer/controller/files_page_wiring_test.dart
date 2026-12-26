@@ -250,10 +250,12 @@ void main() {
     expectChromeText(tester, within: find.byType(FileBrowserList));
   }, variant: platforms);
 
-  testWidgets('of the states of the gallery, those with nothing to show have '
-      'the sticker', (tester) async {
-    await tester.pumpWidget(const SizedBox());
-    final context = tester.element(find.byType(SizedBox));
+  test('of the states of the gallery, those with nothing to show have the '
+      'sticker, once the device holds one', () {
+    const stickers = (
+      empty: ContentKey.document('waiting'),
+      notFound: ContentKey.document('missed'),
+    );
     const access = LibraryAccess.full;
     for (final (status, sticker) in [
       (LibraryPickerStatus.denied(ask: () async {}), true),
@@ -272,10 +274,11 @@ void main() {
       (const LibraryPickerStatus.undetermined(), false),
     ]) {
       expect(
-        FilesNoticeSticker.ofGallery(context, status),
+        FilesNoticeSticker.ofGallery(stickers, status),
         sticker ? isA<FilesNoticeSticker>() : isNull,
         reason: '$status',
       );
+      expect(FilesNoticeSticker.ofGallery(null, status), isNull);
     }
   });
 

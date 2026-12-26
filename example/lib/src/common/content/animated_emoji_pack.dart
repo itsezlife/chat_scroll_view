@@ -37,6 +37,7 @@ final class AnimatedEmoji implements BundledItem {
       AnimatedEmojiPack._pixelSize,
     ),
     spokenName: name,
+    emoji: sequence,
     pack: AnimatedEmojiPack.packId,
   );
 

@@ -102,6 +102,7 @@ InitializationEnvironment testEnvironment({
   bool presence = false,
   PlatformNotificationsStarter notifications = _fakeNotifications,
   Future<void> Function()? firstFrame,
+  Future<void> Function()? serverHold,
   SupabaseProject? supabase,
 }) => InitializationEnvironment(
   config: config,
@@ -115,6 +116,7 @@ InitializationEnvironment testEnvironment({
   // No frame of the app is pumped: the work for after it runs at once,
   // unless a test holds it.
   firstFrame: firstFrame,
+  serverHold: serverHold,
   ownsProcess: false,
   cacheDirectory: cacheDirectory,
   databaseDirectory: databaseDirectory,
@@ -164,6 +166,7 @@ Future<Dependencies> createTestDependencies({
   PlatformNotificationsStarter notifications = _fakeNotifications,
   SupabaseProject? supabase,
   IDeviceSignals? deviceSignals,
+  Future<void> Function()? serverHold,
 }) => $initializeDependencies(
   environment: testEnvironment(
     config: config,
@@ -184,6 +187,7 @@ Future<Dependencies> createTestDependencies({
     startSaver: startSaver,
     mediaLibrary: mediaLibrary,
     databaseDirectory: databaseDirectory,
+    serverHold: serverHold,
   ),
 );
 

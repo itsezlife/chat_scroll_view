@@ -12,6 +12,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_player/mpx_player.dart';
 
+Future<String?> _fileOf(ContentKey key) async =>
+    VideoStickerPack.of(key)?.assetPath;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -20,7 +23,7 @@ void main() {
     () async {
       final folder = await Directory.systemTemp.createTemp('demo-video-');
       addTearDown(() => folder.delete(recursive: true));
-      final sources = BundledVideoSources(folder: folder);
+      final sources = BundledVideoSources(folder: folder, fileOf: _fileOf);
       final clip = VideoStickerPack.clips.first;
 
       final first = await sources.of(clip.key.mediaKey);
@@ -39,7 +42,7 @@ void main() {
   test('content that is not a bundled clip has no source', () async {
     final folder = await Directory.systemTemp.createTemp('demo-video-');
     addTearDown(() => folder.delete(recursive: true));
-    final sources = BundledVideoSources(folder: folder);
+    final sources = BundledVideoSources(folder: folder, fileOf: _fileOf);
 
     expect(
       await sources.of(const ContentKey.document('elsewhere').mediaKey),

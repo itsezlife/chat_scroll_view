@@ -1,6 +1,5 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatStickerActivated;
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
@@ -62,20 +61,24 @@ final class ChatSession$Bodies {
       ValueNotifier(documentStyle),
       (style) => style.dispose(),
     );
+    final known = dependencies.composer.panel.known;
     _$interactions = teardowns.own(
-      EmojiInteractionBatcher(_EmojiInteractionSink$NotBuilt(feedback)),
+      EmojiInteractionBatcher(
+        _EmojiInteractionSink$NotBuilt(feedback, animatedOf: known.animatedOf),
+      ),
       (interactions) => interactions.dispose(),
     );
     host = MessageBodyContext(
       assets: dependencies.assets,
       policy: emojiPolicy,
-      describe: dependencies.composer.panel.describe,
+      describe: known.describe,
+      described: known.changes,
       held: held,
       downloadContext: kind.downloadContext,
       stages: _$stages,
       documents: dependencies.account.backend.chats.documentOf,
       documentStyle: _$documentStyle,
-      stickerFor: AnimatedEmojiPack.stickerFor,
+      stickerFor: known.animatedOf,
       media: media.host,
       reactions: reactions.binding,
       plainText: dependencies.lab.tuning.plainText,
@@ -130,13 +133,17 @@ final class ChatSession$Bodies {
 /// Interactions no server takes yet: the chat says so for each batch in
 /// place of sending it.
 final class _EmojiInteractionSink$NotBuilt implements EmojiInteractionSink {
-  const _EmojiInteractionSink$NotBuilt(this._feedback);
+  const _EmojiInteractionSink$NotBuilt(
+    this._feedback, {
+    required ContentKey? Function(ContentKey emoji) animatedOf,
+  }) : _animatedOf = animatedOf;
 
   // A real host counts the effects the animated-emoji set holds for the
-  // emoji; here every emoji of the pack has the same number.
+  // emoji; here every emoji that moves has the same number.
   static const int _effectCount = 3;
 
   final ChatSession$Feedback _feedback;
+  final ContentKey? Function(ContentKey emoji) _animatedOf;
 
   /// The chat stands for a private chat with another user.
   @override
@@ -144,7 +151,7 @@ final class _EmojiInteractionSink$NotBuilt implements EmojiInteractionSink {
 
   @override
   int effectCountOf(ContentKey emoji) =>
-      AnimatedEmojiPack.stickerFor(emoji) == null ? 0 : _effectCount;
+      _animatedOf(emoji) == null ? 0 : _effectCount;
 
   @override
   void send(EmojiInteractionBatch batch) =>

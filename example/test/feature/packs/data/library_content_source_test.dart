@@ -11,6 +11,7 @@ import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.
 import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/library_content_source.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:listen/listen.dart' as listen;
 
@@ -153,5 +154,33 @@ void main() {
       );
       expect(_keys(gifs, CollectionId.recent), [gif, clip]);
     });
+  });
+
+  test('a key nothing describes is asked about once, and listed when what it '
+      'is comes', () async {
+    const late = ContentKey.document('late');
+    final learned = ChangeNotifier();
+    addTearDown(learned.dispose);
+    final known = <ContentKey, ContentDescriptor>{};
+    final asked = <ContentKey>[];
+    recents.value = [late, star];
+    final stickers = LibraryContentSource.stickers(
+      recentStickers: recents,
+      favouriteStickers: favourites,
+      describe: (key) => known[key] ?? _describe(key),
+      changes: learned,
+      ask: (keys) async => asked.addAll(keys),
+    );
+    addTearDown(stickers.dispose);
+    expect(_keys(stickers, CollectionId.recent), [star]);
+    recents.value = [star, late];
+    expect(asked, [late]);
+
+    known[late] = const ContentDescriptor(
+      key: late,
+      semanticKind: SemanticKind.sticker,
+    );
+    learned.notifyListeners();
+    expect(_keys(stickers, CollectionId.recent), [star, late]);
   });
 }

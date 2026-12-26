@@ -163,10 +163,7 @@ void main() {
       transfers = ChatSaveWiring.withLocal(
         engine,
         sources: [
-          ChatSaveWiring.bundled(
-            bundle: rootBundle,
-            pathOf: (key) => known.itemOf(key)?.assetPath,
-          ),
+          ChatSaveWiring.bundled(bundle: rootBundle, pathOf: known.fileOf),
         ],
       );
       saver = FakeMediaSaver(transfers: transfers);

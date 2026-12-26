@@ -1558,6 +1558,8 @@ void main() {
       dependencies
         ..panel.recentsShown.commit()
         ..panel.packs.libraryShown.commit();
+      // A clip of no pack: the server says what it is.
+      await pumpEventQueue();
 
       expect(keysOf(dependencies.panel.media.gifs, CollectionId.recent), [
         clip.key,

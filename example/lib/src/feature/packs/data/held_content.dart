@@ -18,6 +18,9 @@ final class HeldContent {
   HeldContent._(this._store, HeldContentRecord record)
     : _$record = ValueNotifier(record);
 
+  /// Kept for the run alone: nothing is read or written.
+  HeldContent.unkept() : this._(null, HeldContentRecord.empty);
+
   /// The key-value namespace of the record.
   static const String namespace = 'held_content';
 
@@ -34,7 +37,7 @@ final class HeldContent {
   static const int _version = 1;
   static const HeldContentCodec _codec = HeldContentCodec();
 
-  final KeyValueStore _store;
+  final KeyValueStore? _store;
   final ValueNotifier<HeldContentRecord> _$record;
   Future<void>? _$writing;
   bool _$disposed = false;
@@ -130,16 +133,18 @@ final class HeldContent {
   void _set(HeldContentRecord record) {
     if (_$disposed) return;
     _$record.value = record;
-    // One write for all that changes in one go.
-    _$writing ??= Future.microtask(_write);
+    if (_store case final store?) {
+      // One write for all that changes in one go.
+      _$writing ??= Future.microtask(() => _write(store));
+    }
   }
 
-  Future<void> _write() async {
+  Future<void> _write(KeyValueStore store) async {
     HeldContentRecord? written;
     while (!identical(written, _$record.value)) {
       written = _$record.value;
       try {
-        await _store.write(
+        await store.write(
           namespace,
           key,
           StoredValue(_codec.encode(written), version: _version),

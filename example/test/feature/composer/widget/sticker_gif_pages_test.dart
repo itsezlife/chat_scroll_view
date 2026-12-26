@@ -1,6 +1,6 @@
 /// The stickers and GIF pages in the chat's panel: what each lists and what a
-/// tap on each does. They list real content only: the local sticker corpus
-/// and Giphy, never the bundled demo packs.
+/// tap on each does: the local sticker corpus and the packs of the account's
+/// server, and Giphy.
 ///
 /// **Seam:** the chat's `ComposerSession` under the input harness with the app's
 /// dependencies, the panel opened and a page selected by the shell, a cell
@@ -8,6 +8,7 @@
 /// send, the recents and the panel.
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
@@ -18,6 +19,7 @@ import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_compos
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_client.dart';
 import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -291,5 +293,61 @@ void main() {
     final page = rig.set.shell.pages.firstWhere((p) => p.id == 'gif');
     expect(page.capabilities.search, isFalse);
     semantics.dispose();
+  });
+
+  group('the account\'s packs and a server that', () {
+    // One launch with a server that answers, so the device holds the packs.
+    Future<FakeKeyValueStore> held() async {
+      final storage = FakeKeyValueStore();
+      final dependencies = await TestComposer.open(storage: storage);
+      // The stores write behind the launch.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      dependencies.dispose();
+      return storage;
+    }
+
+    for (final (how, hold) in <(String, Future<void> Function())>[
+      ('is slow', () => Completer<void>().future),
+      ('fails', () async => throw StateError('refused')),
+    ]) {
+      testWidgets('$how: the page paints them as ever, from the device', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await _openOn(
+          tester,
+          'stickers',
+          create: () async =>
+              TestComposer.open(storage: await held(), serverHold: hold),
+        );
+        expect(_has(LottieStickerPack.title), isTrue);
+        expect(
+          _has(LottieStickerPack.stickers.first.descriptor.spokenName!),
+          isTrue,
+        );
+        semantics.dispose();
+      });
+    }
+
+    testWidgets('has never answered: the page waits for it and has them once '
+        'it does', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final answers = Completer<void>();
+      await _openOn(
+        tester,
+        'stickers',
+        create: () => TestComposer.open(serverHold: () => answers.future),
+      );
+      expect(tester.takeException(), isNull);
+      expect(_has(LottieStickerPack.title), isFalse);
+
+      answers.complete();
+      await tester.pump();
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(_has(LottieStickerPack.title), isTrue);
+      semantics.dispose();
+    });
   });
 }

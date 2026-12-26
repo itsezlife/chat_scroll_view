@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -14,16 +16,18 @@ import 'package:mpx_core/mpx_core.dart';
 final class BundleFetcher implements ContentFetcher {
   /// Creates a fetcher of [bundle]'s files; [pathOf] returns null for a key
   /// that is not bundled.
-  BundleFetcher(this._bundle, {required String? Function(ContentKey) pathOf})
-    : _pathOf = pathOf;
+  BundleFetcher(
+    this._bundle, {
+    required FutureOr<String?> Function(ContentKey) pathOf,
+  }) : _pathOf = pathOf;
 
   final AssetBundle _bundle;
-  final String? Function(ContentKey) _pathOf;
+  final FutureOr<String?> Function(ContentKey) _pathOf;
 
   @override
   Future<FetchedContent> fetch(FetchRequest request) async {
     final key = request.descriptor.key.contentKey;
-    final path = key == null ? null : _pathOf(key);
+    final path = key == null ? null : await _pathOf(key);
     if (path == null || request.part == FetchPart.thumbnail) {
       throw FetchFailure.permanent(
         'not in the bundled packs: ${request.descriptor.key} '

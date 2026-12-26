@@ -3,6 +3,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/controller/scro
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/deferred_library_view.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:emoji_data/emoji_data.dart';
@@ -24,7 +25,7 @@ final class PanelContent {
     required this.reactions,
     required this.recents,
     required this.recentsShown,
-    required this.describe,
+    required this.known,
     required this.keyboardHeights,
     required this.dockWidths,
   });
@@ -48,8 +49,12 @@ final class PanelContent {
   /// `commit`.
   final DeferredRecentsStore recentsShown;
 
-  /// What is known of a piece of content.
-  final DescribeContent describe;
+  /// What is known of a piece of content: the readers that show a key, or
+  /// write it as text, ask it.
+  final KnownContent known;
+
+  /// What is known of a piece of content by its key.
+  DescribeContent get describe => known.describe;
 
   /// The keyboard height remembered per orientation, which the panel in the
   /// keyboard's place takes.
