@@ -2327,6 +2327,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'viewPack': 'Посмотреть набор',
       'saveToGifs': 'Сохранить в GIF',
       'saveGif': 'Сохранить GIF',
+      'saveTone': 'Сохранить для уведомлений',
       'edit': 'Изменить',
       'pin': 'Закрепить',
       'forward': 'Переслать',
@@ -4354,4 +4355,129 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get recordRefusedFailed =>
       'Не удалось начать запись. Попробуйте ещё раз.';
+
+  @override
+  String get soundPickerTitle => 'Звук уведомлений';
+
+  @override
+  String get soundPickerBack => 'Назад';
+
+  @override
+  String get soundPickerClose => 'Закрыть';
+
+  @override
+  String get soundPickerSave => 'Сохранить';
+
+  @override
+  String get soundPickerCancel => 'Отмена';
+
+  @override
+  String get soundPickerChoose => 'Выберите звук';
+
+  @override
+  String get soundPickerOwnTones => 'Ваши звуки';
+
+  @override
+  String get soundPickerAppTones => 'Звуки приложения';
+
+  @override
+  String get soundPickerSystemTones => 'Системные звуки';
+
+  @override
+  String get soundPickerNone => 'Без звука';
+
+  @override
+  String get soundPickerStandard => 'По умолчанию';
+
+  @override
+  String get soundPickerUpload => 'Загрузить звук';
+
+  @override
+  String get soundPickerUploadHint =>
+      'Удерживайте короткое голосовое сообщение или файл MP3 в чате и выберите «Сохранить для уведомлений». Звук появится здесь.';
+
+  @override
+  String get soundPickerSaveHint =>
+      'Нажмите правой кнопкой на короткое голосовое сообщение или файл MP3 в чате и выберите «Сохранить для уведомлений». Звук появится здесь.';
+
+  @override
+  String get soundPickerVolume => 'Громкость';
+
+  @override
+  String get soundPickerListFailed => 'Не удалось загрузить ваши звуки';
+
+  @override
+  String get soundPickerRetryList => 'Повторить';
+
+  @override
+  String get soundPickerDelete => 'Удалить';
+
+  @override
+  String get soundPickerShare => 'Поделиться';
+
+  @override
+  String get soundPickerWrongType =>
+      'Этот файл не подходит. Выберите файл MP3.';
+
+  @override
+  String get soundPickerAddFailed =>
+      'Не удалось добавить звук. Попробуйте ещё раз.';
+
+  @override
+  String get soundPickerRemoveFailed =>
+      'Не удалось удалить звук. Попробуйте ещё раз.';
+
+  @override
+  String get soundPickerSaveForNotices => 'Сохранить для уведомлений';
+
+  @override
+  String get soundPickerSaved => 'Звук добавлен';
+
+  @override
+  String get soundPickerSavedHint =>
+      'Его можно выбрать в настройках уведомлений.';
+
+  @override
+  String soundPickerSelected(int count) {
+    return 'Выбрано: $count';
+  }
+
+  @override
+  String get soundPickerDeleteOneTitle => 'Удалить звук';
+
+  @override
+  String soundPickerDeleteTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Удалить $count звука',
+      many: 'Удалить $count звуков',
+      few: 'Удалить $count звука',
+      one: 'Удалить $count звук',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String soundPickerDeleteText(String name) {
+    return 'Удалить звук «$name»?';
+  }
+
+  @override
+  String get soundPickerDeleteTexts => 'Удалить эти звуки уведомлений?';
+
+  @override
+  String soundPickerTooLarge(int kilobytes) {
+    return 'Файл слишком большой. Он должен быть меньше $kilobytes КБ.';
+  }
+
+  @override
+  String soundPickerTooLong(int seconds) {
+    return 'Звук слишком длинный. Он должен быть короче $seconds секунд.';
+  }
+
+  @override
+  String soundPickerTooMany(int count) {
+    return 'У вас уже $count звуков. Сначала удалите один.';
+  }
 }

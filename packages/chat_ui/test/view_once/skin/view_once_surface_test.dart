@@ -45,6 +45,20 @@ void main() {
       expect(rig.messageRect.left, closeTo(row.left, 1));
     });
 
+    testWidgets('Android: higher for a bar under the window', (tester) async {
+      Future<double> middle() async {
+        final rig = await ViewOnceSkinRig.pump(tester);
+        await rig.open();
+        final middle = rig.messageRect.center.dy;
+        await tester.pumpWidget(const SizedBox());
+        return middle;
+      }
+
+      final bare = await middle();
+      tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+      expect(await middle(), moreOrLessEquals(bare - 24, epsilon: 0.01));
+    });
+
     testWidgets('its row stands empty meanwhile', (tester) async {
       final rig = await ViewOnceSkinRig.pump(tester);
       expect(rig.showsRow, isTrue);
@@ -165,6 +179,35 @@ void main() {
       );
       expect(rig.message, findsOneWidget);
     });
+
+    for (final (isRound, align) in [
+      (false, TextAlign.start),
+      (true, TextAlign.center),
+    ]) {
+      testWidgets('Android: ${isRound ? 'a round' : 'a voice'}\'s lines start '
+          'at ${align.name}', (tester) async {
+        final rig = await ViewOnceSkinRig.pump(tester, isRound: isRound);
+        await rig.open();
+        final words = isRound ? strings.roundHint : strings.voiceHint;
+        expect(tester.widget<Text>(find.text(words)).textAlign, align);
+      });
+    }
+
+    for (final (isRound, gap) in [(false, 11.0), (true, 14.4)]) {
+      testWidgets('Android: the arrow ends $gap over '
+          '${isRound ? 'a round' : 'a voice'}', (tester) async {
+        final rig = await ViewOnceSkinRig.pump(tester, isRound: isRound);
+        await rig.open();
+        final words = tester.getRect(
+          find.text(isRound ? strings.roundHint : strings.voiceHint),
+        );
+        const underWords = 8 + 6;
+        expect(
+          rig.messageRect.top - words.bottom - underWords,
+          moreOrLessEquals(gap, epsilon: 0.01),
+        );
+      });
+    }
 
     testWidgets('they stand over the message, on the screen', (tester) async {
       for (final direction in TextDirection.values) {

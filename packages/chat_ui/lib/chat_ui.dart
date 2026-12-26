@@ -52,6 +52,10 @@
 /// The full player for music, with no widget: `FullPlayerController`, its list
 /// and search, by a `FullPlayerPolicy` that also chooses its form.
 ///
+/// The sound of a chat's notices: choosing it (`SoundPickerController`, on the
+/// surface `SoundPickerPresenter` opens), playing it (`ChatCues.tones`) and
+/// making a tone of a message's audio (`ToneSaver`).
+///
 /// A chat's picture is one widget wherever a chat shows (`ChatAvatar`): the
 /// row, the header, the preview, a question about it. Which chat is the
 /// user's saved one, and how pictures are drawn, the host says once
@@ -132,6 +136,7 @@ export 'src/connection/connection_status_line.dart';
 export 'src/cue/chat_cue_policy.dart';
 export 'src/cue/chat_cues.dart';
 export 'src/cue/chat_ui_cues.dart';
+export 'src/cue/notice_vibration.dart';
 export 'src/floating/floating_media_controller.dart';
 export 'src/floating/floating_media_layout.dart';
 export 'src/floating/floating_media_place.dart';
@@ -312,6 +317,32 @@ export 'src/record/skin/record_round_style.dart';
 export 'src/record/skin/record_strip_motion.dart';
 export 'src/record/skin/record_trim_line.dart';
 export 'src/record/skin/record_wave.dart';
+export 'src/sound_picker/skin/sound_picker_appear.dart';
+export 'src/sound_picker/skin/sound_picker_button.dart';
+export 'src/sound_picker/skin/sound_picker_colors.dart';
+export 'src/sound_picker/skin/sound_picker_fold.dart';
+export 'src/sound_picker/skin/sound_picker_footer.dart';
+export 'src/sound_picker/skin/sound_picker_frames.dart';
+export 'src/sound_picker/skin/sound_picker_header.dart';
+export 'src/sound_picker/skin/sound_picker_mark.dart';
+export 'src/sound_picker/skin/sound_picker_presenter.dart';
+export 'src/sound_picker/skin/sound_picker_row.dart';
+export 'src/sound_picker/skin/sound_picker_sections.dart';
+export 'src/sound_picker/skin/sound_picker_selection_header.dart';
+export 'src/sound_picker/skin/sound_picker_slots.dart';
+export 'src/sound_picker/skin/sound_picker_specs.dart';
+export 'src/sound_picker/skin/sound_picker_style.dart';
+export 'src/sound_picker/skin/sound_picker_surface.dart';
+export 'src/sound_picker/skin/sound_picker_swipe.dart';
+export 'src/sound_picker/skin/sound_picker_volume.dart';
+export 'src/sound_picker/skin/sound_picker_words.dart';
+export 'src/sound_picker/sound_picker_actions.dart';
+export 'src/sound_picker/sound_picker_controller.dart';
+export 'src/sound_picker/sound_picker_events.dart';
+export 'src/sound_picker/sound_picker_policy.dart';
+export 'src/sound_picker/sound_picker_scope.dart';
+export 'src/sound_picker/sound_picker_state.dart';
+export 'src/sound_picker/tone_saver.dart';
 export 'src/view_once/skin/view_once_burn.dart';
 export 'src/view_once/skin/view_once_button.dart';
 export 'src/view_once/skin/view_once_control.dart';
@@ -323,6 +354,8 @@ export 'src/view_once/skin/view_once_hint.dart';
 export 'src/view_once/skin/view_once_media.dart';
 export 'src/view_once/skin/view_once_ring.dart';
 export 'src/view_once/skin/view_once_round.dart';
+export 'src/view_once/skin/view_once_round_cover.dart';
+export 'src/view_once/skin/view_once_round_line.dart';
 export 'src/view_once/skin/view_once_row.dart';
 export 'src/view_once/skin/view_once_scope.dart';
 export 'src/view_once/skin/view_once_slots.dart';

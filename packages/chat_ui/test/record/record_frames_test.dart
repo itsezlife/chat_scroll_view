@@ -382,6 +382,86 @@ void main() {
     });
   });
 
+  group('TB-04 taken back', () {
+    // Slow at both ends: a half of the way at 75, a quarter at 50.
+    RecordMoment back(int time, {int came = 5000}) => RecordMoment(
+      age: ms(came + time),
+      rowWidth: 370,
+      leaving: RecordLeaving.takenBack,
+      leftFor: ms(time),
+    );
+    const times = RecordBinTimes();
+
+    test('the circle goes through the dip it came by', () {
+      double at(int time, {int came = 5000}) =>
+          RecordCircleFrame.at(back(time, came: came), style).radius;
+      expect(at(0), 41);
+      expect(at(50), closeTo(41 * 0.9, 1e-9));
+      expect(at(75), closeTo(41, 1e-9));
+      expect(at(100), closeTo(41 * 0.5, 1e-9));
+      expect(at(150), 0);
+      final frame = RecordCircleFrame.at(back(50), style);
+      expect(frame.alpha, 1);
+      expect(frame.waveScale, 0);
+      // From where it was: 100 of 300 on its way in is 5/9.
+      expect(
+        at(0, came: 100),
+        RecordCircleFrame.at(held(age: ms(100)), style).radius,
+      );
+      expect(at(75, came: 100), closeTo(41 * 5 / 9, 1e-9));
+    });
+
+    test('the lock goes with it', () {
+      RecordLockFrame at(int time) =>
+          RecordLockFrame.at(back(time), style, spec);
+      expect(at(0).scale, 1);
+      expect(at(0).alpha, 1);
+      expect(at(75).scale, closeTo(0.5, 1e-9));
+      expect(at(75).alpha, closeTo(0.5, 1e-9));
+      expect(at(150).scale, 0);
+    });
+
+    test('the time fades where it is, then the text is there', () {
+      RecordRowFrame at(int time, {int came = 5200}) =>
+          RecordRowFrame.at(back(time, came: came), style);
+      expect(at(0).alpha, 1);
+      expect(at(37).alpha, closeTo(0.5, 0.02));
+      expect(at(37).shift, 0);
+      expect(at(37).timeScale, 1);
+      expect(at(75).alpha, 0);
+      expect(at(40, came: 60).shift, at(0, came: 60).shift);
+      double text(int time) =>
+          RecordButtonFrame.field(back(time), style, times).alpha;
+      expect(text(75), 0);
+      expect(text(150), 1);
+    });
+
+    test('the dot shrinks and the button in its place grows', () {
+      double dot(int time) => RecordRowFrame.at(back(time), style).dotRadius;
+      expect(dot(150), 0);
+      final still = held(age: ms(5075));
+      expect(
+        dot(75),
+        closeTo(RecordRowFrame.at(still, style).dotRadius / 2, 1e-9),
+      );
+      RecordButtonFrame button(int time) =>
+          RecordButtonFrame.leading(back(time), style, times);
+      expect(button(75).scale, closeTo(0.5, 1e-9));
+      expect(button(75).turn, 0);
+      expect(button(150).scale, 1);
+      expect(button(150).alpha, 1);
+    });
+
+    test('the record button comes back at once', () {
+      double at(int time, {int came = 5000}) =>
+          RecordButtonFrame.record(back(time, came: came), style).alpha;
+      expect(at(0), 0);
+      expect(at(75), closeTo(0.5, 1e-9));
+      expect(at(150), 1);
+      expect(at(0, came: 0), 1);
+    });
+  });
+
   test('each platform has its preset', () {
     expect(ChatRecordStyle.of(SoundPlatform.android), ChatRecordStyle.android);
     expect(ChatRecordStyle.of(SoundPlatform.ios), ChatRecordStyle.ios);

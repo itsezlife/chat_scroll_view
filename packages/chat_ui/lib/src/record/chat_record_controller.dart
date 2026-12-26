@@ -216,6 +216,18 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
   /// Whether the chat was told that the user records.
   bool _$isActive = false;
 
+  /// Whether a recording that only starts was locked already.
+  bool _$locksAtStart = false;
+
+  /// Whether the recording under way is told to end here with a take.
+  bool _$ends = false;
+
+  /// Whether the press that ends it tells its own hint.
+  bool _$hints = false;
+
+  /// Whether the last one was too short for that.
+  bool _$wasTooShort = false;
+
   /// Whether a question is open.
   bool _$asking = false;
 
@@ -318,6 +330,15 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
       canSwitchKind: other != null && _rightDenial(other) == null,
       denial: _rightDenial(phase.kind),
       isElsewhere: isElsewhere,
+      isLocked: switch (phase) {
+        RecordPhase$Starting() => _$locksAtStart,
+        RecordPhase$RecordingLocked() ||
+        RecordPhase$Paused() ||
+        RecordPhase$DictatingLocked() ||
+        RecordPhase$DictationPaused() => true,
+        RecordPhase() => false,
+      },
+      wasTooShort: _$wasTooShort,
     );
   }
 
@@ -334,13 +355,30 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
       if (_isMine) _onRefused?.call(reason);
       return;
     }
+    if (phase is! RecordPhase$Starting) _$locksAtStart = false;
+    // One long enough finishes or waits before the session is idle again.
+    final wasTooShort = phase is RecordPhase$Idle && _$ends;
+    final recorded = _recordedOf(value.phase);
+    _$wasTooShort = wasTooShort || phase is RecordPhase$Idle && _$wasTooShort;
     _refresh();
     _tellActivity();
+    if (wasTooShort && !_$hints) {
+      if (policy.hintsUnder case final under? when recorded < under) {
+        _request(const RecordIntent.showHint(RecordHint.hold));
+      }
+    }
     if (phase is RecordPhase$Idle && _$restores) {
       // After whatever the session is in the middle of.
       scheduleMicrotask(_restore);
     }
   }
+
+  static Duration _recordedOf(RecordPhase phase) => switch (phase) {
+    RecordPhase$RecordingHeld(:final recording) ||
+    RecordPhase$RecordingLocked(:final recording) ||
+    RecordPhase$Paused(:final recording) => recording.elapsed,
+    RecordPhase() => Duration.zero,
+  };
 
   void _tellActivity() {
     if (!policy.sendsActivity) return;
@@ -854,6 +892,7 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
   bool get _ownsSession => !_$disposed && _isMine;
 
   void _carryOut(List<RecordIntent> intents) {
+    _$hints = intents.any((intent) => intent is RecordIntent$ShowHint);
     for (final intent in intents) {
       switch (intent) {
         case RecordIntent$Start():
@@ -864,7 +903,13 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
         case RecordIntent$AskToDiscard():
           unawaited(_askToDiscard());
         case RecordIntent$Send():
-          if (value.phase is! RecordPhase$RecordingHeld) _sentAt = _clock();
+          // Letting go of the button is no tap on send.
+          if (value.phase
+              case RecordPhase$Starting() || RecordPhase$RecordingHeld()) {
+            _sentAt = null;
+          } else {
+            _sentAt = _clock();
+          }
           _applyToMine(intent);
         case RecordIntent$Resume():
           unawaited(_resume());
@@ -878,16 +923,31 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
             RecordIntent$TogglePreview():
           _applyToMine(intent);
         case RecordIntent$ShowHint() || RecordIntent$OfferKinds():
-          for (final listener in List.of(_$requestListeners)) {
-            listener(intent);
-          }
+          _request(intent);
       }
+    }
+  }
+
+  void _request(RecordIntent intent) {
+    for (final listener in List.of(_$requestListeners)) {
+      listener(intent);
     }
   }
 
   /// The session is the app's: an intent never reaches another's recording.
   void _applyToMine(RecordIntent intent) {
-    if (_ownsSession) intent.applyTo(_session, ownerKey: ownerKey);
+    if (!_ownsSession) return;
+    _$ends = switch (intent) {
+      RecordIntent$Send() || RecordIntent$StopToPreview() => true,
+      _ => false,
+    };
+    intent.applyTo(_session, ownerKey: ownerKey);
+    _$ends = false;
+    if (intent is RecordIntent$Lock &&
+        _session.phase.value is RecordPhase$Starting) {
+      _$locksAtStart = true;
+      _refresh();
+    }
   }
 
   /// Goes on recording. From a take that was cut the user is told once that

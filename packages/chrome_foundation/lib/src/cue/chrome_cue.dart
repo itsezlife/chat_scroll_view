@@ -64,6 +64,28 @@ extension type const ChromeSoundSlot._(String name) {
   static const ChromeSoundSlot systemClick = ChromeSoundSlot('systemClick');
 }
 
+/// A vibration of its own: waits and pulses in turn, for a device that can.
+/// Where it cannot, the [ChromeHapticKind] beside it is felt instead.
+@immutable
+final class ChromeHapticPattern {
+  /// The [steps] of a vibration, a wait first, then a pulse, and so on.
+  const ChromeHapticPattern(this.steps);
+
+  /// How long each wait and each pulse is, a wait first.
+  final List<Duration> steps;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChromeHapticPattern && listEquals(other.steps, steps);
+
+  @override
+  int get hashCode => Object.hashAll(steps);
+
+  @override
+  String toString() =>
+      'ChromeHapticPattern(${[for (final step in steps) step.inMilliseconds]})';
+}
+
 /// What a moment gives on one platform: a haptic, a sound, both or neither,
 /// and the guards on the sound. One row of a `ChromeCueTable`.
 @immutable
@@ -71,7 +93,9 @@ final class ChromeCue {
   /// A cue. Everything left out is absent, and the sound unguarded.
   const ChromeCue({
     this.haptic,
+    this.pattern,
     this.sound,
+    this.sample,
     this.volume = 1,
     this.soundGap = Duration.zero,
     this.soundsWhileRecording = true,
@@ -83,8 +107,15 @@ final class ChromeCue {
   /// How it feels, or null.
   final ChromeHapticKind? haptic;
 
+  /// The vibration [haptic] is felt as, or null for the kind's own.
+  final ChromeHapticPattern? pattern;
+
   /// The slot whose sample it plays, or null.
   final ChromeSoundSlot? sound;
+
+  /// The file played in place of the slot's own, or null. It is played as the
+  /// slot's would be: by the same volume and ringer.
+  final Uri? sample;
 
   /// How loud the sample is against its file, 0 to 1.
   final double volume;
@@ -99,17 +130,21 @@ final class ChromeCue {
   /// Whether there is nothing to play.
   bool get isNone => haptic == null && sound == null;
 
-  /// A copy with the named fields replaced. [haptic] and [sound] are given
+  /// A copy with the named fields replaced. Those that can be null are given
   /// as functions so that a null can be told from a field left alone.
   ChromeCue copyWith({
     ValueGetter<ChromeHapticKind?>? haptic,
+    ValueGetter<ChromeHapticPattern?>? pattern,
     ValueGetter<ChromeSoundSlot?>? sound,
+    ValueGetter<Uri?>? sample,
     double? volume,
     Duration? soundGap,
     bool? soundsWhileRecording,
   }) => ChromeCue(
     haptic: haptic == null ? this.haptic : haptic(),
+    pattern: pattern == null ? this.pattern : pattern(),
     sound: sound == null ? this.sound : sound(),
+    sample: sample == null ? this.sample : sample(),
     volume: volume ?? this.volume,
     soundGap: soundGap ?? this.soundGap,
     soundsWhileRecording: soundsWhileRecording ?? this.soundsWhileRecording,
@@ -120,14 +155,23 @@ final class ChromeCue {
       identical(this, other) ||
       other is ChromeCue &&
           other.haptic == haptic &&
+          other.pattern == pattern &&
           other.sound == sound &&
+          other.sample == sample &&
           other.volume == volume &&
           other.soundGap == soundGap &&
           other.soundsWhileRecording == soundsWhileRecording;
 
   @override
-  int get hashCode =>
-      Object.hash(haptic, sound, volume, soundGap, soundsWhileRecording);
+  int get hashCode => Object.hash(
+    haptic,
+    pattern,
+    sound,
+    sample,
+    volume,
+    soundGap,
+    soundsWhileRecording,
+  );
 
   @override
   String toString() =>

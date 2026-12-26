@@ -60,6 +60,7 @@ final class RecordCircleFrame {
         slide > 0 &&
         gone < 0.4 &&
         moment.leaving != RecordLeaving.cancelled &&
+        moment.leaving != RecordLeaving.takenBack &&
         moment.paused < 1;
 
     final toSend = switch (moment.lockedFor) {
@@ -95,7 +96,8 @@ final class RecordCircleFrame {
     final x = _mix(
       spec.enterScale,
       1,
-      RecordMoment.progressOf(style.motion.enter, moment.age),
+      RecordMoment.progressOf(style.motion.enter, moment.cameFor) *
+          (1 - moment.takenBackIn(style.motion)),
     );
     if (spec.bump == 0) return x;
     return switch (x) {
@@ -135,6 +137,14 @@ final class RecordCircleFrame {
       case RecordLeaving.cancelled when motion.cancel == RecordCancelForm.dust:
         // The grains take its place at once.
         return (grown: 0, gone: 1, fade: 0);
+      case RecordLeaving.takenBack:
+        // It shrinks as it grew; one that never was nothing fades too.
+        final back = moment.takenBackIn(motion);
+        return (
+          grown: 0,
+          gone: 0,
+          fade: style.circle.enterScale > 0 ? 1 - back : 1,
+        );
       case RecordLeaving.cancelled || RecordLeaving.kept:
         final t = RecordMoment.progressOf(motion.cancelLeave, moment.leftFor);
         return (grown: 0, gone: t, fade: 1 - t);
@@ -201,7 +211,8 @@ final class RecordLockFrame {
     final motion = style.motion;
     final arrived = moment.isResumed
         ? 1.0
-        : RecordMoment.progressOf(motion.enter, moment.age);
+        : RecordMoment.progressOf(motion.enter, moment.cameFor) *
+              (1 - moment.takenBackIn(motion));
     final came = moment.isResumed
         ? 1.0
         : RecordCircleFrame.scaleIn(moment, style);
@@ -303,6 +314,7 @@ final class RecordLockFrame {
   static double _cancelFade(RecordMoment moment, ChatRecordStyle style) =>
       switch (moment.leaving) {
         null => 1,
+        RecordLeaving.takenBack => 1 - moment.takenBackIn(style.motion),
         RecordLeaving.kept =>
           1 - RecordMoment.progressOf(style.preview.pillLeave, moment.leftFor),
         _ =>
@@ -400,15 +412,19 @@ final class RecordRowFrame {
   factory RecordRowFrame.at(RecordMoment moment, ChatRecordStyle style) {
     final row = style.row;
     final motion = style.motion;
-    final came = RecordMoment.progressOf(motion.rowEnter, moment.age);
-    final left = moment.leaving == null
-        ? 0.0
-        : RecordMoment.progressOf(
-            moment.leaving == RecordLeaving.kept
-                ? style.preview.binEnter
-                : motion.rowLeave,
-            moment.leftFor,
-          );
+    final came = RecordMoment.progressOf(motion.rowEnter, moment.cameFor);
+    final left = switch (moment.leaving) {
+      null => 0.0,
+      RecordLeaving.takenBack => motion.takesRowBack(moment.leftFor).row,
+      RecordLeaving.kept => RecordMoment.progressOf(
+        style.preview.binEnter,
+        moment.leftFor,
+      ),
+      RecordLeaving.sent || RecordLeaving.cancelled => RecordMoment.progressOf(
+        motion.rowLeave,
+        moment.leftFor,
+      ),
+    };
     final becomesBin =
         moment.leaving == RecordLeaving.cancelled &&
         motion.cancel != RecordCancelForm.shrink;
@@ -423,18 +439,20 @@ final class RecordRowFrame {
                         row.dotPeriod.inMicroseconds,
                   );
     // Sent, the dot goes only as the button in its place comes back.
-    final dotLeft = moment.leaving == RecordLeaving.sent
-        ? RecordMoment.progressOf(
-            motion.buttonBack,
-            _after(moment.leftFor, motion.buttonBackDelay),
-          )
-        : left;
+    final dotLeft = switch (moment.leaving) {
+      RecordLeaving.sent => RecordMoment.progressOf(
+        motion.buttonBack,
+        _after(moment.leftFor, motion.buttonBackDelay),
+      ),
+      RecordLeaving.takenBack => moment.takenBackIn(motion),
+      RecordLeaving.cancelled || RecordLeaving.kept || null => left,
+    };
     final scale = becomesBin ? 0.0 : came * (1 - dotLeft);
     final radius = row.dotRadius * _mix(row.dotLowScale, 1, breath) * scale;
     final way = switch (moment.leaving) {
       RecordLeaving.sent => motion.rowSendShift,
       RecordLeaving.cancelled => motion.rowCancelShift,
-      RecordLeaving.kept || null => 0.0,
+      RecordLeaving.takenBack || RecordLeaving.kept || null => 0.0,
     };
     return RecordRowFrame(
       dotRadius: radius,
@@ -722,6 +740,11 @@ final class RecordButtonFrame {
           alpha: t,
           scale: _mix(motion.buttonBackScale, 1, t),
         );
+      case RecordLeaving.takenBack:
+        final came = RecordMoment.progressOf(motion.rowEnter, moment.cameFor);
+        return RecordButtonFrame(
+          alpha: _mix(1 - came, 1, moment.takenBackIn(motion)),
+        );
       case RecordLeaving.sent || RecordLeaving.kept:
         return RecordButtonFrame(
           alpha: RecordMoment.progressOf(
@@ -757,6 +780,12 @@ final class RecordButtonFrame {
     if (moment.leaving == null) {
       return RecordButtonFrame(
         alpha: 1 - RecordMoment.progressOf(motion.rowEnter, moment.age),
+      );
+    }
+    if (moment.leaving == RecordLeaving.takenBack) {
+      return RecordButtonFrame(
+        alpha: motion.takesRowBack(moment.leftFor).field,
+        scale: moment.takenBackIn(motion),
       );
     }
     final back = RecordMoment.progressOf(
@@ -797,6 +826,7 @@ final class RecordButtonFrame {
           motion.fieldBack,
           _after(moment.leftFor, motion.fieldBackDelay),
         ),
+        RecordLeaving.takenBack => motion.takesRowBack(moment.leftFor).field,
         RecordLeaving.kept || null => 1,
       },
     );

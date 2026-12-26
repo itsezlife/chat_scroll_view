@@ -796,6 +796,27 @@ void main() {
     });
   });
 
+  test('what is left may be told down to its last whole second', () {
+    MediaPlaybackState at(int milliseconds) => MediaPlaybackState.active(
+      MediaPlaybackPhase.playing,
+      position: Duration(milliseconds: milliseconds),
+      duration: const Duration(milliseconds: 7300),
+    );
+    const plain = MediaRowClock(active: MediaClockForm.remaining);
+    final exact = plain.copyWith(dropsStartedSecond: true);
+    expect(exact, isNot(plain));
+    for (final (played, byWholes, told) in [
+      (0, '0:07', '0:07'),
+      (400, '0:07', '0:06'),
+      (6200, '0:01', '0:01'),
+      (6400, '0:01', '0:00'),
+      (7300, '0:00', '0:00'),
+    ]) {
+      expect(plain.textOf(at(played)), byWholes, reason: '$played');
+      expect(exact.textOf(at(played)), told, reason: '$played');
+    }
+  });
+
   test('a clock without a length says so', () {
     const clock = MediaRowClock(active: MediaClockForm.elapsedOfTotal);
     expect(clock.textOf(_playing), '1:05 / -:--');

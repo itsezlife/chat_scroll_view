@@ -59,6 +59,9 @@ abstract final class MessageMenuActionId {
   /// Save the message's GIF.
   static const saveGif = 'save_gif';
 
+  /// Make a notification tone of the message's audio.
+  static const saveTone = 'save_tone';
+
   /// Open the Logs screen on the message's events (debug builds; see
   /// [MessageMenuSession.onLogs]).
   static const messageLogs = 'message_logs';

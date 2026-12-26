@@ -244,6 +244,29 @@ import 'record/record_strip_motion_test.dart'
     as record_record_strip_motion_test;
 import 'record/record_trim_line_test.dart' as record_record_trim_line_test;
 import 'record/record_wave_test.dart' as record_record_wave_test;
+import 'sound_picker/skin/sound_picker_delete_test.dart'
+    as sound_picker_skin_sound_picker_delete_test;
+import 'sound_picker/skin/sound_picker_frames_test.dart'
+    as sound_picker_skin_sound_picker_frames_test;
+import 'sound_picker/skin/sound_picker_looks_test.dart'
+    as sound_picker_skin_sound_picker_looks_test;
+import 'sound_picker/skin/sound_picker_presenter_test.dart'
+    as sound_picker_skin_sound_picker_presenter_test;
+import 'sound_picker/skin/sound_picker_sections_test.dart'
+    as sound_picker_skin_sound_picker_sections_test;
+import 'sound_picker/skin/sound_picker_surface_test.dart'
+    as sound_picker_skin_sound_picker_surface_test;
+import 'sound_picker/skin/sound_picker_swipe_test.dart'
+    as sound_picker_skin_sound_picker_swipe_test;
+import 'sound_picker/skin/sound_picker_volume_test.dart'
+    as sound_picker_skin_sound_picker_volume_test;
+import 'sound_picker/sound_picker_actions_test.dart'
+    as sound_picker_sound_picker_actions_test;
+import 'sound_picker/sound_picker_controller_test.dart'
+    as sound_picker_controller_test;
+import 'sound_picker/sound_picker_policy_test.dart' as sound_picker_policy_test;
+import 'sound_picker/sound_picker_scope_test.dart' as sound_picker_scope_test;
+import 'sound_picker/tone_saver_test.dart' as sound_picker_tone_saver_test;
 import 'view_once/skin/view_once_motion_test.dart' as view_once_motion_test;
 import 'view_once/skin/view_once_parts_test.dart' as view_once_parts_test;
 import 'view_once/skin/view_once_surface_test.dart' as view_once_surface_test;
@@ -687,6 +710,46 @@ void main() {
     'player_skin_player_bar_volume_test',
     player_skin_player_bar_volume_test.main,
   );
+  group(
+    'sound_picker_skin_sound_picker_delete_test',
+    sound_picker_skin_sound_picker_delete_test.main,
+  );
+  group(
+    'sound_picker_skin_sound_picker_frames_test',
+    sound_picker_skin_sound_picker_frames_test.main,
+  );
+  group(
+    'sound_picker_skin_sound_picker_looks_test',
+    sound_picker_skin_sound_picker_looks_test.main,
+  );
+  group(
+    'sound_picker_skin_sound_picker_presenter_test',
+    sound_picker_skin_sound_picker_presenter_test.main,
+  );
+  group(
+    'sound_picker_skin_sound_picker_sections_test',
+    sound_picker_skin_sound_picker_sections_test.main,
+  );
+  group(
+    'sound_picker_skin_sound_picker_surface_test',
+    sound_picker_skin_sound_picker_surface_test.main,
+  );
+  group(
+    'sound_picker_skin_sound_picker_swipe_test',
+    sound_picker_skin_sound_picker_swipe_test.main,
+  );
+  group(
+    'sound_picker_skin_sound_picker_volume_test',
+    sound_picker_skin_sound_picker_volume_test.main,
+  );
+  group(
+    'sound_picker_sound_picker_actions_test',
+    sound_picker_sound_picker_actions_test.main,
+  );
+  group('sound_picker_controller_test', sound_picker_controller_test.main);
+  group('sound_picker_policy_test', sound_picker_policy_test.main);
+  group('sound_picker_scope_test', sound_picker_scope_test.main);
+  group('sound_picker_tone_saver_test', sound_picker_tone_saver_test.main);
   group('view_once_motion_test', view_once_motion_test.main);
   group('view_once_parts_test', view_once_parts_test.main);
   group('view_once_surface_test', view_once_surface_test.main);

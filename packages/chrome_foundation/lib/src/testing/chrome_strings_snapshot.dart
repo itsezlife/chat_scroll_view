@@ -28,6 +28,7 @@ abstract final class ChromeStringsSnapshot {
     final controls = strings.playerControls;
     final fullPlayer = strings.fullPlayer;
     final once = strings.viewOnce;
+    final tones = strings.soundPicker;
     return {
       for (final id in _knownPageIds) 'panel.tabLabel[$id]': panel.tabLabel(id),
       for (final id in _knownCategoryIds)
@@ -552,6 +553,39 @@ abstract final class ChromeStringsSnapshot {
         'viewOnce.screenRecorded': once.screenRecorded,
         'viewOnce.voiceElsewhere[Ada]': once.voiceElsewhere('Ada'),
         'viewOnce.roundElsewhere[Ada]': once.roundElsewhere('Ada'),
+      },
+      if (tones != null) ...{
+        'soundPicker.title': tones.title,
+        'soundPicker.back': tones.back,
+        'soundPicker.close': tones.close,
+        'soundPicker.save': tones.save,
+        'soundPicker.cancel': tones.cancel,
+        'soundPicker.choose': tones.choose,
+        'soundPicker.ownTones': tones.ownTones,
+        'soundPicker.appTones': tones.appTones,
+        'soundPicker.systemTones': tones.systemTones,
+        'soundPicker.none': tones.none,
+        'soundPicker.standard': tones.standard,
+        'soundPicker.upload': tones.upload,
+        'soundPicker.uploadHint': tones.uploadHint,
+        'soundPicker.saveHint': tones.saveHint,
+        'soundPicker.volume': tones.volume,
+        'soundPicker.listFailed': tones.listFailed,
+        'soundPicker.retryList': tones.retryList,
+        'soundPicker.delete': tones.delete,
+        'soundPicker.share': tones.share,
+        'soundPicker.selected[2]': tones.selected(2),
+        'soundPicker.deleteTitle[3]': tones.deleteTitle(3),
+        'soundPicker.deleteText[Bell]': tones.deleteText('Bell'),
+        'soundPicker.wrongType': tones.wrongType,
+        'soundPicker.tooLarge[102400]': tones.tooLarge(100 * 1024),
+        'soundPicker.tooLong[0]': tones.tooLong(Duration.zero),
+        'soundPicker.tooMany[100]': tones.tooMany(100),
+        'soundPicker.addFailed': tones.addFailed,
+        'soundPicker.removeFailed': tones.removeFailed,
+        'soundPicker.saveForNotices': tones.saveForNotices,
+        'soundPicker.saved': tones.saved,
+        'soundPicker.savedHint': tones.savedHint,
       },
       if (record != null) ...{
         'record.slideToCancel': record.slideToCancel,

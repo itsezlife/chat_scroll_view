@@ -45,7 +45,11 @@ void main() {
       'the banner alert shows the banner, and plays nothing itself',
       () async {
         await sink.alert(
-          NoticeAlert.banner(notice, sound: true, vibrate: true),
+          NoticeAlert.banner(
+            notice,
+            sound: const NoticeSound.standard(),
+            vibrate: true,
+          ),
           chat: chat,
         );
 
@@ -61,7 +65,11 @@ void main() {
 
     test('an alert that is all sound is not this sink\'s', () async {
       await sink.alert(
-        const NoticeAlert.inApp(sound: true, vibrate: true, preview: false),
+        const NoticeAlert.inApp(
+          sound: NoticeSound.standard(),
+          vibrate: true,
+          preview: false,
+        ),
         chat: chat,
       );
       await sink.alert(const NoticeAlert.inChat(), chat: chat);

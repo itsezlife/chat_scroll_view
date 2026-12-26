@@ -79,6 +79,45 @@ void main() {
     expect(haptics.played, [HapticKind.success]);
   });
 
+  group('a cue with a file of its own', () {
+    final cue = ChromeCue(
+      sound: ChromeSoundSlot.notice,
+      volume: 0.5,
+      sample: Uri.file('/tones/knock.mp3'),
+    );
+
+    test('plays it once it is read, as its slot is played', () async {
+      sink.play(moment, cue);
+      await pumpEventQueue();
+
+      final play = player.plays.single;
+      expect(play.source, const SampleSource.file('/tones/knock.mp3'));
+      expect(play.use, SampleUse.notification);
+      expect(play.volume, 0.5);
+    });
+
+    test('plays the slot\'s when it cannot be read', () async {
+      player.broken.add(const SampleSource.file('/tones/knock.mp3'));
+      sink.play(moment, cue);
+      await pumpEventQueue();
+
+      expect(
+        player.plays.single.source,
+        const SampleSource.asset('assets/cues/notice.wav'),
+      );
+    });
+
+    test('plays the slot\'s when it is no file of this device', () async {
+      sink.play(moment, cue.copyWith(sample: () => Uri.parse('tone:knock')));
+      await pumpEventQueue();
+
+      expect(
+        player.plays.single.source,
+        const SampleSource.asset('assets/cues/notice.wav'),
+      );
+    });
+  });
+
   test('each haptic is the device\'s of the same name', () {
     for (final kind in ChromeHapticKind.values) {
       sink.play(moment, ChromeCue(haptic: kind));

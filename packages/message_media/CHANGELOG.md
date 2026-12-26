@@ -8,6 +8,10 @@ this package is pre-1.0.
 
 ### Added (rows that play)
 
+- `MediaRoundClock`: the time of a round video in its pill, for a surface that
+  draws the round itself.
+- `MediaRowClock.dropsStartedSecond`: a countdown that reads zero for its last
+  second, whatever the item's length.
 - `MediaVoiceStatusGlyph`: the glyph on a voice row's control by the row's look,
   for a surface that draws the control itself.
 - `MediaVoiceRowSlots.control`: the whole control of a voice row. A voice

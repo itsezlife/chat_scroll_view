@@ -25,6 +25,7 @@ final class MediaRowClock {
     this.active = MediaClockForm.elapsed,
     this.padsMinutes = false,
     this.countsStartedSecond = false,
+    this.dropsStartedSecond = false,
     this.separator = ' / ',
     this.showsTransfer = false,
     this.refresh = Duration.zero,
@@ -42,6 +43,11 @@ final class MediaRowClock {
   /// Whether the second that runs counts as left, so a countdown starts one
   /// second above its last whole one.
   final bool countsStartedSecond;
+
+  /// Whether what is left is told down to its last whole second, so the second
+  /// before the end reads zero. Otherwise it is the length's whole seconds less
+  /// those that were played.
+  final bool dropsStartedSecond;
 
   /// What stands between the two times of [MediaClockForm.elapsedOfTotal].
   final String separator;
@@ -79,7 +85,9 @@ final class MediaRowClock {
       };
 
   Duration _left(Duration position, Duration total) {
-    final left = Duration(seconds: total.inSeconds - position.inSeconds);
+    final left = dropsStartedSecond
+        ? total - position
+        : Duration(seconds: total.inSeconds - position.inSeconds);
     return countsStartedSecond ? left + const Duration(seconds: 1) : left;
   }
 
@@ -101,6 +109,7 @@ final class MediaRowClock {
     MediaClockForm? active,
     bool? padsMinutes,
     bool? countsStartedSecond,
+    bool? dropsStartedSecond,
     String? separator,
     bool? showsTransfer,
     Duration? refresh,
@@ -109,6 +118,7 @@ final class MediaRowClock {
     active: active ?? this.active,
     padsMinutes: padsMinutes ?? this.padsMinutes,
     countsStartedSecond: countsStartedSecond ?? this.countsStartedSecond,
+    dropsStartedSecond: dropsStartedSecond ?? this.dropsStartedSecond,
     separator: separator ?? this.separator,
     showsTransfer: showsTransfer ?? this.showsTransfer,
     refresh: refresh ?? this.refresh,
@@ -121,6 +131,7 @@ final class MediaRowClock {
       other.active == active &&
       other.padsMinutes == padsMinutes &&
       other.countsStartedSecond == countsStartedSecond &&
+      other.dropsStartedSecond == dropsStartedSecond &&
       other.separator == separator &&
       other.showsTransfer == showsTransfer &&
       other.refresh == refresh;
@@ -132,6 +143,7 @@ final class MediaRowClock {
     active,
     padsMinutes,
     countsStartedSecond,
+    dropsStartedSecond,
     separator,
     showsTransfer,
     refresh,

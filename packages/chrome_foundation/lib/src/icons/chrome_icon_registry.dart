@@ -170,6 +170,7 @@ final class ChromeIconRegistry {
       weight: 1.8,
     ),
     ChromeIconId.flame: ChromeIconPainter.stroke(ChromeViewOnceGlyph.flame),
+    ChromeIconId.add: ChromeIconPainter.stroke(ChromeAddGlyph.outline),
     ChromeIconId.reaction: ChromeIconPainter.paint(ChromeReactionGlyph.paint),
   });
 

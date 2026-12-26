@@ -261,6 +261,88 @@ posts has its channel's sound, unless `playsPostedNotices`. The model gives no
 alert for the open chat with `inChatSound` off, so `messageReceived` is then
 not felt either.
 
+### Choosing the sound of notices
+
+```dart
+final picker = SoundPickerController(
+  scope: SoundPickerScope.chat(chat.id, chat.kind), // or .kind(ChatKind.group)
+  policy: SoundPickerPolicy.of(platform),
+  catalog: tones,                                   // the host's ToneCatalog
+  sounds: () => settings.value.sounds,
+  onSave: settings.saveSounds,
+  onPreview: (preview) => switch (preview) {
+    SoundPreview$Play(:final sound) => samples.playAskedFor(sound),
+    SoundPreview$Stop() => samples.stop(),
+  },
+)..addNoticeListener(showOnThePicker);
+```
+
+It has no widgets: one `SoundPickerState` (the choice, the tones, a phase)
+and what the user does. A row plays as it is chosen and stops on another row
+and on leaving; a burst of taps on a row is heard once. A tone whose file is
+not on the device is asked for and not played.
+
+| | Android | iOS | Desktop | Web |
+| --- | --- | --- | --- | --- |
+| Saved | on leaving | on `confirm` | on `confirm` | at once |
+| The volume | no | no | yes | no |
+| Tones, adding one | yes | yes | yes | no |
+| An added tone is chosen | no | no | yes | — |
+| A chat's default | the app's sound | what its kind has | the app's sound | the app's sound |
+
+`add` takes the file the host let the user pick and holds it to the
+catalogue's `ToneRules`; one that is refused adds nothing, and the notice
+names the reason and the rules. A deleted tone that was chosen gives way to
+the default.
+
+Its surface is opened by a presenter, which disposes the picker as it is left:
+
+```dart
+final sounds = SoundPickerPresenter(
+  style: SoundPickerStyle.of(platform),
+  pickFile: files.pickTone,           // null: nothing can be added
+  onNotice: (context, notice, words) => // the context is on the picker
+      bulletins.of(context).show(words),
+);
+sounds.open(context, create: () => SoundPickerController(...));
+```
+
+| | Android | iOS | Desktop | Web |
+| --- | --- | --- | --- | --- |
+| Opens on | a page | a sheet | a box | a box; a sheet in a narrow window |
+| The mark of the choice | a radio | a check | a radio | a radio |
+| Deleting an own tone | hold, select | swipe | secondary click | — |
+
+Sizes, motions and the order of the sections are values of
+`SoundPickerStyle`; the header, titles, notes, rows, marks and the footer are
+`SoundPickerSlots`. The words are `ChromeStrings.soundPicker`.
+
+### Who plays a chosen sound
+
+```dart
+ChatCues(
+  policy: ChatCuePolicy.forPlatform(defaultTargetPlatform),
+  tones: tones,                              // the host's ToneCatalog
+  vibration: () => settings.vibration,       // a NoticeVibration, or null
+  isRingerSilent: () => device.ringer.isSilent,
+);
+```
+
+The tone reaches the door's sink as `ChromeCue.sample`, in the `notice` slot,
+so the guards, the switches and the ringer hold for it. A tone whose file is
+not on the device plays the default sound and is asked for; the next notice
+plays it. The host's sink reads the file, and plays the slot's own when it
+cannot. `ChromeCue.pattern` is for a sink whose device takes one; another
+plays the haptic kind.
+
+### Save for notifications
+
+`ToneSaver.offers(MessageTone(...))` is `MessageMenuSubject.canSaveTone`:
+true when the file passes the catalogue's `ToneRules`, it is no tone yet, it is
+neither view-once nor protected, and the host's `isAllowed` says so. `save`
+gives a `ToneSaving`: the tone, or the notice to show in the words of
+`SoundPickerWords`.
+
 ## The message menu
 
 The viewport (`chat_scroll_view`) reports a menu gesture as a
@@ -655,6 +737,7 @@ it has left. What a host changes, from small to large:
 | a colour | `RecordTokens` of the chrome theme |
 | the words | `RecordStrings` of the chrome strings |
 | a size, a curve, a time, the waves, no lock, how a cancel looks | `ChatRecordStyle`, `copyWith` on a preset; `skin.style` may change at any time |
+| whether it comes before it records, and how one that had hardly begun goes | `ChatRecordStyle.comesAtStart`; `takesBack`, `takesBackWithin` and `takeBack` of `RecordMotion`; `ChatRecordPolicy.hintsUnder` for the hint after it |
 | the look of one kind of window | `ChatRecordForms`: one style each for touch and mouse, wide and narrow; the skin picks by the live window |
 | the bar of a recording that a click started | `RecordBarSpec` in `RecordRowSpec.bar`, its level bars `RecordLiveWaveSpec` or none; `waveBuilder` and `pauseBuilder` of `ChatRecordRow` |
 | the menu that chooses voice or video | `kindMenuLook`, `kindMenuEntries` or `onOfferKinds` of `ChatRecordButton` |

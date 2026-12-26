@@ -3299,7 +3299,7 @@ abstract class AppLocalizations {
   /// A row of the message menu; `label` is a MessageMenuLabel name. The platforms word some rows their own way.
   ///
   /// In ru, this message translates to:
-  /// **'{label, select, retry{Повторить} reply{Ответить} copy{Копировать} copySelectedMessages{Копировать выбранное как текст} copySelectedText{Копировать выделенный текст} copyLink{Копировать ссылку} copyCode{Копировать код} addFavourite{Добавить в Избранное} deleteFavourite{Удалить из Избранного} removeFavourite{Убрать из Избранного} addToStickers{Добавить в стикеры} addStickers{Добавить стикеры} viewStickerSet{Посмотреть набор стикеров} viewPack{Посмотреть набор} saveToGifs{Сохранить в GIF} saveGif{Сохранить GIF} edit{Изменить} pin{Закрепить} forward{Переслать} forwardSelected{Переслать выбранные} cancelSending{Отменить отправку} cancelSendingTitled{Отменить отправку} cancelUpload{Отменить загрузку} cancelEditing{Отменить изменение} cancelEditingTitled{Отменить изменение} delete{Удалить} deleteSelected{Удалить выбранные} selectMessage{Выбрать} selectUpTo{Выбрать до этого сообщения} clearSelection{Снять выделение} messageLogs{Журнал этого сообщения} other{}}'**
+  /// **'{label, select, retry{Повторить} reply{Ответить} copy{Копировать} copySelectedMessages{Копировать выбранное как текст} copySelectedText{Копировать выделенный текст} copyLink{Копировать ссылку} copyCode{Копировать код} addFavourite{Добавить в Избранное} deleteFavourite{Удалить из Избранного} removeFavourite{Убрать из Избранного} addToStickers{Добавить в стикеры} addStickers{Добавить стикеры} viewStickerSet{Посмотреть набор стикеров} viewPack{Посмотреть набор} saveToGifs{Сохранить в GIF} saveGif{Сохранить GIF} saveTone{Сохранить для уведомлений} edit{Изменить} pin{Закрепить} forward{Переслать} forwardSelected{Переслать выбранные} cancelSending{Отменить отправку} cancelSendingTitled{Отменить отправку} cancelUpload{Отменить загрузку} cancelEditing{Отменить изменение} cancelEditingTitled{Отменить изменение} delete{Удалить} deleteSelected{Удалить выбранные} selectMessage{Выбрать} selectUpTo{Выбрать до этого сообщения} clearSelection{Снять выделение} messageLogs{Журнал этого сообщения} other{}}'**
   String messageMenuLabel(String label);
 
   /// A row of the message menu that acts on one media item; `action` is a MediaItemAction name.
@@ -6589,6 +6589,204 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не удалось начать запись. Попробуйте ещё раз.'**
   String get recordRefusedFailed;
+
+  /// No description provided for @soundPickerTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Звук уведомлений'**
+  String get soundPickerTitle;
+
+  /// No description provided for @soundPickerBack.
+  ///
+  /// In ru, this message translates to:
+  /// **'Назад'**
+  String get soundPickerBack;
+
+  /// No description provided for @soundPickerClose.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрыть'**
+  String get soundPickerClose;
+
+  /// No description provided for @soundPickerSave.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить'**
+  String get soundPickerSave;
+
+  /// No description provided for @soundPickerCancel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отмена'**
+  String get soundPickerCancel;
+
+  /// No description provided for @soundPickerChoose.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите звук'**
+  String get soundPickerChoose;
+
+  /// No description provided for @soundPickerOwnTones.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ваши звуки'**
+  String get soundPickerOwnTones;
+
+  /// No description provided for @soundPickerAppTones.
+  ///
+  /// In ru, this message translates to:
+  /// **'Звуки приложения'**
+  String get soundPickerAppTones;
+
+  /// No description provided for @soundPickerSystemTones.
+  ///
+  /// In ru, this message translates to:
+  /// **'Системные звуки'**
+  String get soundPickerSystemTones;
+
+  /// No description provided for @soundPickerNone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без звука'**
+  String get soundPickerNone;
+
+  /// No description provided for @soundPickerStandard.
+  ///
+  /// In ru, this message translates to:
+  /// **'По умолчанию'**
+  String get soundPickerStandard;
+
+  /// No description provided for @soundPickerUpload.
+  ///
+  /// In ru, this message translates to:
+  /// **'Загрузить звук'**
+  String get soundPickerUpload;
+
+  /// No description provided for @soundPickerUploadHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удерживайте короткое голосовое сообщение или файл MP3 в чате и выберите «Сохранить для уведомлений». Звук появится здесь.'**
+  String get soundPickerUploadHint;
+
+  /// No description provided for @soundPickerSaveHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нажмите правой кнопкой на короткое голосовое сообщение или файл MP3 в чате и выберите «Сохранить для уведомлений». Звук появится здесь.'**
+  String get soundPickerSaveHint;
+
+  /// No description provided for @soundPickerVolume.
+  ///
+  /// In ru, this message translates to:
+  /// **'Громкость'**
+  String get soundPickerVolume;
+
+  /// No description provided for @soundPickerListFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось загрузить ваши звуки'**
+  String get soundPickerListFailed;
+
+  /// No description provided for @soundPickerRetryList.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повторить'**
+  String get soundPickerRetryList;
+
+  /// No description provided for @soundPickerDelete.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить'**
+  String get soundPickerDelete;
+
+  /// No description provided for @soundPickerShare.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поделиться'**
+  String get soundPickerShare;
+
+  /// No description provided for @soundPickerWrongType.
+  ///
+  /// In ru, this message translates to:
+  /// **'Этот файл не подходит. Выберите файл MP3.'**
+  String get soundPickerWrongType;
+
+  /// No description provided for @soundPickerAddFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось добавить звук. Попробуйте ещё раз.'**
+  String get soundPickerAddFailed;
+
+  /// No description provided for @soundPickerRemoveFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось удалить звук. Попробуйте ещё раз.'**
+  String get soundPickerRemoveFailed;
+
+  /// No description provided for @soundPickerSaveForNotices.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить для уведомлений'**
+  String get soundPickerSaveForNotices;
+
+  /// No description provided for @soundPickerSaved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Звук добавлен'**
+  String get soundPickerSaved;
+
+  /// No description provided for @soundPickerSavedHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Его можно выбрать в настройках уведомлений.'**
+  String get soundPickerSavedHint;
+
+  /// No description provided for @soundPickerSelected.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрано: {count}'**
+  String soundPickerSelected(int count);
+
+  /// No description provided for @soundPickerDeleteOneTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить звук'**
+  String get soundPickerDeleteOneTitle;
+
+  /// No description provided for @soundPickerDeleteTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{Удалить {count} звук} few{Удалить {count} звука} many{Удалить {count} звуков} other{Удалить {count} звука}}'**
+  String soundPickerDeleteTitle(int count);
+
+  /// No description provided for @soundPickerDeleteText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить звук «{name}»?'**
+  String soundPickerDeleteText(String name);
+
+  /// No description provided for @soundPickerDeleteTexts.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить эти звуки уведомлений?'**
+  String get soundPickerDeleteTexts;
+
+  /// No description provided for @soundPickerTooLarge.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файл слишком большой. Он должен быть меньше {kilobytes} КБ.'**
+  String soundPickerTooLarge(int kilobytes);
+
+  /// No description provided for @soundPickerTooLong.
+  ///
+  /// In ru, this message translates to:
+  /// **'Звук слишком длинный. Он должен быть короче {seconds} секунд.'**
+  String soundPickerTooLong(int seconds);
+
+  /// No description provided for @soundPickerTooMany.
+  ///
+  /// In ru, this message translates to:
+  /// **'У вас уже {count} звуков. Сначала удалите один.'**
+  String soundPickerTooMany(int count);
 }
 
 class _AppLocalizationsDelegate

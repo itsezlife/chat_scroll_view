@@ -54,6 +54,10 @@ enum MessageMenuEntry {
   /// Save the message's GIF.
   saveGif,
 
+  /// Make a notification tone of the message's audio
+  /// ([MessageMenuSubject.canSaveTone]).
+  saveTone,
+
   /// Where the per-item rows of the media the press reaches go (the save
   /// entry, copy image, share …); the host fills it, possibly with nothing.
   media,
@@ -268,6 +272,7 @@ final class MessageMenuSubject {
     this.editable = false,
     this.editPending = false,
     this.hasEmojiPacks = false,
+    this.canSaveTone = false,
     this.content,
   });
 
@@ -294,6 +299,10 @@ final class MessageMenuSubject {
 
   /// Whether its text has custom emoji of packs the host can open.
   final bool hasEmojiPacks;
+
+  /// Whether its audio, or the pressed item's, can become a notification tone
+  /// (`ToneSaver.offers`). A browser never offers it.
+  final bool canSaveTone;
 
   /// The sticker or GIF it is, or null.
   final MessageMenuContent? content;
@@ -387,6 +396,7 @@ final class MessageMenuAnswer {
 /// | failed | Retry, Copy (text), Delete | badge: Retry, Delete; bubble: Copy, Delete, Select | Copy, Delete | Copy, Delete |
 /// | selection | no menu | no menu | the selection's entries | touch: no menu; mouse: the selection's entries |
 /// | reactions | sent | sent | sent, on the bubble | sent, outside a selection |
+/// | a tone of its audio, once sent | first | first | before the item's rows | none |
 /// | last, outside a selection | the host's log; then the emoji packs of a sent message | the same | the same, the packs not beside the bubble | the same, the packs beside the bubble only under the touch selection policy |
 ///
 /// A message not sent yet, sending or failed, is never edited, on any
@@ -441,7 +451,7 @@ sealed class MessageMenuPolicy {
   MessageMenuAnswer _answer(_Ask ask);
 
   /// Whether protection [flags] take [entry] away: every copy of the
-  /// message's content, Forward, and Save GIF. Copy link stays: it copies an
+  /// message's content, Forward, Save GIF and saving a tone. Copy link stays: it copies an
   /// address, not the message.
   static bool deniedBy(ProtectionFlags flags, MessageMenuEntry entry) =>
       switch (entry) {
@@ -454,7 +464,8 @@ sealed class MessageMenuPolicy {
         MessageMenuEntry.forwardSelected => flags.contains(
           ProtectionFlags.forward,
         ),
-        MessageMenuEntry.saveGif => flags.contains(ProtectionFlags.save),
+        MessageMenuEntry.saveGif ||
+        MessageMenuEntry.saveTone => flags.contains(ProtectionFlags.save),
         _ => false,
       };
 }
@@ -506,6 +517,7 @@ final class MessageMenuPolicy$Android extends MessageMenuPolicy {
           MessageMenuEntry.cancelEditing,
         ], reactions: false),
       MessageMenuDelivery.sent => MessageMenuAnswer([
+        if (ask.subject.canSaveTone) MessageMenuEntry.saveTone,
         ...ask.mobileInline,
         if (ask.canWrite) MessageMenuEntry.reply,
         if (ask.hasCopyableText && ask.noTextSelection) MessageMenuEntry.copy,
@@ -579,6 +591,7 @@ final class MessageMenuPolicy$IOS extends MessageMenuPolicy {
       MessageMenuDelivery.sent => MessageMenuAnswer([
         if (ask.subject.content case MessageMenuContent$Sticker())
           ask.favouriteEntry,
+        if (ask.subject.canSaveTone) MessageMenuEntry.saveTone,
         ...ask.mobileInline,
         if (ask.canWrite) MessageMenuEntry.reply,
         if (ask.hasCopyableText && ask.noTextSelection) MessageMenuEntry.copy,
@@ -705,12 +718,14 @@ final class MessageMenuPolicy$Desktop extends MessageMenuPolicy {
     if (onItem) {
       return MessageMenuAnswer([
         ...head,
+        if (ask.subject.canSaveTone) MessageMenuEntry.saveTone,
         MessageMenuEntry.media,
         ...tail,
       ], reactions: reactions);
     }
     return MessageMenuAnswer([
       ...head,
+      if (ask.subject.canSaveTone) MessageMenuEntry.saveTone,
       ...switch (ask.subject.content) {
         MessageMenuContent$Sticker(:final pack) => [
           if (pack != null) MessageMenuEntry.viewPack,

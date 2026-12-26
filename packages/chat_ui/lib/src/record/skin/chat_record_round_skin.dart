@@ -358,7 +358,6 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
     final motion = spec.motion;
     final age = _since(shownAt);
     if (age < motion.enter.duration ||
-        age <= motion.asideAfter ||
         (spec.isVeiled && age < motion.veil.duration)) {
       return true;
     }

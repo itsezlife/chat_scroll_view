@@ -150,6 +150,7 @@ export 'src/strings/presence_strings.dart';
 export 'src/strings/reaction_strings.dart';
 export 'src/strings/record_strings.dart';
 export 'src/strings/semantics_strings.dart';
+export 'src/strings/sound_picker_strings.dart';
 export 'src/strings/view_once_strings.dart';
 export 'src/surface/chrome_header_shadow.dart';
 export 'src/surface/chrome_surface.dart';

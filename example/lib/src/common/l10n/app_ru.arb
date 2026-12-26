@@ -1496,7 +1496,7 @@
     }
   },
   "unreadMessages": "Непрочитанные сообщения",
-  "messageMenuLabel": "{label, select, retry{Повторить} reply{Ответить} copy{Копировать} copySelectedMessages{Копировать выбранное как текст} copySelectedText{Копировать выделенный текст} copyLink{Копировать ссылку} copyCode{Копировать код} addFavourite{Добавить в Избранное} deleteFavourite{Удалить из Избранного} removeFavourite{Убрать из Избранного} addToStickers{Добавить в стикеры} addStickers{Добавить стикеры} viewStickerSet{Посмотреть набор стикеров} viewPack{Посмотреть набор} saveToGifs{Сохранить в GIF} saveGif{Сохранить GIF} edit{Изменить} pin{Закрепить} forward{Переслать} forwardSelected{Переслать выбранные} cancelSending{Отменить отправку} cancelSendingTitled{Отменить отправку} cancelUpload{Отменить загрузку} cancelEditing{Отменить изменение} cancelEditingTitled{Отменить изменение} delete{Удалить} deleteSelected{Удалить выбранные} selectMessage{Выбрать} selectUpTo{Выбрать до этого сообщения} clearSelection{Снять выделение} messageLogs{Журнал этого сообщения} other{}}",
+  "messageMenuLabel": "{label, select, retry{Повторить} reply{Ответить} copy{Копировать} copySelectedMessages{Копировать выбранное как текст} copySelectedText{Копировать выделенный текст} copyLink{Копировать ссылку} copyCode{Копировать код} addFavourite{Добавить в Избранное} deleteFavourite{Удалить из Избранного} removeFavourite{Убрать из Избранного} addToStickers{Добавить в стикеры} addStickers{Добавить стикеры} viewStickerSet{Посмотреть набор стикеров} viewPack{Посмотреть набор} saveToGifs{Сохранить в GIF} saveGif{Сохранить GIF} saveTone{Сохранить для уведомлений} edit{Изменить} pin{Закрепить} forward{Переслать} forwardSelected{Переслать выбранные} cancelSending{Отменить отправку} cancelSendingTitled{Отменить отправку} cancelUpload{Отменить загрузку} cancelEditing{Отменить изменение} cancelEditingTitled{Отменить изменение} delete{Удалить} deleteSelected{Удалить выбранные} selectMessage{Выбрать} selectUpTo{Выбрать до этого сообщения} clearSelection{Снять выделение} messageLogs{Журнал этого сообщения} other{}}",
   "@messageMenuLabel": {
     "description": "A row of the message menu; `label` is a MessageMenuLabel name. The platforms word some rows their own way.",
     "placeholders": {
@@ -2538,5 +2538,80 @@
   "recordRefusedCamera": "Нет доступа к камере и микрофону. Разрешите его в настройках.",
   "recordRefusedCall": "Во время звонка запись недоступна.",
   "recordRefusedTaken": "Микрофон уже занят другой записью.",
-  "recordRefusedFailed": "Не удалось начать запись. Попробуйте ещё раз."
+  "recordRefusedFailed": "Не удалось начать запись. Попробуйте ещё раз.",
+  "soundPickerTitle": "Звук уведомлений",
+  "soundPickerBack": "Назад",
+  "soundPickerClose": "Закрыть",
+  "soundPickerSave": "Сохранить",
+  "soundPickerCancel": "Отмена",
+  "soundPickerChoose": "Выберите звук",
+  "soundPickerOwnTones": "Ваши звуки",
+  "soundPickerAppTones": "Звуки приложения",
+  "soundPickerSystemTones": "Системные звуки",
+  "soundPickerNone": "Без звука",
+  "soundPickerStandard": "По умолчанию",
+  "soundPickerUpload": "Загрузить звук",
+  "soundPickerUploadHint": "Удерживайте короткое голосовое сообщение или файл MP3 в чате и выберите «Сохранить для уведомлений». Звук появится здесь.",
+  "soundPickerSaveHint": "Нажмите правой кнопкой на короткое голосовое сообщение или файл MP3 в чате и выберите «Сохранить для уведомлений». Звук появится здесь.",
+  "soundPickerVolume": "Громкость",
+  "soundPickerListFailed": "Не удалось загрузить ваши звуки",
+  "soundPickerRetryList": "Повторить",
+  "soundPickerDelete": "Удалить",
+  "soundPickerShare": "Поделиться",
+  "soundPickerWrongType": "Этот файл не подходит. Выберите файл MP3.",
+  "soundPickerAddFailed": "Не удалось добавить звук. Попробуйте ещё раз.",
+  "soundPickerRemoveFailed": "Не удалось удалить звук. Попробуйте ещё раз.",
+  "soundPickerSaveForNotices": "Сохранить для уведомлений",
+  "soundPickerSaved": "Звук добавлен",
+  "soundPickerSavedHint": "Его можно выбрать в настройках уведомлений.",
+  "soundPickerSelected": "Выбрано: {count}",
+  "@soundPickerSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "soundPickerDeleteOneTitle": "Удалить звук",
+  "soundPickerDeleteTitle": "{count, plural, one{Удалить {count} звук} few{Удалить {count} звука} many{Удалить {count} звуков} other{Удалить {count} звука}}",
+  "@soundPickerDeleteTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "soundPickerDeleteText": "Удалить звук «{name}»?",
+  "@soundPickerDeleteText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "soundPickerDeleteTexts": "Удалить эти звуки уведомлений?",
+  "soundPickerTooLarge": "Файл слишком большой. Он должен быть меньше {kilobytes} КБ.",
+  "@soundPickerTooLarge": {
+    "placeholders": {
+      "kilobytes": {
+        "type": "int"
+      }
+    }
+  },
+  "soundPickerTooLong": "Звук слишком длинный. Он должен быть короче {seconds} секунд.",
+  "@soundPickerTooLong": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "soundPickerTooMany": "У вас уже {count} звуков. Сначала удалите один.",
+  "@soundPickerTooMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

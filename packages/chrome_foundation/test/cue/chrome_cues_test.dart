@@ -47,6 +47,52 @@ void main() {
     expect(sink.sounds, isEmpty);
   });
 
+  group('a file and a vibration of the moment\'s own', () {
+    final tone = Uri.file('/tones/knock');
+    const pattern = ChromeHapticPattern([
+      Duration.zero,
+      Duration(milliseconds: 100),
+    ]);
+
+    test('go to the sink in the row, at a part of its volume', () {
+      const row = ChromeCue(
+        haptic: ChromeHapticKind.notification,
+        sound: ChromeSoundSlot.notice,
+        volume: 0.5,
+      );
+      door(const ChromeCueTable({ChromeMoment.noticeArrived: row})).raise(
+        ChromeMoment.noticeArrived,
+        sample: tone,
+        volume: 0.5,
+        pattern: pattern,
+      );
+      expect(sink.played, [
+        (
+          ChromeMoment.noticeArrived,
+          row.copyWith(
+            sample: () => tone,
+            volume: 0.25,
+            pattern: () => pattern,
+          ),
+        ),
+      ]);
+    });
+
+    test('are held by the guards, and add nothing to a row without', () {
+      recording = true;
+      door(
+        _both,
+      ).raise(ChromeMoment.messageSent, sample: tone, pattern: pattern);
+      expect(sink.played.single.$2.sound, isNull);
+      expect(sink.played.single.$2.pattern, pattern);
+
+      door(
+        const ChromeCueTable({ChromeMoment.messageSent: ChromeCue.none}),
+      ).raise(ChromeMoment.messageSent, sample: tone, pattern: pattern);
+      expect(sink.played, hasLength(1));
+    });
+  });
+
   group('V-45 the gap between two sounds', () {
     test('two inside it give one sound; the haptic plays both times', () {
       final cues = door(_both)..raise(ChromeMoment.messageSent);

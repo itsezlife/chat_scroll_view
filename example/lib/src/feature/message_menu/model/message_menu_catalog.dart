@@ -34,6 +34,7 @@ abstract final class MessageMenuCatalog {
     MessageMenuEntry.removeFavourite => MessageMenuActionId.removeFavourite,
     MessageMenuEntry.viewPack => MessageMenuActionId.viewPack,
     MessageMenuEntry.saveGif => MessageMenuActionId.saveGif,
+    MessageMenuEntry.saveTone => MessageMenuActionId.saveTone,
     MessageMenuEntry.media => null,
     MessageMenuEntry.edit => MessageMenuActionId.edit,
     MessageMenuEntry.pin => MessageMenuActionId.pin,
@@ -197,6 +198,10 @@ abstract final class MessageMenuCatalog {
     MessageMenuEntry.clearSelection => (
       MessageMenuLabel.clearSelection,
       MessageMenuIcons.of(ChromeIconId.deselect),
+    ),
+    MessageMenuEntry.saveTone => (
+      MessageMenuLabel.saveTone,
+      MessageMenuIcons.of(ChromeIconId.unmute),
     ),
     MessageMenuEntry.logs => (
       MessageMenuLabel.messageLogs,

@@ -72,6 +72,7 @@ final class ViewOnceRig {
     bool isOwnChat = false,
     int message = 1,
     Waveform? waveform,
+    String timeLabel = '',
   }) {
     final item = isRound
         ? MediaItemFixtures.round(
@@ -93,6 +94,7 @@ final class ViewOnceRig {
         isIncoming: isIncoming,
       ),
       peerName: 'Ada',
+      timeLabel: timeLabel,
       isPersonal: isPersonal,
       isOwnChat: isOwnChat,
     );

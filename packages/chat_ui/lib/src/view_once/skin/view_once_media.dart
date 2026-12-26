@@ -32,6 +32,7 @@ abstract final class ViewOnceMedia {
           clock: voice.clock.copyWith(
             idle: MediaClockForm.total,
             active: MediaClockForm.remaining,
+            dropsStartedSecond: style.dropsStartedSecond,
           ),
           slots: voice.slots.copyWith(
             waveform: drains ? _waveform : null,

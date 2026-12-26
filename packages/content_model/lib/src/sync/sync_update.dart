@@ -20,6 +20,7 @@ sealed class SyncUpdate {
   /// [outgoing] when the user sent it, from this device or another, and
   /// then [clientMessageId] is the sending device's id of it when known
   /// (a send's echo); [mentionsMe] when it mentions the user;
+  /// [silent] when its sender asked for no sound;
   /// [unreadCount] the chat's unread count after it, when the server
   /// gives one.
   const factory SyncUpdate.newMessage(
@@ -29,6 +30,7 @@ sealed class SyncUpdate {
     bool outgoing,
     String? clientMessageId,
     bool mentionsMe,
+    bool silent,
     int? unreadCount,
   }) = SyncUpdate$NewMessage;
 
@@ -129,6 +131,7 @@ final class SyncUpdate$NewMessage extends SyncUpdate {
     this.outgoing = false,
     this.clientMessageId,
     this.mentionsMe = false,
+    this.silent = false,
     this.unreadCount,
   }) : super._();
 
@@ -149,6 +152,9 @@ final class SyncUpdate$NewMessage extends SyncUpdate {
 
   /// Whether it mentions the user.
   final bool mentionsMe;
+
+  /// Whether its sender asked for no sound.
+  final bool silent;
 
   /// The chat's unread count after it, when the server gives one.
   final int? unreadCount;
@@ -171,6 +177,7 @@ final class SyncUpdate$NewMessage extends SyncUpdate {
       other.outgoing == outgoing &&
       other.clientMessageId == clientMessageId &&
       other.mentionsMe == mentionsMe &&
+      other.silent == silent &&
       other.unreadCount == unreadCount;
 
   @override
@@ -181,6 +188,7 @@ final class SyncUpdate$NewMessage extends SyncUpdate {
     outgoing,
     clientMessageId,
     mentionsMe,
+    silent,
     unreadCount,
   );
 

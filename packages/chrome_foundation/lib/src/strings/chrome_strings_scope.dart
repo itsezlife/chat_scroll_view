@@ -17,6 +17,7 @@ import 'package:chrome_foundation/src/strings/presence_strings.dart';
 import 'package:chrome_foundation/src/strings/reaction_strings.dart';
 import 'package:chrome_foundation/src/strings/record_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
+import 'package:chrome_foundation/src/strings/sound_picker_strings.dart';
 import 'package:chrome_foundation/src/strings/view_once_strings.dart';
 import 'package:flutter/widgets.dart';
 
@@ -168,6 +169,17 @@ class ChromeStringsScope extends InheritedWidget {
       'ChromeStrings.viewOnce.',
     );
     return viewOnce!;
+  }
+
+  /// The strings of choosing the sound of notices at [context]; see [of]. A
+  /// host that offers it supplies `ChromeStrings.soundPicker`.
+  static SoundPickerStrings soundPickerOf(BuildContext context) {
+    final soundPicker = of(context).soundPicker;
+    assert(
+      soundPicker != null,
+      'Choosing a sound needs its words: supply ChromeStrings.soundPicker.',
+    );
+    return soundPicker!;
   }
 
   /// The semantics strings at [context]; see [of].

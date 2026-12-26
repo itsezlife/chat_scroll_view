@@ -1,3 +1,4 @@
+import 'package:chat_ui/src/cue/notice_vibration.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';
 
@@ -9,9 +10,10 @@ import 'package:flutter/foundation.dart';
 /// | [ticksOutsideChat] | no | no | no | yes |
 /// | [ticksSilentSends] | no | no | no | yes |
 /// | [playsPostedNotices] | no | no | no | yes |
+/// | [vibration] | the device's | the device's | the device's | two pulses |
 ///
-/// The desktop's rows of the door's table have no ticks, so its first two
-/// answers are heard only with a table of the host's.
+/// The desktop's rows of the door's table have no ticks and no haptics, so
+/// those answers are heard and felt only with a table of the host's.
 ///
 /// A plain value to start from: replace a part with [copyWith], or write
 /// another. A null moment is never raised.
@@ -25,6 +27,7 @@ final class ChatCuePolicy {
     this.ticksOutsideChat = false,
     this.ticksSilentSends = false,
     this.playsPostedNotices = false,
+    this.vibration = NoticeVibration.standard,
   });
 
   /// The preset of [platform]; a browser ([web]) has its own on every system.
@@ -55,6 +58,7 @@ final class ChatCuePolicy {
     ticksOutsideChat: true,
     ticksSilentSends: true,
     playsPostedNotices: true,
+    vibration: NoticeVibration.browser,
   );
 
   /// The server confirmed a message the user sent.
@@ -77,8 +81,11 @@ final class ChatCuePolicy {
   /// notification's own channel.
   final bool playsPostedNotices;
 
-  /// A copy with the given values replaced. The moments are given as
-  /// functions so that a null can be told from one left alone.
+  /// How a notice vibrates where the settings let it, or null for not at all.
+  final NoticeVibration? vibration;
+
+  /// A copy with the given values replaced. Those that can be null are given
+  /// as functions so that a null can be told from one left alone.
   ChatCuePolicy copyWith({
     ValueGetter<ChromeMoment?>? sent,
     ValueGetter<ChromeMoment?>? received,
@@ -86,6 +93,7 @@ final class ChatCuePolicy {
     bool? ticksOutsideChat,
     bool? ticksSilentSends,
     bool? playsPostedNotices,
+    ValueGetter<NoticeVibration?>? vibration,
   }) => ChatCuePolicy(
     sent: sent == null ? this.sent : sent(),
     received: received == null ? this.received : received(),
@@ -93,6 +101,7 @@ final class ChatCuePolicy {
     ticksOutsideChat: ticksOutsideChat ?? this.ticksOutsideChat,
     ticksSilentSends: ticksSilentSends ?? this.ticksSilentSends,
     playsPostedNotices: playsPostedNotices ?? this.playsPostedNotices,
+    vibration: vibration == null ? this.vibration : vibration(),
   );
 
   @override
@@ -104,7 +113,8 @@ final class ChatCuePolicy {
           other.notice == notice &&
           other.ticksOutsideChat == ticksOutsideChat &&
           other.ticksSilentSends == ticksSilentSends &&
-          other.playsPostedNotices == playsPostedNotices;
+          other.playsPostedNotices == playsPostedNotices &&
+          other.vibration == vibration;
 
   @override
   int get hashCode => Object.hash(
@@ -114,5 +124,6 @@ final class ChatCuePolicy {
     ticksOutsideChat,
     ticksSilentSends,
     playsPostedNotices,
+    vibration,
   );
 }

@@ -39,10 +39,20 @@ import 'media/music_policy_test.dart' as music_policy_test;
 import 'media/waveform_test.dart' as waveform_test;
 import 'notifications/message_notifications_test.dart'
     as message_notifications_test;
+import 'notifications/notice_alert_rules_test.dart' as notice_alert_rules_test;
+import 'notifications/notice_alert_test.dart' as notice_alert_test;
 import 'notifications/notice_board_test.dart' as notice_board_test;
 import 'notifications/notice_payload_codec_test.dart'
     as notice_payload_codec_test;
+import 'notifications/notice_sound_test.dart' as notice_sound_test;
+import 'notifications/notice_sounds_codec_test.dart'
+    as notice_sounds_codec_test;
 import 'notifications/notice_text_test.dart' as notice_text_test;
+import 'notifications/notification_policy_test.dart'
+    as notification_policy_test;
+import 'notifications/playable_notice_sound_test.dart'
+    as playable_notice_sound_test;
+import 'notifications/tone_rules_test.dart' as tone_rules_test;
 import 'pack/pack_test.dart' as pack_test;
 import 'presence/presence_test.dart' as presence_test;
 import 'reactions/effective_reactions_test.dart' as effective_reactions_test;
@@ -99,11 +109,13 @@ import 'testing/fake_notification_sink_test.dart'
     as fake_notification_sink_test;
 import 'testing/fake_pack_source_test.dart' as fake_pack_source_test;
 import 'testing/fake_preference_store_test.dart' as fake_preference_store_test;
+import 'testing/fake_quiet_modes_test.dart' as fake_quiet_modes_test;
 import 'testing/fake_recents_store_test.dart' as fake_recents_store_test;
 import 'testing/fake_rich_clipboard_test.dart' as fake_rich_clipboard_test;
 import 'testing/fake_search_source_test.dart' as fake_search_source_test;
 import 'testing/fake_sync_source_test.dart' as fake_sync_source_test;
 import 'testing/fake_sync_store_test.dart' as fake_sync_store_test;
+import 'testing/fake_tone_catalog_test.dart' as fake_tone_catalog_test;
 import 'testing/fake_transcription_test.dart' as fake_transcription_test;
 import 'testing/recording_diagnostics_test.dart' as recording_diagnostics_test;
 import 'transcription/transcribed_word_test.dart' as transcribed_word_test;
@@ -127,11 +139,11 @@ void main() {
   group('identity/content_descriptor_test.dart', content_descriptor_test.main);
   group('identity/content_key_test.dart', content_key_test.main);
   group('identity/inline_content_ref_test.dart', inline_content_ref_test.main);
-  group('link_preview/link_preview_test.dart', link_preview_test.main);
   group(
     'link_preview/link_preview_resolver_test.dart',
     link_preview_resolver_test.main,
   );
+  group('link_preview/link_preview_test.dart', link_preview_test.main);
   group(
     'link_preview/link_preview_wire_test.dart',
     link_preview_wire_test.main,
@@ -157,12 +169,31 @@ void main() {
     'notifications/message_notifications_test.dart',
     message_notifications_test.main,
   );
+  group(
+    'notifications/notice_alert_rules_test.dart',
+    notice_alert_rules_test.main,
+  );
+  group('notifications/notice_alert_test.dart', notice_alert_test.main);
   group('notifications/notice_board_test.dart', notice_board_test.main);
   group(
     'notifications/notice_payload_codec_test.dart',
     notice_payload_codec_test.main,
   );
+  group('notifications/notice_sound_test.dart', notice_sound_test.main);
+  group(
+    'notifications/notice_sounds_codec_test.dart',
+    notice_sounds_codec_test.main,
+  );
   group('notifications/notice_text_test.dart', notice_text_test.main);
+  group(
+    'notifications/notification_policy_test.dart',
+    notification_policy_test.main,
+  );
+  group(
+    'notifications/playable_notice_sound_test.dart',
+    playable_notice_sound_test.main,
+  );
+  group('notifications/tone_rules_test.dart', tone_rules_test.main);
   group('pack/pack_test.dart', pack_test.main);
   group('presence/presence_test.dart', presence_test.main);
   group(
@@ -173,12 +204,12 @@ void main() {
     'reactions/reaction_chip_order_test.dart',
     reaction_chip_order_test.main,
   );
-  group('reactions/reaction_seams_test.dart', reaction_seams_test.main);
-  group('reactions/reaction_set_codec_test.dart', reaction_set_codec_test.main);
   group(
     'reactions/reaction_picker_sources_test.dart',
     reaction_picker_sources_test.main,
   );
+  group('reactions/reaction_seams_test.dart', reaction_seams_test.main);
+  group('reactions/reaction_set_codec_test.dart', reaction_set_codec_test.main);
   group(
     'reactions/reaction_strip_order_test.dart',
     reaction_strip_order_test.main,
@@ -250,7 +281,6 @@ void main() {
     fake_key_value_store_test.main,
   );
   group('testing/fake_keyword_source_test.dart', fake_keyword_source_test.main);
-  group('testing/fake_message_cache_test.dart', fake_message_cache_test.main);
   group(
     'testing/fake_library_storage_test.dart',
     fake_library_storage_test.main,
@@ -259,6 +289,7 @@ void main() {
     'testing/fake_link_preview_resolver_test.dart',
     fake_link_preview_resolver_test.main,
   );
+  group('testing/fake_message_cache_test.dart', fake_message_cache_test.main);
   group(
     'testing/fake_notification_sink_test.dart',
     fake_notification_sink_test.main,
@@ -268,11 +299,13 @@ void main() {
     'testing/fake_preference_store_test.dart',
     fake_preference_store_test.main,
   );
+  group('testing/fake_quiet_modes_test.dart', fake_quiet_modes_test.main);
   group('testing/fake_recents_store_test.dart', fake_recents_store_test.main);
   group('testing/fake_rich_clipboard_test.dart', fake_rich_clipboard_test.main);
   group('testing/fake_search_source_test.dart', fake_search_source_test.main);
   group('testing/fake_sync_source_test.dart', fake_sync_source_test.main);
   group('testing/fake_sync_store_test.dart', fake_sync_store_test.main);
+  group('testing/fake_tone_catalog_test.dart', fake_tone_catalog_test.main);
   group('testing/fake_transcription_test.dart', fake_transcription_test.main);
   group(
     'testing/recording_diagnostics_test.dart',
