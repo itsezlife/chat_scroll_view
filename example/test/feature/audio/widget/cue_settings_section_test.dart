@@ -10,12 +10,15 @@ import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_audio.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/audio_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/model/notice_vibration_choice.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/cue_settings_section.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/message_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
+import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
+import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,9 +33,13 @@ import '../../../support/test_reactions.dart';
 
 void main() {
   late FakeKeyValueStore storage;
+  late FakeHapticPlayer haptics;
+  late FakeSampleHands samples;
 
   Future<AppAudio> pump(WidgetTester tester, {bool vibrates = true}) async {
     storage = FakeKeyValueStore();
+    haptics = FakeHapticPlayer();
+    samples = FakeSampleHands();
     final teardowns = TeardownStack();
     addTearDown(teardowns.dispose);
     final audio = AudioComposition.compose(
@@ -43,9 +50,8 @@ void main() {
       ports: SoundPorts(
         platform: SoundPlatform.android,
         hands: FakeSoundHands(),
-        samples: FakeSampleHands(),
-        hapticsOf: (_) =>
-            vibrates ? FakeHapticPlayer() : const NoHapticPlayer(),
+        samples: samples,
+        hapticsOf: (_) => vibrates ? haptics : const NoHapticPlayer(),
       ),
       ownsProcess: false,
     );
@@ -113,6 +119,53 @@ void main() {
     expect((await storage.read('cue_settings', 'haptics'))?.value, 'off');
   });
 
+  testWidgets('a notice vibrates as chosen, and the choice is kept', (
+    tester,
+  ) async {
+    final audio = await pump(tester);
+    final tones = FakeToneCatalog();
+    final cues = audio.noticeCues(tones);
+    Future<void> choose(NoticeVibrationChoice choice) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(CueSettingsSection.vibrationKey),
+          matching: find.byKey(SettingsChoiceRow.chipKey(choice)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      haptics.played.clear();
+      haptics.playedPatterns.clear();
+      // The door lets no two of one moment through at once.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 600)),
+      );
+      cues.alert(
+        const NoticeAlert.inApp(
+          sound: NoticeSound.none(),
+          vibrate: true,
+          preview: true,
+        ),
+      );
+    }
+
+    await choose(NoticeVibrationChoice.short);
+    expect(haptics.playedPatterns, hasLength(1));
+    expect(
+      (await storage.read('cue_settings', 'notice_vibration'))?.value,
+      'short',
+    );
+
+    await choose(NoticeVibrationChoice.standard);
+    expect(haptics.playedPatterns, isEmpty);
+    expect(haptics.played, hasLength(1));
+
+    await choose(NoticeVibrationChoice.whenRingerSilent);
+    expect(haptics.played, isEmpty);
+    samples.ringer = RingerMode.vibrate;
+    await choose(NoticeVibrationChoice.whenRingerSilent);
+    expect(haptics.played, hasLength(1));
+  });
+
   testWidgets('a device without haptics has no switch for them', (
     tester,
   ) async {
@@ -120,5 +173,6 @@ void main() {
 
     expect(find.byKey(CueSettingsSection.soundsKey), findsOneWidget);
     expect(find.byKey(CueSettingsSection.hapticsKey), findsNothing);
+    expect(find.byKey(CueSettingsSection.vibrationKey), findsNothing);
   });
 }

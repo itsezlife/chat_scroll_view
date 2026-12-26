@@ -657,6 +657,8 @@
   "cuesSoundsDetail": "Sent and received messages, notices in the app",
   "cuesHaptics": "Haptics",
   "cuesHapticsDetail": "Long presses, swipes, recording",
+  "cuesNoticeVibration": "Vibration of notices in the app",
+  "cuesNoticeVibrationOf": "{choice, select, standard{Default} short{Short} long{Long} whenRingerSilent{Only on silent} other{}}",
   "notifySystemSettings": "System settings",
   "notifySystemSettingsDetail": "The app's notifications in the system",
   "notifyResetAll": "Reset all notifications",

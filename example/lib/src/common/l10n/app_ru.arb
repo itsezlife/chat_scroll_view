@@ -1892,6 +1892,15 @@
   "cuesSoundsDetail": "Отправка и приём сообщений, уведомления в приложении",
   "cuesHaptics": "Виброотклик",
   "cuesHapticsDetail": "Долгие нажатия, свайпы, запись",
+  "cuesNoticeVibration": "Вибрация уведомлений в приложении",
+  "cuesNoticeVibrationOf": "{choice, select, standard{По умолчанию} short{Короткая} long{Длинная} whenRingerSilent{Только без звука} other{}}",
+  "@cuesNoticeVibrationOf": {
+    "placeholders": {
+      "choice": {
+        "type": "String"
+      }
+    }
+  },
   "notifySystemSettings": "Настройки системы",
   "notifySystemSettingsDetail": "Уведомления приложения в системе",
   "notifyResetAll": "Сбросить все уведомления",

@@ -28,6 +28,7 @@ final class AppAudio {
     required this.settings,
     required this.previews,
     required this.vibrates,
+    this.isRingerSilent,
   }) {
     door = ChromeCues(
       table: ChatMoments.over(
@@ -48,8 +49,13 @@ final class AppAudio {
   }
 
   /// The cues of the account's notices, with the [tones] the user chose from.
-  ChatCues noticeCues(ToneCatalog tones) =>
-      ChatCues(policy: cues.policy, tones: tones, door: door);
+  ChatCues noticeCues(ToneCatalog tones) => ChatCues(
+    policy: cues.policy,
+    tones: tones,
+    vibration: () => settings.vibration.vibrationOver(cues.policy.vibration),
+    isRingerSilent: isRingerSilent,
+    door: door,
+  );
 
   /// Who sounds and who records. Every player and recorder of the app files
   /// its claims with this one.
@@ -63,6 +69,10 @@ final class AppAudio {
 
   /// Whether this device has haptics.
   final bool vibrates;
+
+  /// Whether the device's ringer makes no sound now; null where the device
+  /// does not tell.
+  final ValueGetter<bool>? isRingerSilent;
 
   /// The cue door of the app.
   late final ChromeCues door;

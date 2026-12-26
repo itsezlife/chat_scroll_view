@@ -2242,5 +2242,8 @@ void main() {
     'feature/notifications/widget/notice_sound_row_test.dart',
     notice_sound_row_test.main,
   );
-  group('feature/chat/widget/chat_sound_menu_test.dart', chat_sound_menu_test.main);
+  group(
+    'feature/chat/widget/chat_sound_menu_test.dart',
+    chat_sound_menu_test.main,
+  );
 }

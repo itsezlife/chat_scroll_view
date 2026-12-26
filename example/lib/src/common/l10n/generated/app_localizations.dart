@@ -4040,6 +4040,18 @@ abstract class AppLocalizations {
   /// **'Долгие нажатия, свайпы, запись'**
   String get cuesHapticsDetail;
 
+  /// No description provided for @cuesNoticeVibration.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вибрация уведомлений в приложении'**
+  String get cuesNoticeVibration;
+
+  /// No description provided for @cuesNoticeVibrationOf.
+  ///
+  /// In ru, this message translates to:
+  /// **'{choice, select, standard{По умолчанию} short{Короткая} long{Длинная} whenRingerSilent{Только без звука} other{}}'**
+  String cuesNoticeVibrationOf(String choice);
+
   /// No description provided for @notifySystemSettings.
   ///
   /// In ru, this message translates to:

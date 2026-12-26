@@ -15,7 +15,8 @@ import 'package:chrome_foundation/chrome_foundation.dart' show ChromeCues;
 import 'package:content_model/content_model.dart' show KeyValueStore, ToneRules;
 import 'package:mpx_core/mpx_core.dart'
     show PolicySoundArbiter, SoundPlatform, SoundPolicies;
-import 'package:mpx_cues/mpx_cues.dart' show NoHapticPlayer, PolicySamplePlayer;
+import 'package:mpx_cues/mpx_cues.dart'
+    show NoHapticPlayer, PolicySamplePlayer, RingerMode;
 
 /// The app's sound: the arbiter, the samples, the haptics and the cue door.
 abstract final class AudioComposition {
@@ -70,6 +71,11 @@ abstract final class AudioComposition {
       settings: settings,
       previews: NoticePreviews(player: player),
       vibrates: haptics is! NoHapticPlayer,
+      isRingerSilent: switch ((ports.platform, ports.samples)) {
+        (SoundPlatform.android, final hands?) =>
+          () => hands.ringer != RingerMode.normal,
+        _ => null,
+      },
     );
     unawaited(start('the cue switches', () => settings.load(storage)));
     unawaited(start('the cue samples', afterFirstFrame: true, sink.load));
