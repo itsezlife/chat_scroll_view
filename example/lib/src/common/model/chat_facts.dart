@@ -1,0 +1,45 @@
+import 'package:chat_scroll_view_example/src/common/model/chat_document.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
+import 'package:collection/collection.dart' show MapEquality;
+import 'package:meta/meta.dart';
+
+/// What a server says of one chat beside its messages and its place in the
+/// list.
+@immutable
+final class ChatFacts {
+  /// The facts of a chat; one the server does not tell is left out.
+  const ChatFacts({
+    this.rights = const ChatRights(),
+    this.memberCount,
+    this.documents = const {},
+  });
+
+  /// What the user may do in it.
+  final ChatRights rights;
+
+  /// How many members it has (subscribers, of a channel); null for a chat of
+  /// two, and where the server does not say.
+  final int? memberCount;
+
+  /// The documents its messages name, by the id they name them with.
+  final Map<String, ChatDocument> documents;
+
+  static const MapEquality<String, ChatDocument> _documentsEquality =
+      MapEquality();
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatFacts &&
+      other.rights == rights &&
+      other.memberCount == memberCount &&
+      _documentsEquality.equals(other.documents, documents);
+
+  @override
+  int get hashCode =>
+      Object.hash(rights, memberCount, _documentsEquality.hash(documents));
+
+  @override
+  String toString() =>
+      'ChatFacts($rights, memberCount: $memberCount, '
+      'documents: ${documents.keys.join(', ')})';
+}
