@@ -56,20 +56,21 @@ void main() {
     dependencies.playback.player.setMuted(muted: true);
   }
 
+  // By the clock, not by frames: a window behind another gets few of them, and
+  // what plays goes on meanwhile.
   Future<bool> until(
-    WidgetTester tester,
     bool Function() done, {
     Duration within = const Duration(seconds: 20),
   }) async {
     final clock = Stopwatch()..start();
     while (!done() && clock.elapsed < within) {
-      await tester.pump(const Duration(milliseconds: 50));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
     }
     return done();
   }
 
   // [media] as a message of a chat plays, moves and ends.
-  Future<void> plays(WidgetTester tester, MediaItem media) async {
+  Future<void> plays(MediaItem media) async {
     final playback = dependencies.playback;
     final player = playback.player;
     final [entry] = playback.entriesOf(
@@ -90,15 +91,14 @@ void main() {
 
     PlaybackSlot? slot() => player.foremost.value;
     final moved = await until(
-      tester,
       () => (slot()?.position ?? Duration.zero) > const Duration(seconds: 1),
     );
     expect(player.refusal.value, isNull);
     expect(moved, isTrue, reason: '${slot()?.state.value}');
 
     slot()!.close();
-    expect(await until(tester, () => slot() == null), isTrue);
-    await tester.pump(const Duration(seconds: 1));
+    expect(await until(() => slot() == null), isTrue);
+    await Future<void>.delayed(const Duration(seconds: 1));
   }
 
   for (final (name, sound) in [
@@ -109,7 +109,6 @@ void main() {
     testWidgets('$name plays and its time moves', (tester) async {
       await start(tester);
       await plays(
-        tester,
         MediaItem(
           id: const MediaItemId('1.0'),
           descriptor: sound.descriptor,
@@ -131,20 +130,15 @@ void main() {
     final session = recording.session..switchKind(chat, RecordKind.voice);
     expect(session.start(chat), isTrue);
     expect(
-      await until(
-        tester,
-        () => session.phase.value is RecordPhase$RecordingHeld,
-      ),
+      await until(() => session.phase.value is RecordPhase$RecordingHeld),
       isTrue,
       reason: '${session.phase.value}',
     );
     session.lock();
-    for (var i = 0; i < 60; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
+    await Future<void>.delayed(const Duration(seconds: 3));
     session.send();
     expect(
-      await until(tester, () => chat.takes.isNotEmpty),
+      await until(() => chat.takes.isNotEmpty),
       isTrue,
       reason: '${session.phase.value}',
     );
@@ -156,7 +150,6 @@ void main() {
     final key = media.mint();
     media.know(key, OutgoingSource.file(take.path));
     await plays(
-      tester,
       MediaItem(
         id: const MediaItemId('1.0'),
         kind: MediaItemKind.voice,
