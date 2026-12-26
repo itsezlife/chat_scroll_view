@@ -429,7 +429,7 @@ The value a **message media policy** lays out: ordered blocks (mosaic of boxes, 
 _Avoid_: Mosaic (for the whole result), grouped layout, album layout
 
 **Body part hit**:
-An **inline hit** on a non-text part of a message body (for media: which item, and whether its picture, status control, spoiler or options; for a link preview card: its body or its action button), named by a payload only the body understands, with a role the viewport does understand: activate (the body and host decide) or menu (opens the **message menu**, toggles in **message selection**). Media items and the link preview card answer with it; in message selection every tap on them toggles. Rows that play answer with parts of their own: the control, the waveform, the speed button, the transcript button and the transcript text.
+An **inline hit** on a non-text part of a message body (for media: which item, and whether its picture, status control, spoiler or options; for a link preview card: its body or its action button), named by a payload only the body understands, with a role the viewport does understand: activate (the body and host decide) or menu (opens the **message menu**, toggles in **message selection**). Media items and the link preview card answer with it; in message selection every tap on them toggles. Rows that play answer with parts of their own: the control, the seek (a waveform, a seek line, a ring), the speed button, the transcript button and the transcript text.
 _Avoid_: Media hit, media tap, attachment gesture
 
 **Draft options overlay**:

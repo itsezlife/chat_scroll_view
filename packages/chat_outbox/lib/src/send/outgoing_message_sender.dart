@@ -1,5 +1,6 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/src/message/outgoing_ids.dart';
+import 'package:chat_outbox/src/send/outgoing_take.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:content_model/content_model.dart';
 import 'package:meta/meta.dart';
@@ -41,7 +42,9 @@ final class OutgoingSendRequest<M> {
     required Map<MediaItemId, PublishItemRefs> items,
     required this.attempt,
     this.proposedId,
-  }) : items = Map.unmodifiable(items);
+    Map<MediaItemId, OutgoingTakeFile$Growing> growing = const {},
+  }) : items = Map.unmodifiable(items),
+       growing = Map.unmodifiable(growing);
 
   /// The chat the message goes to.
   final ChatId chatId;
@@ -57,6 +60,14 @@ final class OutgoingSendRequest<M> {
   /// empty for a text. An item sent as remote has no file reference: its
   /// key is on the server already.
   final Map<MediaItemId, PublishItemRefs> items;
+
+  /// The files of the items that were still being written when the message
+  /// was sent, by item; empty for every other message.
+  ///
+  /// The engine uploaded nothing of them: the sender reads each up to where
+  /// `growth` says, sends it, and publishes the message once the file is
+  /// finished and all of it is there.
+  final Map<MediaItemId, OutgoingTakeFile$Growing> growing;
 
   /// The id to propose to the server, under a strategy that proposes one:
   /// the next server id (`tip+1`), read now. Null when the strategy keeps

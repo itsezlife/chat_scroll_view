@@ -89,6 +89,46 @@ void main() {
       });
     }
 
+    test('a row that plays: its control and the rest of the row do what the '
+        'control shows', () {
+      for (final (icon, action) in const [
+        (MediaStatusIcon.play, MediaPartAction.toggle),
+        (MediaStatusIcon.pause, MediaPartAction.toggle),
+        (MediaStatusIcon.download, MediaPartAction.download),
+        (MediaStatusIcon.none, MediaPartAction.none),
+      ]) {
+        for (final part in [MediaPart.control, MediaPart.content]) {
+          expect(
+            const MediaGesturePolicy.android().actionOf(
+              part,
+              _waiting,
+              fileRow: true,
+              control: MediaStatus.icon(icon),
+            ),
+            action,
+            reason: '${part.name} on ${icon.name}',
+          );
+        }
+      }
+      const loading = AssetLoadState(
+        stage: AssetStage.none,
+        transfer: AssetTransfer.receiving(10, 100),
+      );
+      for (final (policy, onRow) in const [
+        (MediaGesturePolicy.android(), MediaPartAction.none),
+        (MediaGesturePolicy.desktop(), MediaPartAction.cancel),
+      ]) {
+        MediaPartAction on(MediaPart part) => policy.actionOf(
+          part,
+          loading,
+          fileRow: true,
+          control: const MediaStatus.progress(0.1),
+        );
+        expect(on(MediaPart.control), MediaPartAction.cancel);
+        expect(on(MediaPart.content), onRow);
+      }
+    });
+
     test('a file row: a tap on the row downloads a file that waits for the '
         'user (or failed) on every platform; while it loads the row does '
         'nothing on Android and cancels where the content cancels; once it '

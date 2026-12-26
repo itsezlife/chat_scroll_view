@@ -236,7 +236,7 @@ V-43, V-51 to V-53).
 | ---- | -------- |
 | Geometry | A pure layout value per row, like `MediaFileRow`, so hits, semantics and goldens read rectangles, not widgets. |
 | Row policy | The parts that vary per platform (clock form, bar geometry, which buttons, where the transcript sits, when the dot clears) are one row policy with presets (V-24, V-42, V-53). |
-| Body part hits | New parts: control, waveform, speed, transcript button, transcript text. |
+| Body part hits | New parts: `control`, `seek`, `speed`, `transcriptButton`, `transcriptText`. `seek` is wherever the item's position is moved: a voice row's waveform, an audio row's seek line, a round's ring. |
 | Waveform | Peaks are resampled to the bar count the width gives (the policy's bar and gap), drawn once into a picture and tinted by the played fraction. |
 | Seek | A body part gesture: where the policy lets an idle or active row seek (V-29), a horizontal drag on the waveform belongs to the row after the usual slop, and the viewport's span and scroll yield to it. The row sends begin scrub, fractions, end scrub; the policy says whether the engine seeks live or on release. The arbitration is the [ADR 015](015-per-body-scope-owns-continuous-text-gestures.md) amendment's; the drag is not offered while message selection is active. |
 | Transcript | A second text body of the message under the viewport's text selection ([ADR 013](013-viewport-owns-markdown-text-selection.md) amendment). `message_media` still draws no caption. Opening keeps the row's top where the policy says. |
@@ -254,7 +254,7 @@ V-43, V-51 to V-53).
 | "The media item", Item row | "`MediaItem` = `MediaItemId` + `ContentDescriptor` + `MediaItemKind` + `spoiler`" | gains the optional audio details and the view-once lifetime ([ADR 063](063-audio-in-the-chat.md)) |
 | Kind row | "`photo`, `video`, `animation` ..., `file` and `custom(tag)`" | gains `voice`, `audio`, `round` |
 | State row | "`MediaItemId` to item state (spoiler revealed now, inline playback later)" | gains "transcript open"; the scope gains the item playback seam (above). Playback state itself is not in `MessageMediaState`: it is the shared player's, read through the seam |
-| Engine seam row | "`MediaHitPart(itemId, part)`, `part` being `content`, `status`, `spoiler` or `options`" | `part` gains `control`, `waveform`, `speed`, `transcriptButton`, `transcriptText` (names open) |
+| Engine seam row | "`MediaHitPart(itemId, part)`, `part` being `content`, `status`, `spoiler` or `options`" | `part` gains `control`, `seek`, `speed`, `transcriptButton`, `transcriptText` |
 | Package and dependency direction | the edge list | unchanged: no `mpx_player`. Rows read a seam |
 | Consequences | the root package gains `ChatInlineHit.bodyPart` and the menu request's `partId`, and "nothing else in the viewport changes" | also a body part's horizontal drag ([ADR 015](015-per-body-scope-owns-continuous-text-gestures.md) amendment) |
 | Gestures, Selection row | "in message selection any tap on media ... toggles the message ... drag-select is list-level" | unchanged: the waveform's drag is not offered while message selection is active |
@@ -267,9 +267,39 @@ V-43, V-51 to V-53).
   progress); the control, the speed button and the transcript button are
   separate actions. The tickets fix no label set.
 
+### Settled while building
+
+- The names of the new `part` values: `control`, `seek`, `speed`,
+  `transcriptButton`, `transcriptText`. One name for the waveform, the seek
+  line and the ring, because a hit on any of them means the same intent and
+  the three rows share its arbitration; `waveform` would name one row's
+  picture of it.
+- `MediaRowPolicy` (`MessageMediaPolicy.rows`) holds the row values. What
+  content_model already has as a preset (listened: `ContentOpenedPolicy`,
+  transcripts: `TranscriptionPolicy`, music names: `MusicPolicy`) it carries
+  rather than repeats.
+- The speed button is on the row in no preset (the reference clients keep it
+  on the bar, table row P-23); `MediaRowSpeed.onRow` puts it there.
+- The audio form is laid out by the file stack (`MediaFileStackPolicy.audio`,
+  which the message media policy fills from its `rows`), so tracks and files
+  group in one stack; what differs from a file's row is `MediaAudioRowLook`,
+  null for the same. It has a cell builder of its own beside `row`, so a host
+  that replaced the file row keeps it for files alone.
+- A tap anywhere on an audio row but its seek line does what its control
+  shows; the viewer never opens on it. Its control and the rest of the row
+  share the one activation guard.
+- The bytes take the info line's place only where that line tells the size; a
+  performer stays while the file comes.
+- The words for an unnamed track are the host's (`MediaAudioWords` on the
+  policy). Without them the row says the file's name or kind, and the size.
+  They move to the chrome strings when a player surface needs the same words.
+- The row takes taps on the seek line; the horizontal drag needs the
+  viewport's arbitration and comes with the waveform's.
+- The seam's contract cases need no test framework, so the package's
+  dependencies stay as they were.
+
 ### Open
 
-- The names of the new `part` values.
 - The row's hold gestures on a round (scan) and the volume-key start (in on
   both phones, P-45) are in by the feature table; their place in the hit
   model is not stated. Settled by the issue that builds the round's playing

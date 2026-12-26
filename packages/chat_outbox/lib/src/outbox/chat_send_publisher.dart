@@ -290,6 +290,7 @@ final class ChatSendPublisher<M> implements Publisher {
             clientMessageId: clientMessageId,
             payload: model,
             items: refs,
+            growing: _projection.growingOf(chatId, clientMessageId),
             attempt: attempt,
             proposedId: proposedId,
           ),

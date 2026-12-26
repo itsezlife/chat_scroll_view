@@ -106,7 +106,8 @@ values.
 `MessageMediaView` paints a layout: each cell at its rect, keyed by its
 `MediaItemId`, so a cell keeps its element and binding across any
 re-layout. A cell is built by the policy's builder for its shape: `box`
-(photo, video, animation; default `MediaBoxCell`) or `row` (file and
+(photo, video, animation; default `MediaBoxCell`), `audio` (default
+`MediaAudioRowCell`, see Rows that play) or `row` (file and
 custom kinds; default `MediaRowCell`, which draws a `MediaFileRow`: the
 control, or the thumbnail with the control centred on it, the name cut in
 the middle (`MiddleElidedText`; a tooltip with the full name on desktop),
@@ -161,6 +162,8 @@ In normal mode the view performs the part's action
 | --- | --- | --- | --- | --- |
 | content | opens the viewer (`onOpenViewer`) | the same; a loading item cancels | the same; a loading item cancels | the same; a loading item cancels |
 | status | downloads, cancels, retries | the same | the same | the same |
+| an audio row's control, or the rest of the row | plays, pauses; downloads first where the policy needs the whole file | the same | the same | the same |
+| an audio row's seek line | moves the position | no line | no line | as on Android |
 | hidden spoiler | reveals only | the same | the same | the same |
 | cursor, hover | none | none | click cursor over a part, a 200 ms highlight on the item; plain in selection | as on desktop for a mouse; none for a touch screen or a stylus, read from each event's pointer kind |
 
@@ -214,6 +217,57 @@ cell built for the first time asks the chat's
 `MessageMediaState.takeSendOrigin` once and flies from that rect to its own
 over 300 ms, in the overlay, re-reading its rect every frame; reduce
 motion shows it in place. The row's own appearance is the host's.
+
+## Rows that play
+
+A row shows playback, it never owns it. `MediaItemPlayback` is the seam it
+reads: `stateOf(id)` is a listenable per media item, so a position tick
+reaches only the row that plays, and the user's intents (`toggle`, `seek`,
+`beginScrub`, `endScrub`, `setSpeed`, `openTranscript`) go back through it.
+Bind it to your player and put it above the chats:
+
+```dart
+MediaItemPlaybackScope(playback: myPlayback, child: app);
+```
+
+`MessageMediaPolicy.rows` (`MediaRowPolicy`) is what varies per platform:
+clocks, bars, seeks, the speed button, a round's growth, where a transcript
+stands. Its documentation has the table of the presets; change a part with
+`copyWith`:
+
+```dart
+policy.copyWith(
+  rows: policy.rows.copyWith(
+    voice: policy.rows.voice.copyWith(
+      speed: policy.rows.voice.speed.copyWith(onRow: true),
+    ),
+  ),
+);
+```
+
+An `audio` item is a file row that plays (`MediaAudioRowCell`): the control
+over the disc or the track's cover, its title and performer, a clock, and a
+seek line where the policy has one. A tap on the control, or on the rest of
+the row, starts and pauses it; a tap on the seek line moves it. What it says
+and shows is `MediaAudioRowPolicy`, its geometry and type `MediaAudioRowLook`,
+its colours `MediaFileRowColors`, and `MediaCellBuilders.audio` replaces the
+cell. Give your words for a track without a title or a performer:
+
+```dart
+policy.copyWith(
+  rows: policy.rows.copyWith(
+    audio: policy.rows.audio.copyWith(
+      words: MediaAudioWords(
+        unknownTitle: l10n.unknownTitle,
+        unknownPerformer: l10n.unknownArtist,
+      ),
+    ),
+  ),
+);
+```
+
+Tests use `FakeMediaItemPlayback` from `testing.dart`, and an implementation
+runs the cases of `MediaItemPlaybackContract`.
 
 ## Transitions
 
@@ -316,7 +370,7 @@ on the right and, on desktop, the thumbnail on the left.
 | `GroupedMessagePosition`, `GroupedPositionFlags` | One cell's grid bounds, abstract size and outer edges. |
 | `MosaicLayout`, `MosaicCellLayout` | The positions projected into pixels (`cellOf(id)`), rows by the width or by a given row height unit. |
 | `MediaLayoutMetrics` | The mosaic's constants. |
-| `MessageMediaHitPart`: `MediaHitPart`, `LinkPreviewHitPart` | The part a body part hit (`ChatInlineHit.bodyPart`) is on: a media item's content, status control, spoiler or options affordance, or a link preview card's body or button. The host reads it back from the activation and from the message menu request's `partId`. |
+| `MessageMediaHitPart`: `MediaHitPart`, `LinkPreviewHitPart` | The part a body part hit (`ChatInlineHit.bodyPart`) is on: a media item's content, status control, spoiler, options affordance, play control, seek, speed button, transcript button or transcript text, or a link preview card's body or button. The host reads it back from the activation and from the message menu request's `partId`. |
 
 ## Diagnostics
 

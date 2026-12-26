@@ -44,6 +44,11 @@ void main() {
           MediaPart.status: ChatBodyPartRole.activate,
           MediaPart.spoiler: ChatBodyPartRole.activate,
           MediaPart.options: ChatBodyPartRole.menu,
+          MediaPart.control: ChatBodyPartRole.activate,
+          MediaPart.seek: ChatBodyPartRole.activate,
+          MediaPart.speed: ChatBodyPartRole.activate,
+          MediaPart.transcriptButton: ChatBodyPartRole.activate,
+          MediaPart.transcriptText: ChatBodyPartRole.activate,
         },
       );
     });

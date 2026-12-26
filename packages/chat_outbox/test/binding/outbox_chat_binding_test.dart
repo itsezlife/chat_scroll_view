@@ -48,6 +48,39 @@ void main() {
       expect(host.source.identityOf!(host.source.getMessage(3)!), isNull);
     });
 
+    test(
+      'a take shows its row at once, dated and phased as any send',
+      () async {
+        await host.open();
+        final phases = <OutboxSendPhase>[];
+        host.binding.addSendPhaseListener((_, phase) => phases.add(phase));
+        DateTime? stamped;
+
+        final message = host.binding.sendTake(
+          const OutgoingTake.voice(
+            file: OutgoingTakeFile.finished('/takes/v.ogg', byteSize: 1),
+            duration: Duration(seconds: 1),
+          ),
+          payload: (item, sentAt) {
+            stamped = sentAt;
+            return Note(text: '${item.kind.value} ${item.id}');
+          },
+          itemOf: (take) => OutgoingSendItem(
+            localKey: localKeyOf('take'),
+            mediaKey: mediaKeyOf('take'),
+            source: const PublishSource.remote(),
+          ),
+          atBottom: true,
+        )!;
+
+        expect(host.rows, {3: 'voice ${message.items.single.id}'});
+        expect(stamped, host.now);
+        expect(host.binding.deliveryOf(3), DeliveryMark.clock);
+        await pumpEventQueue();
+        expect(phases, [OutboxSendPhase.started, OutboxSendPhase.sent]);
+      },
+    );
+
     test('a status change ticks deliveryChanges, and so does the others\' '
         'read point, by the server id', () async {
       await host.open();

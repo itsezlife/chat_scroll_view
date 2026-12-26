@@ -667,6 +667,22 @@ the list during the recording.
 | Summary, and the "Does" row | "turns a planned send or a text into one mpx publish job"; "Accepts a planned send or text" | also accepts a recorded take |
 | "Does" row | every item's file exists when the job is made | the job's input knows a file that is still growing ("written up to byte N", then "finished"); nothing produces one yet |
 
+### Settled while building
+
+- The input is `OutgoingTake` with an `OutgoingTakeFile`: `finished` (path,
+  size) or `growing` (path and a listenable: written up to byte N, then
+  finished). The payload is built from the take's media item, after the ids
+  exist, so the item in the host's model, the job and the row are one.
+- A growing file is a job item with nothing to upload (`remote`): the engine
+  cannot upload a file that is not whole, and the early upload is the host
+  sender's. The sender gets the file with the request
+  (`OutgoingSendRequest.growing`) and answers when all of it is sent. The
+  outbox keeps the file in memory until the message is sent or gone; a retry
+  gets it again, a restart does not.
+- While such a sender call is out the chat's later messages wait, as behind
+  any call. A writer that starts uploads before the send makes that short;
+  it is part of the open point on status below.
+
 ### Open
 
 Deferred with the writer (resolution R1); none blocks this amendment, since

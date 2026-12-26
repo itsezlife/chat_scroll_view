@@ -29,8 +29,13 @@ import 'package:message_media/src/outgoing/media_sent_check.dart';
 import 'package:message_media/src/paint/link_preview_card_view.dart';
 import 'package:message_media/src/paint/media_box_cell.dart';
 import 'package:message_media/src/paint/media_cell_builders.dart';
+import 'package:message_media/src/paint/media_playback_select.dart';
 import 'package:message_media/src/paint/media_row_cell.dart';
+import 'package:message_media/src/playback/media_item_playback.dart';
+import 'package:message_media/src/playback/media_playback_state.dart';
 import 'package:message_media/src/policy/message_media_policy.dart';
+import 'package:message_media/src/policy/row/media_row_clock.dart';
+import 'package:message_media/src/policy/row/media_row_seek.dart';
 import 'package:message_media/src/state/message_media_state.dart';
 import 'package:meta/meta.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -205,6 +210,8 @@ class MessageMediaBody extends StatefulWidget {
 
 class _MessageMediaBodyState extends State<MessageMediaBody>
     implements ChatNonTextBody {
+  static const double _seekStep = 0.05;
+
   final Map<MediaItemId, AssetBinding> _bindings = {};
   final Map<MediaItemId, AssetPreset> _presets = {};
   final Map<MediaItemId, VoidCallback> _uploadListeners = {};
@@ -220,6 +227,8 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   MouseCursor _cursor = MouseCursor.defer;
   bool _wasInSelection = false;
   final GlobalKey<LinkPreviewCardViewState> _cardKey = GlobalKey();
+
+  MediaItemPlayback? _playback;
 
   // The kind of the last pointer that went down or hovered over the media:
   // the tap the viewport resolves follows its own press.
@@ -244,6 +253,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _playback = MediaItemPlaybackScope.maybeOf(context);
     _syncBindings();
   }
 
@@ -585,6 +595,8 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   /// offers a download or a cancel; null otherwise.
   Rect? _statusRectOf(MediaBlock block, MediaCell cell) {
     if (widget.sendState == MediaSendState.failed) return null;
+    // A row that plays has its one control for both.
+    if (cell.kind == MediaItemKind.audio) return null;
     final load = _loadOf(cell.itemId);
     // The check stands where the control was and has no action.
     if (load.transfer is AssetTransfer$Sent && MediaSentCheck.shownIn(block)) {
@@ -619,6 +631,104 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     return placed.shift(cell.rect.topLeft);
   }
 
+  // --- Rows that play -----------------------------------------------------
+
+  MediaPlaybackState _playbackOf(MediaItemId id) =>
+      _playback?.stateOf(id).value ?? const MediaPlaybackState.idle();
+
+  /// What the play control of [item] shows, or null for an item whose row
+  /// does not play.
+  MediaStatus? _controlOf(MediaItem item) => item.kind == MediaItemKind.audio
+      ? widget.policy.rows.controlOf(
+          item.kind,
+          widget.sendState == MediaSendState.failed
+              ? MediaStatus.none
+              : _loadOf(item.id).status(),
+          _playbackOf(item.id),
+        )
+      : null;
+
+  /// How the position of [item] is moved on its row, or null while it is
+  /// not.
+  MediaRowSeek? _seekOf(MediaItem item) {
+    final line = widget.policy.rows.audio.seekLine;
+    if (item.kind != MediaItemKind.audio || line == null) return null;
+    final state = _playbackOf(item.id);
+    return line.shows(state) && line.seek.allows(state, lifetime: item.lifetime)
+        ? line.seek
+        : null;
+  }
+
+  /// The play control's and the seek line's part of the row of [item] in
+  /// [cell] at [local], in layout coordinates, or null for the rest of it.
+  (MediaHitPart, Rect)? _rowPartAt(
+    MediaBlock block,
+    MediaCell cell,
+    MediaItem item,
+    Offset local,
+  ) {
+    if (_controlOf(item) == null) return null;
+    final row = _fileRowOf(block, cell);
+    if (row == null) return null;
+    Rect placed(Rect rect) => _placedIn(row, cell, rect);
+    final control = placed(row.control);
+    if (control.contains(local)) {
+      return (MediaHitPart(item.id, part: MediaPart.control), control);
+    }
+    if ((row.seek, _seekOf(item)) case (
+      final seek?,
+      MediaRowSeek(taps: true),
+    )) {
+      final rect = placed(seek);
+      if (rect.contains(local)) {
+        return (MediaHitPart(item.id, part: MediaPart.seek), rect);
+      }
+    }
+    return null;
+  }
+
+  Rect _placedIn(MediaFileRow row, MediaCell cell, Rect rect) => row
+      .placed(
+        rect,
+        width: cell.rect.width,
+        direction: Directionality.maybeOf(context),
+      )
+      .shift(cell.rect.topLeft);
+
+  // The share of the seek line the last hit was read at.
+  double? _seekFractionOf(MediaItemId id) {
+    final box = _box;
+    final query = _lastQuery;
+    if (box == null || query == null) return null;
+    for (final (block, cell) in _cells) {
+      if (cell.itemId != id) continue;
+      final row = _fileRowOf(block, cell);
+      final seek = row?.seek;
+      if (row == null || seek == null || seek.width <= 0) return null;
+      final rect = _placedIn(row, cell, seek);
+      final share = (box.globalToLocal(query).dx - rect.left) / rect.width;
+      return row.mirrorsInRtl && Directionality.of(context) == TextDirection.rtl
+          ? 1 - share
+          : share;
+    }
+    return null;
+  }
+
+  void _seekTo(MediaItemId id, double? fraction) {
+    final item = widget.items[id];
+    final playback = _playback;
+    if (item == null || playback == null || fraction == null) return;
+    // The row may have changed between the press and its tap.
+    final seek = _seekOf(item);
+    if (seek == null) return;
+    playback.seek(id, seek.clamp(fraction));
+    if (_playbackOf(id) case MediaPlaybackState$Active(
+      phase: MediaPlaybackPhase.paused,
+    ) when seek.playsAfter) {
+      playback.toggle(id);
+    }
+  }
+
   /// The part under [local] (layout coordinates) and its rect there.
   (MessageMediaHitPart, Rect)? _partAt(Offset local) {
     for (final (block, cell) in _cells) {
@@ -648,6 +758,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       if (_spoilerHidden(item, cell)) {
         return (MediaHitPart(item.id, part: MediaPart.spoiler), cell.rect);
       }
+      if (_rowPartAt(block, cell, item, local) case final part?) return part;
       if (_statusRectOf(block, cell) case final status?
           when status.contains(local)) {
         return (MediaHitPart(item.id, part: MediaPart.status), status);
@@ -800,6 +911,10 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       pointer: _pointer,
       sentCheck: _showsSentCheck(id),
       fileRow: !(widget.items[id]?.kind.isPicture ?? true),
+      control: switch (widget.items[id]) {
+        final item? => _controlOf(item),
+        null => null,
+      },
     )) {
       case MediaPartAction.reveal:
         widget.state.revealSpoiler(id, at: _revealOrigin(id));
@@ -808,7 +923,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
         _bindings[id]?.download();
       case MediaPartAction.cancel:
         final cross =
-            part.part == MediaPart.status &&
+            (part.part == MediaPart.status || part.part == MediaPart.control) &&
             (widget.sendState == MediaSendState.sending ||
                 _loadOf(id).status().upload);
         _bindings[id]?.cancelDownload();
@@ -816,6 +931,12 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
         if (cross) _itemCancelled(id);
       case MediaPartAction.openViewer:
         _openViewer(id, rect);
+      case MediaPartAction.toggle:
+        _playback?.toggle(id);
+        _emitOutcome(part, MediaHitOutcome.toggle);
+      case MediaPartAction.seek:
+        _seekTo(id, _seekFractionOf(id));
+        _emitOutcome(part, MediaHitOutcome.seek);
       case MediaPartAction.none:
         break;
     }
@@ -1006,8 +1127,19 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     final item = widget.items[cell.itemId];
     if (item == null) return child;
     final binding = _bindings[item.id];
-    Widget build(AssetLoadState load) =>
-        _semantics(block, cell, item, load, child);
+    Widget build(AssetLoadState load) => item.kind == MediaItemKind.audio
+        ? MediaPlaybackSelect(
+            state: MediaPlaybackSelect.stateOf(context, item.id),
+            select: (state) => (
+              state is MediaPlaybackState$Active ? state.phase : null,
+              widget.policy.rows.audio.clock?.textOf(
+                state,
+                total: item.descriptor.duration,
+              ),
+            ),
+            builder: (context, _) => _semantics(block, cell, item, load, child),
+          )
+        : _semantics(block, cell, item, load, child);
     if (binding == null) {
       return build(const AssetLoadState(stage: AssetStage.none));
     }
@@ -1027,7 +1159,9 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     final strings = ChromeStringsScope.mediaOf(context);
     final descriptor = item.descriptor;
     final box = item.kind.isPicture;
-    final label = strings.label(
+    final plays = item.kind == MediaItemKind.audio;
+    final audio = widget.policy.rows.audio;
+    final kindLabel = strings.label(
       kind: item.kind,
       duration: item.kind.plays ? descriptor.duration : null,
       size: !box || !load.shown
@@ -1036,6 +1170,15 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       loading: load.loading,
       fraction: load.fraction,
     );
+    // A track is told by its name, and its performer where the row has it on
+    // a line of its own.
+    final label = !plays
+        ? kindLabel
+        : [
+            audio.nameOf(item, strings),
+            if (!audio.infoTellsSize(item)) audio.infoOf(item, strings),
+            kindLabel,
+          ].join(', ');
     final selection = widget.selection;
     final messageId = widget.messageId;
     if (_inSelection && selection != null && messageId != null) {
@@ -1059,13 +1202,53 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       spoilerHidden: hidden,
     );
     final onItemMenu = widget.onItemMenu;
+    final playback = _playbackOf(item.id);
+    final total = item.descriptor.duration;
+    // The adjustable value of a node: its share moves by a twentieth.
+    VoidCallback? stepOf(double by) => plays && _seekOf(item) != null
+        ? () {
+            final now = _playbackOf(item.id);
+            if (now is! MediaPlaybackState$Active) return;
+            _seekTo(item.id, now.fractionOf(total) + by);
+          }
+        : null;
+    String? clockAt(double by) => switch (playback) {
+      final MediaPlaybackState$Active state when stepOf(by) != null =>
+        (audio.clock ?? const MediaRowClock()).textOf(
+          MediaPlaybackState.active(
+            state.phase,
+            position:
+                (state.duration ?? total ?? Duration.zero) *
+                (state.fractionOf(total) + by).clamp(0.0, 1.0),
+            duration: state.duration,
+          ),
+          total: total,
+        ),
+      _ => null,
+    };
     return Semantics(
       container: true,
       label: label,
+      button: plays ? true : null,
+      toggled: plays
+          ? playback is MediaPlaybackState$Active &&
+                playback.phase != MediaPlaybackPhase.paused
+          : null,
+      value: plays && playback is MediaPlaybackState$Active
+          ? audio.clock?.textOf(playback, total: total) ?? clockAt(0)
+          : null,
+      increasedValue: clockAt(_seekStep),
+      decreasedValue: clockAt(-_seekStep),
+      onIncrease: stepOf(_seekStep),
+      onDecrease: stepOf(-_seekStep),
       onTap: () => _activate(
         MediaHitPart(
           item.id,
-          part: hidden ? MediaPart.spoiler : MediaPart.content,
+          part: hidden
+              ? MediaPart.spoiler
+              : plays
+              ? MediaPart.control
+              : MediaPart.content,
         ),
         _rectOf(item.id),
       ),

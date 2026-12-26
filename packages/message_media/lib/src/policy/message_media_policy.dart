@@ -17,6 +17,7 @@ import 'package:message_media/src/policy/media_box_sizing.dart';
 import 'package:message_media/src/policy/media_corner_policy.dart';
 import 'package:message_media/src/policy/media_file_stack_policy.dart';
 import 'package:message_media/src/policy/media_layout_policy.dart';
+import 'package:message_media/src/policy/row/media_row_policy.dart';
 import 'package:message_media/src/transition/media_transition_policy.dart';
 
 /// The platform family a [MessageMediaPolicy]'s defaults come from.
@@ -44,7 +45,8 @@ enum MessageMediaPlatform {
 /// ([fileStack]) or the link preview card ([linkPreview]), which every step
 /// lays out by and the cells draw by, the corner
 /// values ([corners]), the autoplay flag ([autoplay]), or one cell builder
-/// ([cells], `MediaCellBuilders.copyWith`) leaving the other, the layout
+/// ([cells], `MediaCellBuilders.copyWith`) leaving the other, what varies on
+/// the rows that play ([rows], `MediaRowPolicy.copyWith`), the layout
 /// transition's timings ([transition]), or a sent item's flight from its
 /// send origin ([sendFlight]).
 ///
@@ -67,6 +69,7 @@ final class MessageMediaPolicy {
     this.transition = const MediaTransitionPolicy.none(),
     this.sendFlight = const MediaSendFlightPolicy.none(),
     this.gestures = const MediaGesturePolicy(),
+    this.rows = const MediaRowPolicy.android(),
   });
 
   /// The Android family's defaults.
@@ -76,6 +79,7 @@ final class MessageMediaPolicy {
         layoutStep: const MediaLayoutPolicy.android(),
         fileStack: const MediaFileStackPolicy.android(),
         linkPreview: const LinkPreviewCardPolicy.android(),
+        rows: const MediaRowPolicy.android(),
         corners: const MediaCornerPolicy.android(),
         autoplay: const MediaAutoplayPolicy.android(),
         chrome: const MediaChromeSlots.android(),
@@ -90,6 +94,7 @@ final class MessageMediaPolicy {
         layoutStep: const MediaLayoutPolicy.ios(),
         fileStack: const MediaFileStackPolicy.ios(),
         linkPreview: const LinkPreviewCardPolicy.ios(),
+        rows: const MediaRowPolicy.ios(),
         corners: const MediaCornerPolicy.ios(),
         autoplay: const MediaAutoplayPolicy.ios(),
         chrome: const MediaChromeSlots.ios(),
@@ -105,6 +110,7 @@ final class MessageMediaPolicy {
         layoutStep: const MediaLayoutPolicy.desktop(),
         fileStack: const MediaFileStackPolicy.desktop(),
         linkPreview: const LinkPreviewCardPolicy.desktop(),
+        rows: const MediaRowPolicy.desktop(),
         corners: const MediaCornerPolicy.desktop(),
         autoplay: const MediaAutoplayPolicy.desktop(),
         chrome: const MediaChromeSlots.desktop(),
@@ -139,6 +145,7 @@ final class MessageMediaPolicy {
   /// | [layoutStep] | the family's `MediaLayoutPolicy` with `MediaBoxSizing$Web`: 340 boxes on a compact window, 420 otherwise |
   /// | [linkPreview] | the family's card, fitting its media (`LinkPreviewCardWidth.fitMedia`), so large media takes the web's preview box |
   /// | [gestures] | `MediaGesturePolicy.web` |
+  /// | [rows] | `MediaRowPolicy.web` |
   /// | [transition] | none: a resize, or any other change, re-lays out at once |
   /// | [chrome] | the family's slots without the watch bar (`MediaChromeSlots.watchBar`): a video's cell draws no watch progress |
   ///
@@ -160,6 +167,7 @@ final class MessageMediaPolicy {
         width: LinkPreviewCardWidth.fitMedia,
       ),
       gestures: const MediaGesturePolicy.web(),
+      rows: const MediaRowPolicy.web(),
       transition: const MediaTransitionPolicy.none(),
       chrome: base.chrome.copyWith(replaceWatchBar: true),
     );
@@ -211,9 +219,16 @@ final class MessageMediaPolicy {
   /// normal mode (`MessageMediaView` with a selection facade).
   final MediaGesturePolicy gestures;
 
+  /// The rows that play: voice, audio and round.
+  final MediaRowPolicy rows;
+
   /// The file rows: the layout step lays file stacks out by it and the row
   /// cells draw by it, whichever step the policy holds.
   final MediaFileStackPolicy fileStack;
+
+  /// [fileStack] with [rows]' audio form: what the layout step lays file
+  /// stacks out by and the row cells draw by.
+  MediaFileStackPolicy get fileRows => fileStack.copyWith(audio: rows.audio);
 
   /// The link preview card: the layout step lays the card out by it and
   /// the card draws by it, whichever step the policy holds.
@@ -262,7 +277,7 @@ final class MessageMediaPolicy {
     final laid = corners.resolve(
       layoutStep.layout(
         _frameOf(input),
-        fileStack: fileStack,
+        fileStack: fileRows,
         linkPreview: linkPreview,
       ),
       input,
@@ -301,6 +316,7 @@ final class MessageMediaPolicy {
     MediaTransitionPolicy? transition,
     MediaSendFlightPolicy? sendFlight,
     MediaGesturePolicy? gestures,
+    MediaRowPolicy? rows,
   }) => MessageMediaPolicy(
     family: family ?? this.family,
     layoutStep: layoutStep ?? this.layoutStep,
@@ -313,5 +329,6 @@ final class MessageMediaPolicy {
     transition: transition ?? this.transition,
     sendFlight: sendFlight ?? this.sendFlight,
     gestures: gestures ?? this.gestures,
+    rows: rows ?? this.rows,
   );
 }

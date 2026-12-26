@@ -76,6 +76,33 @@ and `example/lib/src/feature/outbox/`.
 | `idempotencyKey` | the `clientMessageId` |
 | `durability`, `failurePolicy`, `orderingGroup`, `hold` | `system`, `wholeJob`, none, not used |
 
+## A recording
+
+`sendTake(chatId, take, payload:, itemOf:)` sends a voice message or a round
+video as one job with one item. `OutgoingTake` is the recorder's result: the
+file, its length, the waveform, and `MediaLifetime.once` for a view-once one.
+`payload` gets the take as a `MediaItem`, with the id and the key the job
+knows it by, so the row draws at once as the sent message will:
+
+```dart
+outbox.sendTake(
+  chatId,
+  OutgoingTake.voice(
+    file: OutgoingTakeFile.finished(path, byteSize: size),
+    duration: duration,
+    waveform: waveform,
+  ),
+  payload: (item) => MyMessage(media: [item]),
+  itemOf: myTakeItem,
+);
+```
+
+A file that is still being written is `OutgoingTakeFile.growing(path,
+growth)`. The engine uploads nothing of it: your sender finds it in
+`OutgoingSendRequest.growing`, sends the bytes as `growth` reports them, and
+answers once the file is finished. It is known in the run that made it only;
+after a restart the request has no such file.
+
 ## Publishing
 
 The outbox registers the host's sender as `chat.send`. A message publishes

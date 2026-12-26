@@ -17,9 +17,13 @@ import 'chrome/media_cell_states_test.dart' as chrome_media_cell_states_test;
 import 'chrome/media_chrome_rules_test.dart' as chrome_media_chrome_rules_test;
 import 'chrome/media_watch_bar_test.dart' as chrome_media_watch_bar_test;
 import 'diagnostics/media_trace_test.dart' as diagnostics_media_trace_test;
+import 'gesture/media_audio_row_gestures_test.dart'
+    as gesture_media_audio_row_gestures_test;
 import 'gesture/media_gesture_rules_test.dart'
     as gesture_media_gesture_rules_test;
 import 'gesture/media_gestures_test.dart' as gesture_media_gestures_test;
+import 'goldens/media_audio_row_golden_test.dart'
+    as goldens_media_audio_row_golden_test;
 import 'goldens/media_geometry_golden_test.dart'
     as goldens_media_geometry_golden_test;
 import 'goldens/message_media_view_golden_test.dart'
@@ -32,8 +36,12 @@ import 'message_media_state_test.dart' as message_media_state_test;
 import 'mosaic_layout_test.dart' as mosaic_layout_test;
 import 'outgoing/media_outgoing_test.dart' as outgoing_media_outgoing_test;
 import 'paint/link_preview_card_test.dart' as paint_link_preview_card_test;
+import 'paint/media_audio_row_cell_test.dart'
+    as paint_media_audio_row_cell_test;
 import 'paint/media_row_cell_test.dart' as paint_media_row_cell_test;
 import 'paint/message_media_view_test.dart' as paint_message_media_view_test;
+import 'playback/media_item_playback_test.dart'
+    as playback_media_item_playback_test;
 import 'policy/desktop_mosaic_algorithm_test.dart'
     as policy_desktop_mosaic_algorithm_test;
 import 'policy/grouped_mosaic_algorithm_test.dart'
@@ -51,6 +59,8 @@ import 'policy/media_layout_policy_test.dart'
     as policy_media_layout_policy_test;
 import 'policy/message_media_policy_test.dart'
     as policy_message_media_policy_test;
+import 'policy/row/media_row_policy_test.dart'
+    as policy_row_media_row_policy_test;
 import 'single_media_layout_test.dart' as single_media_layout_test;
 import 'transition/media_layout_lerp_test.dart'
     as transition_media_layout_lerp_test;
@@ -75,10 +85,18 @@ void main() {
   group('chrome/media_chrome_rules_test', chrome_media_chrome_rules_test.main);
   group('diagnostics/media_trace_test', diagnostics_media_trace_test.main);
   group(
+    'gesture/media_audio_row_gestures_test',
+    gesture_media_audio_row_gestures_test.main,
+  );
+  group(
     'gesture/media_gesture_rules_test',
     gesture_media_gesture_rules_test.main,
   );
   group('gesture/media_gestures_test', gesture_media_gestures_test.main);
+  group(
+    'goldens/media_audio_row_golden_test',
+    goldens_media_audio_row_golden_test.main,
+  );
   group(
     'goldens/media_geometry_golden_test',
     goldens_media_geometry_golden_test.main,
@@ -97,8 +115,16 @@ void main() {
   group('mosaic_layout_test', mosaic_layout_test.main);
   group('outgoing/media_outgoing_test', outgoing_media_outgoing_test.main);
   group('paint/link_preview_card_test', paint_link_preview_card_test.main);
+  group(
+    'paint/media_audio_row_cell_test',
+    paint_media_audio_row_cell_test.main,
+  );
   group('paint/media_row_cell_test', paint_media_row_cell_test.main);
   group('paint/message_media_view_test', paint_message_media_view_test.main);
+  group(
+    'playback/media_item_playback_test',
+    playback_media_item_playback_test.main,
+  );
   group(
     'policy/desktop_mosaic_algorithm_test',
     policy_desktop_mosaic_algorithm_test.main,
@@ -131,6 +157,10 @@ void main() {
   group(
     'policy/message_media_policy_test',
     policy_message_media_policy_test.main,
+  );
+  group(
+    'policy/row/media_row_policy_test',
+    policy_row_media_row_policy_test.main,
   );
   group('single_media_layout_test', single_media_layout_test.main);
   group(

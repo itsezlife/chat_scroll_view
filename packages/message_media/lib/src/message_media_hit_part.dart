@@ -46,6 +46,23 @@ enum MediaPart {
 
   /// The options affordance: opens the message menu for the item.
   options,
+
+  /// The play control of a row that plays: starts and pauses the item, or
+  /// downloads, cancels and retries as [status] does.
+  control,
+
+  /// Where the item's position is moved: a voice row's waveform, an audio
+  /// row's seek line, a round's ring.
+  seek,
+
+  /// The speed button.
+  speed,
+
+  /// The transcribe button.
+  transcriptButton,
+
+  /// The transcript's text.
+  transcriptText,
 }
 
 /// Which area of a link preview card a [LinkPreviewHitPart] is on.
@@ -73,7 +90,12 @@ final class MediaHitPart extends MessageMediaHitPart {
     MediaPart.options => ChatBodyPartRole.menu,
     MediaPart.content ||
     MediaPart.status ||
-    MediaPart.spoiler => ChatBodyPartRole.activate,
+    MediaPart.spoiler ||
+    MediaPart.control ||
+    MediaPart.seek ||
+    MediaPart.speed ||
+    MediaPart.transcriptButton ||
+    MediaPart.transcriptText => ChatBodyPartRole.activate,
   };
 
   @override
