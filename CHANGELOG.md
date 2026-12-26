@@ -1,5 +1,10 @@
 ## Unreleased
 
+### Haptics: one hook
+- **ADDED**: `ChatViewportCues.play`, what plays a held message and the
+  message menu's reaction strip (`ChatViewportCue`). The default is the
+  system's haptics, as before; a host points it at its own door.
+
 ### Message cache: content opened
 - **ADDED**: `CachedChatHistory.applyUpdates` refetches a loaded row whose
   content was opened (`SyncChatChanges.opened`), so its message brings the

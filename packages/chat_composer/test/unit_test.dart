@@ -109,6 +109,7 @@ import 'view/composer_capabilities_test.dart' as composer_capabilities_test;
 import 'view/composer_caret_reveal_test.dart' as composer_caret_reveal_test;
 import 'view/composer_clipboard_test.dart' as view_composer_clipboard_test;
 import 'view/composer_edit_strip_test.dart' as composer_edit_strip_test;
+import 'view/composer_field_cues_test.dart' as composer_field_cues_test;
 import 'view/composer_field_editable_test.dart' as composer_field_editable_test;
 import 'view/composer_form_field_test.dart' as composer_form_field_test;
 import 'view/composer_formatting_shortcuts_test.dart'
@@ -122,6 +123,7 @@ import 'view/composer_list_gutter_golden_test.dart'
     as composer_list_gutter_golden_test;
 import 'view/composer_lists_field_test.dart' as composer_lists_field_test;
 import 'view/composer_menu_labels_test.dart' as composer_menu_labels_test;
+import 'view/composer_pointer_action_test.dart' as composer_pointer_action_test;
 import 'view/composer_pointer_menu_golden_test.dart'
     as composer_pointer_menu_golden_test;
 import 'view/composer_pointer_menu_test.dart' as composer_pointer_menu_test;
@@ -330,6 +332,11 @@ void main() {
   );
   group('text/content_span_builder_test.dart', content_span_builder_test.main);
   group('view/composer_actions_test.dart', composer_actions_test.main);
+  group('view/composer_field_cues_test.dart', composer_field_cues_test.main);
+  group(
+    'view/composer_pointer_action_test.dart',
+    composer_pointer_action_test.main,
+  );
   group('view/composer_bottom_fade_test.dart', composer_bottom_fade_test.main);
   group(
     'view/composer_capabilities_test.dart',

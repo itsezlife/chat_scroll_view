@@ -22,6 +22,8 @@ import 'box/chrome_tooltip_test.dart' as chrome_tooltip_test;
 import 'button/chrome_buttons_test.dart' as chrome_buttons_test;
 import 'counter/chrome_counter_badge_test.dart' as chrome_counter_badge_test;
 import 'counter/chrome_counter_roll_test.dart' as chrome_counter_roll_test;
+import 'cue/chrome_cue_table_test.dart' as chrome_cue_table_test;
+import 'cue/chrome_cues_test.dart' as chrome_cues_test;
 import 'glass/glass_flat_golden_test.dart' as glass_flat_golden_test;
 import 'glass/glass_layer_watch_test.dart' as glass_layer_watch_test;
 import 'glass/glass_material_test.dart' as glass_material_test;
@@ -32,6 +34,10 @@ import 'glass/glass_strategy_test.dart' as glass_strategy_test;
 import 'glass/glass_style_test.dart' as glass_style_test;
 import 'glass/glass_surface_route_test.dart' as glass_surface_route_test;
 import 'glass/glass_surface_test.dart' as glass_surface_test;
+import 'header/header_panel_controller_test.dart'
+    as header_panel_controller_test;
+import 'header/header_panel_policy_test.dart' as header_panel_policy_test;
+import 'header/header_panel_stack_test.dart' as header_panel_stack_test;
 import 'icons/animated_chrome_icon_frames_test.dart'
     as animated_chrome_icon_frames_test;
 import 'icons/chrome_icon_registry_test.dart' as chrome_icon_registry_test;
@@ -140,6 +146,8 @@ void main() {
     chrome_counter_badge_test.main,
   );
   group('counter/chrome_counter_roll_test.dart', chrome_counter_roll_test.main);
+  group('cue/chrome_cue_table_test.dart', chrome_cue_table_test.main);
+  group('cue/chrome_cues_test.dart', chrome_cues_test.main);
   group('glass/glass_flat_golden_test.dart', glass_flat_golden_test.main);
   group('glass/glass_public_api_test.dart', glass_public_api_test.main);
   group('glass/glass_shaders_test.dart', glass_shaders_test.main);
@@ -150,6 +158,12 @@ void main() {
   group('glass/glass_surface_route_test.dart', glass_surface_route_test.main);
   group('glass/glass_material_test.dart', glass_material_test.main);
   group('glass/glass_surface_test.dart', glass_surface_test.main);
+  group(
+    'header/header_panel_controller_test.dart',
+    header_panel_controller_test.main,
+  );
+  group('header/header_panel_policy_test.dart', header_panel_policy_test.main);
+  group('header/header_panel_stack_test.dart', header_panel_stack_test.main);
   group(
     'icons/animated_chrome_icon_frames_test.dart',
     animated_chrome_icon_frames_test.main,

@@ -40,6 +40,7 @@ void main() {
     bool enabled = true,
     TextDirection direction = TextDirection.ltr,
     int rows = 100,
+    FastScrollbarCuePlayer cues = FastScrollbarCue.system,
   }) async {
     tester.view
       ..physicalSize = const Size(_width, _height)
@@ -61,6 +62,7 @@ void main() {
               null => null,
             },
             enabled: enabled,
+            cues: cues,
             child: ListView.builder(
               controller: controller,
               itemCount: rows,
@@ -433,6 +435,22 @@ void main() {
         'HapticFeedbackType.mediumImpact',
         'HapticFeedbackType.selectionClick',
       ]);
+      await gesture.up();
+    });
+
+    testWidgets("a host's player hears each cue, and the platform nothing", (
+      tester,
+    ) async {
+      final cues = <FastScrollbarCue>[];
+      await pump(tester, policy: FastScrollbarPolicy.$IOS, cues: cues.add);
+      controller.jumpTo(1);
+      await tester.pump(const Duration(milliseconds: 300));
+      final gesture = await tester.startGesture(grip(tester, fromEdge: 5));
+      await tester.pump(const Duration(milliseconds: 210));
+      await gesture.moveBy(const Offset(0, 50));
+      await tester.pump();
+      expect(cues, [FastScrollbarCue.grabbed, FastScrollbarCue.labelChanged]);
+      expect(haptics, isEmpty);
       await gesture.up();
     });
 

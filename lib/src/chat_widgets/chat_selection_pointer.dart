@@ -5,6 +5,7 @@ import 'package:chat_scroll_view/src/chat_scroll/chat_selection_controller.dart'
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_diagnostics.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_selection_gesture_exclusion.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_selection_metrics.dart';
+import 'package:chat_scroll_view/src/chat_widgets/chat_viewport_cue.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_request.dart'
     show ChatMessageMenuGesture;
 import 'package:content_model/content_model.dart'
@@ -686,7 +687,7 @@ class ChatSelectionPointer {
     }
 
     selection.abortSpanFeedback();
-    HapticFeedback.vibrate();
+    ChatViewportCues.play(ChatViewportCue.messageHeld);
     final polarity = selection.isSelected(id)
         ? _SpanPolarity.unselect
         : _SpanPolarity.select;

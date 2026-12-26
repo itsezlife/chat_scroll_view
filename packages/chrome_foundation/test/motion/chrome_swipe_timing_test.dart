@@ -1,7 +1,7 @@
 /// The timing of a list row swiped aside: its way back or out, and what
 /// plays under it; the threshold's feel per platform.
 ///
-/// **Seam:** `ChromeSwipeTiming`, `ChromeHaptics.threshold`.
+/// **Seam:** `ChromeSwipeTiming`, `ChromeMoment.swipeArmed`.
 library;
 
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -64,7 +64,7 @@ void main() {
     );
     for (final platform in TargetPlatform.values) {
       debugDefaultTargetPlatformOverride = platform;
-      await ChromeHaptics.threshold();
+      ChromeCues.play(ChromeMoment.swipeArmed);
     }
     debugDefaultTargetPlatformOverride = null;
     expect(calls, [

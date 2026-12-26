@@ -25,7 +25,7 @@ Against its baseline, each vendored file changed by (git diff, lines):
 | Vendored file | Lines added | Lines removed |
 | --- | ---: | ---: |
 | `lib/src/widget/editable_text.dart` | 484 | 561 |
-| `lib/src/widget/text_selection.dart` | 1718 | 646 |
+| `lib/src/widget/text_selection.dart` | 1721 | 648 |
 | `lib/src/widget/_web_browser_detection_io.dart` | 0 | 0 |
 | `lib/src/widget/_web_browser_detection_web.dart` | 0 | 0 |
 | `lib/src/material/text_field.dart` | 162 | 50 |
@@ -318,6 +318,14 @@ Android and iOS alike the field then claims a drag over a selection at the
 slop and otherwise wins a drag only when nothing around it takes it, as
 stock iOS does. Handles live in the overlay, outside the field's gesture
 area, and keep their drags. Desktop platforms are unchanged.
+
+### N. The field's feedback goes through a hook
+
+Stock calls the platform's haptics itself: `Feedback.forLongPress` when a long
+press selects a word, a selection click when a dragged handle moves on
+Android. A host with one door for its haptics and sounds could not reach
+either. The field names an `ExtendedFieldCue` to `ExtendedFieldCues.play`
+instead; its default, `ExtendedFieldCues.system`, makes stock's calls.
 
 ### Seams not in stock
 

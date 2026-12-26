@@ -2494,6 +2494,21 @@ void main() {
       );
     });
 
+    testWidgets("the scrollbar's cues are the door's moments", (tester) async {
+      final sink = RecordingChromeCueSink();
+      ChromeCues.bind(ChromeCues(table: ChromeCueTable.iOS, sink: sink));
+      addTearDown(ChromeCues.unbind);
+      await open(tester);
+      await expand(tester);
+      FastScrollbarCue.values.forEach(
+        tester.widget<FastScrollbar>(find.byType(FastScrollbar)).cues,
+      );
+      expect(sink.moments, [
+        ChromeMoment.scrollbarGrabbed,
+        ChromeMoment.scrollbarLabelChanged,
+      ]);
+    });
+
     testWidgets("the track ends where the grid's visible content ends: "
         'above the floating bar', (tester) async {
       await open(tester);

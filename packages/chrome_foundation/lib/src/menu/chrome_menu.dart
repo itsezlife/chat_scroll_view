@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:chrome_foundation/src/cue/chrome_cues.dart';
+import 'package:chrome_foundation/src/cue/chrome_moment.dart';
 import 'package:chrome_foundation/src/menu/chrome_back_claim.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_entry.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_fit.dart';
@@ -8,7 +10,6 @@ import 'package:chrome_foundation/src/menu/chrome_menu_gesture.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_look.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_pages.dart';
 import 'package:chrome_foundation/src/menu/overlay_back_button_listener.dart';
-import 'package:chrome_foundation/src/motion/chrome_haptics.dart';
 import 'package:chrome_foundation/src/motion/chrome_menu_timing.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
 import 'package:chrome_foundation/src/sheet/chrome_sheet_route.dart'
@@ -59,7 +60,7 @@ abstract final class ChromeMenu {
     String? dismissLabel,
   }) {
     final handle = ChromeMenuHandle._();
-    if (byHold) unawaited(ChromeHaptics.longPress());
+    if (byHold) ChromeCues.play(ChromeMoment.menuHeld);
     // A menu closes the keyboard and gives none back (dart-flutter §10.2):
     // nothing keeps a focused field to restore on the menu's pop.
     // A page's own scope lets go too, or the menu would not hear Escape; it

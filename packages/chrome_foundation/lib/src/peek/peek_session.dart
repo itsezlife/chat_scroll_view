@@ -2,10 +2,11 @@ import 'dart:async';
 
 import 'package:chrome_foundation/src/backdrop/chrome_scrim.dart';
 import 'package:chrome_foundation/src/backdrop/chrome_scrim_preset.dart';
+import 'package:chrome_foundation/src/cue/chrome_cues.dart';
+import 'package:chrome_foundation/src/cue/chrome_moment.dart';
 import 'package:chrome_foundation/src/keyboard/surface_keyboard.dart';
 import 'package:chrome_foundation/src/menu/chrome_back_claim.dart';
 import 'package:chrome_foundation/src/menu/overlay_back_button_listener.dart';
-import 'package:chrome_foundation/src/motion/chrome_haptics.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
 import 'package:chrome_foundation/src/motion/peek_timing.dart';
 import 'package:chrome_foundation/src/peek/peek_policy.dart';
@@ -13,7 +14,6 @@ import 'package:chrome_foundation/src/sheet/chrome_sheet_route.dart'
     show ChromeTextRoot;
 import 'package:chrome_foundation/src/theme/chrome_overlay_scopes.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// The host's handle on the **peeks** it opens: the one that is up, which
@@ -465,7 +465,8 @@ final class PeekSession<S extends Object> {
       case PeekEffect$None() || PeekEffect$Refuse() || PeekEffect$StartHold():
         break;
       case PeekEffect$Show():
-        if (policy.haptics && !withMenu) unawaited(ChromeHaptics.longPress());
+        if (policy.haptics && !withMenu)
+          ChromeCues.play(ChromeMoment.peekOpened);
         if (step.phase case PeekPhase$Opening(ready: false)) {
           _$readyTimer = Timer(
             policy.waitsForReady ?? Duration.zero,
@@ -484,7 +485,7 @@ final class PeekSession<S extends Object> {
         _$pull = 0;
         _$offset.value = 0;
         if (_stillWithMenu) _scrim?.hideStill();
-        if (policy.haptics) unawaited(HapticFeedback.selectionClick());
+        if (policy.haptics) ChromeCues.play(ChromeMoment.peekSwapped);
       case PeekEffect$Track(:final pull):
         _$pull = pull;
         _$offset.value = policy.pull.visible(pull);
@@ -497,12 +498,12 @@ final class PeekSession<S extends Object> {
         _$menuGone = false;
         _$menuShown = true;
         if (_stillWithMenu) _scrim?.showStill();
-        if (policy.haptics) unawaited(HapticFeedback.vibrate());
+        if (policy.haptics) ChromeCues.play(ChromeMoment.peekMenuShown);
       case PeekEffect$Expand(:final pull):
         _$pull = pull;
         _$offset.value = policy.pull.visible(pull);
         _stopTimers();
-        if (policy.haptics) unawaited(HapticFeedback.selectionClick());
+        if (policy.haptics) ChromeCues.play(ChromeMoment.peekExpanded);
       case PeekEffect$Expanded():
         _$previewing.value = false;
         _tellClosing();

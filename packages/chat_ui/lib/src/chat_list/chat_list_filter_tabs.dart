@@ -873,7 +873,7 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
                         :final id,
                       ) when edit.order.contains(id)) {
                         if (widget.editing?.lift(id) ?? false) {
-                          unawaited(ChromeHaptics.longPress());
+                          ChromeCues.play(ChromeMoment.rowLifted);
                         }
                       }
                       return;

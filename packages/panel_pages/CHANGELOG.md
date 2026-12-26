@@ -6,6 +6,11 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (haptics through the cue door)
+
+- The tone picker names `ChromeMoment`s to `ChromeCues`; what plays by default
+  is the same.
+
 ### Added (a page of another surface)
 
 - `CatalogPagePolicy.foldOf`: a section shows so many cells, the last for the
