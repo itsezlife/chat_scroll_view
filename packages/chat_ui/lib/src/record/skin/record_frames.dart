@@ -33,7 +33,7 @@ final class RecordCircleFrame {
     final spec = style.circle;
     final motion = style.motion;
     final came = scaleIn(moment, style);
-    final slide = moment.slideIn(motion);
+    final slide = spec.warnsOutside ? 1.0 : moment.slideIn(motion);
     final slideScale = _mix(spec.slideScale, 1, slide);
     final (:grown, :gone, :fade) = _leave(moment, style);
 
@@ -502,7 +502,10 @@ final class RecordHintFrame {
   }) {
     final row = style.row;
     final motion = style.motion;
-    final slide = moment.slideIn(motion);
+    // Words that tell where to let go stay to be read there.
+    final slide = row.form == RecordRowForm.release
+        ? 1.0
+        : moment.slideIn(motion);
     final to = moment.toCancelIn(motion);
     final sways = !compact && to == 0 && slide > 0.8;
     final sway = sways

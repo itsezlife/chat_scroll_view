@@ -676,6 +676,8 @@ abstract final class ChromeStringsPresets {
       pause: 'Pause',
       resume: 'Resume',
       recording: (time) => 'Recording, $time',
+      voiceKind: 'Voice Message',
+      roundKind: 'Video Message',
       holdForVoice: 'Hold to record audio. Tap to switch to video.',
       holdForRound: 'Hold to record video. Tap to switch to audio.',
       holdForVoiceOnly: 'Hold to record audio.',
@@ -696,9 +698,13 @@ abstract final class ChromeStringsPresets {
       discardVoiceTitle: 'Discard Voice Message',
       discardVoiceText:
           'Are you sure you want to stop recording and discard your voice message?',
+      discardVoiceTakeText:
+          'Are you sure you want to discard your recorded voice message?',
       discardRoundTitle: 'Discard Video Message',
       discardRoundText:
           'Are you sure you want to stop recording and discard your video message?',
+      discardRoundTakeText:
+          'Are you sure you want to discard your recorded video message?',
       discard: 'Discard',
       goOn: 'Continue',
       stopTitle: 'Stop Recording',
@@ -1380,6 +1386,8 @@ abstract final class ChromeStringsPresets {
       pause: 'Пауза',
       resume: 'Продолжить',
       recording: (time) => 'Идёт запись, $time',
+      voiceKind: 'Голосовое сообщение',
+      roundKind: 'Видеосообщение',
       holdForVoice:
           'Удерживайте для записи звука. Нажмите для переключения в режим видео.',
       holdForRound:
@@ -1401,8 +1409,10 @@ abstract final class ChromeStringsPresets {
       viewOnceRoundOn: 'Получатель сможет воспроизвести его только один раз.',
       discardVoiceTitle: 'Удалить голосовое сообщение',
       discardVoiceText: 'Остановить запись и удалить голосовое сообщение?',
+      discardVoiceTakeText: 'Удалить записанное голосовое сообщение?',
       discardRoundTitle: 'Удалить видеосообщение',
       discardRoundText: 'Остановить запись и удалить видеосообщение?',
+      discardRoundTakeText: 'Удалить записанное видеосообщение?',
       discard: 'Удалить',
       goOn: 'Продолжить',
       stopTitle: 'Остановить запись',

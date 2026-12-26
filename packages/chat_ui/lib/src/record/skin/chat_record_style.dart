@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:chat_ui/src/record/skin/record_flight.dart';
+import 'package:chat_ui/src/record/skin/record_live_wave.dart';
 import 'package:chat_ui/src/record/skin/record_preview_style.dart';
 import 'package:chat_ui/src/record/skin/record_round_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -94,7 +95,8 @@ final class RecordCircleSpec extends Equatable {
   final ChromeIconId sendIcon;
 
   /// Whether the circle takes `RecordTokens.buttonOutside` where letting go
-  /// would cancel.
+  /// would cancel. Such a circle stands still, its waves with it: it is let go
+  /// of by place, not slid.
   final bool warnsOutside;
 
   /// The glyph of [kind].
@@ -281,6 +283,8 @@ final class RecordLockSpec extends Equatable {
     this.shadowDrop = 2,
     this.hideBelow = 0.65,
     this.showAbove = 0.75,
+    this.breathLift = 0,
+    this.breath = const Duration(milliseconds: 10472),
   });
 
   /// How wide the pill is.
@@ -366,10 +370,25 @@ final class RecordLockSpec extends Equatable {
   /// It comes back where the slide leaves more than this.
   final double showAbove;
 
+  /// How far up the held lock breathes by itself, 0 to 1, until the pointer
+  /// takes it further; 0 for a lock that waits.
+  final double breathLift;
+
+  /// How long one breath takes, there and back.
+  final Duration breath;
+
   /// How far up the lock is with the finger at [lift] of [travel], 0 to 1.
   double liftAt(double lift) => travel <= slack
       ? lift.clamp(0.0, 1.0)
       : ((lift * travel - slack) / (travel - slack)).clamp(0.0, 1.0);
+
+  /// Where the lock is that has breathed for [breathing] with the pointer at
+  /// [lift].
+  double breathAt(double lift, Duration breathing) {
+    if (breathLift <= 0 || breath <= Duration.zero) return lift;
+    final t = breathing.inMicroseconds / breath.inMicroseconds;
+    return lift + (breathLift - lift) * (1 - math.cos(2 * math.pi * t)) / 2;
+  }
 
   /// A copy with the given values replaced.
   RecordLockSpec copyWith({
@@ -400,6 +419,8 @@ final class RecordLockSpec extends Equatable {
     double? shadowDrop,
     double? hideBelow,
     double? showAbove,
+    double? breathLift,
+    Duration? breath,
   }) => RecordLockSpec(
     width: width ?? this.width,
     heldTop: heldTop ?? this.heldTop,
@@ -428,6 +449,8 @@ final class RecordLockSpec extends Equatable {
     shadowDrop: shadowDrop ?? this.shadowDrop,
     hideBelow: hideBelow ?? this.hideBelow,
     showAbove: showAbove ?? this.showAbove,
+    breathLift: breathLift ?? this.breathLift,
+    breath: breath ?? this.breath,
   );
 
   @override
@@ -459,6 +482,8 @@ final class RecordLockSpec extends Equatable {
     shadowDrop,
     hideBelow,
     showAbove,
+    breathLift,
+    breath,
   ];
 }
 
@@ -472,7 +497,8 @@ enum RecordRowForm {
   /// the recording is locked.
   release,
 
-  /// No words: a bin first, then the dot and the time, and the pause last.
+  /// No words: a bin first, then a pill with the dot, the bars of the voice
+  /// and the time, and the pause last.
   bar,
 }
 
@@ -508,6 +534,116 @@ final class RecordTimeFormat extends Equatable {
 
   @override
   List<Object?> get props => [fractionDigits, separator];
+}
+
+/// The parts of [RecordRowForm.bar]: a button at each end and between them a
+/// tinted pill with the dot, the bars of the voice and the time.
+@immutable
+final class RecordBarSpec extends Equatable {
+  /// Creates a spec; the defaults are the web's.
+  const RecordBarSpec({
+    this.buttonSize = 40,
+    this.iconSize = 24,
+    this.binIcon = ChromeIconId.delete,
+    this.pauseIcon = ChromeIconId.pause,
+    this.gap = 4,
+    this.pillHeight = 40,
+    this.pillRadius = 24,
+    this.pillStart = 8,
+    this.pillEnd = 12,
+    this.pillGap = 10,
+    this.dotRoom = 24,
+    this.timeWidth = 48,
+    this.wave = const RecordLiveWaveSpec(),
+  });
+
+  /// The side of the bin and of the pause.
+  final double buttonSize;
+
+  /// The side of their glyphs.
+  final double iconSize;
+
+  /// The glyph of the bin.
+  final ChromeIconId binIcon;
+
+  /// The glyph of the pause.
+  final ChromeIconId pauseIcon;
+
+  /// How far the pill is from both.
+  final double gap;
+
+  /// How high the pill is.
+  final double pillHeight;
+
+  /// The radius of its corners.
+  final double pillRadius;
+
+  /// How far the dot's room is from the start of the pill.
+  final double pillStart;
+
+  /// How far the time is from the end of the pill.
+  final double pillEnd;
+
+  /// How far the parts in the pill are from each other.
+  final double pillGap;
+
+  /// How wide the room of the dot is.
+  final double dotRoom;
+
+  /// The least room of the time, which ends with it.
+  final double timeWidth;
+
+  /// The bars of the voice; null for none.
+  final RecordLiveWaveSpec? wave;
+
+  /// A copy with the given values replaced. [withoutWave] takes the bars away.
+  RecordBarSpec copyWith({
+    double? buttonSize,
+    double? iconSize,
+    ChromeIconId? binIcon,
+    ChromeIconId? pauseIcon,
+    double? gap,
+    double? pillHeight,
+    double? pillRadius,
+    double? pillStart,
+    double? pillEnd,
+    double? pillGap,
+    double? dotRoom,
+    double? timeWidth,
+    RecordLiveWaveSpec? wave,
+    bool withoutWave = false,
+  }) => RecordBarSpec(
+    buttonSize: buttonSize ?? this.buttonSize,
+    iconSize: iconSize ?? this.iconSize,
+    binIcon: binIcon ?? this.binIcon,
+    pauseIcon: pauseIcon ?? this.pauseIcon,
+    gap: gap ?? this.gap,
+    pillHeight: pillHeight ?? this.pillHeight,
+    pillRadius: pillRadius ?? this.pillRadius,
+    pillStart: pillStart ?? this.pillStart,
+    pillEnd: pillEnd ?? this.pillEnd,
+    pillGap: pillGap ?? this.pillGap,
+    dotRoom: dotRoom ?? this.dotRoom,
+    timeWidth: timeWidth ?? this.timeWidth,
+    wave: withoutWave ? null : wave ?? this.wave,
+  );
+
+  @override
+  List<Object?> get props => [
+    buttonSize,
+    iconSize,
+    binIcon,
+    pauseIcon,
+    gap,
+    pillHeight,
+    pillRadius,
+    pillStart,
+    pillEnd,
+    pillGap,
+    dotRoom,
+    timeWidth,
+    wave,
+  ];
 }
 
 /// The row the composer shows while a recording runs.
@@ -547,9 +683,7 @@ final class RecordRowSpec extends Equatable {
     this.cancelInk = 0.1,
     this.swapShift = 12,
     this.swapScale = 1,
-    this.binIcon = ChromeIconId.delete,
-    this.pauseIcon = ChromeIconId.pause,
-    this.barButton = 40,
+    this.bar = const RecordBarSpec(),
   });
 
   /// What it consists of.
@@ -558,7 +692,8 @@ final class RecordRowSpec extends Equatable {
   /// How tall it is.
   final double height;
 
-  /// Where the dot's centre is from the start.
+  /// Where the dot's centre is from the start; of a bar it is where the dot of
+  /// a sent recording goes, over the one in the pill.
   final double dotCentre;
 
   /// The dot's radius.
@@ -652,14 +787,8 @@ final class RecordRowSpec extends Equatable {
   /// The scale they come from and go to there.
   final double swapScale;
 
-  /// The cancel action of [RecordRowForm.bar].
-  final ChromeIconId binIcon;
-
-  /// The pause of [RecordRowForm.bar].
-  final ChromeIconId pauseIcon;
-
-  /// The side of a button of [RecordRowForm.bar].
-  final double barButton;
+  /// The parts of [RecordRowForm.bar]; the other forms have none.
+  final RecordBarSpec bar;
 
   /// The size of the words in a window [width] wide.
   double hintSizeIn(double width) =>
@@ -699,9 +828,7 @@ final class RecordRowSpec extends Equatable {
     double? cancelInk,
     double? swapShift,
     double? swapScale,
-    ChromeIconId? binIcon,
-    ChromeIconId? pauseIcon,
-    double? barButton,
+    RecordBarSpec? bar,
   }) => RecordRowSpec(
     form: form ?? this.form,
     height: height ?? this.height,
@@ -735,9 +862,7 @@ final class RecordRowSpec extends Equatable {
     cancelInk: cancelInk ?? this.cancelInk,
     swapShift: swapShift ?? this.swapShift,
     swapScale: swapScale ?? this.swapScale,
-    binIcon: binIcon ?? this.binIcon,
-    pauseIcon: pauseIcon ?? this.pauseIcon,
-    barButton: barButton ?? this.barButton,
+    bar: bar ?? this.bar,
   );
 
   @override
@@ -774,9 +899,7 @@ final class RecordRowSpec extends Equatable {
     cancelInk,
     swapShift,
     swapScale,
-    binIcon,
-    pauseIcon,
-    barButton,
+    bar,
   ];
 }
 
@@ -1342,20 +1465,25 @@ final class ChatRecordStyle extends Equatable {
       ),
     ],
     lock: RecordLockSpec(
-      width: 67,
+      width: 40,
       heldTop: 141,
       heldLength: 92,
       liftedTop: 174,
-      lockedTop: 116,
-      lockedLength: 67,
+      lockedTop: 89,
+      lockedLength: 40,
       travel: 133,
       slack: 0,
+      heldGlyphRise: 22,
+      chevronInset: 20,
+      chevronSway: 0,
+      shackleSway: 0,
       tilt: 15,
       snapTilt: 0,
       drop: 133,
       enterDrop: 0,
       leaveDrop: 0,
       hideBelow: -1,
+      breathLift: 0.35,
     ),
     row: RecordRowSpec(
       form: RecordRowForm.release,
@@ -1439,7 +1567,8 @@ final class ChatRecordStyle extends Equatable {
     flight: null,
   );
 
-  /// The web: no circle and no lock; a bar with a bin, the time and a pause.
+  /// The web: no circle and no lock; a bar with a bin, the voice and the time
+  /// in a pill, and a pause.
   static const ChatRecordStyle web = ChatRecordStyle(
     circle: RecordCircleSpec(
       radius: 0,
@@ -1460,8 +1589,8 @@ final class ChatRecordStyle extends Equatable {
       dotLowAlpha: 0.2,
       dotGlow: 0,
       dotPeriod: Duration(milliseconds: 1250),
-      timeStart: 78,
       timeWeight: FontWeight.w400,
+      timeFormat: RecordTimeFormat(fractionDigits: 2),
       timeRoll: 0,
       arrow: Size.zero,
       hintSway: 0,

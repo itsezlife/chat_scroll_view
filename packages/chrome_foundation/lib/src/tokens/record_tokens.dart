@@ -28,6 +28,8 @@ final class RecordTokens {
     required this.lockShadow,
     required this.lockIcon,
     required this.sparkle,
+    required this.pill,
+    required this.wave,
     required this.round,
     required this.preview,
   });
@@ -58,6 +60,8 @@ final class RecordTokens {
       Brightness.dark => const Color(0xFFFFFFFF),
       Brightness.light => const Color(0x00FFFFFF),
     },
+    pill: palette.accent.withValues(alpha: 0.08),
+    wave: palette.accent,
     round: RecordRoundTokens.fromPalette(palette),
     preview: RecordPreviewTokens.fromPalette(palette),
   );
@@ -102,6 +106,12 @@ final class RecordTokens {
   /// The few bright grains of a cancelled recording; transparent for none.
   final Color sparkle;
 
+  /// Behind the dot, the bars and the time of a recording that runs in a bar.
+  final Color pill;
+
+  /// The bars of the voice there, as it is recorded.
+  final Color wave;
+
   /// The picture of a round video.
   final RecordRoundTokens round;
 
@@ -123,6 +133,8 @@ final class RecordTokens {
     Color? lockShadow,
     Color? lockIcon,
     Color? sparkle,
+    Color? pill,
+    Color? wave,
     RecordRoundTokens? round,
     RecordPreviewTokens? preview,
   }) => RecordTokens(
@@ -139,6 +151,8 @@ final class RecordTokens {
     lockShadow: lockShadow ?? this.lockShadow,
     lockIcon: lockIcon ?? this.lockIcon,
     sparkle: sparkle ?? this.sparkle,
+    pill: pill ?? this.pill,
+    wave: wave ?? this.wave,
     round: round ?? this.round,
     preview: preview ?? this.preview,
   );
@@ -161,6 +175,8 @@ final class RecordTokens {
         lockShadow: Color.lerp(a.lockShadow, b.lockShadow, t)!,
         lockIcon: Color.lerp(a.lockIcon, b.lockIcon, t)!,
         sparkle: Color.lerp(a.sparkle, b.sparkle, t)!,
+        pill: Color.lerp(a.pill, b.pill, t)!,
+        wave: Color.lerp(a.wave, b.wave, t)!,
         round: RecordRoundTokens.lerp(a.round, b.round, t),
         preview: RecordPreviewTokens.lerp(a.preview, b.preview, t),
       );
@@ -182,6 +198,8 @@ final class RecordTokens {
           lockShadow == other.lockShadow &&
           lockIcon == other.lockIcon &&
           sparkle == other.sparkle &&
+          pill == other.pill &&
+          wave == other.wave &&
           round == other.round &&
           preview == other.preview;
 
@@ -200,6 +218,8 @@ final class RecordTokens {
     lockShadow,
     lockIcon,
     sparkle,
+    pill,
+    wave,
     round,
     preview,
   );

@@ -670,9 +670,10 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
       _step(RecordGestureEvent.tapped(button, at: _clock()));
 
   /// A key went down that the host gave [key]'s meaning. Whether it did
-  /// anything: one that did not is another's.
+  /// anything: one that did not is another's. While a question is open no key
+  /// does.
   bool key(RecordKey key, {bool isRepeat = false}) {
-    if (_$disposed || value.isElsewhere) return false;
+    if (_$disposed || _$asking || value.isElsewhere) return false;
     final kind = switch (key) {
       RecordKey.recordVoice => RecordKind.voice,
       RecordKey.recordRound => RecordKind.round,

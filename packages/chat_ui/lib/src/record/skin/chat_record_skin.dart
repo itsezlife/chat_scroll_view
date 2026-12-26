@@ -3,10 +3,12 @@ import 'dart:math' as math;
 
 import 'package:chat_ui/src/record/chat_record_controller.dart';
 import 'package:chat_ui/src/record/chat_record_state.dart';
+import 'package:chat_ui/src/record/skin/chat_record_forms.dart';
 import 'package:chat_ui/src/record/skin/chat_record_style.dart';
 import 'package:chat_ui/src/record/skin/record_dust.dart';
 import 'package:chat_ui/src/record/skin/record_flight.dart';
 import 'package:chat_ui/src/record/skin/record_frames.dart';
+import 'package:chat_ui/src/record/skin/record_live_wave.dart';
 import 'package:chat_ui/src/record/skin/record_moment.dart';
 import 'package:chat_ui/src/record/skin/record_preview_frames.dart';
 import 'package:chat_ui/src/record/skin/record_preview_style.dart';
@@ -55,14 +57,16 @@ typedef RecordStripLook = ({
 /// // skin.panel.value == ChatRecordPanel.recording.
 /// ```
 final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
-  /// A skin of [record] in [style], [ChatRecordStyle.android] by default.
-  /// The same [random] gives the same waves and grains.
+  /// A skin of [record] in [style], [ChatRecordStyle.android] by default, or
+  /// in the one of [forms] for the window as it is. The same [random] gives
+  /// the same waves and grains.
   ChatRecordSkin({
     required this.record,
     required TickerProvider vsync,
     ChatRecordStyle style = ChatRecordStyle.android,
+    ChatRecordForms? forms,
     math.Random? random,
-  }) : _style = style,
+  }) : _forms = forms ?? ChatRecordForms.all(style),
        _random = random ?? math.Random() {
     _ticker = vsync.createTicker(_onTick);
     _makeWaves();
@@ -80,16 +84,41 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
 
   // --- Look ------------------------------------------------------------------
 
-  /// The look and the motion.
+  /// The looks to pick from, by [width] and [input].
+  ChatRecordForms get forms => _forms;
+  ChatRecordForms _forms;
+  set forms(ChatRecordForms value) {
+    if (_$disposed || value == _forms) return;
+    _forms = value;
+    _pickStyle();
+  }
+
+  /// The look and the motion now. One that is set is the look of every
+  /// window.
   ChatRecordStyle get style => _style;
-  ChatRecordStyle _style;
-  set style(ChatRecordStyle value) {
-    if (_$disposed || value == _style) return;
+  late ChatRecordStyle _style = _styleNow;
+  set style(ChatRecordStyle value) => forms = ChatRecordForms.all(value);
+
+  ChatRecordStyle get _styleNow =>
+      _forms.styleFor(input: _input, width: _width);
+
+  void _pickStyle() {
+    final value = _styleNow;
+    if (value == _style) return;
     final waves = _style.waves;
     _style = value;
     if (!listEquals(waves, value.waves)) _makeWaves();
+    if (_bars.spec != _waveSpec) _makeBars();
     _circleLevel = _easeOf(value);
     _layOut();
+    // The stock widgets tell the window's classes as they are built.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (!_$disposed) notifyListeners();
+      });
+      return;
+    }
     notifyListeners();
   }
 
@@ -166,6 +195,16 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
   final ValueNotifier<ChatRecordPanel> _panel = ValueNotifier(
     ChatRecordPanel.none,
   );
+
+  /// How loud each step of the recording was, 0 to 1 against the loudest until
+  /// then, the last one last: the bars of [RecordRowForm.bar].
+  List<double> get bars => _bars.heights;
+  late RecordLiveBars _bars = RecordLiveBars(_waveSpec);
+
+  RecordLiveWaveSpec get _waveSpec =>
+      _style.row.bar.wave ?? const RecordLiveWaveSpec();
+
+  void _makeBars() => _bars = RecordLiveBars(_waveSpec)..start(_elapsed);
 
   // --- The flight ------------------------------------------------------------
 
@@ -506,9 +545,19 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
   /// How wide the window is, for the gesture's rules.
   RecordWidthClass get width => _width;
   set width(RecordWidthClass value) {
-    if (value == _width) return;
+    if (_$disposed || value == _width) return;
     _width = value;
     _layOut();
+    _pickStyle();
+  }
+
+  /// What the user points with, for the look; the stock widgets set it.
+  RecordInputClass get input => _input;
+  RecordInputClass _input = RecordInputClass.touch;
+  set input(RecordInputClass value) {
+    if (_$disposed || value == _input) return;
+    _input = value;
+    _pickStyle();
   }
 
   /// Reads the places again and tells the controller; the stock widgets call
@@ -530,7 +579,10 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
           ? button.center.dx - row.right
           : row.left - button.center.dx;
       _dotPlace = Offset(
-        start + spec.dotCentre,
+        // The pill of a bar never turns around.
+        isMirrored && spec.form == RecordRowForm.bar
+            ? start + row.width - spec.dotCentre
+            : start + spec.dotCentre,
         row.center.dy - button.center.dy,
       );
       final trim = _style.preview.trim;
@@ -601,6 +653,7 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
   double _liftProgress = 0;
   double _lockShown = 0;
   bool _wantsLock = true;
+  Duration? _breathesAt;
   double _level = 0;
   RecordKind _kind = RecordKind.voice;
   bool _isPaused = false;
@@ -823,7 +876,7 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
           final lockedAt => _since(lockedAt),
         },
         cancel: _cancelProgress,
-        lift: _liftProgress,
+        lift: _shownLift,
         lockShown: RecordMoment.smooth(0, 1, _lockShown),
         level: _circleLevel.value,
         isOutside: _isOutside,
@@ -855,6 +908,33 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
     _tellFlight();
     notifyListeners();
   }
+
+  /// How far up the lock is: it breathes until the pointer has taken it
+  /// further than it goes by itself, and again once it was put down.
+  double get _shownLift {
+    final breathesAt = _breathesAt;
+    final spec = _style.lock;
+    if (spec == null ||
+        breathesAt == null ||
+        _lockedAt != null ||
+        _leaving != null ||
+        _speed.isInstant) {
+      return _liftProgress;
+    }
+    return spec.breathAt(_liftProgress, _now - breathesAt);
+  }
+
+  void _breathe() {
+    final spec = _style.lock;
+    if (spec == null) return;
+    if (_liftProgress > spec.breathLift) {
+      _breathesAt = null;
+    } else if (_liftProgress < _putDown) {
+      _breathesAt ??= _now;
+    }
+  }
+
+  static const double _putDown = 0.01;
 
   /// Whether anything of a take that waits still moves.
   bool get _previewMoves =>
@@ -928,6 +1008,7 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
     if (isNew) {
       _clearFlight();
       _wasRecorded = _shownAt != null && _leaving == null;
+      if (!_wasRecorded) _bars.start(phase.take.duration);
       _dust = null;
       _waitsAt = _now;
       _waitLeftAt = null;
@@ -1009,11 +1090,13 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
       _liftProgress = 0;
       _lockShown = _style.lock == null ? 0 : 1;
       _wantsLock = true;
+      _breathesAt = null;
       _circleLevel.reset();
       _slideSpeed = 0;
       _slideAt = 0;
       if (!_isResumed) _paused = 0;
       _elapsed = recording.elapsed;
+      if (!_isResumed) _bars.start(_elapsed);
       _rollFrom = time;
       _rolledAt = _now - const Duration(seconds: 1);
       _layOut();
@@ -1037,6 +1120,7 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
       _liftProgress = state.progress.lock.clamp(0.0, 1.0);
       _isOutside = _cancelProgress >= 1;
       _followSlide();
+      _breathe();
     }
     _kind = recording.kind;
     _level = recording.level;
@@ -1044,6 +1128,7 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
     if (_speed.isInstant) _paused = isPaused ? 1 : 0;
     _setOnce(offers: recording.offersViewOnce, isOnce: recording.viewOnce);
 
+    _bars.add(recording.elapsed, recording.level);
     final before = time;
     _elapsed = recording.elapsed;
     final after = time;

@@ -1,5 +1,6 @@
 import 'package:chat_ui/src/record/chat_record_press_area.dart';
 import 'package:chat_ui/src/record/skin/chat_record_kind_hint.dart';
+import 'package:chat_ui/src/record/skin/chat_record_kind_menu.dart';
 import 'package:chat_ui/src/record/skin/chat_record_side_hint.dart';
 import 'package:chat_ui/src/record/skin/chat_record_skin.dart';
 import 'package:chat_ui/src/record/skin/chat_record_style.dart';
@@ -9,6 +10,7 @@ import 'package:chat_ui/src/record/skin/record_painters.dart';
 import 'package:chat_ui/src/record/skin/record_preview_painters.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:mpx_core/mpx_core.dart' show RecordInputClass, RecordWidthClass;
 
 /// Builds one part of the record control from its [skin].
 ///
@@ -48,6 +50,9 @@ class ChatRecordButton extends StatefulWidget {
     this.onceBuilder,
     this.sideHintBuilder,
     this.kindHintBuilder,
+    this.kindMenuLook,
+    this.kindMenuEntries,
+    this.onOfferKinds,
     this.onFocusHighlight,
     super.key,
   });
@@ -89,6 +94,16 @@ class ChatRecordButton extends StatefulWidget {
   /// null for the stock box.
   final ChatRecordPartBuilder? kindHintBuilder;
 
+  /// How the menu of what to record looks, where a click records; null for
+  /// [ChatRecordKindMenu.stockLook].
+  final ChromeMenuLook? kindMenuLook;
+
+  /// The rows of that menu; null for [ChatRecordKindMenu.entriesOf].
+  final ChatRecordKindEntries? kindMenuEntries;
+
+  /// Offers the kinds in place of that menu; null for the menu.
+  final ChatRecordKindsPresenter? onOfferKinds;
+
   /// Hears whether the keyboard's focus is to be shown on the button.
   final ValueChanged<bool>? onFocusHighlight;
 
@@ -117,8 +132,20 @@ class _ChatRecordButtonState extends State<ChatRecordButton> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _skin.speed = ChromeMotionScope.of(context).speed;
+    _tellWindow();
   }
+
+  // The button is there before anything is recorded, the rows are not.
+  void _tellWindow() => _skin
+    ..speed = ChromeMotionScope.of(context).speed
+    ..width = switch (ChromeWidthClass.of(context)) {
+      ChromeWidthClass.compact => RecordWidthClass.narrow,
+      _ => RecordWidthClass.wide,
+    }
+    ..input = switch (ChromeInputClass.of(context)) {
+      ChromeInputClass.touch => RecordInputClass.touch,
+      ChromeInputClass.mouse => RecordInputClass.mouse,
+    };
 
   @override
   void didUpdateWidget(ChatRecordButton oldWidget) {
@@ -126,7 +153,7 @@ class _ChatRecordButtonState extends State<ChatRecordButton> {
     if (identical(oldWidget.skin, widget.skin)) return;
     _detach(oldWidget.skin);
     _attach();
-    _skin.speed = ChromeMotionScope.of(context).speed;
+    _tellWindow();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _onSkin();
     });
@@ -319,22 +346,28 @@ class _ChatRecordButtonState extends State<ChatRecordButton> {
       child: ChatRecordKindHint(
         skin: _skin,
         builder: widget.kindHintBuilder,
-        child: ChatRecordPressArea(
-          controller: _skin.record,
-          onFocusHighlight: widget.onFocusHighlight,
-          child: RecordButtonFade(
-            skin: _skin,
-            frameOf: (moment) => switch (_skin.drop) {
-              // The circle fades over it at the end.
-              final drop? => RecordButtonFrame(
-                alpha: drop.circleAlpha < 1 ? 1 : 0,
-              ),
-              // A take that leaves leaves it to the composer.
-              null when _skin.preview.leaving != null =>
-                const RecordButtonFrame(),
-              null => RecordButtonFrame.record(moment, _skin.style),
-            },
-            child: widget.child,
+        child: ChatRecordKindMenu(
+          skin: _skin,
+          look: widget.kindMenuLook,
+          entries: widget.kindMenuEntries,
+          onOffer: widget.onOfferKinds,
+          child: ChatRecordPressArea(
+            controller: _skin.record,
+            onFocusHighlight: widget.onFocusHighlight,
+            child: RecordButtonFade(
+              skin: _skin,
+              frameOf: (moment) => switch (_skin.drop) {
+                // The circle fades over it at the end.
+                final drop? => RecordButtonFrame(
+                  alpha: drop.circleAlpha < 1 ? 1 : 0,
+                ),
+                // A take that leaves leaves it to the composer.
+                null when _skin.preview.leaving != null =>
+                  const RecordButtonFrame(),
+                null => RecordButtonFrame.record(moment, _skin.style),
+              },
+              child: widget.child,
+            ),
           ),
         ),
       ),

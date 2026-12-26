@@ -132,12 +132,19 @@ import 'reactions/unread_reactions_controller_test.dart'
 import 'reactions/unread_reactions_sight_test.dart'
     as reactions_unread_reactions_sight_test;
 import 'record/chat_record_alert_test.dart' as record_chat_record_alert_test;
+import 'record/chat_record_bar_test.dart' as record_chat_record_bar_test;
 import 'record/chat_record_controller_test.dart'
     as record_chat_record_controller_test;
 import 'record/chat_record_desk_test.dart' as record_chat_record_desk_test;
+import 'record/chat_record_desktop_test.dart'
+    as record_chat_record_desktop_test;
 import 'record/chat_record_flight_test.dart' as record_chat_record_flight_test;
+import 'record/chat_record_forms_test.dart' as record_chat_record_forms_test;
+import 'record/chat_record_keys_test.dart' as record_chat_record_keys_test;
 import 'record/chat_record_kind_hint_test.dart'
     as record_chat_record_kind_hint_test;
+import 'record/chat_record_kind_menu_test.dart'
+    as record_chat_record_kind_menu_test;
 import 'record/chat_record_policy_test.dart' as record_chat_record_policy_test;
 import 'record/chat_record_press_area_test.dart'
     as record_chat_record_press_area_test;
@@ -152,6 +159,7 @@ import 'record/chat_record_skin_test.dart' as record_chat_record_skin_test;
 import 'record/record_flight_frame_test.dart'
     as record_record_flight_frame_test;
 import 'record/record_frames_test.dart' as record_record_frames_test;
+import 'record/record_live_wave_test.dart' as record_record_live_wave_test;
 import 'record/record_preview_frames_test.dart'
     as record_record_preview_frames_test;
 import 'record/record_round_frames_test.dart'
@@ -438,5 +446,17 @@ void main() {
     'record_record_flight_frame_test',
     record_record_flight_frame_test.main,
   );
+  group('record_chat_record_bar_test', record_chat_record_bar_test.main);
+  group(
+    'record_chat_record_desktop_test',
+    record_chat_record_desktop_test.main,
+  );
+  group('record_chat_record_forms_test', record_chat_record_forms_test.main);
+  group('record_chat_record_keys_test', record_chat_record_keys_test.main);
+  group(
+    'record_chat_record_kind_menu_test',
+    record_chat_record_kind_menu_test.main,
+  );
+  group('record_record_live_wave_test', record_record_live_wave_test.main);
   group('record_record_wave_test', record_record_wave_test.main);
 }

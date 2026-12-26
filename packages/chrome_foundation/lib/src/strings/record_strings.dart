@@ -12,6 +12,8 @@ final class RecordStrings {
     required this.pause,
     required this.resume,
     required this.recording,
+    required this.voiceKind,
+    required this.roundKind,
     required this.holdForVoice,
     required this.holdForRound,
     required this.holdForVoiceOnly,
@@ -31,8 +33,10 @@ final class RecordStrings {
     required this.viewOnceRoundOn,
     required this.discardVoiceTitle,
     required this.discardVoiceText,
+    required this.discardVoiceTakeText,
     required this.discardRoundTitle,
     required this.discardRoundText,
+    required this.discardRoundTakeText,
     required this.discard,
     required this.goOn,
     required this.stopTitle,
@@ -62,6 +66,12 @@ final class RecordStrings {
 
   /// Spoken while recording, with the [time] recorded as it is shown.
   final String Function(String time) recording;
+
+  /// Names a voice message where the kind to record is chosen.
+  final String voiceKind;
+
+  /// Names a round video there.
+  final String roundKind;
 
   /// Told after a tap switched the button to voice: hold to record, tap to
   /// switch.
@@ -118,14 +128,20 @@ final class RecordStrings {
   /// Asks whether to throw a voice message away.
   final String discardVoiceTitle;
 
-  /// What that means.
+  /// What that means while it is recorded.
   final String discardVoiceText;
+
+  /// What that means once it is recorded and waits to be sent.
+  final String discardVoiceTakeText;
 
   /// Asks whether to throw a round video away.
   final String discardRoundTitle;
 
-  /// What that means.
+  /// What that means while it is recorded.
   final String discardRoundText;
+
+  /// What that means once it is recorded and waits to be sent.
+  final String discardRoundTakeText;
 
   /// Throws it away.
   final String discard;

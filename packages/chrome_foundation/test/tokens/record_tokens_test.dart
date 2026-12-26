@@ -57,6 +57,19 @@ void main() {
     expect(a.copyWith(bar: a.track), isNot(a));
   });
 
+  test('a recording that runs in a bar has a tint and bars of its own', () {
+    for (final palette in const [ChromePalette.light(), ChromePalette.dark()]) {
+      final tokens = RecordTokens.fromPalette(palette);
+      expect(tokens.wave, palette.accent);
+      expect(tokens.pill.withValues(alpha: 1), palette.accent);
+      expect(tokens.pill.a, closeTo(0.08, 0.002));
+      expect(tokens.copyWith(pill: tokens.dot).pill, tokens.dot);
+      expect(tokens.copyWith(pill: tokens.dot), isNot(tokens));
+      expect(tokens.copyWith(wave: tokens.dot).wave, tokens.dot);
+      expect(tokens.copyWith(wave: tokens.dot), isNot(tokens));
+    }
+  });
+
   test('two groups interpolate from one to the other', () {
     final a = RecordTokens.fromPalette(const ChromePalette.light());
     final b = RecordTokens.fromPalette(const ChromePalette.dark());
@@ -110,6 +123,10 @@ void main() {
     expect(seen.switchCamera, isNotEmpty);
     expect(seen.discardVoiceTitle, isNot(seen.discardRoundTitle));
     expect(seen.trimText, isNotEmpty);
+    expect(seen.voiceKind, isNot(seen.roundKind));
+    expect(seen.discardVoiceTakeText, isNot(seen.discardVoiceText));
+    expect(seen.discardRoundTakeText, isNot(seen.discardRoundText));
+    expect(seen.discardRoundTakeText, isNot(seen.discardVoiceTakeText));
     expect(seen.viewOnceVoiceOn, isNot(seen.viewOnceRoundOn));
   });
 }

@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -20,7 +21,10 @@ final class SkinRig {
   static Future<SkinRig> pump(
     WidgetTester tester, {
     ChatRecordStyle style = ChatRecordStyle.android,
+    ChatRecordForms? forms,
     ChatRecordPolicy policy = ChatRecordPolicy.android,
+    ChromeInputClass input = ChromeInputClass.touch,
+    Duration minimum = Duration.zero,
     ChromeThemeData? theme,
     ChromeStrings? strings,
     TextDirection direction = TextDirection.ltr,
@@ -34,12 +38,18 @@ final class SkinRig {
     ChatRecordPartBuilder? timeBuilder,
     ChatRecordPartBuilder? hintBuilder,
     ChatRecordPartBuilder? rowCancelBuilder,
+    ChatRecordPartBuilder? pauseBuilder,
+    ChatRecordPartBuilder? waveBuilder,
     ChatRecordPartBuilder? dropBuilder,
     ChatRecordPartBuilder? flightBuilder,
     Widget Function(ChatRecordSkin skin)? chat,
     Future<bool> Function(ChatRecordSkin skin)? onTake,
     ChatRecordPartBuilder? onceBuilder,
     ChatRecordPartBuilder? sideHintBuilder,
+    ChromeMenuLook? kindMenuLook,
+    ChatRecordKindEntries? kindMenuEntries,
+    ChatRecordKindsPresenter? onOfferKinds,
+    ChatRecordKeyMap? keys,
     ChatRecordPartBuilder? deleteBuilder,
     ChatRecordPartBuilder? stripBuilder,
     bool offersViewOnce = false,
@@ -71,6 +81,7 @@ final class SkinRig {
       skin: hints,
       trimRules: trimRules,
       plays: plays,
+      minimum: minimum,
       recordsOn: recordsOn ? const {RecordKind.voice} : const <RecordKind>{},
     );
     final record = ChatRecordController(
@@ -85,6 +96,7 @@ final class SkinRig {
       record: record,
       vsync: const TestVSync(),
       style: style,
+      forms: forms,
       random: math.Random(7),
     );
     addTearDown(record.dispose);
@@ -98,83 +110,98 @@ final class SkinRig {
           data: data,
           child: ChromeMotionScope(
             speed: speed,
-            child: WidgetsApp(
-              color: const Color(0xFF000000),
-              debugShowCheckedModeBanner: false,
-              pageRouteBuilder: <T>(settings, builder) => PageRouteBuilder<T>(
-                settings: settings,
-                pageBuilder: (context, _, _) => builder(context),
-              ),
-              home: Directionality(
-                textDirection: direction,
-                child: ChromeTextRoot(
-                  child: ColoredBox(
-                    color: data.palette.surface,
-                    child: Stack(
-                      children: [
-                        if (chat != null) Positioned.fill(child: chat(skin)),
-                        Align(
-                          alignment: Alignment.bottomCenter,
-                          child: Padding(
-                            padding: const EdgeInsets.all(7),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: ValueListenableBuilder(
-                                    valueListenable: skin.panel,
-                                    builder: (context, panel, _) =>
-                                        switch (panel) {
-                                          ChatRecordPanel.recording =>
-                                            ChatRecordRow(
-                                              skin: skin,
-                                              dotBuilder: dotBuilder,
-                                              timeBuilder: timeBuilder,
-                                              hintBuilder: hintBuilder,
-                                              cancelBuilder: rowCancelBuilder,
-                                            ),
-                                          ChatRecordPanel.preview =>
-                                            ChatRecordPreview(
-                                              skin: skin,
-                                              deleteBuilder: deleteBuilder,
-                                              stripBuilder: stripBuilder,
-                                            ),
-                                          _ => Row(
-                                            children: [
-                                              ChatRecordLeading(
-                                                skin: skin,
-                                                child: const SizedBox.square(
-                                                  key: leading,
-                                                  dimension: 44,
+            child: ChromeInputClassScope(
+              initial: input,
+              child: WidgetsApp(
+                color: const Color(0xFF000000),
+                debugShowCheckedModeBanner: false,
+                pageRouteBuilder: <T>(settings, builder) => PageRouteBuilder<T>(
+                  settings: settings,
+                  pageBuilder: (context, _, _) => builder(context),
+                ),
+                home: Directionality(
+                  textDirection: direction,
+                  child: ChromeTextRoot(
+                    child: ColoredBox(
+                      color: data.palette.surface,
+                      child: ChatRecordKeys(
+                        controller: keys == null ? null : record,
+                        keys: keys ?? const ChatRecordKeyMap({}),
+                        child: Stack(
+                          children: [
+                            if (chat != null)
+                              Positioned.fill(child: chat(skin)),
+                            Align(
+                              alignment: Alignment.bottomCenter,
+                              child: Padding(
+                                padding: const EdgeInsets.all(7),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: ValueListenableBuilder(
+                                        valueListenable: skin.panel,
+                                        builder: (context, panel, _) =>
+                                            switch (panel) {
+                                              ChatRecordPanel.recording =>
+                                                ChatRecordRow(
+                                                  skin: skin,
+                                                  dotBuilder: dotBuilder,
+                                                  timeBuilder: timeBuilder,
+                                                  hintBuilder: hintBuilder,
+                                                  cancelBuilder:
+                                                      rowCancelBuilder,
+                                                  pauseBuilder: pauseBuilder,
+                                                  waveBuilder: waveBuilder,
                                                 ),
-                                              ),
-                                              ChatRecordField(
-                                                skin: skin,
-                                                child: const Text(
-                                                  'Message',
-                                                  key: field,
+                                              ChatRecordPanel.preview =>
+                                                ChatRecordPreview(
+                                                  skin: skin,
+                                                  deleteBuilder: deleteBuilder,
+                                                  stripBuilder: stripBuilder,
                                                 ),
+                                              _ => Row(
+                                                children: [
+                                                  ChatRecordLeading(
+                                                    skin: skin,
+                                                    child:
+                                                        const SizedBox.square(
+                                                          key: leading,
+                                                          dimension: 44,
+                                                        ),
+                                                  ),
+                                                  ChatRecordField(
+                                                    skin: skin,
+                                                    child: const Text(
+                                                      'Message',
+                                                      key: field,
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
-                                            ],
-                                          ),
-                                        },
-                                  ),
+                                            },
+                                      ),
+                                    ),
+                                    ChatRecordButton(
+                                      skin: skin,
+                                      circleBuilder: circleBuilder,
+                                      lockBuilder: lockBuilder,
+                                      leaveBuilder: leaveBuilder,
+                                      dropBuilder: dropBuilder,
+                                      flightBuilder: flightBuilder,
+                                      onceBuilder: onceBuilder,
+                                      kindMenuLook: kindMenuLook,
+                                      kindMenuEntries: kindMenuEntries,
+                                      onOfferKinds: onOfferKinds,
+                                      sideHintBuilder: sideHintBuilder,
+                                      child: RigButton(record: record),
+                                    ),
+                                  ],
                                 ),
-                                ChatRecordButton(
-                                  skin: skin,
-                                  circleBuilder: circleBuilder,
-                                  lockBuilder: lockBuilder,
-                                  leaveBuilder: leaveBuilder,
-                                  dropBuilder: dropBuilder,
-                                  flightBuilder: flightBuilder,
-                                  onceBuilder: onceBuilder,
-                                  sideHintBuilder: sideHintBuilder,
-                                  child: RigButton(record: record),
-                                ),
-                              ],
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -228,6 +255,24 @@ final class SkinRig {
       await press.moveBy(way / steps.toDouble());
       await run(const Duration(milliseconds: 16));
     }
+  }
+
+  /// Clicks the button with the mouse, its [buttons] down for no time.
+  Future<void> click({int buttons = kPrimaryButton}) async {
+    await tester.tapAt(middle, buttons: buttons, kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    await tester.pump();
+  }
+
+  /// Presses the button with the mouse until it records.
+  Future<TestGesture> holdMouse() async {
+    final press = await tester.startGesture(
+      middle,
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump(const Duration(milliseconds: 130));
+    await run(const Duration(milliseconds: 300));
+    return press;
   }
 
   /// The take in the preview; null while there is none.

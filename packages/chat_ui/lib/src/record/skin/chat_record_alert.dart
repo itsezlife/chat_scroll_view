@@ -11,18 +11,20 @@ import 'package:mpx_core/mpx_core.dart' show RecordKind;
 ///     context,
 ///     question,
 ///     kind: record.value.kind,
+///     isWaiting: record.value.phase is RecordPhase$Preview,
 ///   ),
 ///   …
 /// );
 /// ```
 abstract final class ChatRecordAlert {
-  /// Asks [question] about a recording of [kind], and completes with whether
-  /// the user agreed. One that is put away is a no, and so is one with no
+  /// Asks [question] about a recording of [kind], or with [isWaiting] about a
+  /// take that waits to be sent, and completes with whether the user agreed. One that is put away is a no, and so is one with no
   /// page left to ask it on.
   static Future<bool> ask(
     BuildContext context,
     ChatRecordQuestion question, {
     RecordKind kind = RecordKind.voice,
+    bool isWaiting = false,
   }) async {
     if (!context.mounted) return false;
     final strings = ChromeStringsScope.recordOf(context);
@@ -30,7 +32,12 @@ abstract final class ChatRecordAlert {
     final (title, message, confirm, cancel) = switch (question) {
       ChatRecordQuestion.discard => (
         isVoice ? strings.discardVoiceTitle : strings.discardRoundTitle,
-        isVoice ? strings.discardVoiceText : strings.discardRoundText,
+        switch ((isVoice, isWaiting)) {
+          (true, false) => strings.discardVoiceText,
+          (true, true) => strings.discardVoiceTakeText,
+          (false, false) => strings.discardRoundText,
+          (false, true) => strings.discardRoundTakeText,
+        },
         strings.discard,
         strings.goOn,
       ),

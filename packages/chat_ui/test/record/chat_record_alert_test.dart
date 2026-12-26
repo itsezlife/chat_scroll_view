@@ -95,4 +95,29 @@ void main() {
       }
     }
   });
+
+  testWidgets('a take that waits is asked about in its own words', (
+    tester,
+  ) async {
+    await pump(tester);
+    for (final (kind, isWaiting, text) in [
+      (RecordKind.voice, false, strings.discardVoiceText),
+      (RecordKind.voice, true, strings.discardVoiceTakeText),
+      (RecordKind.round, false, strings.discardRoundText),
+      (RecordKind.round, true, strings.discardRoundTakeText),
+    ]) {
+      ChatRecordAlert.ask(
+        tester.element(find.byType(RigButton)),
+        ChatRecordQuestion.discard,
+        kind: kind,
+        isWaiting: isWaiting,
+      ).ignore();
+      await tester.pump();
+      await tester.pump(settle);
+      expect(find.text(text), findsOneWidget, reason: '$kind $isWaiting');
+      await tester.tap(cancel);
+      await tester.pump();
+      await tester.pump(settle);
+    }
+  });
 }

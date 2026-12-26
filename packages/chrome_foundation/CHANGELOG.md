@@ -32,6 +32,10 @@ package is pre-1.0.
   voice message that waits. `RecordStrings` has the words of its buttons, the
   hints beside the lock and the questions; all are required where a host gives
   its own.
+- `RecordTokens.pill` and `wave`: the tint and the bars of a recording that
+  runs in a bar. `RecordStrings.voiceKind` and `roundKind` name the kinds in
+  their menu, `discardVoiceTakeText` and `discardRoundTakeText` ask about a
+  take that waits; all are required where a host gives its own.
 - The icons `switchCamera`, `flash`, `flashOff` and `viewOnce`.
 - `ChromeTooltip.arrow` (`ChromeTooltipArrow`): the box points at a control
   under it.

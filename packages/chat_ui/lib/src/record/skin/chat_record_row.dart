@@ -25,6 +25,7 @@ class ChatRecordRow extends StatefulWidget {
     this.hintBuilder,
     this.cancelBuilder,
     this.pauseBuilder,
+    this.waveBuilder,
     super.key,
   });
 
@@ -46,6 +47,11 @@ class ChatRecordRow extends StatefulWidget {
   /// The pause of [RecordRowForm.bar], which calls `skin.pause`; null for the
   /// stock one.
   final ChatRecordPartBuilder? pauseBuilder;
+
+  /// The voice in [RecordRowForm.bar], drawn by `skin.bars`, in the room
+  /// between the dot and the time; null for the stock bars. It is not there in
+  /// a style without any.
+  final ChatRecordPartBuilder? waveBuilder;
 
   @override
   State<ChatRecordRow> createState() => _ChatRecordRowState();
@@ -151,7 +157,20 @@ class _ChatRecordRowState extends State<ChatRecordRow> {
         : _measure(context, words.substring(0, at), parts.hintStyle(context));
     Widget part(ChatRecordPartBuilder? builder, ChatRecordPartBuilder stock) =>
         Builder(builder: (context) => (builder ?? stock)(context, _skin));
-    final isBar = row.form == RecordRowForm.bar;
+    if (row.form == RecordRowForm.bar) {
+      return SizedBox(
+        height: row.height,
+        child: _Bar(
+          skin: _skin,
+          spec: row.bar,
+          bin: part(widget.cancelBuilder, parts.bin),
+          dot: ExcludeSemantics(child: part(widget.dotBuilder, parts.dot)),
+          wave: part(widget.waveBuilder, parts.wave),
+          time: part(widget.timeBuilder, parts.time),
+          pause: part(widget.pauseBuilder, parts.pause),
+        ),
+      );
+    }
     return SizedBox(
       height: row.height,
       child: Stack(
@@ -171,31 +190,22 @@ class _ChatRecordRowState extends State<ChatRecordRow> {
               ),
             ],
           ),
-          if (isBar)
-            _BarTaps(
-              skin: _skin,
-              children: [
-                part(widget.cancelBuilder, parts.bin),
-                part(widget.pauseBuilder, parts.pause),
-              ],
-            )
-          else
-            ClipRect(
-              clipper: _AfterTime(skin: _skin, time: _time),
-              child: Flow(
-                clipBehavior: Clip.none,
-                delegate: _HintFlow(
-                  skin: _skin,
-                  isMirrored: Directionality.of(context) == TextDirection.rtl,
-                  compact: parts.compact,
-                  wordAt: wordAt,
-                ),
-                children: [
-                  part(widget.hintBuilder, parts.hint),
-                  part(widget.cancelBuilder, parts.cancel),
-                ],
+          ClipRect(
+            clipper: _AfterTime(skin: _skin, time: _time),
+            child: Flow(
+              clipBehavior: Clip.none,
+              delegate: _HintFlow(
+                skin: _skin,
+                isMirrored: Directionality.of(context) == TextDirection.rtl,
+                compact: parts.compact,
+                wordAt: wordAt,
               ),
+              children: [
+                part(widget.hintBuilder, parts.hint),
+                part(widget.cancelBuilder, parts.cancel),
+              ],
             ),
+          ),
         ],
       ),
     );
@@ -368,12 +378,25 @@ class _AfterTime extends CustomClipper<Rect> {
       !identical(oldClipper.skin, skin) || oldClipper.time != time;
 }
 
-/// The two buttons of a bar at its ends, there while the recording is.
-class _BarTaps extends StatelessWidget {
-  const _BarTaps({required this.skin, required this.children});
+/// The parts of a bar: the bin, the pill with what is recorded, the pause.
+class _Bar extends StatelessWidget {
+  const _Bar({
+    required this.skin,
+    required this.spec,
+    required this.bin,
+    required this.dot,
+    required this.wave,
+    required this.time,
+    required this.pause,
+  });
 
   final ChatRecordSkin skin;
-  final List<Widget> children;
+  final RecordBarSpec spec;
+  final Widget bin;
+  final Widget dot;
+  final Widget wave;
+  final Widget time;
+  final Widget pause;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -383,8 +406,57 @@ class _BarTaps extends StatelessWidget {
       child: child,
     ),
     child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: children,
+      children: [
+        bin,
+        SizedBox(width: spec.gap),
+        Expanded(
+          child: SizedBox(
+            height: spec.pillHeight,
+            child: DecoratedBox(
+              key: const ValueKey('record-pill'),
+              decoration: BoxDecoration(
+                color: ChromeThemeScope.recordOf(context).pill,
+                borderRadius: BorderRadius.circular(spec.pillRadius),
+              ),
+              // The time runs one way in every language.
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    left: spec.pillStart,
+                    right: spec.pillEnd,
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: spec.dotRoom,
+                        child: Center(child: dot),
+                      ),
+                      SizedBox(width: spec.pillGap),
+                      Expanded(
+                        child: spec.wave == null
+                            ? const SizedBox.shrink()
+                            : wave,
+                      ),
+                      SizedBox(width: spec.pillGap),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(minWidth: spec.timeWidth),
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          widthFactor: 1,
+                          child: time,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        SizedBox(width: spec.gap),
+        pause,
+      ],
     ),
   );
 }
@@ -420,6 +492,21 @@ final class _RecordParts {
     ),
     child: SizedBox.square(dimension: _row.dotRadius * 4),
   );
+
+  Widget wave(BuildContext context, ChatRecordSkin skin) =>
+      switch (_row.bar.wave) {
+        final spec? => ExcludeSemantics(
+          child: CustomPaint(
+            size: Size(double.infinity, spec.height),
+            painter: RecordLiveWavePainter(
+              skin: skin,
+              spec: spec,
+              color: ChromeThemeScope.recordOf(context).wave,
+            ),
+          ),
+        ),
+        null => const SizedBox.shrink(),
+      };
 
   Widget time(BuildContext context, ChatRecordSkin skin) => _RecordTime(
     skin: skin,
@@ -506,7 +593,7 @@ final class _RecordParts {
 
   Widget bin(BuildContext context, ChatRecordSkin skin) => _button(
     context,
-    icon: _row.binIcon,
+    icon: _row.bar.binIcon,
     label: ChromeStringsScope.recordOf(context).cancel,
     color: ChromeThemeScope.recordOf(context).bin,
     onTap: skin.cancel,
@@ -521,7 +608,7 @@ final class _RecordParts {
         context,
         icon: isPaused
             ? skin.style.circle.iconOf(skin.moment.kind)
-            : _row.pauseIcon,
+            : _row.bar.pauseIcon,
         label: isPaused ? strings.resume : strings.pause,
         color: ChromeThemeScope.recordOf(context).lockIcon,
         onTap: skin.pause,
@@ -541,11 +628,13 @@ final class _RecordParts {
     label: label,
     child: ChromeInk(
       color: color.withValues(alpha: color.a * _row.cancelInk),
-      circleRadius: _row.barButton / 2,
+      circleRadius: _row.bar.buttonSize / 2,
       onTap: onTap,
       child: SizedBox.square(
-        dimension: _row.barButton,
-        child: Center(child: ChromeIcon(icon, size: 24, color: color)),
+        dimension: _row.bar.buttonSize,
+        child: Center(
+          child: ChromeIcon(icon, size: _row.bar.iconSize, color: color),
+        ),
       ),
     ),
   );

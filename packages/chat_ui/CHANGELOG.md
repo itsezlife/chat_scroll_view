@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- The record control with a pointer. `ChatRecordForms` holds a look for each kind of window, and `ChatRecordSkin` picks one by the live width and input class; `skin.style` still sets one for all.
+- `ChatRecordKeys` and `ChatRecordKeyMap`: the record control's keys around the chat's page. While a question is open `ChatRecordController.key` does nothing.
+- `ChatRecordKindMenu`, inside `ChatRecordButton`: voice or video from a secondary click or a long press where a click records (`kindMenuLook`, `kindMenuEntries`, `onOfferKinds`).
+- The bar of a recording that a click started is a tinted pill with live level bars: `RecordBarSpec` in `RecordRowSpec.bar` replaces `binIcon`, `pauseIcon` and `barButton`; `RecordLiveWaveSpec`, `ChatRecordRow.waveBuilder`.
+- The desktop's lock is a pill of 40 that breathes until it is slid to (`RecordLockSpec.breathLift`, `breath`); outside the button the words and the waves stay as they are.
+- `ChatRecordAlert.ask` has `isWaiting`: a take that waits is asked about in words of its own.
 - The round video's buttons and its ring read the record session (`LiveRecording.camera`, `RecordSession.longestOf`): `ChatRoundCamera`, its fake and `RecordRoundSpec.longest` are gone, `ChatRecordRoundSkin` takes no `camera`. `ChatRecordController` gained `switchCamera`, `setFlash` and `longestOf`.
 - A sent voice message's circle flies onto the control of its row, as a round video's picture does onto its own. Both skins are a `RecordFlyer` (`startFlight`, `land`), and `ChatRecordLanding` around a row's control or picture does the row's part by its send origin. `ChatRecordStyle.flight` (`RecordFlightSpec`) has a preset per platform, or none; `ChatRecordButton.flightBuilder` draws it.
 - `RecordRoundMotion.flight` is a `MediaSendFlightPolicy`, which has `flightAside` in it.

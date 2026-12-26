@@ -302,12 +302,18 @@ final desk = ChatRecordDesk(onTake: (chatId, take) => sendTake(chatId, take));
 final session = createRecordSession(rules: desk.rules, sender: desk);
 
 // Once for an open chat.
-final record = ChatRecordController(
+late final ChatRecordController record;
+record = ChatRecordController(
   session: session,
   desk: desk,
   ownerKey: chatId,
   policy: ChatRecordPolicy.of(platform),
-  confirm: (question) => ChatRecordAlert.ask(context, question),
+  confirm: (question) => ChatRecordAlert.ask(
+    context,
+    question,
+    kind: record.value.kind,
+    isWaiting: record.value.phase is RecordPhase$Preview,
+  ),
   hintsShown: (hint) => settings.shown(hint),
   onHintShown: (hint, times) => settings.keepShown(hint, times),
   capabilities: capabilities,
@@ -333,7 +339,7 @@ the words that slide, and a cancelled recording on its way into the bin.
 final skin = ChatRecordSkin(
   record: record,
   vsync: this,
-  style: ChatRecordStyle.of(platform),
+  forms: ChatRecordForms.of(platform),
 );
 
 // The action's wrap, in place of the bare press area.
@@ -361,8 +367,30 @@ it has left. What a host changes, from small to large:
 | a colour | `RecordTokens` of the chrome theme |
 | the words | `RecordStrings` of the chrome strings |
 | a size, a curve, a time, the waves, no lock, how a cancel looks | `ChatRecordStyle`, `copyWith` on a preset; `skin.style` may change at any time |
+| the look of one kind of window | `ChatRecordForms`: one style each for touch and mouse, wide and narrow; the skin picks by the live window |
+| the bar of a recording that a click started | `RecordBarSpec` in `RecordRowSpec.bar`, its level bars `RecordLiveWaveSpec` or none; `waveBuilder` and `pauseBuilder` of `ChatRecordRow` |
+| the menu that chooses voice or video | `kindMenuLook`, `kindMenuEntries` or `onOfferKinds` of `ChatRecordButton` |
+| the keys | `ChatRecordKeyMap` |
 | one part | a builder of `ChatRecordRow` or `ChatRecordButton`; `RecordMoment` and the `…Frame` classes say where the stock part is |
 | all of it | no skin: widgets of your own on `ChatRecordController` and `ChatRecordPressArea`; set `record.layout` |
+
+On a desktop the control has keys while the focus is in the chat. Put them
+around its page; a platform whose gesture policy has none takes none.
+
+```dart
+ChatRecordKeys(
+  controller: record,
+  keys: ChatRecordKeyMap.standard(
+    platform: defaultTargetPlatform,
+    submitsWithModifier: settings.sendsWithModifier,
+  ),
+  child: chatPage,
+);
+```
+
+A recording takes the focus and does not give it back: the host puts it where
+it wants it. On the web a browser opens its own menu on a secondary click; the
+host turns that off (`BrowserContextMenu`) where it wants the menu of kinds.
 
 #### A take that waits
 

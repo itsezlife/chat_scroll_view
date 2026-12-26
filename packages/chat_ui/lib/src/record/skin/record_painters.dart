@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:chat_ui/src/record/skin/chat_record_skin.dart';
 import 'package:chat_ui/src/record/skin/chat_record_style.dart';
 import 'package:chat_ui/src/record/skin/record_frames.dart';
+import 'package:chat_ui/src/record/skin/record_live_wave.dart';
 import 'package:chat_ui/src/record/skin/record_moment.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -576,6 +577,38 @@ final class RecordLeavePainter extends RecordCirclePainter {
       ..restore()
       ..restore();
   }
+}
+
+/// Draws the bars of the voice of a recording that runs in a bar.
+final class RecordLiveWavePainter extends CustomPainter {
+  /// A painter of [skin]'s bars.
+  RecordLiveWavePainter({
+    required this.skin,
+    required this.spec,
+    required this.color,
+  }) : super(repaint: skin);
+
+  /// What is drawn.
+  final ChatRecordSkin skin;
+
+  /// The measures of the bars.
+  final RecordLiveWaveSpec spec;
+
+  /// Their colour.
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path();
+    spec.barsIn(size, skin.bars).forEach(path.addRRect);
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(RecordLiveWavePainter oldDelegate) =>
+      !identical(oldDelegate.skin, skin) ||
+      oldDelegate.spec != spec ||
+      oldDelegate.color != color;
 }
 
 /// Draws the dot beside the time, in the middle of its box.
