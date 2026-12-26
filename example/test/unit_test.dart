@@ -191,6 +191,8 @@ import 'feature/audio/data/chrome_cue_sink_samples_test.dart'
     as chrome_cue_sink_samples_test;
 import 'feature/audio/data/cue_settings_test.dart' as cue_settings_test;
 import 'feature/audio/data/floating_places_test.dart' as floating_places_test;
+import 'feature/audio/data/message_sound_bytes_test.dart'
+    as message_sound_bytes_test;
 import 'feature/audio/data/message_sound_files_test.dart'
     as message_sound_files_test;
 import 'feature/audio/data/notice_previews_test.dart' as notice_previews_test;
@@ -278,6 +280,7 @@ import 'feature/chat/widget/chat_read_on_visible_test.dart'
     as chat_read_on_visible_test;
 import 'feature/chat/widget/chat_rights_push_screen_test.dart'
     as chat_rights_push_screen_test;
+import 'feature/chat/widget/chat_save_tone_test.dart' as chat_save_tone_test;
 import 'feature/chat/widget/chat_screen_bodies_test.dart'
     as chat_screen_bodies_test;
 import 'feature/chat/widget/chat_screen_media_test.dart'
@@ -604,6 +607,8 @@ import 'feature/message/widget/static_sticker_message_test.dart'
 import 'feature/message/widget/status_click_test.dart' as status_click_test;
 import 'feature/message/widget/video_sticker_message_test.dart'
     as video_sticker_message_test;
+import 'feature/message_menu/controller/message_menu_save_tone_test.dart'
+    as message_menu_save_tone_test;
 import 'feature/message_menu/controller/message_menu_session_album_item_test.dart'
     as message_menu_session_album_item_test;
 import 'feature/message_menu/controller/message_menu_session_offer_test.dart'
@@ -2246,4 +2251,7 @@ void main() {
     'feature/chat/widget/chat_sound_menu_test.dart',
     chat_sound_menu_test.main,
   );
+  group('feature/chat/widget/chat_save_tone_test.dart', chat_save_tone_test.main);
+  group('feature/audio/data/message_sound_bytes_test.dart', message_sound_bytes_test.main);
+  group('feature/message_menu/controller/message_menu_save_tone_test.dart', message_menu_save_tone_test.main);
 }

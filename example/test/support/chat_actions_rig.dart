@@ -15,6 +15,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outc
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
 import 'package:chat_scroll_view_example/src/feature/message/controller/message_reaction_choice.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/message_tones.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/message_delivery_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
@@ -57,6 +58,7 @@ final class ChatActionsRig {
     List<Pack> packs = const [],
     bool shares = false,
     MessageEditPolicy editPolicy = MessageEditPolicy.android,
+    MessageTones? tones,
   }) : clipboard = clipboard ?? FakeRichClipboard(),
        packs = FakePackSource(packs) {
     this.selection = selection ?? ChatSelectionController(chatId: '$chat');
@@ -147,6 +149,7 @@ final class ChatActionsRig {
       describe: BundledPacks.describe,
       isSelf: (message) => message.isFrom(TestAccount.session.user.id),
       editPolicy: editPolicy,
+      tones: tones,
     );
     addTearDown(() async {
       actions.dispose();

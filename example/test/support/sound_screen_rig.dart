@@ -28,6 +28,7 @@ import 'package:mpx_player/testing.dart';
 
 import 'soft_keyboard_port_fake.dart';
 import 'test_dependencies.dart';
+import 'tone_ports_fake.dart';
 
 /// A [ChatScreen] of sixty messages, the last two voices of Ada's (58 and 59),
 /// over the composed dependencies with a fake player and recorder.
@@ -48,6 +49,7 @@ final class SoundScreenRig {
     SoundPlatform platform = SoundPlatform.android,
   }) async {
     final engines = FakePlayerBackend();
+    final toneFiles = FakeToneFiles();
     final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
     FakeRecordSession? session;
@@ -63,6 +65,7 @@ final class SoundScreenRig {
             table: PlayerEngineTable.$Android,
             backends: {if (canPlay) PlayerEngineKind.system: engines},
           ),
+          toneFiles: () => toneFiles,
           recordKinds: records ? RecordKind.values.toSet() : const {},
           recordingSize: (path) async => 1000,
           recorderOf:

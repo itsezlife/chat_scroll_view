@@ -13,6 +13,7 @@ import 'package:chat_scroll_view_example/src/feature/audio/data/tone_catalog_dev
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_entry.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/chat_open_requests.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/message_tones.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notice_replies.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notice_sound_pickers.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_prompt.dart';
@@ -37,7 +38,8 @@ abstract final class NotificationsComposition {
   /// inside the app sounds through what [cuesOf] makes of the tones [tonesOf]
   /// gives the account; with [playsPosted] a notification the system draws
   /// does too. It is quiet by [activity] and [quietModes]. The user chooses
-  /// the sounds through what [soundPickersOf] makes.
+  /// the sounds through what [soundPickersOf] makes, and saves a message's
+  /// as one with what [messageTonesOf] does.
   static Future<NotificationsGroup> show({
     required TeardownStack teardowns,
     required StartWork start,
@@ -52,6 +54,7 @@ abstract final class NotificationsComposition {
       ToneCatalog tones,
     )
     soundPickersOf,
+    required MessageTones Function(ToneCatalog tones) messageTonesOf,
     required bool playsPosted,
     required NoticeActivity Function() activity,
     QuietModes? quietModes,
@@ -139,6 +142,7 @@ abstract final class NotificationsComposition {
       messages: notifications,
       tones: tones,
       soundPickers: soundPickersOf(settings, tones),
+      messageTones: messageTonesOf(tones),
     );
   }
 }

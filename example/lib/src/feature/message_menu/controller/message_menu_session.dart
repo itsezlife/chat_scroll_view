@@ -258,6 +258,7 @@ final class MessageMenuSession {
         editPending: actions.delivery.isEditPending(id),
         hasEmojiPacks: idle && (emojiPacks?.of(id).isNotEmpty ?? false),
         content: idle ? lookup.contentOf(id) : null,
+        canSaveTone: idle && actions.canSaveTone(id),
       ),
       point: switch (request.partId) {
         final part when MessageDelivery.isFailedBadge(part) =>
@@ -466,6 +467,7 @@ final class MessageMenuSession {
             ),
             _ => null,
           },
+          MessageMenuActionId.saveTone => await actions.saveTone(messageId),
           MessageMenuMediaRows.saveId => switch (saveEntry) {
             final entry? => actions.save(
               messageId,

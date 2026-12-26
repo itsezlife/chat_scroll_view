@@ -20,11 +20,13 @@ import 'package:chat_scroll_view_example/src/feature/app/controller/pre_ime_back
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/audio_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/message_sound_bytes.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/message_sound_files.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/playback_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/recording_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sent_recordings.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/take_player.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/tone_catalog_device.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/tone_picking.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/unsent_chats.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_composition.dart';
@@ -52,6 +54,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/controller/syst
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/reactions_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/controller/message_tones.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notice_sound_pickers.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/app_notice_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notifications_composition.dart';
@@ -839,6 +842,17 @@ _dependencySteps = <String, _InitializationStep>{
           maxBytes: tones.rules.maxBytes,
           read: $readLocalFile,
         ).pick,
+      ),
+      messageTonesOf: (tones) => MessageTones(
+        tones: tones,
+        read: MessageSoundBytes(
+          local: [context.sentFiles, context.outgoingMedia, context.recordings],
+          server: (key) async => (await context.known.file(key))?.bytes,
+          readFile: $readLocalFile,
+        ).of,
+        voiceName: () =>
+            dependencies.language.value.value.localizations.mediaVoiceKind,
+        idOf: ToneCatalog$Device.idOf,
       ),
       playsPosted: context.sound.playsNotices,
       activity: () => dependencies.audio.activity,

@@ -32,6 +32,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart'
     show AttachPicker;
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/controller/library_actions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:panel_presentation/panel_presentation.dart'
@@ -257,6 +258,10 @@ final class ChatSession {
             describe: panel.describe,
             isSelf: messages.isSelf,
             editPolicy: AppPlatformPolicy.current().messageEditPolicy,
+            tones: switch (dependencies.notifications) {
+              NotificationsGroup$Synced(:final messageTones) => messageTones,
+              NotificationsGroup$Unsynced() => null,
+            },
           ),
           (actions) => actions.dispose(),
         );

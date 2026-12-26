@@ -207,6 +207,8 @@ final class ChatSession$Commands {
         _feedback.showNotice(_feedback.l10n.noticeFileNameCopied);
       case ChatActionNotice$LibraryEdited(:final applied):
         _feedback.showLibraryEdit(applied);
+      case ChatActionNotice$ToneSaving(:final saving):
+        _feedback.showToneSaving(saving);
       case ChatActionNotice$PacksEdited(:final edits):
         _feedback.showPackEdits(edits);
     }

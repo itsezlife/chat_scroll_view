@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatSelectionPolicy;
+import 'package:chat_scroll_view_example/src/common/l10n/chrome_strings_l10n.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_bulletins.dart';
@@ -14,6 +15,8 @@ import 'package:chat_scroll_view_example/src/feature/message/model/link_activati
 import 'package:chat_scroll_view_example/src/feature/message/model/link_activation_labels.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/controller/pack_edits.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/pack_bulletins.dart';
+import 'package:chat_ui/chat_ui.dart'
+    show SoundPickerWords, ToneSaving, ToneSaving$Failed, ToneSaving$Saved;
 import 'package:content_model/content_model.dart'
     show AppliedEdit, LibraryLimits;
 
@@ -114,6 +117,21 @@ final class ChatSession$Feedback {
         case final bulletin?) {
       bulletins.show(bulletin);
     }
+  }
+
+  /// Says that a message's sound was saved for notifications, or why it was
+  /// not.
+  void showToneSaving(ToneSaving saving) {
+    if (_$isClosed) return;
+    bulletinSurfaces.show(switch (saving) {
+      ToneSaving$Saved() => Bulletin(
+        title: l10n.soundPickerSaved,
+        message: l10n.soundPickerSavedHint,
+      ),
+      ToneSaving$Failed(:final notice) => ChatBulletins.error(
+        SoundPickerWords.of(ChromeStringsL10n.of(l10n).soundPicker!, notice),
+      ),
+    });
   }
 
   /// Says that packs were added or taken away, with Undo for what was taken.

@@ -3,6 +3,7 @@ import 'package:chat_capabilities/chat_capabilities.dart'
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/controller/pack_edits.dart';
+import 'package:chat_ui/chat_ui.dart' show ToneSaving;
 import 'package:content_model/content_model.dart'
     show AppliedEdit, ContentKey, MediaItemId, PackId, PackKind;
 import 'package:flutter/foundation.dart';
@@ -196,6 +197,11 @@ sealed class ChatActionNotice {
   const factory ChatActionNotice.libraryEdited(AppliedEdit applied) =
       ChatActionNotice$LibraryEdited;
 
+  /// The sound of a message was saved for notifications, or was not: see
+  /// [saving].
+  const factory ChatActionNotice.toneSaving(ToneSaving saving) =
+      ChatActionNotice$ToneSaving;
+
   /// Packs were added or taken away; [edits] takes a removal back.
   const factory ChatActionNotice.packsEdited(AppliedPackEdits edits) =
       ChatActionNotice$PacksEdited;
@@ -226,6 +232,15 @@ final class ChatActionNotice$LibraryEdited extends ChatActionNotice {
 
   /// The edit as the library took it.
   final AppliedEdit applied;
+}
+
+/// See [ChatActionNotice.toneSaving].
+final class ChatActionNotice$ToneSaving extends ChatActionNotice {
+  /// See [ChatActionNotice.toneSaving].
+  const ChatActionNotice$ToneSaving(this.saving) : super._();
+
+  /// What came of it.
+  final ToneSaving saving;
 }
 
 /// See [ChatActionNotice.packsEdited].
