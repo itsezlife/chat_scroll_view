@@ -63,4 +63,11 @@ abstract final class ChromePlayerGlyphs {
     'C17.333 10.778 17.333 13.222 16 15 M19.364 18.364 '
     'C22.879 14.849 22.879 9.151 19.364 5.636',
   );
+
+  /// Another device: a screen that waves come to from its corner.
+  static const ChromeStrokeGlyph cast = ChromeStrokeGlyph.pathData(
+    'M2 8 L2 6 C2 4.9 2.9 4 4 4 L20 4 C21.1 4 22 4.9 22 6 L22 18 '
+    'C22 19.1 21.1 20 20 20 L14 20 M2 12 C6.2 12.4 9.6 15.8 10 20 '
+    'M2 16 C4 16.4 5.6 18 6 20 M2 20 L2.01 20',
+  );
 }

@@ -145,6 +145,10 @@ final class ChromeIconRegistry {
       ChromePlayerGlyphs.reversed,
       weight: 1.8,
     ),
+    ChromeIconId.cast: ChromeIconPainter.stroke(
+      ChromePlayerGlyphs.cast,
+      weight: 1.8,
+    ),
     ChromeIconId.volumeLow: ChromeIconPainter.stroke(
       ChromePlayerGlyphs.volumeLow,
       weight: 1.8,

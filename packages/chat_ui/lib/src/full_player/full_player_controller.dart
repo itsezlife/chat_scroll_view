@@ -569,6 +569,9 @@ final class FullPlayerController
 
   bool _isActing = false;
 
+  /// What the host knows of [item], a row of the list, as it changes.
+  ValueListenable<PlayerBarFacts?> factsOf(PlaybackItem item) => _factsOf(item);
+
   /// What can be done with [item], a row of the list, now.
   Set<FullPlayerAction> actionsOf(PlaybackItem item) => {
     for (final action in _policy.actions)

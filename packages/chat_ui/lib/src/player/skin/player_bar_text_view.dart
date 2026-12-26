@@ -219,7 +219,7 @@ class PlayerBarTimeText extends StatelessWidget {
   final Widget Function(BuildContext context, String time) builder;
 
   @override
-  Widget build(BuildContext context) => _Seconds(
+  Widget build(BuildContext context) => PlayerSeconds(
     clock: clock,
     builder: (context, position) {
       final shown = position == Duration.zero ? duration ?? position : position;
@@ -231,17 +231,22 @@ class PlayerBarTimeText extends StatelessWidget {
   );
 }
 
-class _Seconds extends StatefulWidget {
-  const _Seconds({required this.clock, required this.builder});
+/// Builds from the item's position in whole seconds, again at each new one.
+class PlayerSeconds extends StatefulWidget {
+  /// The position [clock] is at.
+  const PlayerSeconds({required this.clock, required this.builder, super.key});
 
+  /// The item's position.
   final PlayerBarClock clock;
+
+  /// Shows it.
   final Widget Function(BuildContext context, Duration position) builder;
 
   @override
-  State<_Seconds> createState() => _SecondsState();
+  State<PlayerSeconds> createState() => _PlayerSecondsState();
 }
 
-class _SecondsState extends State<_Seconds> {
+class _PlayerSecondsState extends State<PlayerSeconds> {
   late int _second = widget.clock.position.inSeconds;
 
   @override
@@ -251,7 +256,7 @@ class _SecondsState extends State<_Seconds> {
   }
 
   @override
-  void didUpdateWidget(_Seconds oldWidget) {
+  void didUpdateWidget(PlayerSeconds oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.clock != widget.clock) {
       oldWidget.clock.removeListener(_onClock);
