@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/controller/chat_recording.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_presence_feed.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
@@ -159,6 +160,39 @@ final class ChatSession$Composer implements ComposerMedia {
       )..bindMessages(chat.source),
       (edit) => edit.dispose(),
     );
+    if (dependencies.recording case final app when app.kinds.isNotEmpty) {
+      final presence = switch (dependencies.account) {
+        Account$Synced(:final presence) => presence,
+        Account$Unsynced() => null,
+      };
+      final chatRecording = teardowns.own(
+        ChatRecording(
+          chatId: chat.chatId,
+          app: app,
+          outbox: chat.outbox,
+          media: dependencies.account.outbox.media,
+          sender: () => dependencies.account.backend.session.user?.name ?? '',
+          offersViewOnce: kind == ChatDeliveryKind.privateChat,
+          capabilities: host.capabilities,
+          feedback: host.feedback,
+          recordsRound: dependencies.playback.recordingRound,
+          notice: feedback.showNotice,
+          l10n: () => feedback.l10n,
+          onActivity: presence == null
+              ? null
+              : (activity) => activity == null
+                    ? presence.presence.userStopped(chat.chatId)
+                    : presence.userActed(chat.chatId, activity),
+        ),
+        (recording) => recording.dispose(),
+      );
+      // What plays is not closed, and the chat not left for another one,
+      // over a recording the user wants to keep.
+      media.sounds.mayLeave = chatRecording.letGo;
+      recording = chatRecording;
+    } else {
+      recording = null;
+    }
     bulletinObstruction = teardowns.own(
       input.insets.bottomPadding.map(
         (bottom) => EdgeInsets.only(bottom: bottom),
@@ -180,6 +214,10 @@ final class ChatSession$Composer implements ComposerMedia {
   /// The media of the message being edited: the bar's buttons, what is pasted
   /// or dropped meanwhile, the viewer's Edit.
   late final ChatMediaEdit mediaEdit;
+
+  /// The voices and round videos recorded here; null on a device that records
+  /// nothing.
+  late final ChatRecording? recording;
 
   @override
   bool maySaveText(int id) => mediaEdit.maySaveText(id);

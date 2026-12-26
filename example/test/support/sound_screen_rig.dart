@@ -1,0 +1,191 @@
+/// A chat's screen whose sounds are fakes: what plays, and what records.
+library;
+
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_sounds.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_width_theme.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/widget/sound_layer.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_markdown_theme.dart';
+import 'package:content_model/content_model.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:message_media/message_media.dart';
+import 'package:mpx_core/mpx_core.dart' show RecordKind, SoundPlatform;
+import 'package:mpx_core/testing.dart';
+import 'package:mpx_cues/testing.dart';
+import 'package:mpx_player/mpx_player.dart';
+import 'package:mpx_player/testing.dart';
+
+import 'soft_keyboard_port_fake.dart';
+import 'test_dependencies.dart';
+
+/// A [ChatScreen] of sixty messages, the last two voices of Ada's (58 and 59),
+/// over the composed dependencies with a fake player and recorder.
+final class SoundScreenRig {
+  SoundScreenRig._(this.tester, this.dependencies, this.engines, this._session);
+
+  /// The chat.
+  static const ChatId chat = ChatId('chat');
+
+  /// Pumps the screen. Without [canPlay] no engine plays anything; without
+  /// [records] the device has no recorder.
+  static Future<SoundScreenRig> pump(
+    WidgetTester tester, {
+    bool canPlay = true,
+    bool records = true,
+    SoundPlatform platform = SoundPlatform.android,
+  }) async {
+    final engines = FakePlayerBackend();
+    final keyboard = SoftKeyboardPort$Fake();
+    addTearDown(keyboard.dispose);
+    FakeRecordSession? session;
+    final dependencies = (await tester.runAsync(
+      () => createTestDependencies(
+        accountSync: true,
+        sound: () => SoundPorts(
+          platform: platform,
+          hands: FakeSoundHands(),
+          samples: null,
+          hapticsOf: (_) => FakeHapticPlayer(),
+          enginesOf: ({required library, required arbiter}) => PlayerBackends(
+            table: PlayerEngineTable.$Android,
+            backends: {if (canPlay) PlayerEngineKind.system: engines},
+          ),
+          recordKinds: records ? RecordKind.values.toSet() : const {},
+          recordingSize: (path) async => 1000,
+          recorderOf:
+              ({
+                required arbiter,
+                required desk,
+                required takes,
+                required previewPlayer,
+                required lifecycle,
+                required createPath,
+                required startSound,
+              }) => session = FakeRecordSession(
+                store: takes,
+                rules: desk.rules,
+                sender: desk,
+                recordsOn: const {RecordKind.voice},
+              ),
+        ),
+      ),
+    ))!;
+    // The recorder ends in the test's own time: without frames after it the
+    // rest would never be disposed, and would hear the next tests' lifecycle.
+    addTearDown(() async {
+      dependencies.dispose();
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(pumpEventQueue);
+        await tester.pump(const Duration(seconds: 1));
+      }
+    });
+    final source = GeneratedChatDataSource(messageCount: 60);
+    source.upsertMessages([
+      for (final (index, sound) in [
+        BundledSounds.hello,
+        BundledSounds.answer,
+      ].indexed)
+        ChatMessage.user(
+          id: 58 + index,
+          sender: 'Ada',
+          createdAt: DateTime(2026, 12, 26, 10),
+          updatedAt: DateTime(2026, 12, 26, 10),
+          content: '',
+          hasMedia: true,
+          media: [
+            MediaItem(
+              id: MediaItemId('${58 + index}.0'),
+              descriptor: sound.descriptor,
+              kind: sound.kind,
+              audio: sound.audio,
+            ),
+          ],
+        ),
+    ]);
+    addTearDown(() => tester.pumpWidget(const SizedBox()));
+    await tester.pumpWidget(
+      dependencies.inject(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => AppChrome(
+            dependencies: dependencies.chrome,
+            child: SoundLayer(
+              playback: dependencies.playback,
+              navigator: () => null,
+              openChat: (_) {},
+              child: MessageMarkdownTheme(child: ChatWidthTheme(child: child!)),
+            ),
+          ),
+          home: ChatScreen(
+            dependencies: dependencies.chat,
+            chatId: chat,
+            chats: ChatRepository$Lab(
+              dependencies.chat,
+              source: () async => source,
+            ),
+            softKeyboard: keyboard,
+            title: 'Ada',
+          ),
+        ),
+      ),
+    );
+    final rig = SoundScreenRig._(tester, dependencies, engines, () => session!);
+    await rig.settle();
+    return rig;
+  }
+
+  final WidgetTester tester;
+  final Dependencies dependencies;
+
+  /// The players made.
+  final FakePlayerBackend engines;
+
+  final FakeRecordSession Function() _session;
+
+  /// The recorder, made with the screen.
+  FakeRecordSession get session => _session();
+
+  /// Pumps [frames] of 50 ms.
+  Future<void> settle([int frames = 20]) async {
+    for (var i = 0; i < frames; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  /// Leaves the screen and lets what still waits run out.
+  Future<void> leave() async {
+    await tester.pumpWidget(const SizedBox());
+    await settle(100);
+  }
+
+  /// The media bubble of [message].
+  Finder row(int message) => find.byWidgetPredicate(
+    (widget) =>
+        widget is MessageMediaBubbleLayout && widget.messageId == message,
+  );
+
+  /// Presses the control of the voice of [message].
+  Future<void> press(int message) async {
+    final rect = tester.getRect(row(message));
+    await tester.tapAt(rect.topLeft + Offset(34, rect.height / 2 - 4));
+    await settle();
+  }
+
+  /// The user's own media bubbles, the oldest first.
+  List<MessageMediaBubbleLayout> get own => [
+    for (final bubble in tester.widgetList<MessageMediaBubbleLayout>(
+      find.byType(MessageMediaBubbleLayout),
+    ))
+      if (bubble.isOutgoing) bubble,
+  ]..sort((a, b) => a.messageId!.compareTo(b.messageId!));
+}

@@ -13,6 +13,8 @@ import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/controller/chat_recording.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/widget/chat_record_layer.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/chat_sound_bars.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_header_commands.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_controller.dart';
@@ -490,9 +492,13 @@ class _ChatLayoutState extends State<_ChatLayout> {
                   obstruction: _session.composer.bulletinObstruction,
                   tracksObstruction: true,
                   builders: _session.feedback.builders,
-                  child: _buildChatRegion(
-                    search: search,
-                    mobilePanel: mobilePanel,
+                  child: ChatRecordLayer(
+                    recording: _session.composer.recording,
+                    enabled: !_previewing.value,
+                    child: _buildChatRegion(
+                      search: search,
+                      mobilePanel: mobilePanel,
+                    ),
                   ),
                 ),
               ),
@@ -749,23 +755,25 @@ class _ChatLayoutState extends State<_ChatLayout> {
                   enabled: !previewing,
                   child: ExcludeFocus(
                     excluding: previewing,
-                    child: ChatBottomChrome(
-                      input: input,
-                      selection: _selection,
-                      islandKey: _composerGlassKey,
-                      anchorSpace: _presentationSpace,
-                      bulletins: _session.feedback.bulletins,
-                      onAttachPressed: () =>
-                          unawaited(_session.composer.attach.open(context)),
-                      onVoicePressed: () =>
-                          _session.feedback.showNotBuilt(NotBuilt.voice),
-                      mediaEdit: _session.composer.mediaEdit,
-                      onOpenMessage: _session.commands.showMessage,
-                      onEditLast: AppPlatformPolicy.current().arrowUpEditsLast
-                          ? _session.commands.editLast
-                          : null,
-                      searching: search.select((s) => !s.isClosed),
-                      searchPanel: const ChatSearchPanel(),
+                    child: ChatRecordBox(
+                      child: ChatBottomChrome(
+                        input: input,
+                        selection: _selection,
+                        islandKey: _composerGlassKey,
+                        anchorSpace: _presentationSpace,
+                        bulletins: _session.feedback.bulletins,
+                        onAttachPressed: () =>
+                            unawaited(_session.composer.attach.open(context)),
+                        onVoicePressed: () =>
+                            _session.feedback.showNotBuilt(NotBuilt.voice),
+                        mediaEdit: _session.composer.mediaEdit,
+                        onOpenMessage: _session.commands.showMessage,
+                        onEditLast: AppPlatformPolicy.current().arrowUpEditsLast
+                            ? _session.commands.editLast
+                            : null,
+                        searching: search.select((s) => !s.isClosed),
+                        searchPanel: const ChatSearchPanel(),
+                      ),
                     ),
                   ),
                 ),
@@ -822,6 +830,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
                       selectionCapHits: _selection.capHits,
                     ),
             ),
+            ChatRecordPicture(covered: insets.bottomPadding),
           ],
         ),
       ),
@@ -830,13 +839,28 @@ class _ChatLayoutState extends State<_ChatLayout> {
 
   /// One back from [trigger]: closes the chat's innermost layer, or leaves
   /// the chat; returns whether it left.
-  bool _runBack(ChatBackTrigger trigger) =>
-      ChatBackLadder(_backSurfaces).run(trigger);
+  ///
+  /// A recording is asked about before the chat is left.
+  bool _runBack(ChatBackTrigger trigger) {
+    if (_session.composer.recording case final recording?
+        when recording.holds &&
+            ChatBackPolicy.resolve(_backSurfaces.state, trigger) ==
+                ChatBackStep.leave) {
+      unawaited(_leaveRecording(recording));
+      return false;
+    }
+    return ChatBackLadder(_backSurfaces).run(trigger);
+  }
+
+  Future<void> _leaveRecording(ChatRecording recording) async {
+    if (await recording.letGo() && mounted) _backSurfaces.leave();
+  }
 
   /// Whether the system's back would leave the chat now: none of its layers
   /// is open to close first, and there is a page under it.
   bool get _backLeaves =>
       !(ModalRoute.of(context)?.isFirst ?? true) &&
+      !(_session.composer.recording?.holds ?? false) &&
       ChatBackPolicy.resolve(_backSurfaces.state, ChatBackTrigger.system) ==
           ChatBackStep.leave;
 

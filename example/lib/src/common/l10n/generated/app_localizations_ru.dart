@@ -4330,4 +4330,22 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get soundRefusedElsewhere =>
       'Откройте это сообщение на телефоне, чтобы воспроизвести его.';
+
+  @override
+  String get recordRefusedMicrophone =>
+      'Нет доступа к микрофону. Разрешите его в настройках.';
+
+  @override
+  String get recordRefusedCamera =>
+      'Нет доступа к камере и микрофону. Разрешите его в настройках.';
+
+  @override
+  String get recordRefusedCall => 'Во время звонка запись недоступна.';
+
+  @override
+  String get recordRefusedTaken => 'Микрофон уже занят другой записью.';
+
+  @override
+  String get recordRefusedFailed =>
+      'Не удалось начать запись. Попробуйте ещё раз.';
 }

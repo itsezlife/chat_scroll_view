@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/widget/composer_record_slot.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/chat_received_link_preview.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
@@ -14,6 +15,7 @@ import 'package:chat_ui/chat_ui.dart' show ReactionChips, ReactionChipsGeometry;
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeWidthClass;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/markdown.dart' show RichTextMarkdown;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:message_media/message_media.dart';
 
@@ -282,25 +284,38 @@ class _MediaBubbleState extends State<MediaBubble> {
   // being given another message.
   late bool _isOpened = _readOpened();
 
+  // The message's items, with what is known here of the user's recordings.
+  late List<MediaItem> _items = _readItems();
+
+  List<MediaItem> _readItems() =>
+      widget.host.sounds?.described(widget.items) ?? widget.items;
+
   bool _readOpened() =>
       widget.isOutgoing ||
       (widget.host.sounds?.isOpened(widget.messageId) ?? true);
 
   void _onOpened() {
+    if (!mounted) return;
     final opened = _readOpened();
-    if (mounted && opened != _isOpened) setState(() => _isOpened = opened);
+    final items = _readItems();
+    if (opened == _isOpened && listEquals(items, _items)) return;
+    setState(() {
+      _isOpened = opened;
+      _items = items;
+    });
   }
 
   void _followSounds() {
     widget.host.sounds
-      ?..shows(widget.messageId, widget.items)
+      ?..shows(widget.messageId, _items)
       ..openedChanges.addListener(_onOpened);
     _isOpened = _readOpened();
+    _items = _readItems();
   }
 
   @override
   Widget build(BuildContext context) =>
-      MediaPlayingBuilder(items: widget.items, builder: _bubble);
+      MediaPlayingBuilder(items: _items, builder: _bubble);
 
   Widget _bubble(
     BuildContext context,
@@ -316,7 +331,7 @@ class _MediaBubbleState extends State<MediaBubble> {
       final invertMedia = LinkPreviewWire.readInvertMedia(widget.payload);
       final chipPolicy = ReactionChipsGeometry.policyOf(context);
       // A link preview's card is under a text; media without words is alone.
-      final kind = switch ((widget.items.isEmpty, widget.caption)) {
+      final kind = switch ((_items.isEmpty, widget.caption)) {
         (true, _) => ReactionMessageKind.text,
         (false, _?) => ReactionMessageKind.caption,
         (false, null) => ReactionMessageKind.media,
@@ -364,7 +379,7 @@ class _MediaBubbleState extends State<MediaBubble> {
       final input = composition.inputFor(
         MediaLayoutInput(
           text: MediaLayoutText.of(context),
-          items: widget.items,
+          items: _items,
           availableWidth: screen.width,
           displaySize: screen,
           widthClass: ChromeWidthClass.of(context),
@@ -455,8 +470,8 @@ class _MediaBubbleState extends State<MediaBubble> {
       };
       final content = MessageMediaBubbleLayout(
         layout: layout,
-        items: widget.items,
-        policy: widget.host.policy,
+        items: _items,
+        policy: RecordLandings.over(widget.host.policy),
         composition: composition,
         caption: caption,
         captionRevision: widget.body,
@@ -469,7 +484,7 @@ class _MediaBubbleState extends State<MediaBubble> {
           )) {
             final state? => MediaViewerFade(
               state: state,
-              items: [for (final item in widget.items) item.id],
+              items: [for (final item in _items) item.id],
               child: pill(),
             ),
             null => pill(),
@@ -494,11 +509,7 @@ class _MediaBubbleState extends State<MediaBubble> {
         },
         chromeHitAt: failedBadge == null ? null : _badgeHits.inlineHitAt,
         onOpenViewer: switch (widget.host.taps) {
-          final taps? => (request) => taps.openViewer(
-            context,
-            request,
-            widget.items,
-          ),
+          final taps? => (request) => taps.openViewer(context, request, _items),
           null => null,
         },
         onItemMenu: switch (widget.host.taps) {

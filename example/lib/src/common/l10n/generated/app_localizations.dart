@@ -6547,6 +6547,36 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Откройте это сообщение на телефоне, чтобы воспроизвести его.'**
   String get soundRefusedElsewhere;
+
+  /// No description provided for @recordRefusedMicrophone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет доступа к микрофону. Разрешите его в настройках.'**
+  String get recordRefusedMicrophone;
+
+  /// No description provided for @recordRefusedCamera.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет доступа к камере и микрофону. Разрешите его в настройках.'**
+  String get recordRefusedCamera;
+
+  /// No description provided for @recordRefusedCall.
+  ///
+  /// In ru, this message translates to:
+  /// **'Во время звонка запись недоступна.'**
+  String get recordRefusedCall;
+
+  /// No description provided for @recordRefusedTaken.
+  ///
+  /// In ru, this message translates to:
+  /// **'Микрофон уже занят другой записью.'**
+  String get recordRefusedTaken;
+
+  /// No description provided for @recordRefusedFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось начать запись. Попробуйте ещё раз.'**
+  String get recordRefusedFailed;
 }
 
 class _AppLocalizationsDelegate

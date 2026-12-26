@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/floating_places.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/playback_memory.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/sent_recordings.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart'
     show DeviceLibrary;
@@ -21,6 +22,7 @@ abstract final class PlaybackComposition {
   ///
   /// Nothing of it is awaited: what it remembers is read from [storage]
   /// behind the first frame, and an engine is made with the first play.
+  /// [sent] is what is known of the user's own recordings.
   /// [mark] tells the account what [self], the user, opened. [l10n] says
   /// what the system's own controls show.
   static AppPlayback compose({
@@ -34,6 +36,7 @@ abstract final class PlaybackComposition {
     required UserId? Function() self,
     required MarkContentOpened mark,
     required AppLocalizations Function() l10n,
+    SentRecordings? sent,
   }) {
     final memory = PlaybackMemory();
     final places = FloatingPlaces();
@@ -51,6 +54,7 @@ abstract final class PlaybackComposition {
         mark: mark,
         surface: () => ports.systemControls?.call(),
         words: () => ChromeStringsL10n.of(l10n()).player!,
+        sent: sent,
         transfers: transfers,
       ),
       (playback) => playback.dispose(),

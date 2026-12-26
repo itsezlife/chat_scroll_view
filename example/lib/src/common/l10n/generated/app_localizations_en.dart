@@ -4353,4 +4353,22 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get soundRefusedElsewhere =>
       'Open this message on your phone to play it.';
+
+  @override
+  String get recordRefusedMicrophone =>
+      'No access to the microphone. Allow it in the settings.';
+
+  @override
+  String get recordRefusedCamera =>
+      'No access to the camera and the microphone. Allow it in the settings.';
+
+  @override
+  String get recordRefusedCall => 'You can\'t record during a call.';
+
+  @override
+  String get recordRefusedTaken =>
+      'The microphone is busy with another recording.';
+
+  @override
+  String get recordRefusedFailed => 'Couldn\'t start recording. Try again.';
 }

@@ -6,6 +6,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/widget/chat_record_layer.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_suggestion_bar.dart';
@@ -275,6 +276,7 @@ class _ChatComposerState extends State<ChatComposer> {
     final strings = ChromeStringsScope.of(context);
     final composer = _input.composer;
     final inset = _input.composerSafeInset;
+    final record = ChatRecordScope.maybeOf(context);
     return ListenableBuilder(
       listenable: Listenable.merge([
         composer.text,
@@ -286,13 +288,15 @@ class _ChatComposerState extends State<ChatComposer> {
         composer.query,
         ListenableBridge(_input.linkPreview.card),
         ?widget.mediaEdit?.offer,
+        ?record?.changes,
       ]),
       builder: (context, _) {
-        final spec = ChatComposerSpec.of(
+        final hasText = composer.text.text.trim().isNotEmpty;
+        final stock = ChatComposerSpec.of(
           strings: strings,
           editStrings: ChatEditStrings.of(context.l10n),
           editing: _input.editing.value,
-          hasText: composer.text.text.trim().isNotEmpty,
+          hasText: hasText,
           busy: _input.busy.value,
           messageLengthLimit: _input.specMessageLengthLimit,
           panelReplacesKeyboard: _input.panelReplacesKeyboard,
@@ -338,6 +342,14 @@ class _ChatComposerState extends State<ChatComposer> {
           linkPrompt: _input.linkPrompt,
           backPriority: ComposerSession.claimBack,
         );
+        final spec =
+            record?.over(
+              stock,
+              primaryId: ChatComposerActions.primary,
+              offered: !hasText && _input.editing.value == null,
+              strings: strings.record!,
+            ) ??
+            stock;
         Widget view(double? safeAreaBottom) => _input.keepPopupOpenOver(
           Focus(
             canRequestFocus: false,
@@ -346,6 +358,7 @@ class _ChatComposerState extends State<ChatComposer> {
             child: ComposerView(
               controller: composer,
               spec: spec,
+              panelResolver: record?.panelOf,
               islandKey: widget.islandKey,
               onFieldTap: _input.onFieldTap,
               onFieldPointerDown: _input.onFieldPointerDown,

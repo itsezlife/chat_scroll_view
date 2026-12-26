@@ -8,11 +8,14 @@ abstract interface class MessageSounds {
   /// A row shows [items] of the message [messageId].
   void shows(int messageId, List<MediaItem> items);
 
+  /// [items] with what is known here of the user's own recordings among them.
+  List<MediaItem> described(List<MediaItem> items);
+
   /// Whether the user opened the message [messageId]: heard its voice, saw
   /// its round video.
   bool isOpened(int messageId);
 
-  /// Tells that [isOpened] may answer otherwise.
+  /// Tells that [isOpened] or [described] may answer otherwise.
   Listenable get openedChanges;
 
   /// A press did not play; the chat says why.

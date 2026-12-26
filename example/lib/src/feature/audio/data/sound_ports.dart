@@ -1,6 +1,9 @@
+import 'package:chat_scroll_view_example/src/feature/audio/data/device_recorder.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/platform/player_engines.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/platform/recorded_files.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart'
     show DeviceLibrary;
+import 'package:chat_ui/chat_ui.dart' show ChatRecordDesk;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart' show TargetPlatform;
 import 'package:mpx_core/mpx_core.dart';
@@ -12,6 +15,24 @@ typedef PlayerEnginesOf =
     PlayerBackends Function({
       required DeviceLibrary library,
       required SoundArbiter arbiter,
+    });
+
+/// Makes the app's one recorder under [arbiter].
+///
+/// [desk] is asked by it and takes what it records, [takes] keeps what waits.
+/// A take is heard with [previewPlayer]; null hears none. [lifecycle]
+/// says when the app is out of sight. [createPath] names
+/// the file of each recording, and [startSound] is the tone of one the raised
+/// phone starts.
+typedef RecordSessionOf =
+    RecordSession Function({
+      required SoundArbiter arbiter,
+      required ChatRecordDesk desk,
+      required RecordTakeStore takes,
+      required RecordPreviewEngine? previewPlayer,
+      required PlaybackLifecycleSource lifecycle,
+      required String Function(RecordKind kind) createPath,
+      required Future<void> Function() startSound,
     });
 
 /// The platform's side of the app's sound, which a test replaces with fakes.
@@ -26,6 +47,9 @@ final class SoundPorts {
     this.enginesOf,
     this.systemControls,
     this.layer,
+    this.recordKinds = const {},
+    this.recorderOf,
+    this.recordingSize = $recordingSize,
   });
 
   /// This device's.
@@ -33,6 +57,7 @@ final class SoundPorts {
     // One output layer for everything where the app has one (Windows, Linux):
     // a second would open the device twice.
     final desktop = DesktopSoundHands.open();
+    final recorder = DeviceRecorder(layer: desktop?.layer);
     return SoundPorts(
       platform: switch (defaultTargetPlatform) {
         _ when kIsWeb => SoundPlatform.web,
@@ -58,6 +83,8 @@ final class SoundPorts {
           AndroidNowPlayingSurface.open() ??
           AppleNowPlayingSurface.open(),
       layer: desktop?.layer,
+      recordKinds: recorder.kinds,
+      recorderOf: recorder.session,
     );
   }
 
@@ -86,4 +113,14 @@ final class SoundPorts {
   /// The app's one sound device layer (Windows, Linux); null where the
   /// platform mixes.
   final SoundDeviceLayer? layer;
+
+  /// What this device records.
+  final Set<RecordKind> recordKinds;
+
+  /// Makes the recorder of voices and round videos; null where nothing
+  /// records.
+  final RecordSessionOf? recorderOf;
+
+  /// How many bytes the recording at a path has; 0 for none.
+  final Future<int> Function(String path) recordingSize;
 }

@@ -19,6 +19,8 @@ import 'backend/fake/fixtures/bundled_account_test.dart'
     as bundled_account_test;
 import 'backend/fake/fixtures/chat_data_source_bodies_test.dart'
     as chat_data_source_bodies_test;
+import 'backend/fake/fixtures/seed_audio_messages_test.dart'
+    as seed_audio_messages_test;
 import 'backend/fake/history_changes_test.dart' as history_changes_test;
 import 'backend/fake/presence_source_test.dart' as presence_source_test;
 import 'backend/fake/reaction_peers_test.dart' as reaction_peers_test;
@@ -150,13 +152,27 @@ import 'feature/app/widget/glyph_warmup_test.dart' as glyph_warmup_test;
 import 'feature/app/widget/mouse_back_button_test.dart'
     as mouse_back_button_test;
 import 'feature/audio/controller/app_audio_test.dart' as app_audio_test;
+import 'feature/audio/controller/app_playback_test.dart' as app_playback_test;
 import 'feature/audio/data/audio_composition_test.dart'
     as audio_composition_test;
+import 'feature/audio/data/bundled_sound_sources_test.dart'
+    as bundled_sound_sources_test;
 import 'feature/audio/data/chrome_cue_sink_samples_test.dart'
     as chrome_cue_sink_samples_test;
 import 'feature/audio/data/cue_settings_test.dart' as cue_settings_test;
+import 'feature/audio/data/floating_places_test.dart' as floating_places_test;
+import 'feature/audio/data/playback_composition_test.dart'
+    as playback_composition_test;
+import 'feature/audio/data/playback_memory_test.dart' as playback_memory_test;
+import 'feature/audio/data/player_backend_on_demand_test.dart'
+    as player_backend_on_demand_test;
+import 'feature/audio/data/record_takes_test.dart' as record_takes_test;
+import 'feature/audio/data/sent_recordings_test.dart' as sent_recordings_test;
+import 'feature/audio/widget/chat_recording_test.dart' as chat_recording_test;
+import 'feature/audio/widget/chat_sounds_test.dart' as chat_sounds_test;
 import 'feature/audio/widget/cue_settings_section_test.dart'
     as cue_settings_section_test;
+import 'feature/audio/widget/list_sound_bar_test.dart' as list_sound_bar_test;
 import 'feature/capabilities/controller/chat_capabilities_binding_test.dart'
     as chat_capabilities_binding_test;
 import 'feature/capabilities/controller/chat_panel_availability_test.dart'
@@ -651,19 +667,6 @@ import 'panel_perf/acceptance_runner_test.dart'
 import 'panel_perf/acceptance_test.dart' as panel_perf_acceptance_test;
 import 'panel_perf/frame_metrics_test.dart' as panel_perf_frame_metrics_test;
 import 'panel_perf/report_test.dart' as panel_perf_report_test;
-import 'feature/audio/widget/chat_sounds_test.dart' as chat_sounds_test;
-import 'feature/audio/widget/list_sound_bar_test.dart' as list_sound_bar_test;
-import 'backend/fake/fixtures/seed_audio_messages_test.dart'
-    as seed_audio_messages_test;
-import 'feature/audio/controller/app_playback_test.dart' as app_playback_test;
-import 'feature/audio/data/bundled_sound_sources_test.dart'
-    as bundled_sound_sources_test;
-import 'feature/audio/data/floating_places_test.dart' as floating_places_test;
-import 'feature/audio/data/playback_composition_test.dart'
-    as playback_composition_test;
-import 'feature/audio/data/playback_memory_test.dart' as playback_memory_test;
-import 'feature/audio/data/player_backend_on_demand_test.dart'
-    as player_backend_on_demand_test;
 
 void main() {
   group('backend/chat_history_remote_test.dart', chat_history_remote_test.main);
@@ -1996,5 +1999,14 @@ void main() {
   group(
     'feature/audio/data/player_backend_on_demand_test.dart',
     player_backend_on_demand_test.main,
+  );
+  group('feature/audio/data/record_takes_test.dart', record_takes_test.main);
+  group(
+    'feature/audio/data/sent_recordings_test.dart',
+    sent_recordings_test.main,
+  );
+  group(
+    'feature/audio/widget/chat_recording_test.dart',
+    chat_recording_test.main,
   );
 }

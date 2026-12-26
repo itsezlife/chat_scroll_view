@@ -1074,5 +1074,10 @@
   "soundRefusedFailed": "Couldn't start playback. Try again.",
   "soundRefusedUnplayable": "This file can't be played.",
   "soundRefusedMissing": "This recording is no longer available.",
-  "soundRefusedElsewhere": "Open this message on your phone to play it."
+  "soundRefusedElsewhere": "Open this message on your phone to play it.",
+  "recordRefusedMicrophone": "No access to the microphone. Allow it in the settings.",
+  "recordRefusedCamera": "No access to the camera and the microphone. Allow it in the settings.",
+  "recordRefusedCall": "You can't record during a call.",
+  "recordRefusedTaken": "The microphone is busy with another recording.",
+  "recordRefusedFailed": "Couldn't start recording. Try again."
 }

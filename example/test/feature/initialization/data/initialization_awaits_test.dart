@@ -177,6 +177,9 @@ const _asked = {
   'Compose the playback': [
     'start the playback memory',
     'start the floating places',
+    'start the sent recordings',
+    'start the record hints',
+    'start the recordings folder',
   ],
   'Open the asset cache': ['start the device memory read'],
   'Probe the glyphs': ['start the emoji font wait'],

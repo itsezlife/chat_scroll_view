@@ -21,6 +21,9 @@ import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_poli
 import 'package:chat_scroll_view_example/src/feature/audio/data/audio_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/bundled_sound_sources.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/playback_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/recording_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/sent_recordings.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/take_player.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/unsent_chats.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_stores.dart';
@@ -739,9 +742,10 @@ _dependencySteps = <String, _InitializationStep>{
   // is made before something plays.
   'Compose the playback': (dependencies, context) {
     final Dependencies(:account, :audio) = dependencies;
-    context.deviceLibrary.files = BundledSoundSources(
-      itemOf: context.known.itemOf,
-    ).route;
+    final bundled = BundledSoundSources(itemOf: context.known.itemOf);
+    final sent = SentRecordings();
+    context.deviceLibrary.files = (otherwise) =>
+        TakePlayer.route(sent.route(bundled.route(otherwise)));
     dependencies.playback = PlaybackComposition.compose(
       teardowns: context.teardowns,
       start: context.start,
@@ -749,6 +753,7 @@ _dependencySteps = <String, _InitializationStep>{
       ports: context.sound,
       arbiter: audio.arbiter,
       library: context.deviceLibrary,
+      sent: sent,
       transfers: context.trackedTransfers,
       self: () => account.backend.session.user?.id,
       mark: switch (account) {
@@ -756,6 +761,17 @@ _dependencySteps = <String, _InitializationStep>{
         Account$Unsynced() => (_, _) async {},
       },
       l10n: () => dependencies.language.value.value.localizations,
+    );
+    dependencies.recording = RecordingComposition.compose(
+      teardowns: context.teardowns,
+      start: context.start,
+      storage: dependencies.keyValueStore,
+      ports: context.sound,
+      arbiter: audio.arbiter,
+      backends: dependencies.playback.backends,
+      cues: audio.door,
+      sent: sent,
+      lifecycle: context.lifecycle,
     );
   },
   // Over the pipeline, the decoders and the outbox's transfers. The device's
@@ -933,6 +949,7 @@ _dependencySteps = <String, _InitializationStep>{
         account: dependencies.account,
         notifications: dependencies.notifications,
         playback: dependencies.playback,
+        recording: dependencies.recording,
         stores: dependencies.chatStores,
         panel: dependencies.panel,
         editor: editor,

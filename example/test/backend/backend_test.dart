@@ -358,7 +358,7 @@ void main() {
 
     test('in process, the messages the build names', () async {
       for (final (messages, lone, ada) in [
-        (BundledMessages.comments, 10022, 10023),
+        (BundledMessages.comments, 10030, 10031),
         (BundledMessages.commentsWithShowcase, null, null),
         (BundledMessages.showcase, null, null),
         (BundledMessages.sizes, 6000, 6000),

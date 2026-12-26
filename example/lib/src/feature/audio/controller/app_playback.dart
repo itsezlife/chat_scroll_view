@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/feature/audio/controller/chat_playb
 import 'package:chat_scroll_view_example/src/feature/audio/controller/opened_content.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/floating_places.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/playback_memory.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/sent_recordings.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show PlayerStrings;
 import 'package:content_model/content_model.dart';
@@ -41,17 +42,17 @@ final class AppPlayback {
     required this.platform,
     required bool hasTouch,
     required SoundArbiter arbiter,
-    required PlayerBackends backends,
+    required this.backends,
     required this.memory,
     required FloatingPlaces places,
     required UserId? Function() self,
     required MarkContentOpened mark,
     required NowPlayingSurface? Function() surface,
     required PlayerStrings Function() words,
+    this.sent,
     TrackedTransfers? transfers,
   }) : _hasTouch = hasTouch,
        _arbiter = arbiter,
-       _backends = backends,
        _places = places,
        _self = self,
        _mark = mark,
@@ -61,7 +62,6 @@ final class AppPlayback {
 
   final bool _hasTouch;
   final SoundArbiter _arbiter;
-  final PlayerBackends _backends;
   final FloatingPlaces _places;
   final UserId? Function() _self;
   final MarkContentOpened _mark;
@@ -78,7 +78,7 @@ final class AppPlayback {
 
   _Players _make() {
     final player = PolicySharedPlayer(
-      backends: _backends,
+      backends: backends,
       arbiter: _arbiter,
       policy: SharedPlayerPolicy.of(platform),
       routes: SoundPolicies.of(platform).routes,
@@ -135,8 +135,14 @@ final class AppPlayback {
   /// Whose rules everything here follows.
   final SoundPlatform platform;
 
+  /// What plays here.
+  final PlayerBackends backends;
+
   /// What is remembered over a restart.
   final PlaybackMemory memory;
+
+  /// What is known of the user's own recordings; null knows nothing.
+  final SentRecordings? sent;
 
   /// What was opened in this run.
   final OpenedContent openedContent = OpenedContent();
@@ -193,7 +199,7 @@ final class AppPlayback {
     if (message is! ChatMessage$User) return const [];
     final isOwn = message.isFrom(_self());
     return [
-      for (final item in message.media)
+      for (final item in sent?.described(message.media) ?? message.media)
         if (_kinds.contains(item.kind))
           _entryOf(chat, message, item, isOwn: isOwn),
     ];
