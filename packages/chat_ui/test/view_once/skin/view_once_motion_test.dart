@@ -185,7 +185,7 @@ void main() {
       final small = dust();
       expect(small.length * small.side * small.side, greaterThan(250 * 60 - 1));
       final large = dust(const Size(332, 332));
-      expect(large.length, lessThanOrEqualTo(6200));
+      expect(large.length, lessThanOrEqualTo(14500));
       expect(large.length * large.side * large.side, greaterThan(332 * 332));
     });
 

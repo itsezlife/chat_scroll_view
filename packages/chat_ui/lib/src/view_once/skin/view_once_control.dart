@@ -6,7 +6,9 @@ import 'package:chat_ui/src/view_once/skin/view_once_scope.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:message_media/message_media.dart' show MediaOnceMark;
+import 'package:message_media/message_media.dart'
+    show MediaOnceMark, MediaVoiceRowLook, MediaVoiceStatusGlyph;
+import 'package:mpx_core/mpx_core.dart' show MediaStatus, MediaStatusIcon;
 
 /// The control of a voice message on its surface: the play glyph gives way to
 /// what burns, in a ring that counts down. It takes no press of its own.
@@ -16,7 +18,7 @@ class ViewOnceControl extends StatelessWidget {
     required this.look,
     required this.disc,
     required this.icon,
-    required this.mark,
+    required this.row,
     super.key,
   });
 
@@ -29,22 +31,26 @@ class ViewOnceControl extends StatelessWidget {
   /// The glyph and the ring.
   final Color icon;
 
-  /// The mark on it, whose room in the disc closes as the mark goes.
-  final MediaOnceMark mark;
+  /// The look of the message's row: its play glyph, which the control starts
+  /// from and ends in, and its mark, whose room in the disc closes as the mark
+  /// goes.
+  final MediaVoiceRowLook row;
 
   /// How much of the draining form shows: none while the item is held.
   static double litOf(ViewOnceScope once) => once.isHeld ? 0 : once.drain;
 
+  Widget get _play => LayoutBuilder(
+    builder: (context, constraints) => MediaVoiceStatusGlyph(
+      status: const MediaStatus.icon(MediaStatusIcon.play),
+      look: row,
+      diameter: constraints.biggest.shortestSide,
+      color: icon,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final once = ViewOnceScope.of(context);
-    Widget sized(ChromeIconId? id, double size, double scale) =>
-        id == null || scale <= 0
-        ? const SizedBox.shrink()
-        : Transform.scale(
-            scale: scale,
-            child: ChromeIcon(id, size: size, color: icon),
-          );
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -54,12 +60,23 @@ class ViewOnceControl extends StatelessWidget {
             builder: (context, _) {
               final lit = litOf(once);
               return CustomPaint(
-                painter: _DiscPainter(disc, mark, lit),
+                painter: _DiscPainter(disc, row.once, lit),
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    sized(look.idle, look.idleSize, 1 - lit),
-                    sized(look.glyph, look.glyphSize, lit),
+                    if (lit < 1)
+                      Positioned.fill(
+                        child: Transform.scale(scale: 1 - lit, child: _play),
+                      ),
+                    if (look.glyph case final glyph? when lit > 0)
+                      Transform.scale(
+                        scale: lit,
+                        child: ChromeIcon(
+                          glyph,
+                          size: look.glyphSize,
+                          color: icon,
+                        ),
+                      ),
                   ],
                 ),
               );

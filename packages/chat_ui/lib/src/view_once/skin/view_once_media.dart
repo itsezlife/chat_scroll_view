@@ -32,7 +32,6 @@ abstract final class ViewOnceMedia {
           clock: voice.clock.copyWith(
             idle: MediaClockForm.total,
             active: MediaClockForm.remaining,
-            countsStartedSecond: true,
           ),
           slots: voice.slots.copyWith(
             waveform: drains ? _waveform : null,
@@ -80,7 +79,7 @@ abstract final class ViewOnceMedia {
       look: look,
       disc: _discOf(context, data),
       icon: data.fileRowColors?.discIcon ?? const Color(0xFFFFFFFF),
-      mark: _voiceOf(data).look.once,
+      row: _voiceOf(data).look,
     );
     return once.slots.control?.call(context, once, own) ?? own;
   }

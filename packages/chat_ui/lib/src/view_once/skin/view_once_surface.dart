@@ -104,7 +104,7 @@ abstract final class ViewOnceSurface {
       context,
       downscale: look.downscale,
       blurRadius: look.blur,
-      background: palette.surface,
+      background: palette.surfaceDim,
       tone: BackdropSnapshot.toneMatrix(
         saturation: tone.saturation,
         brightness: tone.brightness,

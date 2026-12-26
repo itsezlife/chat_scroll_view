@@ -1,0 +1,158 @@
+/// The parts of a view-once message that burn down as it plays, on the
+/// surface and drawn by a host's own bubble.
+///
+/// **Seam:** `ViewOnceMedia.over`, `ViewOnceControl`, `ViewOnceWaveform`,
+/// `ViewOnceRing`, `ViewOnceRound`.
+library;
+
+import 'dart:math' as math;
+
+import 'package:chat_ui/chat_ui.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/rendering.dart' show RenderClipRect;
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:message_media/message_media.dart';
+import 'package:mpx_core/mpx_core.dart' show SoundPlatform, SoundVerdict;
+
+import 'view_once_skin_rig.dart';
+
+void main() {
+  Finder flame() => find.byWidgetPredicate(
+    (widget) => widget is ChromeIcon && widget.id == ChromeIconId.flame,
+  );
+  Finder glyph(ViewOnceSkinRig rig) => find.descendant(
+    of: rig.message,
+    matching: find.byType(MediaVoiceStatusGlyph),
+  );
+
+  for (final platform in [
+    SoundPlatform.android,
+    SoundPlatform.ios,
+    SoundPlatform.desktop,
+  ]) {
+    testWidgets('${platform.name}: play gives way to a flame', (tester) async {
+      final rig = await ViewOnceSkinRig.pump(tester, platform: platform);
+      await rig.open();
+      expect(flame(), findsOneWidget);
+      expect(glyph(rig), findsNothing);
+    });
+  }
+
+  testWidgets('its way back ends in the row\'s own play glyph', (tester) async {
+    final rig = await ViewOnceSkinRig.pump(tester, isIncoming: false);
+    await rig.open();
+    rig.once.once.close();
+    await rig.run(const Duration(milliseconds: 280));
+    expect(glyph(rig), findsOneWidget);
+  });
+
+  testWidgets('a held item shows play, and a press goes on with it', (
+    tester,
+  ) async {
+    final rig = await ViewOnceSkinRig.pump(tester);
+    await rig.open();
+    rig.once.sound.give(const SoundVerdict.pause());
+    await tester.pump();
+    expect(glyph(rig), findsOneWidget);
+    expect(flame(), findsNothing);
+    rig.once.sound.give(const SoundVerdict.goOn(playing: false));
+    await tester.tap(rig.message);
+    await tester.pump();
+    expect(rig.once.phase, ViewOncePhase.playing);
+    expect(flame(), findsOneWidget);
+  });
+
+  for (final (platform, whole, later) in [
+    (SoundPlatform.android, '00:10', '00:06'),
+    (SoundPlatform.desktop, '0:10', '0:06'),
+  ]) {
+    testWidgets('${platform.name}: the time tells what is left', (
+      tester,
+    ) async {
+      final rig = await ViewOnceSkinRig.pump(tester, platform: platform);
+      Finder time(String text) =>
+          find.descendant(of: rig.message, matching: find.text(text));
+      await rig.open(settle: const Duration(milliseconds: 100));
+      expect(time(whole), findsOneWidget);
+      rig.once.engine.advance(const Duration(seconds: 4));
+      await rig.run(const Duration(milliseconds: 100));
+      expect(time(later), findsOneWidget);
+    });
+  }
+
+  testWidgets('what was played is gone from the waveform', (tester) async {
+    final rig = await ViewOnceSkinRig.pump(tester);
+    await rig.open();
+    final waveform = find.byType(ViewOnceWaveform);
+    Rect clip() {
+      final box = tester.renderObject<RenderClipRect>(
+        find.descendant(of: waveform, matching: find.byType(ClipRect)).first,
+      );
+      return box.clipper!.getClip(box.size);
+    }
+
+    final width = tester.getSize(waveform).width;
+    expect(clip().width, closeTo(width, 0.5));
+    rig.once.engine.advance(const Duration(seconds: 4));
+    await rig.run(const Duration(milliseconds: 100));
+    expect(clip().left, 0);
+    expect(clip().width, closeTo(width * 0.6, 0.5));
+  });
+
+  testWidgets('a style that drains nothing leaves the host\'s waveform and '
+      'control', (tester) async {
+    final rig = await ViewOnceSkinRig.pump(
+      tester,
+      style: const ViewOnceStyle(
+        voice: ViewOnceVoiceLook(drains: false, control: null),
+      ),
+    );
+    await rig.open();
+    expect(find.byType(ViewOnceWaveform), findsNothing);
+    expect(find.byType(ViewOnceControl), findsNothing);
+  });
+
+  test('a ring empties against the clock, down to its top', () {
+    const look = ViewOnceRingLook(inset: 7);
+    final whole = ViewOnceRing.arcOf(const Size(100, 100), look, 0);
+    expect(whole.circle.width, 86);
+    expect(whole.start, -math.pi / 2);
+    expect(whole.sweep, -2 * math.pi);
+    expect(
+      ViewOnceRing.arcOf(const Size(100, 100), look, 0.75).sweep,
+      closeTo(-math.pi / 2, 1e-9),
+    );
+  });
+
+  testWidgets('no frames are drawn for a held item, nor sparks without '
+      'motion', (tester) async {
+    final rig = await ViewOnceSkinRig.pump(
+      tester,
+      speed: ChromeMotionSpeed.instant,
+    );
+    await rig.open();
+    await rig.run(const Duration(seconds: 4));
+    rig.once.sound.give(const SoundVerdict.pause());
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(rig.once.phase, ViewOncePhase.held);
+  });
+
+  testWidgets('the round video\'s picture comes over the still one with its '
+      'first frame', (tester) async {
+    final rig = await ViewOnceSkinRig.pump(tester, isRound: true, top: 400);
+    await rig.open();
+    expect(
+      tester
+          .widget<AnimatedOpacity>(
+            find.descendant(
+              of: find.byType(ViewOnceRound),
+              matching: find.byType(AnimatedOpacity),
+            ),
+          )
+          .opacity,
+      1,
+    );
+    expect(find.byType(Texture), findsOneWidget);
+  });
+}

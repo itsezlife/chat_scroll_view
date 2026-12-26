@@ -14,7 +14,7 @@ import 'package:mpx_core/mpx_core.dart' show SoundPlatform;
 /// | A voice message goes | towards the middle | to the middle | the same |
 /// | A round video | grows to most of the width | grows to the width | stays as large |
 /// | The waveform | drains from its end, reversed | drains | drains |
-/// | The control | a flame in a ring that empties | a ring that empties | as on Android |
+/// | The control | a flame in a ring that empties | the same | the same |
 /// | Spent | to dust where it is | the same | fades |
 /// | Not spent | back to its row | the same | fades |
 ///
@@ -77,6 +77,7 @@ final class ViewOnceStyle {
           perStep: 1,
           speed: (min: 12.5, max: 14.5),
           life: (min: 0.25, max: 1.25),
+          fades: ViewOnceFade.early,
           size: 1.4,
           alpha: 0.8,
         ),
@@ -89,11 +90,23 @@ final class ViewOnceStyle {
         spread: (from: -65, to: 35),
         speed: (min: 40, max: 42),
         life: (min: 0.65, max: 1.65),
+        fades: ViewOnceFade.early,
         size: 1.4,
       ),
       control: ViewOnceControlLook(
-        glyph: null,
-        ring: ViewOnceRingLook(width: 1.67, inset: 1.33, sparks: null),
+        ring: ViewOnceRingLook(
+          width: 1.67,
+          inset: 2.17,
+          color: null,
+          sparks: ViewOnceSparkLook(
+            most: 90,
+            perStep: 1,
+            speed: (min: 10, max: 12),
+            life: (min: 0.4, max: 1.4),
+            fades: ViewOnceFade.early,
+            size: 1.3,
+          ),
+        ),
       ),
     ),
     hint: ViewOnceHintLook(
@@ -467,15 +480,14 @@ final class ViewOnceVoiceLook {
   final ViewOnceControlLook? control;
 }
 
-/// What the play control is while the item plays.
+/// What the play control is while the item plays. While it is held the row's
+/// own play glyph stands there: a press goes on with it.
 @immutable
 final class ViewOnceControlLook {
   /// A [glyph] in a [ring].
   const ViewOnceControlLook({
     this.glyph = ChromeIconId.flame,
     this.glyphSize = 24,
-    this.idle = ChromeIconId.play,
-    this.idleSize = 26,
     this.ring = const ViewOnceRingLook(
       width: 1.66,
       inset: 3,
@@ -497,13 +509,6 @@ final class ViewOnceControlLook {
 
   /// How large it is.
   final double glyphSize;
-
-  /// What stands there at first, and while the item is held: a press goes on
-  /// with it.
-  final ChromeIconId idle;
-
-  /// How large that is.
-  final double idleSize;
 
   /// The ring.
   final ViewOnceRingLook ring;
@@ -720,7 +725,7 @@ final class ViewOnceDustLook {
   /// Squares of the given flight.
   const ViewOnceDustLook({
     this.least = 1.5,
-    this.most = 6000,
+    this.most = 14000,
     this.speed = (min: 26, max: 52),
     this.life = (min: 0.61, max: 1.3),
     this.pull = -65,

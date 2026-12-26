@@ -8,6 +8,8 @@ this package is pre-1.0.
 
 ### Added (rows that play)
 
+- `MediaVoiceStatusGlyph`: the glyph on a voice row's control by the row's look,
+  for a surface that draws the control itself.
 - `MediaVoiceRowSlots.control`: the whole control of a voice row. A voice
   message and a round video leave their send origin to it and to
   `MediaRoundRowSlots.picture`; `MediaSendFlightPolicy` flies pictures only.

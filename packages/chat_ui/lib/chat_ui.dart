@@ -42,6 +42,10 @@
 /// (`ChatHistoryQueueSource`, `ChatListQueueSource`), what was listened to
 /// (`ChatListenedSink`) and what is remembered (`ChatPlaybackStore`).
 ///
+/// What plays once, on a surface of its own: `ViewOnceController`, by a
+/// `ViewOncePolicy`, with a small player beside the shared one; its look is
+/// `ViewOnceSurface`, by a `ViewOnceStyle`.
+///
 /// The player bar, with no widget: `PlayerBarController` over the app's shared
 /// player, by a `PlayerBarPolicy`.
 ///
