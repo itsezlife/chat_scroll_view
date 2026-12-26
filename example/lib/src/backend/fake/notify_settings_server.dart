@@ -6,7 +6,8 @@ import 'package:content_model/content_model.dart';
 
 /// The in-process server's notification settings: kept by its update log,
 /// which logs each change. Every call goes the way of the server's other
-/// requests ([ChatServerRequests]) and fails as they do.
+/// requests ([ChatServerRequests]); one that is cut off is
+/// [NotifySettingsUnreachable].
 final class NotifySettingsServer$Fake implements NotifySettingsServer {
   /// The settings [_log] keeps, of [_server]'s account.
   const NotifySettingsServer$Fake(this._server, this._log);
@@ -15,10 +16,8 @@ final class NotifySettingsServer$Fake implements NotifySettingsServer {
   final SyncSource$Fake _log;
 
   @override
-  Future<AccountNotifySettings> get() => _server.requests.answer(
-    ChatServerRequest.notifySettings,
-    () => _log.notifySettings,
-  );
+  Future<AccountNotifySettings> get() =>
+      _reach(ChatServerRequest.notifySettings, () => _log.notifySettings);
 
   @override
   Future<AccountNotifySettings> set(
@@ -32,8 +31,19 @@ final class NotifySettingsServer$Fake implements NotifySettingsServer {
 
   Future<AccountNotifySettings> _change(
     AccountNotifySettings Function() next,
-  ) => _server.requests.answer(ChatServerRequest.changeNotifySettings, () {
+  ) => _reach(ChatServerRequest.changeNotifySettings, () {
     _log.setNotifySettings(next());
     return _log.notifySettings;
   });
+
+  Future<AccountNotifySettings> _reach(
+    ChatServerRequest request,
+    AccountNotifySettings Function() handler,
+  ) async {
+    try {
+      return await _server.requests.answer(request, handler);
+    } on ChatServerUnreachable catch (error, stackTrace) {
+      Error.throwWithStackTrace(NotifySettingsUnreachable(error), stackTrace);
+    }
+  }
 }

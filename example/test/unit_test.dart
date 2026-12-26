@@ -73,6 +73,8 @@ import 'backend/supabase/dto/backend_sync_dto_test.dart'
     as backend_sync_dto_test;
 import 'backend/supabase/legacy_senders_test.dart' as legacy_senders_test;
 import 'backend/supabase/library_seed_test.dart' as library_seed_test;
+import 'backend/supabase/notify_settings_server_supabase_test.dart'
+    as notify_settings_server_supabase_test;
 import 'backend/supabase/presence_source_supabase_test.dart'
     as presence_source_supabase_test;
 import 'backend/supabase/sync_source_supabase_test.dart'
@@ -581,6 +583,8 @@ import 'feature/notifications/controller/notification_access_controller_test.dar
     as notification_access_controller_test;
 import 'feature/notifications/controller/notification_prompt_test.dart'
     as notification_prompt_test;
+import 'feature/notifications/data/notification_settings_server_test.dart'
+    as notification_settings_server_test;
 import 'feature/notifications/data/notification_settings_store_test.dart'
     as notification_settings_store_test;
 import 'feature/notifications/data/push_notices_test.dart' as push_notices_test;
@@ -2068,5 +2072,13 @@ void main() {
   group(
     'feature/message/widget/document_drawing_test.dart',
     document_drawing_test.main,
+  );
+  group(
+    'backend/supabase/notify_settings_server_supabase_test.dart',
+    notify_settings_server_supabase_test.main,
+  );
+  group(
+    'feature/notifications/data/notification_settings_server_test.dart',
+    notification_settings_server_test.main,
   );
 }
