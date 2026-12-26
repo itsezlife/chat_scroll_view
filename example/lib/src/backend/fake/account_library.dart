@@ -1,6 +1,6 @@
 import 'package:chat_scroll_view_example/src/backend/account_library.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_link.dart';
 import 'package:chat_scroll_view_example/src/backend/library_sources.dart';
 import 'package:content_model/content_model.dart';
 
@@ -54,6 +54,8 @@ final class AccountLibrary$Fake implements AccountLibrary, ContentResolver {
     try {
       return await ask();
     } on ChatServerUnreachable catch (error, stackTrace) {
+      Error.throwWithStackTrace(AccountLibraryUnreachable(error), stackTrace);
+    } on ChatServerRefused catch (error, stackTrace) {
       Error.throwWithStackTrace(AccountLibraryUnreachable(error), stackTrace);
     }
   }

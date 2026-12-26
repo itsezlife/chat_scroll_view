@@ -100,6 +100,7 @@ const _steps = [
   'Open the outbox',
   'Open the edits',
   'Sync the account',
+  'Ask for the reactions',
   'Show the notifications',
   'Open the asset cache',
   'Follow the pause policies',
@@ -1849,6 +1850,40 @@ void main() {
         isNotNull,
       );
     });
+  });
+
+  test('the reactions there are: none on a first launch without a network, '
+      "the server's once it is back, and at once at the next launch, without "
+      'one too', () async {
+    final storage = FakeKeyValueStore();
+    FakeDeviceSignals offline() {
+      final signals = FakeDeviceSignals(network: NetworkClass.none);
+      addTearDown(signals.dispose);
+      return signals;
+    }
+
+    final signals = offline();
+    final first = await createTestDependencies(
+      storage: storage,
+      deviceSignals: signals,
+    );
+    addTearDown(first.dispose);
+    final reactions = first.chat.reactions;
+    await first.startedWork['the available reactions'];
+    expect(reactions.order, isEmpty);
+
+    final answered = Completer<void>();
+    reactions.available.addListener(answered.complete);
+    signals.network.value = NetworkClass.unmetered;
+    await answered.future;
+    expect(reactions.order.first, const Reaction.emoji('👍'));
+
+    final second = await createTestDependencies(
+      storage: storage,
+      deviceSignals: offline(),
+    );
+    addTearDown(second.dispose);
+    expect(second.chat.reactions.order, reactions.order);
   });
 
   test(

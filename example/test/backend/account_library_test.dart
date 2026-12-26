@@ -12,14 +12,19 @@ import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/backend/account_library.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_library.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_link.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/library_sources.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_backend_supabase.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/backend_server_fake.dart';
+import '../support/test_account.dart';
 import '../support/test_library.dart';
 
 const _dogs = [
@@ -192,6 +197,55 @@ void main() {
       rig.answers!.complete();
       await expectLater(asked, throwsA(isA<AccountLibraryUnreachable>()));
       expect(rig.library.installed.collections.value, isEmpty);
+    });
+  });
+
+  test('the packs go over the link of the server: its latency, a cut network '
+      'and a refusal reach them', () {
+    fakeAsync((async) {
+      final monitor = ConnectionMonitor(network: true);
+      final server = ChatServer$Fake(
+        seed: AccountSeed(self: TestAccount.me, packs: [_pack]),
+      );
+      final link = server.link = ChatServerLink(
+        monitor,
+        latency: const Duration(milliseconds: 300),
+      );
+      final library = AccountLibrary$Fake(server);
+      Object? ended;
+      void ask() {
+        ended = null;
+        library.installed.loadPacks().then<void>(
+          (more) => ended = more,
+          onError: (Object error) => ended = error,
+        );
+      }
+
+      link.nextRefusal = 'not_now';
+      ask();
+      async.elapse(const Duration(milliseconds: 299));
+      expect(ended, isNull);
+      async.elapse(const Duration(milliseconds: 1));
+      expect(ended, isA<AccountLibraryUnreachable>());
+
+      ask();
+      async.elapse(const Duration(milliseconds: 100));
+      monitor.networkChanged(online: false);
+      async.elapse(const Duration(seconds: 1));
+      expect(ended, isA<AccountLibraryUnreachable>());
+      expect(library.installed.collections.value, isEmpty);
+
+      monitor.networkChanged(online: true);
+      async.elapse(const Duration(seconds: 5));
+      ask();
+      async.elapse(const Duration(milliseconds: 300));
+      expect(ended, isFalse);
+      expect(library.installed.collections.value, hasLength(1));
+
+      library.dispose();
+      link.dispose();
+      server.dispose();
+      monitor.dispose();
     });
   });
 

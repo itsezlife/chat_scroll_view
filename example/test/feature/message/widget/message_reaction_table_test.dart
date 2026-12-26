@@ -7,7 +7,6 @@
 library;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/quick_reaction_setting.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:content_model/content_model.dart';
@@ -16,8 +15,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_shell/panel_shell.dart';
 
 import '../../../support/reaction_chat_rig.dart';
+import '../../../support/test_reactions.dart';
 
-final List<Reaction> _set = const AppReactionSet().order;
+final List<Reaction> _set = TestReactions.bundled.order;
 
 void main() {
   List<Reaction> ownOn(ReactionChatRig rig) =>

@@ -43,6 +43,7 @@ import 'package:chat_scroll_view_example/src/feature/media_save/model/device_fil
 import 'package:chat_scroll_view_example/src/feature/media_stack/controller/system_reduced_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/message/data/reactions_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/app_notice_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notifications_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
@@ -237,6 +238,7 @@ _dependencySteps = <String, _InitializationStep>{
           account: dependencies.account,
           notifications: dependencies.notifications,
           journal: dependencies.journal,
+          reactions: dependencies.chat.reactions,
           saver: dependencies.files.saver,
           transfers: context.transfers,
         ),
@@ -530,7 +532,7 @@ _dependencySteps = <String, _InitializationStep>{
               ),
               readDelay: context.environment.peerReadDelay,
             )
-            ..requests.hold = context.environment.serverHold,
+            ..requestHold = context.environment.serverHold,
           (server) => server.dispose(),
         ),
         // Without account sync nothing reads the log: it lists no chat
@@ -704,6 +706,20 @@ _dependencySteps = <String, _InitializationStep>{
           (unsent) => unsent.dispose(),
         );
       }),
+    );
+  },
+  // Which reactions there are: the server's last answer, loaded with the
+  // stores, shows from the start. The question goes out here and is started:
+  // no frame waits for the answer. Behind the sync, which opened the session
+  // it is asked in. What animates an emoji is the account's packs'.
+  'Ask for the reactions': (dependencies, context) {
+    context.reactions = ReactionsComposition.open(
+      teardowns: context.teardowns,
+      start: context.start,
+      kept: context.stores.availableReactions,
+      server: context.backend.reactions,
+      connection: context.connection.status,
+      animated: context.known.animatedOf,
     );
   },
   // The message notifications beside the account's sync and presence. The
@@ -918,6 +934,7 @@ _dependencySteps = <String, _InitializationStep>{
         account: dependencies.account,
         notifications: dependencies.notifications,
         stores: dependencies.chatStores,
+        reactions: context.reactions,
         panel: dependencies.panel,
         editor: editor,
         pictures: pictures,

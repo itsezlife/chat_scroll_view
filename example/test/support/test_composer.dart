@@ -186,7 +186,7 @@ final class TestComposer {
       (library) => library.dispose(),
     );
     final server = teardowns.own(
-      ChatServer$Fake(seed: BundledAccount.seed())..requests.hold = serverHold,
+      ChatServer$Fake(seed: BundledAccount.seed())..requestHold = serverHold,
       (server) => server.dispose(),
     );
     final account = teardowns.own(

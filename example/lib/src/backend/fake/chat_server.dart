@@ -4,14 +4,15 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_change.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_library.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_link.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_log.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_reactions.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_send.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/backend/reaction_refusal.dart';
+import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
@@ -167,14 +168,11 @@ final class ChatServer$Fake {
   /// chats and what the user may do in them.
   final AccountSeed seed;
 
-  /// The way in and out of the handlers: [library]'s so far.
-  final ChatServerRequests requests = ChatServerRequests();
-
   /// The packs the server keeps.
   late final ChatServerLibrary library = ChatServerLibrary(
     packs: seed.packs,
     content: seed.content,
-    requests: requests,
+    request: _request,
   );
 
   /// What the chats start with: the [seed]'s, dated [seededAt].
@@ -252,6 +250,25 @@ final class ChatServer$Fake {
   /// armed peer of [ChatServerScript.peer]): the demo's presence has the
   /// peer type meanwhile.
   void Function(ChatId chatId)? onPeerWillPost;
+
+  /// The way requests reach the server; null for one asked directly, which
+  /// answers at once. The account's backend sets it as it opens the link.
+  ChatServerLink? link;
+
+  /// Awaited by each request on its way: late, the answer is late; failed,
+  /// so is the request. Null, as the app has it, holds none.
+  Future<void> Function()? requestHold;
+
+  Future<T> _request<T>(T Function() answer) async {
+    if (link case final link?) return link.request(answer, hold: requestHold);
+    await requestHold?.call();
+    return answer();
+  }
+
+  /// Answers which emoji a message may be answered with, the same for every
+  /// chat.
+  Future<AvailableReactions> availableReactions() =>
+      _request(() => seed.reactions);
 
   static const String _rejectedCode = 'demo.rejected';
 

@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view_example/src/backend/fake/seed_histories.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
+import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_document.dart';
@@ -34,6 +35,7 @@ final class AccountSeed {
     this.terms = const SeedTerms(),
     this.handles = const [],
     this.hashtags = const [],
+    this.reactions = AvailableReactions.none,
     this.legacySenders = const {},
   });
 
@@ -83,6 +85,9 @@ final class AccountSeed {
 
   /// The tags a message may name.
   final List<String> hashtags;
+
+  /// The emoji a message may be answered with, in the server's order.
+  final AvailableReactions reactions;
 
   /// Who wrote the messages an earlier build stored: those name their sender
   /// by the name shown alone. Read by the stored form's decoder and nothing

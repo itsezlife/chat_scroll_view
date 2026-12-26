@@ -14,11 +14,9 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_reactions.dart
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/away_posts.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
-import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
@@ -34,6 +32,7 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 
 import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
+import '../../../support/test_reactions.dart';
 
 const _chat = ChatId('c1');
 const _other = ChatId('c2');
@@ -206,9 +205,7 @@ void main() {
 
     final counted = sync.unreadReactionsOf(_chat);
     final reading = ValueNotifier(true);
-    final flight = ReactionFlight(
-      set: const AppReactionSet(animatedOf: AnimatedEmojiPack.stickerFor),
-    );
+    final flight = ReactionFlight(set: TestReactions.bundled);
     final host = ChatUnreadReactionsHost(
       chatId: _chat,
       actions: demo.actions,

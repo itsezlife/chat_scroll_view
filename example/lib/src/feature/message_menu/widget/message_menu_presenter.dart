@@ -1,5 +1,6 @@
 import 'package:bulletins/bulletins.dart' show BulletinSurfaces;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/chat_reactor_people.dart';
@@ -81,6 +82,7 @@ abstract final class MessageMenuPresenter {
       stripLayout: stripLayout,
       reactionBuilder: MessageMenuReaction.slotsOf(
         binding?.flight,
+        set: binding?.set ?? const AppReactionSet.none(),
         layout: stripLayout,
         picker: pickerLayout,
       ),

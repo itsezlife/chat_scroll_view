@@ -9,13 +9,13 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/reaction_peers.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
-import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/test_account.dart';
+import '../../support/test_reactions.dart';
 
 const _chat = ChatId('c1');
 
@@ -24,7 +24,7 @@ void main() {
   late SyncSource$Fake log;
   late List<ReactionPeersTarget> recent;
   late ReactionPeers peers;
-  final order = const AppReactionSet().order;
+  final order = TestReactions.bundled.order;
 
   setUp(() async {
     server = ChatServer$Fake(

@@ -4,6 +4,7 @@
 library;
 
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_width_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/message_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/quick_reaction_setting.dart';
@@ -14,18 +15,26 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/test_l10n.dart';
 import '../../../support/test_quick_reaction.dart';
+import '../../../support/test_reactions.dart';
 
 void main() {
   const heart = Reaction.emoji('❤️');
+  const thumb = Reaction.emoji('👍');
 
-  Future<QuickReactionSetting> pump(WidgetTester tester) async {
+  Future<QuickReactionSetting> pump(
+    WidgetTester tester, {
+    ValueListenable<AvailableReactions>? available,
+    Reaction? chosen,
+  }) async {
     final store = FakeKeyValueStore();
     final setting = await TestQuickReaction.load(store);
+    if (chosen != null) await setting.reaction.set(chosen);
     final emoji = await MessageSettings.largeEmoji.load(store);
     final limit = await MessageSettings.largeEmojiDesktopLimit.load(store);
     final corners = await MessageSettings.corners.load(store);
@@ -55,6 +64,7 @@ void main() {
               largeEmojiDesktopLimit: limit,
               corners: corners,
               quickReaction: setting,
+              availableReactions: available ?? TestReactions.bundled.available,
             ),
             data: const DataSettingsGroup(),
             clipboard: FakeRichClipboard(),
@@ -96,4 +106,45 @@ void main() {
       expect(setting.control.value.value, isFalse);
     },
   );
+
+  Reaction? selected(WidgetTester tester) => tester
+      .widget<SettingsChoiceRow<Reaction>>(
+        find.byType(SettingsChoiceRow<Reaction>),
+      )
+      .selected;
+
+  testWidgets('no reaction to choose before the server has named any; they '
+      'come with its answer', (tester) async {
+    final available = ValueNotifier(AvailableReactions.none);
+    addTearDown(available.dispose);
+    await pump(tester, available: available);
+    expect(find.byType(SettingsChoiceRow<Reaction>), findsNothing);
+    expect(find.text(TestL10n.en.settingsQuickReaction), findsNothing);
+
+    available.value = AvailableReactions(const [thumb, heart]);
+    await tester.pump();
+    expect(find.byKey(SettingsChoiceRow.chipKey(heart)), findsOneWidget);
+    expect(selected(tester), thumb);
+  });
+
+  testWidgets('a chosen reaction that left the set reads as the first one, '
+      'and as chosen once it is back', (tester) async {
+    final available = ValueNotifier(AvailableReactions(const [thumb]));
+    addTearDown(available.dispose);
+    final setting = await pump(tester, available: available, chosen: heart);
+    expect(selected(tester), thumb);
+    expect(setting.reaction.value.value, heart);
+
+    available.value = AvailableReactions(const [thumb, heart]);
+    await tester.pump();
+    expect(selected(tester), heart);
+  });
+
+  testWidgets('a chosen reaction the server moved past the first ten is '
+      'still a choice', (tester) async {
+    final last = TestReactions.bundled.order.last;
+    await pump(tester, chosen: last);
+    expect(selected(tester), last);
+    expect(find.byKey(SettingsChoiceRow.chipKey(last)), findsOneWidget);
+  });
 }

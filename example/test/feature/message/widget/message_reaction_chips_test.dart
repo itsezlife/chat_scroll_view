@@ -16,8 +16,8 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dar
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -56,6 +56,7 @@ import '../../../support/test_account.dart';
 import '../../../support/test_l10n.dart';
 import '../../../support/test_outbox.dart';
 import '../../../support/test_quick_reaction.dart';
+import '../../../support/test_reactions.dart';
 
 const _chat = ChatId('c1');
 const _heart = Reaction.emoji('❤️');
@@ -109,9 +110,7 @@ void main() {
     serve(TestAccount.seed);
     source = GeneratedChatDataSource(messageCount: 1);
     tapped = [];
-    flight = ReactionFlight(
-      set: const AppReactionSet(animatedOf: AnimatedEmojiPack.stickerFor),
-    );
+    flight = ReactionFlight(set: TestReactions.bundled);
     addTearDown(() => flight.dispose());
     opened = [];
     clicked = [];
@@ -146,7 +145,9 @@ void main() {
     quick = MessageQuickReaction(
       setting: setting,
       choice: MessageReactionChoice(reactions: bound.reactions, flight: flight),
-      setOrder: const [_thumb, _heart],
+      set: TestReactions.of(
+        AlwaysStoppedAnimation(AvailableReactions(const [_thumb, _heart])),
+      ),
       isBusy: (_) => busy,
       onReply: replied.add,
     );
@@ -168,6 +169,7 @@ void main() {
       media: media,
       reactions: binding = MessageReactionsBinding(
         chat: bound.reactions,
+        set: TestReactions.bundled,
         kind: ChatKind.group,
         flight: flight,
         offeredAt: (id) =>
@@ -205,9 +207,7 @@ void main() {
                   flight: flight,
                   child: QuickReactionLayer(
                     controller: control,
-                    set: const AppReactionSet(
-                      animatedOf: AnimatedEmojiPack.stickerFor,
-                    ),
+                    set: TestReactions.bundled,
                     child: ChatScrollView(
                       hasDoublePress: quick.isPossibleAt,
                       onDoublePress: (press) =>

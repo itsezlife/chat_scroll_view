@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:chat_scroll_view_example/src/backend/fake/account_library.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_link.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,13 +26,13 @@ final class TestLibrary {
            content: content,
          ),
        ) {
-    _server.requests
-      ..cut = (() => cut)
-      ..hold = () async {
-        asked++;
-        await answers?.future;
-        if (failing) throw StateError('refused');
-      };
+    _server.requestHold = () async {
+      if (cut) throw const ChatServerUnreachable();
+      asked++;
+      await answers?.future;
+      if (cut) throw const ChatServerUnreachable();
+      if (failing) throw StateError('refused');
+    };
     library = AccountLibrary$Fake(_server, pageSize: pageSize);
     addTearDown(() {
       library.dispose();

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
@@ -108,7 +107,7 @@ final class MessageMenuSession {
   final MessageEmojiPacks? emojiPacks;
 
   /// The chat's reactions: the strip and its picker, and who reacted. Null
-  /// offers the app's whole set, with no picker.
+  /// offers none.
   final MessageMenuReactions? reactions;
 
   /// Opens the Logs screen on the events of the message with the given id
@@ -322,12 +321,7 @@ final class MessageMenuSession {
       entries: answer.entries,
       strip: switch ((answer.reactions, reactions)) {
         (true, final reactions?) => reactions.stripAt(id),
-        (true, null) => (
-          reactions: const AppReactionSet().order,
-          expands: false,
-          flatGrid: false,
-        ),
-        (false, _) => MessageMenuReactions.none,
+        _ => MessageMenuReactions.none,
       },
       chosen: reactions?.chosenAt(id) ?? const {},
       reactors: request.membership == ChatMessageMenuMembership.idle

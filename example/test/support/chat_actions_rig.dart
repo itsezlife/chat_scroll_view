@@ -3,9 +3,7 @@ import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
-import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
@@ -33,6 +31,7 @@ import 'package:mpx_library/testing.dart';
 import 'test_account.dart';
 import 'test_l10n.dart';
 import 'test_outbox.dart';
+import 'test_reactions.dart';
 
 /// The real [ChatActions] of one chat over in-memory parts: an outbox to an
 /// in-process server, the chat's own rights and protection, a saver, a file
@@ -210,9 +209,7 @@ final class ChatActionsRig {
   final ChatScrollController scroll = ChatScrollController();
 
   /// The reactions' way to their chips.
-  final ReactionFlight flight = ReactionFlight(
-    set: const AppReactionSet(animatedOf: AnimatedEmojiPack.stickerFor),
-  );
+  final ReactionFlight flight = ReactionFlight(set: TestReactions.bundled);
 
   /// Where a denial shows.
   final BulletinController bulletins = BulletinController();
