@@ -41,6 +41,9 @@ import 'backend/fake/reactors_source_test.dart' as reactors_source_test;
 import 'backend/fake/sync_source_state_test.dart' as sync_source_state_test;
 import 'backend/fake/sync_source_test.dart' as sync_source_test;
 import 'backend/fake/upload_transport_test.dart' as upload_transport_test;
+import 'backend/feed/account_without_a_log_test.dart'
+    as account_without_a_log_test;
+import 'backend/feed/sync_source_feed_test.dart' as sync_source_feed_test;
 import 'backend/mention_directory_test.dart' as mention_directory_test;
 import 'backend/supabase/account_library_supabase_test.dart'
     as account_library_supabase_test;
@@ -2092,5 +2095,10 @@ void main() {
   group(
     'feature/message_menu/widget/message_reactors_server_test.dart',
     message_reactors_server_test.main,
+  );
+  group('backend/feed/sync_source_feed_test.dart', sync_source_feed_test.main);
+  group(
+    'backend/feed/account_without_a_log_test.dart',
+    account_without_a_log_test.main,
   );
 }

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:chat_scroll_view/src/chat_scroll/chat_data_source.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_mutations.dart';
+import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_chunk.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_common.dart';
 import 'package:chat_scroll_view/src/message_cache/cached_chat_history_op.dart';
 import 'package:content_model/content_model.dart';
@@ -77,6 +78,10 @@ mixin CachedChatHistory on ChatDataSource {
   /// holds one is fresh, and needs no refresh of its own.
   final Set<int> _$caughtUp = {};
 
+  /// For each read in flight, the rows that changed in the cache since it
+  /// began: its answer was made before them, and they win over it.
+  final List<Set<int>> _$reads = [];
+
   /// The refreshes in flight, by span.
   final Map<(int, int), Future<void>> _$refreshing = {};
 
@@ -113,7 +118,21 @@ mixin CachedChatHistory on ChatDataSource {
   }) async {
     final cache = _$cache;
     if (cache == null) return fetchFromServer(fromId: fromId, toId: toId);
-    final served = await _readComplete(cache, fromId, toId);
+    return _reading((changed) => _fetch(cache, fromId, toId, changed));
+  }
+
+  Future<List<IChatMessage>> _fetch(
+    _ChatCache cache,
+    int fromId,
+    int toId,
+    Set<int> changed,
+  ) async {
+    var served = await _readComplete(cache, fromId, toId);
+    // Read before a change that is in the cache now.
+    while (served != null && _anyWithin(changed, fromId, toId)) {
+      changed.clear();
+      served = await _readComplete(cache, fromId, toId);
+    }
     if (served case (:final rows, :final messages)) {
       _report(
         ChatEventLevel.debug,
@@ -126,9 +145,62 @@ mixin CachedChatHistory on ChatDataSource {
       }
       return messages;
     }
-    final messages = await fetchFromServer(fromId: fromId, toId: toId);
+    final messages = await _withChanged(
+      cache,
+      fromId,
+      toId,
+      await fetchFromServer(fromId: fromId, toId: toId),
+      changed,
+    );
     unawaited(_write(cache, fromId, toId, messages));
     return messages;
+  }
+
+  /// Runs [read] with the set of the rows that change in the cache while it
+  /// runs.
+  Future<T> _reading<T>(Future<T> Function(Set<int> changed) read) async {
+    final changed = <int>{};
+    _$reads.add(changed);
+    try {
+      return await read(changed);
+    } finally {
+      _$reads.removeWhere((other) => identical(other, changed));
+    }
+  }
+
+  /// Tells the reads in flight that the rows [ids] changed in the cache.
+  void _changedInCache(Iterable<int> ids) {
+    for (final changed in _$reads) {
+      changed.addAll(ids);
+    }
+  }
+
+  static bool _anyWithin(Set<int> ids, int fromId, int toId) =>
+      ids.any((id) => id >= fromId && id <= toId);
+
+  /// The server's [answer] for the span with the rows [changed] since it was
+  /// asked as the cache has them: a message that arrived meanwhile is not in
+  /// the answer, and a span written without it would say it was deleted.
+  Future<List<IChatMessage>> _withChanged(
+    _ChatCache cache,
+    int fromId,
+    int toId,
+    List<IChatMessage> answer,
+    Set<int> changed,
+  ) async {
+    final newer = {
+      for (final id in changed)
+        if (id >= fromId && id <= toId) id,
+    };
+    if (newer.isEmpty) return answer;
+    changed.removeAll(newer);
+    final held = await cachedMessages(fromId, toId);
+    return [
+      for (final message in answer)
+        if (!newer.contains(message.id)) message,
+      for (final message in held)
+        if (newer.contains(message.id)) message,
+    ]..sort((a, b) => a.id.compareTo(b.id));
   }
 
   /// Writes [messages] to the cache: messages the source upserted silently
@@ -146,7 +218,13 @@ mixin CachedChatHistory on ChatDataSource {
           if (_confirmedRows(cache, [message]) case [final row]) row,
     ];
     if (rows.isEmpty) return;
-    unawaited(_guard(cache, 'put', () => cache.store.put(cache.chat, rows)));
+    unawaited(
+      _guard(
+        cache,
+        'put',
+        () => cache.store.put(cache.chat, rows),
+      ).whenComplete(() => _changedInCache([for (final row in rows) row.id])),
+    );
   }
 
   /// Seeds the chat's known span from the cache, as last kept: for a launch
@@ -229,7 +307,7 @@ mixin CachedChatHistory on ChatDataSource {
           },
         );
       case CatchUpOutcome$TooFar():
-        invalidate();
+        _startOver();
       case CatchUpOutcome$UpToDate() ||
           CatchUpOutcome$Unreachable() ||
           CatchUpOutcome$Failed():
@@ -255,8 +333,8 @@ mixin CachedChatHistory on ChatDataSource {
   ///
   /// | [changes] | The loaded window |
   /// | --- | --- |
-  /// | [SyncChatChanges.newestId] past the newest known, the chat's end known | the newest known id moves to it: the viewport follows at the tail and keeps its anchor otherwise, so a reader scrolled up does not jump |
-  /// | [SyncChatChanges.upserted], [SyncChatChanges.deleted] | each loaded row among them is refetched, from the cache and with no refresh; a deleted one goes absent |
+  /// | [SyncChatChanges.newestId] past the newest known, the chat's end known | the newest known id moves to it: the viewport follows at the tail and keeps its anchor otherwise, so a reader scrolled up does not jump; a loaded chunk it falls in is refetched from the cache |
+  /// | [SyncChatChanges.upserted], [SyncChatChanges.deleted] | each loaded row among them is refetched, from the cache and with no refresh; a deleted one is removed |
   /// | [SyncChatChanges.reacted] | each loaded row among them is refetched the same way: its message brings its reactions |
   /// | [SyncChatChanges.tooLong] | every loaded chunk is refetched ([ChatDataSource.invalidate]): served from the cache, rows kept, refreshed from the server as it is shown |
   /// | read marks only, [SyncChatChanges.removed] | untouched: the read marks are the unread boundary's and the outbox's, and a chat the user left is the host's to close |
@@ -270,7 +348,7 @@ mixin CachedChatHistory on ChatDataSource {
     final cache = _$cache;
     if (cache == null || isDisposed || changes.chat != cache.chat) return;
     if (changes.tooLong) {
-      invalidate();
+      _startOver();
       return;
     }
     _applyChanged(
@@ -292,23 +370,68 @@ mixin CachedChatHistory on ChatDataSource {
 
   void Function()? _$unfollowSync;
 
+  // Takes the loaded rows among [ids] out of the chat: deleted on the server,
+  // and from the cache. A refetch leaves a row it is not answered in place.
+  void _removeLoaded(Iterable<int> ids) {
+    final gone = [
+      for (final id in ids)
+        if (getMessage(id) case final message?
+            when identityOf?.call(message) == null && !isHeld(id))
+          id,
+    ];
+    if (gone.isEmpty) return;
+    final (oldest, newest) = (oldestKnownId, newestKnownId);
+    removeMessages(gone, reason: 'server');
+    // A removal draws the chat's ends in to its loaded rows; an end that was
+    // not removed is still the server's, loaded or not.
+    if (oldest != null && !gone.contains(oldest) && oldest != oldestKnownId) {
+      seedBoundaries(oldestKnownId: oldest);
+    }
+    if (newest != null && !gone.contains(newest) && newest != newestKnownId) {
+      seedBoundaries(newestKnownId: newest);
+    }
+  }
+
+  // Every loaded span is refetched and refreshed: what was fresh before the
+  // account changed in ways nobody listed is not any more.
+  void _startOver() {
+    _$freshSpans.clear();
+    _$caughtUp.clear();
+    invalidate();
+  }
+
   // The rows [upserted] and [deleted] changed in the cache already; the
   // newest that arrived is [newest]. Moves the chat's end to [newest] when
   // the end is known (an end not known is reached by fetching, which
-  // finds the new rows anyway), and refetches each loaded row they touch.
+  // finds the new rows anyway), refetches each loaded row they touch and the
+  // loaded chunk a new one falls in, and removes the deleted ones.
   void _applyChanged({
     required Set<int> upserted,
     required Set<int> deleted,
     required int? newest,
   }) {
-    if ((newestKnownId, reachedNewest, newest) case (
-      final known?,
-      true,
-      final arrived?,
-    ) when arrived > known) {
-      seedBoundaries(newestKnownId: arrived);
+    _changedInCache(upserted.union(deleted));
+    if (newest != null && reachedNewest && newest > (newestKnownId ?? -1)) {
+      final known = newestKnownId ?? -1;
+      final arrived = {
+        for (final id in upserted)
+          if (id > known) id,
+      };
+      // An empty chat has no start either.
+      seedBoundaries(
+        oldestKnownId: oldestKnownId ?? arrived.fold<int>(newest, math.min),
+        newestKnownId: newest,
+      );
+      // The chunk the end was in is loaded, the places past it marked empty:
+      // it is refetched, or the new rows would never show.
+      for (final id in arrived) {
+        if (chunkAt(ChatScrollChunk.chunkOf(id)) == null) continue;
+        _$caughtUp.add(id);
+        invalidateRange(id, id);
+      }
     }
-    for (final id in upserted.union(deleted)) {
+    _removeLoaded(deleted);
+    for (final id in upserted) {
       // Only a row the window holds is refetched; the cache holds the
       // server's version already, so that refetch needs no refresh.
       final message = getMessage(id);
@@ -382,7 +505,7 @@ mixin CachedChatHistory on ChatDataSource {
     int fromId,
     int toId,
     List<CachedMessage> served,
-  ) => _$refreshing[(fromId, toId)] ??= () async {
+  ) => _$refreshing[(fromId, toId)] ??= _reading((changed) async {
     try {
       final List<IChatMessage> fresh;
       try {
@@ -399,27 +522,37 @@ mixin CachedChatHistory on ChatDataSource {
         return;
       }
       if (isDisposed) return;
-      final rows = _confirmedRows(cache, fresh);
-      if (rows == null) return;
-      final changed = !_sameRows(rows, served);
+      final rows = _confirmedRows(
+        cache,
+        await _withChanged(cache, fromId, toId, fresh, changed),
+      );
+      if (rows == null || isDisposed) return;
+      final differs = !_sameRows(rows, served);
       _report(
         ChatEventLevel.debug,
         CachedChatHistoryOp.refreshed,
         cache,
-        fields: {'fromId': fromId, 'toId': toId, 'changed': changed},
+        fields: {'fromId': fromId, 'toId': toId, 'changed': differs},
       );
-      if (!changed) return;
+      if (!differs) return;
       final written = await _guard(cache, 'write', () async {
         await cache.store.write(cache.chat, fromId, toId, rows);
         return true;
       });
       if (written == null || isDisposed) return;
-      _$freshSpans.add((fromId, toId));
+      final kept = {for (final row in rows) row.id};
+      _removeLoaded([
+        for (final row in served)
+          if (!kept.contains(row.id)) row.id,
+      ]);
+      // A row that changed while the span was written may be lost under it:
+      // the span is refreshed once more.
+      if (!_anyWithin(changed, fromId, toId)) _$freshSpans.add((fromId, toId));
       invalidateRange(fromId, toId);
     } finally {
       unawaited(_$refreshing.remove((fromId, toId)));
     }
-  }();
+  });
 
   Future<void> _write(
     _ChatCache cache,

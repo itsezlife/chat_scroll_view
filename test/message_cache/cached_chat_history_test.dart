@@ -120,7 +120,12 @@ void main() {
       await source.fetchRange(fromId: 0, toId: 63);
       await _settle();
 
-      expect(stale, 1, reason: 'the loaded chunk was marked stale');
+      expect(source.getMessage(2), isNull, reason: 'the server has it no more');
+      expect(
+        stale,
+        2,
+        reason: 'the row removed, the loaded chunk marked stale',
+      );
       final refetched = await source.fetchRange(fromId: 0, toId: 63);
       await _settle();
       expect(_texts(refetched), {1: 'edited', 3: 'new'});
@@ -185,7 +190,7 @@ void main() {
       (
         name: 'applied',
         outcome: const CatchUpOutcome.applied(upserted: {1}, deleted: {2}),
-        stale: 1,
+        stale: 2,
       ),
       (name: 'up to date', outcome: CatchUpOutcome.upToDate, stale: 0),
       (name: 'too far', outcome: CatchUpOutcome.tooFar, stale: 1),
@@ -291,9 +296,9 @@ void main() {
     final table =
         <({String name, SyncChatChanges changes, int stale, int newest})>[
           (
-            name: 'a new message moves the end',
+            name: 'a new message moves the end, its loaded chunk refetched',
             changes: SyncChatChanges(chat, upserted: const {71}, newestId: 71),
-            stale: 0,
+            stale: 1,
             newest: 71,
           ),
           (
@@ -303,7 +308,7 @@ void main() {
             newest: 70,
           ),
           (
-            name: 'a delete of a loaded row refetches it',
+            name: 'a delete of a loaded row removes it',
             changes: SyncChatChanges(chat, deleted: const {2}),
             stale: 1,
             newest: 70,
@@ -363,6 +368,93 @@ void main() {
 
         expect(stale, row.stale);
         expect(source.newestKnownId, row.newest);
+      });
+    }
+
+    test('a new message shows in a loaded chunk whose places past the end '
+        'were answered empty', () async {
+      await cache.write(chat, 0, 191, [
+        const _MessageCodec().encode(_Message(1, 'a')),
+        const _MessageCodec().encode(_Message(70, 'far')),
+      ]);
+      // As the viewport asks: the whole chunk, ids 71 to 127 marked absent.
+      source
+        ..server.addAll({1: _Message(1, 'a'), 70: _Message(70, 'far')})
+        ..invalidate()
+        ..requestChunks(1, 1);
+      await _settle();
+      await cache.put(chat, [
+        const _MessageCodec().encode(_Message(71, 'new')),
+      ]);
+
+      source
+        ..applyUpdates(
+          SyncChatChanges(chat, upserted: const {71}, newestId: 71),
+        )
+        ..requestChunks(1, 1);
+      await _settle();
+
+      expect((source.getMessage(71) as _Message?)?.text, 'new');
+    });
+
+    test('the first message of an empty chat is its both ends', () {
+      source
+        ..seedBoundaries(
+          oldestKnownId: null,
+          newestKnownId: null,
+          reachedOldest: true,
+          reachedNewest: true,
+        )
+        ..applyUpdates(
+          SyncChatChanges(chat, upserted: const {71, 72}, newestId: 72),
+        );
+      expect((source.oldestKnownId, source.newestKnownId), (71, 72));
+    });
+
+    test('a deleted row leaves the chat, and the end stays when it was not '
+        'the last', () {
+      source.applyUpdates(
+        SyncChatChanges(
+          chat,
+          upserted: const {90},
+          newestId: 90,
+          deleted: const {70},
+        ),
+      );
+      expect(source.getMessage(70), isNull);
+      expect(source.newestKnownId, 90);
+    });
+
+    test('too long refreshes a span a change had made fresh', () async {
+      source
+        ..applyUpdates(SyncChatChanges(chat, upserted: const {1}))
+        ..applyUpdates(SyncChatChanges(chat, tooLong: true));
+      await source.fetchRange(fromId: 0, toId: 63);
+      await _settle();
+      expect(source.serverCalls, 1);
+    });
+
+    for (final cached in [true, false]) {
+      test('a message that arrives while the server answers is kept, the span '
+          '${cached ? 'refreshed' : 'fetched'}', () async {
+        if (!cached) await cache.clear();
+        source.server.addAll({1: _Message(1, 'a'), 2: _Message(2, 'edited')});
+        final gate = source.gate = Completer<void>();
+        final fetched = source.fetchRange(fromId: 0, toId: 63);
+        await _settle();
+
+        await cache.put(chat, [
+          const _MessageCodec().encode(_Message(4, 'meanwhile')),
+        ]);
+        source.applyUpdates(
+          SyncChatChanges(chat, upserted: const {4}, newestId: 4),
+        );
+        gate.complete();
+        await fetched;
+        await _settle();
+
+        final after = await source.fetchRange(fromId: 0, toId: 63);
+        expect(_texts(after), {1: 'a', 2: 'edited', 4: 'meanwhile'});
       });
     }
 

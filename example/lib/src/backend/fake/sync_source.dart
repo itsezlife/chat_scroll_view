@@ -138,7 +138,7 @@ final class SyncSource$Fake implements SyncSource {
        _$horizon = kept.pts,
        _$readMarks = {...kept.readMarks} {
     _$subscription = server.changes.listen(_onChange);
-    _$feedUp = _feedUpNow();
+    _$live = foundation.ValueNotifier(_feedUpNow());
     reachable?.addListener(_followFeed);
     for (final chat in _chats.keys) {
       _$tops[chat] = _summaryOf(chat).topMessage?.id;
@@ -320,7 +320,7 @@ final class SyncSource$Fake implements SyncSource {
   ChatId? _$mentionNext;
   final List<_Listener> _$listeners = [];
   bool _$lost = false;
-  late bool _$feedUp;
+  late final foundation.ValueNotifier<bool> _$live;
   bool _$disposed = false;
   Future<void> _$written = Future.value();
 
@@ -350,13 +350,16 @@ final class SyncSource$Fake implements SyncSource {
     _followFeed();
   }
 
+  /// Whether the live feed is up.
+  foundation.ValueListenable<bool> get live => _$live;
+
   bool _feedUpNow() => reachable && !_$lost;
 
   void _followFeed() {
     if (_$disposed) return;
     final up = _feedUpNow();
-    if (up == _$feedUp) return;
-    _$feedUp = up;
+    if (up == _$live.value) return;
+    _$live.value = up;
     if (!up) return;
     for (final listener in List.of(_$listeners)) {
       if (!listener.stopped) listener.onResubscribed();
@@ -819,7 +822,7 @@ final class SyncSource$Fake implements SyncSource {
     }
     _$log.add((update: update, pts: pts, date: date));
     _persist();
-    if (!_$feedUp) return;
+    if (!_$live.value) return;
     final batch = UpdateBatch([update], pts: pts, ptsCount: 1, date: date);
     for (final listener in List.of(_$listeners)) {
       if (!listener.stopped) listener.onBatch(batch);
@@ -1072,6 +1075,7 @@ final class SyncSource$Fake implements SyncSource {
     if (_$disposed) return;
     _$disposed = true;
     _reachable?.removeListener(_followFeed);
+    _$live.dispose();
     unawaited(_$subscription.cancel());
     for (final listener in _$listeners) {
       listener.stopped = true;

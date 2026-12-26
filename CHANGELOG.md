@@ -4,6 +4,16 @@
 - **FIXED**: a chunk whose first load failed is asked for again when its
   backoff ends and not before: the fetch poll ran without a pause until then.
 
+### Message cache: an open chat on account sync
+- **FIXED**: `CachedChatHistory` removes a loaded row the server deleted; it
+  stayed on the screen.
+- **FIXED**: a new message shows in a chat whose last chunk is loaded, and in
+  an empty chat; only the chat's end moved.
+- **FIXED**: a message that arrives while a span is being read from the server
+  is no longer lost when the answer is written.
+- **FIXED**: a history too long to list refreshes every loaded span, those a
+  change had just refetched too.
+
 ### Chat list: files dragged over the rows
 - **ADDED**: `ChatListController.dropTarget` (`lightDropTarget`, its
   listeners), the one row lit for a drag, and `chatAt`, the chat whose row is
