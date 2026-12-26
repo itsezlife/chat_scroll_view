@@ -101,7 +101,7 @@ class _PlayerBarShellState extends State<PlayerBarShell>
     if (_stack == null) return;
     // A stack is not changed while widgets are built.
     WidgetsBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks
-        ? _afterBuild(() => _stack?.update(_panel.rows, animate: false))
+        ? _afterBuild(() => _stack?.update(_panel.rows))
         : _stack!.update(_panel.rows);
   }
 

@@ -17,6 +17,7 @@ void main() {
     SoundPlatform platform = SoundPlatform.android,
     double width = 400,
     PlayerBarShellBuilder? builder,
+    PlayerBarSlots slots = const PlayerBarSlots(),
     Widget child = const Center(child: Text('page')),
   }) async {
     tester.view
@@ -38,6 +39,7 @@ void main() {
                     : HeaderPanelPolicy.androidChat,
                 panelStyle: HeaderPanelStyle.androidChat,
                 builder: builder,
+                slots: slots,
                 child: child,
               ),
             ),
@@ -85,6 +87,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(height(tester), 50);
     expect(tester.getCenter(find.text('page')).dy, page.dy + 25);
+  });
+
+  testWidgets('a page built again on the way leaves the motion alone', (
+    tester,
+  ) async {
+    PlayerBarSlots slots() =>
+        PlayerBarSlots(text: (context, view, stock) => stock);
+    await pumpShell(tester, slots: slots());
+    rig.player.play(PlayerBarRig.voice('a'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final before = height(tester);
+    expect(before, lessThan(45));
+    await pumpShell(tester, slots: slots());
+    await tester.pump();
+    expect(height(tester), closeTo(before, 0.01));
+    await tester.pumpAndSettle();
+    expect(height(tester), 50);
   });
 
   testWidgets('it goes with what it showed, the line where it was', (
