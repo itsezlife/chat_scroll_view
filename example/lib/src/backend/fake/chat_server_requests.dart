@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_library.dart';
 
@@ -23,6 +25,9 @@ enum ChatServerRequest {
 
   /// [ChatServerLibrary.describe].
   describeContent,
+
+  /// [ChatServerLibrary.file].
+  file,
 }
 
 /// The one way of the app's requests to the in-process server: every handler
@@ -58,7 +63,10 @@ final class ChatServerRequests {
   /// Throws [ChatServerUnreachable] when the server is not reached, as the
   /// request goes out or while it is under way, and [ChatServerRefused] for a
   /// refusal.
-  Future<T> answer<T>(ChatServerRequest request, T Function() handler) async {
+  Future<T> answer<T>(
+    ChatServerRequest request,
+    FutureOr<T> Function() handler,
+  ) async {
     if (isCut()) throw const ChatServerUnreachable();
     final latency = latencies[request] ?? this.latency;
     if (latency > Duration.zero) {

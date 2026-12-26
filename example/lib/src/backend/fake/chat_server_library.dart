@@ -1,23 +1,34 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:chat_scroll_view_example/src/backend/account_library.dart'
+    show LibraryFilePart;
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/library_sources.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart' show FlutterError;
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:l/l.dart';
 
 /// The packs the in-process server keeps, and its handlers over them. Each
 /// request goes the way of every other one ([ChatServerRequests]).
 final class ChatServerLibrary {
-  /// The [packs] an account starts with and every piece of [content] there
-  /// is, a clip of no pack among it.
+  /// The [packs] an account starts with, every piece of [content] there is, a
+  /// clip of no pack among it, and the [files] its messages carry beside it.
   ChatServerLibrary({
     required List<Pack> packs,
     required List<BundledItem> content,
+    required List<BundledItem> files,
     required ChatServerRequests requests,
   }) : _packs = packs,
        _content = {for (final item in content) item.key: item},
+       _files = {for (final item in files) item.key: item},
        _requests = requests;
 
   final List<Pack> _packs;
   final Map<ContentKey, BundledItem> _content;
+  final Map<ContentKey, BundledItem> _files;
   final ChatServerRequests _requests;
 
   /// [limit] of the account's packs after the cursor [after].
@@ -80,10 +91,43 @@ final class ChatServerLibrary {
 
   /// What [key] is, for the server's own use: the line its chat list names a
   /// sticker by.
-  ContentDescriptor? descriptorOf(ContentKey key) => _content[key]?.descriptor;
+  ContentDescriptor? descriptorOf(ContentKey key) => _itemOf(key)?.descriptor;
 
-  /// The file of the app bundle that stands for the stored bytes of [key].
-  String? fileOf(ContentKey key) => _content[key]?.assetPath;
+  /// The bytes of the file of [key] from [start] up to but without [end], its
+  /// end where null or past it; null when there is no such file.
+  Future<LibraryFilePart?> file(ContentKey key, {int start = 0, int? end}) =>
+      _requests.answer(ChatServerRequest.file, () async {
+        final stored = switch (_itemOf(key)) {
+          final item? => await _read(item.assetPath),
+          null => null,
+        };
+        if (stored == null) return null;
+        final length = stored.lengthInBytes;
+        final from = math.min(start, length);
+        return LibraryFilePart(
+          Uint8List.sublistView(
+            stored,
+            from,
+            math.max(from, math.min(end ?? length, length)),
+          ),
+          start: from,
+          length: length,
+        );
+      });
+
+  // The app bundle is this server's storage.
+  static Future<ByteData?> _read(String path) async {
+    try {
+      return await rootBundle.load(path);
+      // How a bundle reports a file it lacks; it offers no way to ask first.
+      // ignore: avoid_catching_errors
+    } on FlutterError catch (error, stackTrace) {
+      l.w('The demo server lost a file it lists: $error', stackTrace);
+      return null;
+    }
+  }
+
+  BundledItem? _itemOf(ContentKey key) => _content[key] ?? _files[key];
 
   Pack? _packOf(PackId id) {
     for (final pack in _packs) {

@@ -1,5 +1,5 @@
-import 'package:content_model/content_model.dart' show ContentKey;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
+import 'package:mpx_core/mpx_core.dart' show MediaKey;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_player/mpx_player.dart';
 
@@ -9,10 +9,10 @@ bool get $hasLibraryPlayers => false;
 /// The web hook: no device library, so no players.
 PlayerPool? $libraryPlayers(
   MediaLibrary? library, {
-  required Future<String?> Function(ContentKey key) fileOf,
-  IBytesStore? captures,
+  RangedBytes? ranged,
+  List<PlayerSource> Function(MediaKey key)? clipsOf,
   PlayerSourcesOf Function(PlayerSourcesOf sourcesOf)? route,
 }) => null;
 
 /// The web hook: nothing was made.
-void $disposeLibraryPlayers() {}
+Future<void> $disposeLibraryPlayers() async {}

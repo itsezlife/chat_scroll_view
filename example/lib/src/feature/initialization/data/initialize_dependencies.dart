@@ -67,6 +67,7 @@ import 'package:mpx/mpx.dart';
 import 'package:mpx_capture/mpx_capture.dart' show CaptureCache;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_library/mpx_library.dart';
+import 'package:mpx_transfer/mpx_transfer.dart' show TransferDownloads;
 import 'package:panel_pages/panel_pages.dart';
 
 /// Initializes the app and returns its [Dependencies].
@@ -423,6 +424,11 @@ _dependencySteps = <String, _InitializationStep>{
         held: context.stores.heldContent,
         items: dependencies.lab.bundledItems,
         kept: context.stores.keptEdits,
+      )
+      ..files = PacksComposition.files(
+        bytes: context.bytes,
+        known: context.known,
+        teardowns: context.teardowns,
       );
   },
   // What the media reads of the device: the network class the
@@ -467,9 +473,10 @@ _dependencySteps = <String, _InitializationStep>{
     final teardowns = context.teardowns;
     // The device library for the attach sheet's Gallery, made on its
     // first use; its thumbnails go through the pipeline.
-    final deviceLibrary = context.deviceLibrary = teardowns.own(
+    final deviceLibrary = context.deviceLibrary = teardowns.ownAsync(
       DeviceLibrary(make: context.environment.mediaLibrary),
       (library) => library.dispose(),
+      what: 'the device library',
     );
     final media = MediaPipelineComposition.compose(
       teardowns: teardowns,
@@ -479,6 +486,7 @@ _dependencySteps = <String, _InitializationStep>{
       decoders: context.media.decoders,
       giphy: context.giphy,
       known: context.known,
+      files: context.files,
       edits: context.editFiles,
     );
     dependencies.chatStores = ChatStores(
@@ -486,7 +494,9 @@ _dependencySteps = <String, _InitializationStep>{
       drafts: context.stores.drafts,
       messages: context.stores.messages,
     );
-    context.fetcher = media.fetcher;
+    context
+      ..fetcher = media.fetcher
+      ..resolver = media.resolver;
     context
       ..outgoingMedia = media.outgoingMedia
       ..pipeline = media.pipeline;
@@ -530,6 +540,7 @@ _dependencySteps = <String, _InitializationStep>{
               seed: context.environment.serverSeed(
                 messages: config.bundledMessages,
                 showcaseClips: dependencies.lab.showcaseBodies,
+                showcaseFiles: dependencies.lab.bundledItems,
               ),
               readDelay: context.environment.peerReadDelay,
             )
@@ -561,8 +572,8 @@ _dependencySteps = <String, _InitializationStep>{
       backend,
       (backend) => backend.dispose(),
     );
-    // What the chats the server ships show is in the bundle: nothing for a
-    // server whose files are its own.
+    // What the chats the server ships show: nothing for a server whose
+    // files are its own.
     final files = backend.chats.bundledFiles;
     // What the device holds is another account's until it is followed: the
     // server's packs are asked for behind it.
@@ -594,6 +605,11 @@ _dependencySteps = <String, _InitializationStep>{
       reactions: context.backend.reactions,
       uploads: context.backend.uploads,
       bytes: context.bytes,
+      downloads: TransferDownloads(
+        fetcher: context.fetcher,
+        resolver: context.resolver,
+        store: context.bytes,
+      ),
       deviceLibrary: context.deviceLibrary,
       outgoingMedia: context.outgoingMedia,
       describe: context.known.describe,
@@ -773,6 +789,15 @@ _dependencySteps = <String, _InitializationStep>{
     );
     dependencies.assets = opened.assets;
     context.glyphFontsReady = opened.fontsReady;
+    // A picture whose download was cut off is asked for again once the server
+    // is reached.
+    final reachable = ValueListenableBridge(context.backend.link);
+    void again() {
+      if (reachable.value) opened.assets.media.connectivityRestored();
+    }
+
+    reachable.addListener(again);
+    context.teardowns.add(() => reachable.removeListener(again));
   },
   // The pause policies (ADR 022): one object turns what the app and the
   // platform report into layers of the clock the chat and the panel
@@ -902,9 +927,8 @@ _dependencySteps = <String, _InitializationStep>{
   },
   // What is not local downloads through the engine's tracked transfers
   // before it is copied out. What the device holds outside the engine's
-  // cache is read where it is: the user's outgoing items from the files
-  // they went out as (else their sources), the bundled content from the
-  // bundle.
+  // cache is read where it is: the user's outgoing items, from the files
+  // they went out as (else their sources).
   'Start the saver': (dependencies, context) {
     final tracked = switch (context.trackedTransfers) {
       final engine? => ChatSaveWiring.withLocal(
@@ -913,10 +937,6 @@ _dependencySteps = <String, _InitializationStep>{
           // What an own item went out as before what it was picked as.
           context.sentFiles,
           context.outgoingMedia,
-          ChatSaveWiring.bundled(
-            bundle: rootBundle,
-            pathOf: context.known.fileOf,
-          ),
         ],
       ),
       null => null,

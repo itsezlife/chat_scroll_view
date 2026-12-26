@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:chat_scroll_view_example/src/backend/library_sources.dart';
 import 'package:content_model/content_model.dart';
 import 'package:meta/meta.dart';
@@ -28,13 +30,36 @@ abstract interface class AccountLibrary {
   /// What a bare key is: a sticker of a message, a clip of no pack.
   ContentResolver get contents;
 
-  /// Where the app bundle holds the file of [key]; null for content whose
-  /// file is not in it. The bundle is on the device: this is no request, and
-  /// is answered with the server cut off.
-  Future<String?> fileOf(ContentKey key);
+  /// The bytes of the file of [key], from [start] up to but without [end]
+  /// (the file's end where null, or where the file ends sooner); null when
+  /// the server has no file of it.
+  ///
+  /// By range, so a long file is asked for in parts and one cut off goes on
+  /// from what came, and a player reads a clip where it plays.
+  Future<LibraryFilePart?> file(ContentKey key, {int start = 0, int? end});
 
   /// Lets the sources go. Idempotent.
   void dispose();
+}
+
+/// Some of a file's bytes, as the server answered them ([AccountLibrary.file]).
+@immutable
+final class LibraryFilePart {
+  /// The [bytes] at [start] of a file [length] bytes long.
+  const LibraryFilePart(
+    this.bytes, {
+    required this.start,
+    required this.length,
+  });
+
+  /// The bytes; none where [start] is past the file's end.
+  final Uint8List bytes;
+
+  /// Where in the file they are.
+  final int start;
+
+  /// How long the whole file is.
+  final int length;
 }
 
 /// The server of an [AccountLibrary] was not reached, or could not answer
@@ -81,7 +106,11 @@ final class AccountLibrary$None implements AccountLibrary, ContentResolver {
   ) async => const {};
 
   @override
-  Future<String?> fileOf(ContentKey key) async => null;
+  Future<LibraryFilePart?> file(
+    ContentKey key, {
+    int start = 0,
+    int? end,
+  }) async => null;
 
   @override
   void dispose() {

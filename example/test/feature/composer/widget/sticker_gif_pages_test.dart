@@ -311,7 +311,13 @@ void main() {
     });
 
     for (final (how, serve) in <(String, void Function(ChatServerRequests))>[
-      ('is slow', (requests) => requests.latency = const Duration(hours: 1)),
+      (
+        'is slow',
+        (requests) => requests
+          ..latency = const Duration(hours: 1)
+          // The files are no part of what the page lists.
+          ..latencies[ChatServerRequest.file] = Duration.zero,
+      ),
       ('fails', refuseAll),
     ]) {
       testWidgets('$how: the page paints them as ever, from the device', (

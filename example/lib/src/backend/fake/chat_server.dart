@@ -174,6 +174,7 @@ final class ChatServer$Fake {
   late final ChatServerLibrary library = ChatServerLibrary(
     packs: seed.packs,
     content: seed.content,
+    files: seed.files,
     requests: requests,
   );
 

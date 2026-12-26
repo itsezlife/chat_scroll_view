@@ -48,7 +48,8 @@ final class AccountLibrary$Fake implements AccountLibrary, ContentResolver {
       keys.isEmpty ? const {} : _reach(() => _server.library.describe(keys));
 
   @override
-  Future<String?> fileOf(ContentKey key) async => _server.library.fileOf(key);
+  Future<LibraryFilePart?> file(ContentKey key, {int start = 0, int? end}) =>
+      _reach(() => _server.library.file(key, start: start, end: end));
 
   static Future<T> _reach<T>(Future<T> Function() ask) async {
     try {

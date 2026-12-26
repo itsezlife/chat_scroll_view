@@ -191,10 +191,6 @@ final class TestComposer {
       MediaStackComposition.autoDownload(FakeDeviceSignals()),
       (policy) => policy.dispose(),
     );
-    final library = teardowns.own(
-      DeviceLibrary(),
-      (library) => library.dispose(),
-    );
     final server = teardowns.own(
       ChatServer$Fake(seed: BundledAccount.seed()),
       (server) => server.dispose(),
@@ -212,6 +208,16 @@ final class TestComposer {
       )..follow(account, account: 'demo'),
       (known) => known.dispose(),
     );
+    final files = PacksComposition.files(
+      bytes: bytes,
+      known: known,
+      teardowns: teardowns,
+    );
+    final library = teardowns.ownAsync(
+      DeviceLibrary(),
+      (library) => library.dispose(),
+      what: 'the device library',
+    );
     final editFiles = EditFiles.memory();
     final pipeline = MediaPipelineComposition.compose(
       teardowns: teardowns,
@@ -221,6 +227,7 @@ final class TestComposer {
       decoders: media.decoders,
       giphy: giphy?.giphy,
       known: known,
+      files: files,
       edits: editFiles,
     );
     final opened = MediaStackComposition.openAssets(

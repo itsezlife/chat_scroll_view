@@ -55,21 +55,30 @@ void main() {
     return known;
   }
 
-  test('a file beside the packs is known once it is added, with its place in '
-      'the bundle', () async {
+  test('a file beside the packs is known once it is added', () {
     final known = open();
     const photo = BundledPhotos.harbour;
     expect(known.describe(photo.key), isNull);
-    expect(await known.fileOf(photo.key), isNull);
 
     known.add(BundledPhotos.all);
-    expect(await known.fileOf(photo.key), photo.assetPath);
     expect(known.describe(photo.key)?.byteSize, photo.byteSize);
     expect(
       known.descriptors.map((descriptor) => descriptor.key),
       contains(photo.key),
     );
   });
+
+  test(
+    'a file is asked of the server followed, and of none is not reached',
+    () {
+      expect(
+        KnownContent(held: held).file(_wave.key),
+        throwsA(isA<AccountLibraryUnreachable>()),
+      );
+      server.cut = true;
+      expect(open().file(_wave.key), throwsA(isA<AccountLibraryUnreachable>()));
+    },
+  );
 
   test('what the device holds is known without the server', () async {
     held
@@ -79,7 +88,6 @@ void main() {
     final known = open();
     expect(known.describe(_heart.key), _heart.descriptor);
     expect(await known.resolve([_heart.key]), {_heart.key: _heart.descriptor});
-    expect(await known.fileOf(_heart.key), _heart.assetPath);
     expect(server.asked, 0);
   });
 

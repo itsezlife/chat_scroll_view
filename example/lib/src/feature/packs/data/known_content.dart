@@ -2,13 +2,11 @@ import 'package:chat_scroll_view_example/src/backend/account_library.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/created_stickers.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/kept_edits.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundle_fetcher.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/held_content.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show AssetBundle;
 import 'package:l/l.dart';
 import 'package:mpx_core/mpx_core.dart' show ContentFetcher;
 
@@ -19,7 +17,7 @@ typedef NoticeStickers = ({ContentKey empty, ContentKey notFound});
 /// What the app knows of a piece of content by its key, one answer for every
 /// reader (the pipeline, the panel's recents, the message rules, the chat
 /// list's previews): what the device holds of the account's packs, the
-/// bundled files beside them ([add]), the corpus, the clips the GIF provider
+/// files beside them ([add]), the corpus, the clips the GIF provider
 /// listed this session and the stickers the user made.
 ///
 /// What is not here is asked of the account's server ([resolve]) and kept:
@@ -58,7 +56,8 @@ final class KnownContent implements ContentResolver {
   /// described looks again.
   Listenable get changes => _held.record;
 
-  /// Knows [items], files of the app bundle that are in no pack, from now on.
+  /// Knows [items], files the account's messages carry that are in no pack,
+  /// from now on.
   void add(Iterable<BundledItem> items) {
     for (final item in items) {
       _$added[item.key] = item;
@@ -191,18 +190,18 @@ final class KnownContent implements ContentResolver {
     ...?_kept?.value.stickers.map(CreatedStickers.descriptorOf),
   ];
 
-  /// Where the app bundle holds the file of [key]; null for content that is
-  /// not in it.
-  Future<String?> fileOf(ContentKey key) async =>
-      _$added[key]?.assetPath ?? await _$server?.fileOf(key);
+  /// A part of the file of [key], asked of the account's server
+  /// (`AccountLibrary.file`); fails as one not reached before there is one.
+  Future<LibraryFilePart?> file(ContentKey key, {int start = 0, int? end}) =>
+      switch (_$server) {
+        final server? => server.file(key, start: start, end: end),
+        null => Future.error(const AccountLibraryUnreachable()),
+      };
 
-  /// Reads each item's file from its own place, the bundled ones from
-  /// [bundle].
-  ContentFetcher fetcher(AssetBundle bundle) {
-    final bundled = _corpus.fetcher(
-      otherwise: BundleFetcher(bundle, pathOf: fileOf),
-    );
-    return _giphy?.fetcher(otherwise: bundled) ?? bundled;
+  /// Reads each item's file from its own place, the server's from [library].
+  ContentFetcher fetcher({required ContentFetcher library}) {
+    final own = _corpus.fetcher(otherwise: library);
+    return _giphy?.fetcher(otherwise: own) ?? own;
   }
 
   /// Stops following the server. Idempotent; what is known stays readable.

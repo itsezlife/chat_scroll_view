@@ -1,6 +1,6 @@
 /// The packs the server keeps for the account, asked for: the list of the
 /// account's own page by page, one pack, a pack's contents, a search, and
-/// what bare keys are; and what each comes to when the answer is late, refused
+/// what bare keys are, a file's bytes; and what each comes to when the answer is late, refused
 /// or never sent.
 ///
 /// **Seam:** `AccountLibrary`, `content_model`'s contracts over
@@ -13,12 +13,16 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_library.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/library_sources.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_backend_supabase.dart';
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/backend_server_fake.dart';
@@ -50,6 +54,8 @@ Future<void> _listAll(AccountPackList packs) async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group(r'AccountLibrary$Fake:', () {
     PackSourceContract.run(() async {
       final rig = _open();
@@ -95,13 +101,78 @@ void main() {
       );
     });
 
-    test('a file of the bundle is told with the server cut off', () async {
-      final rig = _open()..cut = true;
-      expect(await rig.library.fileOf(_loose.key), 'assets/wave.png');
-      expect(
-        await rig.library.fileOf(const ContentKey.document('unheard-of')),
-        isNull,
+    group('a file', () {
+      final sticker = LottieStickerPack.stickers.first;
+      const photo = BundledPhotos.pebble;
+      TestLibrary open() => TestLibrary(
+        content: LottieStickerPack.stickers,
+        files: BundledPhotos.all,
       );
+
+      test('is answered whole, a file of a message as one of a pack', () async {
+        final rig = open();
+        for (final item in <BundledItem>[sticker, photo]) {
+          final stored = await rootBundle.load(item.assetPath);
+          final part = await rig.library.file(item.key);
+          expect(part?.start, 0);
+          expect(part?.length, stored.lengthInBytes);
+          expect(part?.bytes, stored.buffer.asUint8List());
+        }
+      });
+
+      test('is answered by range, cut at its end', () async {
+        final AccountLibrary$Fake(:file) = open().library;
+        final whole = (await file(sticker.key))!.bytes;
+        final length = whole.length;
+
+        final middle = await file(sticker.key, start: 10, end: 30);
+        expect(middle?.bytes, whole.sublist(10, 30));
+        expect((middle?.start, middle?.length), (10, length));
+
+        final last = await file(
+          sticker.key,
+          start: length - 5,
+          end: length + 100,
+        );
+        expect(last?.bytes, whole.sublist(length - 5));
+
+        final past = await file(sticker.key, start: length + 1);
+        expect(past?.bytes, isEmpty);
+        expect(past?.length, length);
+      });
+
+      test(
+        'there is none of is none, one the server lost among them',
+        () async {
+          final rig = _open();
+          const unknown = ContentKey.document('unheard-of');
+          expect(await rig.library.file(unknown), isNull);
+          expect(await rig.library.file(_loose.key), isNull);
+        },
+      );
+
+      test('comes when the server answers, and not when it is cut off '
+          'meanwhile or refuses', () async {
+        final rig = open()..latency = const Duration(milliseconds: 5);
+        final unreachable = throwsA(isA<AccountLibraryUnreachable>());
+        var came = false;
+        final slow = rig.library
+            .file(sticker.key)
+            .whenComplete(() => came = true);
+        await pumpEventQueue();
+        expect(came, isFalse);
+        expect(await slow, isNotNull);
+
+        final cut = expectLater(rig.library.file(sticker.key), unreachable);
+        rig.cut = true;
+        await cut;
+        await expectLater(rig.library.file(sticker.key), unreachable);
+
+        rig
+          ..cut = false
+          ..failing = true;
+        await expectLater(rig.library.file(sticker.key), unreachable);
+      });
     });
 
     test('the list of packs comes a page at a time, in the server\'s order, '
@@ -254,7 +325,7 @@ void main() {
       await library.packs.lookup(const PackId('dogs')),
       PackLookup.notFound,
     );
-    expect(await library.fileOf(_loose.key), isNull);
+    expect(await library.file(_loose.key), isNull);
     expect(await library.contents.resolve([_loose.key]), isEmpty);
     final search = library.search();
     addTearDown(search.dispose);

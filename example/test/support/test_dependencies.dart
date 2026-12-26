@@ -116,6 +116,7 @@ InitializationEnvironment testEnvironment({
       ({
         messages = BundledMessages.commentsWithShowcase,
         showcaseClips = const [],
+        showcaseFiles = const [],
       }) => seed,
     null => BundledAccount.seed,
   },

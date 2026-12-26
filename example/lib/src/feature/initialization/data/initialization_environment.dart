@@ -5,6 +5,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.d
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/platform/cache_directory.dart'
     as environment_specific;
 import 'package:chat_scroll_view_example/src/common/platform/database.dart'
@@ -176,10 +177,12 @@ final class InitializationEnvironment {
 
   /// Makes the account the in-process server starts with, once per run, where
   /// [config] names that backend: its chats open with `messages`, a showcase
-  /// with `showcaseClips` among its bodies.
+  /// with `showcaseClips` among its bodies and `showcaseFiles` among its
+  /// files.
   final AccountSeed Function({
     BundledMessages messages,
     List<String> showcaseClips,
+    List<BundledItem> showcaseFiles,
   })
   serverSeed;
 
