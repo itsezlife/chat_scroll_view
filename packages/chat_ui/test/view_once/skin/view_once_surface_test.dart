@@ -193,16 +193,21 @@ void main() {
       });
     }
 
-    testWidgets('Android: the arrow ends 11 over the message', (tester) async {
-      final rig = await ViewOnceSkinRig.pump(tester);
-      await rig.open();
-      final words = tester.getRect(find.text(strings.voiceHint));
-      const underWords = 8 + 6;
-      expect(
-        rig.messageRect.top - words.bottom - underWords,
-        moreOrLessEquals(11, epsilon: 0.01),
-      );
-    });
+    for (final (isRound, gap) in [(false, 11.0), (true, 14.4)]) {
+      testWidgets('Android: the arrow ends $gap over '
+          '${isRound ? 'a round' : 'a voice'}', (tester) async {
+        final rig = await ViewOnceSkinRig.pump(tester, isRound: isRound);
+        await rig.open();
+        final words = tester.getRect(
+          find.text(isRound ? strings.roundHint : strings.voiceHint),
+        );
+        const underWords = 8 + 6;
+        expect(
+          rig.messageRect.top - words.bottom - underWords,
+          moreOrLessEquals(gap, epsilon: 0.01),
+        );
+      });
+    }
 
     testWidgets('they stand over the message, on the screen', (tester) async {
       for (final direction in TextDirection.values) {

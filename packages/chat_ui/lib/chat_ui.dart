@@ -323,6 +323,8 @@ export 'src/view_once/skin/view_once_hint.dart';
 export 'src/view_once/skin/view_once_media.dart';
 export 'src/view_once/skin/view_once_ring.dart';
 export 'src/view_once/skin/view_once_round.dart';
+export 'src/view_once/skin/view_once_round_cover.dart';
+export 'src/view_once/skin/view_once_round_line.dart';
 export 'src/view_once/skin/view_once_row.dart';
 export 'src/view_once/skin/view_once_scope.dart';
 export 'src/view_once/skin/view_once_slots.dart';

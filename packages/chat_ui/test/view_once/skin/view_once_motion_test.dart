@@ -275,8 +275,14 @@ void main() {
       final small = dust();
       expect(small.length * small.side * small.side, greaterThan(250 * 60 - 1));
       final large = dust(const Size(332, 332));
-      expect(large.length, lessThanOrEqualTo(14500));
+      expect(large.length, lessThanOrEqualTo(51000));
       expect(large.length * large.side * large.side, greaterThan(332 * 332));
+    });
+
+    test('android: a round video\'s squares are as small as a voice\'s', () {
+      const look = ViewOnceDustLook();
+      expect(ViewOnceDust(const Size(331, 331), look).side, lessThan(1.6));
+      expect(ViewOnceDust(const Size(219, 72), look).side, 1.5);
     });
 
     test('at first it is the message', () {
