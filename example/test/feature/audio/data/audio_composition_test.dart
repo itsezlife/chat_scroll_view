@@ -157,8 +157,9 @@ void main() {
 
     samples.voices.clear();
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final onIOS = await ready();
     for (var i = 0; i < 3; i++) {
-      audio.door.raise(ChromeMoment.messageSent);
+      onIOS.door.raise(ChromeMoment.messageSent);
     }
     expect(heard(), ['sent.wav', 'sent.wav', 'sent.wav']);
   });

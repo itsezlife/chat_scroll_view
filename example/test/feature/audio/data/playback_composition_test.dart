@@ -67,7 +67,11 @@ void main() {
   test('what is remembered is read behind the first frame', () async {
     storage.failure = Exception('not read yet');
     final playback = compose();
-    expect(started.keys, {'the playback memory', 'the floating places'});
+    expect(started.keys, {
+      'the playback memory',
+      'the spent content',
+      'the floating places',
+    });
 
     storage.failure = null;
     playback.memory.keepPosition(item.key, const Duration(minutes: 2));
