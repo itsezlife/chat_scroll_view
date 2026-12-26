@@ -273,6 +273,86 @@ void main() {
     });
   });
 
+  group('the chosen sounds', () {
+    const chosen = NoticeSounds(
+      group: NoticeSound.none(),
+      chats: {
+        CachedChatId('crew'): NoticeSound.tone(
+          NoticeToneId('bell'),
+          volume: 0.5,
+        ),
+      },
+    );
+    const mine = AccountCacheOwner('backend:here', user: 1);
+
+    test('survive a restart, with the server none the wiser', () async {
+      final first = await load(mine);
+      await pumpEventQueue();
+      await first.setSounds(chosen);
+      first.dispose();
+
+      final second = await load(mine);
+      addTearDown(second.dispose);
+
+      expect(second.value.value.sounds, chosen);
+      expect(server.calls, isEmpty);
+    });
+
+    test(
+      "are the account's: another one's are neither read nor kept",
+      () async {
+        final first = await load(mine);
+        await pumpEventQueue();
+        await first.setSounds(chosen);
+        first.dispose();
+
+        final other = await load(
+          const AccountCacheOwner('backend:here', user: 2),
+        );
+        await pumpEventQueue();
+        expect(other.value.value.sounds, const NoticeSounds());
+        other.dispose();
+
+        final back = await load(mine);
+        addTearDown(back.dispose);
+        expect(back.value.value.sounds, const NoticeSounds());
+      },
+    );
+
+    test('that do not read leave the rest of the settings', () async {
+      final first = await load(mine);
+      await pumpEventQueue();
+      await first.setInChatSound(on: false);
+      await first.setKind(ChatKind.group, _quiet);
+      await storage.write(
+        NotificationSettingsStore.namespace,
+        'sounds',
+        const StoredValue('{"group":{"sound":"tone"}}', version: 1),
+      );
+      first.dispose();
+
+      final second = await load(mine);
+      addTearDown(second.dispose);
+
+      expect(second.value.value.sounds, const NoticeSounds());
+      expect(second.value.value.inChatSound, isFalse);
+      expect(second.value.value.forKind(ChatKind.group), _quiet);
+    });
+
+    test('go back to the app sound with a reset, for good', () async {
+      final first = await load(mine);
+      await pumpEventQueue();
+      await first.setSounds(chosen);
+      await first.reset();
+      first.dispose();
+
+      final second = await load(mine);
+      addTearDown(second.dispose);
+
+      expect(second.value.value.sounds, const NoticeSounds());
+    });
+  });
+
   test('reset puts the device and the account back', () async {
     final store = await load();
     addTearDown(store.dispose);
