@@ -1405,6 +1405,8 @@ void main() {
       final rig = await _mobileRig(tester);
       await _open(tester, rig);
       final gif = VideoStickerPack.gifs.first;
+      // Of no pack: the page that shows it had the server say what it is.
+      await rig.dependencies.panel.known.resolve([gif.key]);
 
       rig.set.shell.hostFor('gif').pick(gif.key, kind: SemanticKind.gif);
       await tester.pump();
@@ -1443,6 +1445,8 @@ void main() {
       final rig = await _mobileRig(tester);
       await _open(tester, rig);
       final gif = VideoStickerPack.gifs.first;
+      // Of no pack: the page that shows it had the server say what it is.
+      await rig.dependencies.panel.known.resolve([gif.key]);
 
       rig.set.shell
           .hostFor('gif')
@@ -2037,7 +2041,10 @@ void main() {
       final rig = await _mobileRig(tester);
       rig.set.composer.text.text = 'draft';
 
-      rig.set.beginEdit(7, StickerMessageBody.of(VideoStickerPack.gifs.first));
+      final gif = VideoStickerPack.gifs.first;
+      // The bubble that shows it had the server say what it is.
+      await rig.dependencies.panel.known.resolve([gif.key]);
+      rig.set.beginEdit(7, StickerMessageBody.of(gif));
       rig.set.beginEdit(
         8,
         StickerMessageBody.of(VideoStickerPack.stickers.first),

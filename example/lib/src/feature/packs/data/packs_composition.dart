@@ -33,8 +33,8 @@ import 'package:panel_presentation/panel_presentation.dart'
 /// corpus, Giphy, the packs by id, and the stickers and GIF pages over the
 /// user's library.
 ///
-/// The stickers page lists the local corpus,
-/// then the packs of the account's server; the GIF page Giphy.
+/// The stickers page lists the local corpus, then the packs of the account's
+/// server; the GIF page Giphy.
 abstract final class PacksComposition {
   /// The local corpus of Lottie stickers, found in the app bundle and in the
   /// pack folders of [directory], when the build names one;
@@ -103,7 +103,8 @@ abstract final class PacksComposition {
   /// [glyphSupport] says the system draws. What the panel lists of the
   /// [recents] is `shown`, a view that catches up with the store when the
   /// panel opens and when search ends, not on every pick. [known] says what a
-  /// recent custom emoji is; [loader] reads the shortcodes the pointer arrangement's tooltip shows.
+  /// recent custom emoji is; [loader] reads the shortcodes the pointer
+  /// arrangement's tooltip shows.
   static EmojiParts emoji({
     required TeardownStack teardowns,
     required EmojiCatalog catalog,
