@@ -64,6 +64,44 @@ void main() {
     await rig.leave();
   });
 
+  testWidgets('with a keyboard the text has the focus again after a recording, '
+      'as before it', (tester) async {
+    final rig = await SoundScreenRig.pump(
+      tester,
+      platform: SoundPlatform.desktop,
+    );
+    bool types() {
+      final focused = FocusManager.instance.primaryFocus?.context;
+      return find
+          .ancestor(
+            of: find.byElementPredicate((it) => identical(it, focused)),
+            matching: field,
+          )
+          .evaluate()
+          .isNotEmpty;
+    }
+
+    await tester.tap(field);
+    await rig.settle();
+    expect(types(), isTrue);
+    final press = await hold(rig);
+    expect(field, findsNothing);
+    rig.session.record(const Duration(seconds: 3));
+    await press.up();
+    await rig.settle(30);
+    expect(rig.own, hasLength(1));
+    expect(types(), isTrue);
+
+    FocusManager.instance.primaryFocus?.unfocus();
+    await rig.settle();
+    final second = await hold(rig);
+    rig.session.record(const Duration(seconds: 3));
+    await second.up();
+    await rig.settle(30);
+    expect(rig.own, hasLength(2));
+    expect(types(), isFalse);
+  });
+
   testWidgets('a round video takes the camera, hides the floating one, and '
       'its picture stands over the chat', (tester) async {
     final rig = await SoundScreenRig.pump(tester);

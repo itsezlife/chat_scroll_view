@@ -495,6 +495,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
                   child: ChatRecordLayer(
                     recording: _session.composer.recording,
                     enabled: !_previewing.value,
+                    composerFocus: _session.composer.input.composer.focusNode,
                     child: _buildChatRegion(
                       search: search,
                       mobilePanel: mobilePanel,
