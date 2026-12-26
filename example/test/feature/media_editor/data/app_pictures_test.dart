@@ -16,9 +16,9 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatEmojiPolicy,
         ChatPreImeBackBinding,
         ChatSelectionController;
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';

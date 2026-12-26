@@ -62,10 +62,8 @@ final class VideoPackItem implements BundledItem {
 /// three VP9 WebM stickers with alpha, four silent H.264 MP4 clips and three
 /// tiny GIFs, the clips and GIFs of four proportions.
 ///
-/// It stands in for content a real host fetches from its backend, like the
-/// other bundled packs: [source] publishes the pack as a collection,
-/// [descriptors] are what the host tells its asset pipeline, and
-/// `BundledPacks` reads [VideoPackItem.assetPath] from the bundle. Playing it
+/// It stands in for content a real server keeps: `BundledPacks` is what the
+/// in-process one serves of it. Playing it
 /// needs the native video library; without one the items keep their
 /// placeholder.
 abstract final class VideoStickerPack {

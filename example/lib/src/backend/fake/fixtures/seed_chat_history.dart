@@ -1,7 +1,7 @@
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_people.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
-import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
 import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';

@@ -5,11 +5,11 @@ library;
 import 'dart:async';
 import 'dart:io';
 
-import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/platform/video_playback_vm.dart'
     as vm;
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -21,6 +21,8 @@ import 'package:mpx_player/native.dart' show PlatformStillDecoder;
 import 'package:mpx_video_decoder/mpx_video_decoder.dart';
 import 'package:mpx_video_decoder/testing.dart';
 
+import '../../../support/bundled_packs_fetcher.dart';
+
 /// The app bundle as the files under `assets/` on disk.
 final class _DiskBundle extends CachingAssetBundle {
   @override
@@ -29,6 +31,9 @@ final class _DiskBundle extends CachingAssetBundle {
 }
 
 void main() {
+  // The cache tells its readers through the scheduler.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late PlaybackClock clock;
   late ChangeNotifier pressure;
   late ManualPlaybackTickSource ticks;
@@ -139,7 +144,7 @@ void main() {
     expect(playback!.decoder, isA<VideoDecoder>());
 
     final pipeline = AssetPipeline(
-      fetcher: BundledPacks.fetcher(_DiskBundle()),
+      fetcher: BundledPacksFetcher.of(_DiskBundle()),
       decoders: DecoderRegistry()..register(MediaKind.video, playback.decoder),
     );
     for (final descriptor in BundledPacks.descriptors) {

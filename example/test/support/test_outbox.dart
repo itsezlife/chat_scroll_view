@@ -4,10 +4,10 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/account_reactions.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:mpx_core/mpx_core.dart' show MediaKey;
 

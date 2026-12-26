@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_library.dart';
 
 /// What the app asks the in-process server, by the handler that answers it.
 enum ChatServerRequest {
@@ -7,6 +8,21 @@ enum ChatServerRequest {
 
   /// [ChatServer$Fake.availableReactions].
   availableReactions,
+
+  /// [ChatServerLibrary.installed].
+  installedPacks,
+
+  /// [ChatServerLibrary.pack].
+  pack,
+
+  /// [ChatServerLibrary.contents].
+  packContents,
+
+  /// [ChatServerLibrary.search].
+  searchContent,
+
+  /// [ChatServerLibrary.describe].
+  describeContent,
 }
 
 /// The one way of the app's requests to the in-process server: every handler

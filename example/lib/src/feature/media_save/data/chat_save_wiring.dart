@@ -168,7 +168,7 @@ abstract final class ChatSaveWiring {
   /// other key. Bundled files are small, so they are read whole.
   static LocalContentSource bundled({
     required AssetBundle bundle,
-    required String? Function(ContentKey key) pathOf,
+    required Future<String?> Function(ContentKey key) pathOf,
   }) => _BundledContent(bundle, pathOf);
 
   /// Reports [ChatSaveOp.saverWired] for [saver]; [transfers] says whether
@@ -277,12 +277,12 @@ final class _BundledContent implements LocalContentSource {
   _BundledContent(this._bundle, this._pathOf);
 
   final AssetBundle _bundle;
-  final String? Function(ContentKey key) _pathOf;
+  final Future<String?> Function(ContentKey key) _pathOf;
 
   @override
   Future<FetchedContent?> localContentOf(MediaKey key) async {
     final path = switch (key.contentKey) {
-      final contentKey? => _pathOf(contentKey),
+      final contentKey? => await _pathOf(contentKey),
       null => null,
     };
     if (path == null) return null;

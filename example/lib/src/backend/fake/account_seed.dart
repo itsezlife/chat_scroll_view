@@ -30,6 +30,8 @@ final class AccountSeed {
     this.histories = const SeedHistories.none(),
     this.documents = const {},
     this.files = const [],
+    this.packs = const [],
+    this.content = const [],
     this.terms = const SeedTerms(),
     this.handles = const [],
     this.hashtags = const [],
@@ -67,6 +69,13 @@ final class AccountSeed {
 
   /// The files of the app bundle the messages carry.
   final List<BundledItem> files;
+
+  /// The packs the account starts with, in order.
+  final List<Pack> packs;
+
+  /// Every sticker, custom emoji and clip the server has, those of no pack
+  /// among them, with the file that stands for its bytes.
+  final List<BundledItem> content;
 
   /// The terms the server's rights are given on.
   final SeedTerms terms;

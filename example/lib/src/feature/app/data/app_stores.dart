@@ -11,6 +11,7 @@ import 'package:chat_scroll_view_example/src/feature/media_editor/data/kept_edit
 import 'package:chat_scroll_view_example/src/feature/message/data/available_reactions_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/message_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/quick_reaction_setting.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/held_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/shipped_packs_seed.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:content_model/content_model.dart';
@@ -32,6 +33,7 @@ typedef LoadedStores = ({
   ChatCenterBandStore centerBands,
   DraftStore$Stored drafts,
   ShippedPacksSeed packSeed,
+  HeldContent heldContent,
 });
 
 /// The stores the app keeps in the key-value store, each in a namespace of
@@ -96,6 +98,9 @@ abstract final class AppStores {
     final keptEditsLoad = KeptEdits.load(
       storage,
     ).then((kept) => teardowns.own(kept, (kept) => kept.dispose()));
+    final heldContentLoad = HeldContent.load(
+      storage,
+    ).then((held) => teardowns.own(held, (held) => held.dispose()));
     final (
       recents,
       library,
@@ -137,6 +142,7 @@ abstract final class AppStores {
     final (quickAction, quickReaction, quickControl, availableReactions) =
         await quickReactionLoad;
     final keptEdits = await keptEditsLoad;
+    final heldContent = await heldContentLoad;
     return (
       recents: recents,
       library: library,
@@ -167,6 +173,7 @@ abstract final class AppStores {
       centerBands: ChatCenterBandStore(storage),
       drafts: DraftStore$Stored(storage),
       packSeed: packSeed,
+      heldContent: heldContent,
     );
   }
 }

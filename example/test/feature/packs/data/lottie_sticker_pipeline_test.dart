@@ -7,8 +7,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/lottie_sticker_pack.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +17,8 @@ import 'package:mpx_core/frame_pool.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 import 'package:mpx_lottie/mpx_lottie.dart';
+
+import '../../../support/bundled_packs_fetcher.dart';
 
 /// The app bundle as the files under `assets/` on disk.
 final class _DiskBundle extends CachingAssetBundle {
@@ -79,7 +81,7 @@ void main() {
         startTimer: timers.start,
       );
       pipeline = AssetPipeline(
-        fetcher: BundledPacks.fetcher(_DiskBundle()),
+        fetcher: BundledPacksFetcher.of(_DiskBundle()),
         decoders: DecoderRegistry()
           ..register(
             MediaKind.vectorAnimation,

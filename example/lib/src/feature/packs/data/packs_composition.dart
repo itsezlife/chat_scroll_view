@@ -1,19 +1,16 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/common/content/lottie_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/common/content/static_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/common/content/video_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
+import 'package:chat_scroll_view_example/src/backend/account_library.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/data/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/account_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/deferred_library_view.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_client.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_gif_source.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/held_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/installed_packs_source.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/joined_collection_source.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
@@ -23,6 +20,7 @@ import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.d
 import 'package:content_assets/content_assets.dart' show ContentAssetScope;
 import 'package:content_model/content_model.dart';
 import 'package:emoji_data/emoji_data.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
@@ -35,9 +33,8 @@ import 'package:panel_presentation/panel_presentation.dart'
 /// corpus, Giphy, the packs by id, and the stickers and GIF pages over the
 /// user's library.
 ///
-/// The panel lists only real content: the stickers page the local corpus,
-/// the GIF page Giphy. The bundled demo stickers and clips stay known to the
-/// pipeline, for the showcase chat and the recents, but no page lists them.
+/// The stickers page lists the local corpus, then the packs of the account's
+/// server; the GIF page Giphy.
 abstract final class PacksComposition {
   /// The local corpus of Lottie stickers, found in the app bundle and in the
   /// pack folders of [directory], when the build names one;
@@ -105,8 +102,9 @@ abstract final class PacksComposition {
   /// The emoji collections and their search over [catalog], those
   /// [glyphSupport] says the system draws. What the panel lists of the
   /// [recents] is `shown`, a view that catches up with the store when the
-  /// panel opens and when search ends, not on every pick. [loader] reads the
-  /// shortcodes the pointer arrangement's tooltip shows.
+  /// panel opens and when search ends, not on every pick. [known] says what a
+  /// recent custom emoji is; [loader] reads the shortcodes the pointer
+  /// arrangement's tooltip shows.
   static EmojiParts emoji({
     required TeardownStack teardowns,
     required EmojiCatalog catalog,
@@ -116,6 +114,7 @@ abstract final class PacksComposition {
     required PreferenceStore preferences,
     required GlyphSupport glyphSupport,
     required List<String> languages,
+    required KnownContent known,
   }) {
     final shown = teardowns.own(
       DeferredRecentsStore(recents),
@@ -145,7 +144,7 @@ abstract final class PacksComposition {
           keywords: keywords,
           shortcodes: loader.shortcodes,
           // The recents hold the pack's emoji too, picked on the same page.
-          resolver: BundledPacks.resolver(),
+          resolver: known,
           languages: languages,
         ),
         (source) => source.dispose(),
@@ -158,49 +157,40 @@ abstract final class PacksComposition {
   /// The pack source and the panel's stickers and GIF pages over [library],
   /// and the emoji page's packs after [emojiSource]'s categories.
   ///
-  /// The packs the panel listed before there was a library (the corpus, the
-  /// animated emoji) are installed once, on the first run that ships each,
-  /// and so are the bundled demo sticker packs (an install from before them
-  /// gets them on its next run): [seed] remembers which. A pack not shipped
-  /// this way shows Add in its sheet. Every installed pack is looked up now,
-  /// so the panel's first open finds them loaded.
+  /// The packs come from [server] through the copy the device keeps ([held]):
+  /// this waits for the device alone, and `packs.load` asks the server. Every
+  /// pack the server gives the account, and the local corpus, is installed
+  /// once, on the first run that has it: [seed] remembers which. Any other
+  /// pack shows Add in its sheet.
   ///
   /// [known] says what each key of the user's lists is; [firstGifs] makes what the GIF page lists before the saved
   /// GIFs.
   static Future<PanelSources> panel({
     required TeardownStack teardowns,
+    required AccountLibrary server,
+    required HeldContent held,
     required ContentLibrary library,
     required ShippedPacksSeed seed,
     required CorpusStickerPack corpus,
     required GiphyContent? giphy,
     required KnownContent known,
     required CollectionSource emojiSource,
+    ValueListenable<bool>? reachable,
     CollectionSource Function()? firstGifs,
   }) async {
-    // A pack by the id a sticker's or custom emoji's descriptor names: the
-    // bundled packs and the corpus, all in memory, so the fetch never fails
-    // and the source's memory tier holds them once found.
-    final packs = teardowns.own(
-      CachingPackSource(
-        (id) async => BundledPacks.packOf(id) ?? corpus.packOf(id),
+    final account = teardowns.own(
+      AccountPacks(
+        server: server,
+        held: held,
+        library: library,
+        seed: seed,
+        corpus: corpus,
+        reachable: reachable,
       ),
-      (source) => source.dispose(),
+      (packs) => packs.dispose(),
     );
-    await seed.install(library, [
-      for (final pack in corpus.packs)
-        (id: pack.packId, kind: PackKind.stickers),
-      for (final id in [
-        LottieStickerPack.packId,
-        StaticStickerPack.packId,
-        VideoStickerPack.packId,
-      ])
-        (id: id, kind: PackKind.stickers),
-      (id: AnimatedEmojiPack.packId, kind: PackKind.emoji),
-    ]);
-    await Future.wait([
-      for (final kind in PackKind.values)
-        for (final id in library.installedPacks(kind).value) packs.lookup(id),
-    ]);
+    final packs = account.source;
+    await account.open();
     // The emoji page: the catalogue, then the installed packs of custom
     // emoji after its categories, in the library's order.
     final installedEmoji = teardowns.own(
@@ -223,13 +213,15 @@ abstract final class PacksComposition {
     );
     // The stickers page: the favourite stickers and the recent ones, then
     // the installed sticker packs in the library's order. Without a corpus
-    // (as on CI) the bundled demo packs follow the favourites and the
+    // (as on CI) the account's packs follow the favourites and the
     // recents; a pack added from a sheet joins them.
     final recentStickers = teardowns.own(
       LibraryContentSource.stickers(
         recentStickers: libraryShown.recentStickers,
         favouriteStickers: libraryShown.favouriteStickers,
         describe: known.describe,
+        changes: known.changes,
+        ask: known.resolve,
       ),
       (source) => source.dispose(),
     );
@@ -238,6 +230,7 @@ abstract final class PacksComposition {
         kind: PackKind.stickers,
         library: library,
         packs: packs,
+        listing: (state: account.state, load: account.load),
       ),
       (source) => source.dispose(),
     );
@@ -253,6 +246,8 @@ abstract final class PacksComposition {
       LibraryContentSource.gifs(
         savedGifs: libraryShown.savedGifs,
         describe: known.describe,
+        changes: known.changes,
+        ask: known.resolve,
       ),
       (source) => source.dispose(),
     );
@@ -279,8 +274,8 @@ abstract final class PacksComposition {
       (source) => source.dispose(),
     );
     return (
-      packs: packs,
-      describe: known.describe,
+      packs: account,
+      known: known,
       emojiPageSource: emojiPageSource,
       emojiPacks: installedEmoji,
       libraryShown: libraryShown,
@@ -334,7 +329,8 @@ abstract final class PacksComposition {
       trace: trace,
     ),
     packs: PackContent(
-      source: sources.packs,
+      source: sources.packs.source,
+      retryFailed: sources.packs.retryFailed,
       library: library,
       libraryShown: sources.libraryShown,
       assets: assets,
@@ -346,7 +342,7 @@ abstract final class PacksComposition {
     ),
     recents: recents,
     recentsShown: emoji.shown,
-    describe: sources.describe,
+    known: sources.known,
     keyboardHeights: keyboardHeights,
     dockWidths: dockWidths,
   );
@@ -363,8 +359,8 @@ typedef EmojiParts = ({
 
 /// What [PacksComposition.panel] makes for the panel's pages.
 typedef PanelSources = ({
-  PackSource packs,
-  DescribeContent describe,
+  AccountPacks packs,
+  KnownContent known,
   CollectionSource emojiPageSource,
   CollectionSource emojiPacks,
   DeferredLibraryView libraryShown,

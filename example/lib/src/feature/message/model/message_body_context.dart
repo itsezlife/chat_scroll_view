@@ -68,6 +68,9 @@ final class MessageBodyContext {
   /// [media] is how a message with media or a link preview is drawn; without
   /// it such a message shows its text alone.
   ///
+  /// [described] tells that `describe` knows more than it did: a document it
+  /// had no answer for may be a sticker now.
+  ///
   /// [reactions] is what the messages' reactions are drawn and pressed with.
   ///
   /// [trace] is told what the chat embeds. [plainText], where given, shows
@@ -81,6 +84,7 @@ final class MessageBodyContext {
     StickerPlayMemory? plays,
     this.playbackFor = ChatStickerPlayback.defaultFor,
     DescribeContent? describe,
+    Listenable? described,
     ValueListenable<bool>? held,
     ChatMediaSizePolicy? mediaSizes,
     AutoDownloadContext? downloadContext,
@@ -134,7 +138,8 @@ final class MessageBodyContext {
        plays = plays ?? StickerPlayMemory(),
        mediaSizes = mediaSizes ?? ReferenceMediaSizes.forPlatform(),
        _stickerFor = stickerFor,
-       _describe = describe;
+       _describe = describe,
+       changes = Listenable.merge([policy, described]);
 
   /// What lies over the art of a lone GIF: the status control (cancel and an
   /// arc while it downloads, download while it waits for a tap or failed,
@@ -186,6 +191,10 @@ final class MessageBodyContext {
   /// The host's decision for each message, live: the user's setting changes
   /// it while the screen is open.
   final ValueListenable<LargeEmojiPolicy> policy;
+
+  /// What an emoji-only body is drawn again for: the [policy], and more
+  /// being known of the content it holds.
+  final Listenable changes;
 
   /// Which stickers this screen already played.
   final StickerPlayMemory plays;

@@ -37,6 +37,7 @@ final class AnimatedEmoji implements BundledItem {
       AnimatedEmojiPack._pixelSize,
     ),
     spokenName: name,
+    emoji: sequence,
     pack: AnimatedEmojiPack.packId,
   );
 
@@ -48,11 +49,8 @@ final class AnimatedEmoji implements BundledItem {
 /// bundled as 96 px animated WebP (`tool/fetch_noto_animated_emoji.py` makes
 /// the files; the credit CC BY 4.0 asks for is in their `LICENSE.md`).
 ///
-/// It stands in for content a real host fetches from its backend: [source]
-/// publishes the pack as a collection and [descriptors] are what the host tells
-/// its asset pipeline. `BundledPacks` reads the files from the bundle where a
-/// real host would download them, and describes the pack's keys found bare (in
-/// the recents).
+/// It stands in for content a real server keeps: `BundledPacks` is what the
+/// in-process one serves of it.
 abstract final class AnimatedEmojiPack {
   /// The collection the pack is listed as.
   static const CollectionId id = CollectionId.set('noto_animated_emoji');
@@ -118,14 +116,6 @@ abstract final class AnimatedEmojiPack {
 
   /// The emoji of [key], or null for content that is not the pack's.
   static AnimatedEmoji? of(ContentKey key) => _byKey[key];
-
-  /// The text [key] reads as where it cannot be drawn: a unicode emoji
-  /// itself, one of the pack the emoji it animates; null for content that is
-  /// not inserted into text.
-  static String? textOf(ContentKey key) => switch (key) {
-    ContentKey$Unicode(:final sequence) => sequence,
-    _ => of(key)?.sequence,
-  };
 
   // Without the variation selector: a message typed on a keyboard that omits
   // it ("\u2764") and one that adds it ("\u2764\uFE0F") are the same emoji.

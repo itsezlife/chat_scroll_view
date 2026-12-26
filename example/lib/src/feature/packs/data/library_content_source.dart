@@ -1,6 +1,11 @@
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart' show Listenable;
+import 'package:l/l.dart';
 import 'package:listen/listen.dart' as listen;
+
+/// Asks what [keys] are; what is learned is told apart.
+typedef AskContent = Future<void> Function(List<ContentKey> keys);
 
 /// The user's own lists of the content library as the collections a page
 /// lists ahead of its packs or feed, loaded from the start.
@@ -15,7 +20,8 @@ import 'package:listen/listen.dart' as listen;
 ///
 /// What is on a list is described by `describe`; a key nothing describes (a
 /// pack the host no longer ships, a feed's clip this session never listed)
-/// is left out rather than listed as a cell nothing can draw.
+/// is left out rather than listed as a cell nothing can draw. It is asked
+/// about once (`ask`), and listed when `changes` tells it was learned.
 ///
 /// The lists are what the host gives: the library's own, or a
 /// `DeferredLibraryView` of it, so the page does not reorder under the
@@ -28,7 +34,11 @@ final class LibraryContentSource implements CollectionSource {
     required listen.ValueListenable<List<ContentKey>> recentStickers,
     required listen.ValueListenable<List<ContentKey>> favouriteStickers,
     required DescribeContent describe,
-  }) : this._([favouriteStickers, recentStickers], describe, (lists) {
+    Listenable? changes,
+    AskContent? ask,
+  }) : this._([favouriteStickers, recentStickers], describe, changes, ask, (
+         lists,
+       ) {
          final [favourites, recents] = lists;
          final faved = favourites.toSet();
          return [
@@ -47,17 +57,29 @@ final class LibraryContentSource implements CollectionSource {
   LibraryContentSource.gifs({
     required listen.ValueListenable<List<ContentKey>> savedGifs,
     required DescribeContent describe,
+    Listenable? changes,
+    AskContent? ask,
   }) : this._(
          [savedGifs],
          describe,
+         changes,
+         ask,
          (lists) => [(CollectionId.recent, lists.single)],
        );
 
-  LibraryContentSource._(this._lists, this._describe, this._arrange) {
+  LibraryContentSource._(
+    this._lists,
+    this._describe,
+    this._changes,
+    this._ask,
+    this._arrange,
+  ) {
     _collections = listen.ValueNotifier(_collect());
     for (final list in _lists) {
       list.addListener(_republish);
     }
+    _changes?.addListener(_republish);
+    _askUnknown();
   }
 
   /// How many recent stickers the page shows: 20 of the 30 it keeps.
@@ -65,6 +87,9 @@ final class LibraryContentSource implements CollectionSource {
 
   final List<listen.ValueListenable<List<ContentKey>>> _lists;
   final DescribeContent _describe;
+  final Listenable? _changes;
+  final AskContent? _ask;
+  final Set<ContentKey> _$asked = {};
   // The collections, by id, from the lists' values in the order given.
   final List<(CollectionId, List<ContentKey>)> Function(
     List<List<ContentKey>> lists,
@@ -91,12 +116,30 @@ final class LibraryContentSource implements CollectionSource {
     for (final list in _lists) {
       list.removeListener(_republish);
     }
+    _changes?.removeListener(_republish);
     _collections.dispose();
   }
 
   void _republish() {
     if (_disposed) return;
     _collections.value = _collect();
+    _askUnknown();
+  }
+
+  void _askUnknown() {
+    final ask = _ask;
+    if (ask == null) return;
+    final unknown = [
+      for (final list in _lists)
+        for (final key in list.value)
+          if (_describe(key) == null && _$asked.add(key)) key,
+    ];
+    if (unknown.isEmpty) return;
+    ask(unknown).then<void>(
+      (_) {},
+      onError: (Object error) =>
+          l.w('What the lists hold was not described: $error'),
+    );
   }
 
   List<Collection> _collect() => List.unmodifiable([

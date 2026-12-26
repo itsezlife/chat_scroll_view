@@ -89,7 +89,12 @@ final class EditorEmojiPanel implements EditorTextEmoji {
   void _onEvent(PanelEvent event) {
     final text = _text;
     if (_isDisposed || text == null) return;
-    if (EditorTextEmoji.type(event, text, recents: content.recents)) {
+    if (EditorTextEmoji.type(
+      event,
+      text,
+      recents: content.recents,
+      textOf: content.known.textOf,
+    )) {
       unawaited(HapticFeedback.selectionClick());
     }
   }

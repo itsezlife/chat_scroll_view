@@ -3,10 +3,11 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/controller/scro
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/deferred_library_view.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/giphy_content.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:emoji_data/emoji_data.dart';
-import 'package:flutter/foundation.dart' show immutable;
+import 'package:flutter/foundation.dart' show VoidCallback, immutable;
 import 'package:glyph_atlas/glyph_atlas.dart';
 import 'package:panel_pages/panel_pages.dart';
 import 'package:panel_presentation/panel_presentation.dart'
@@ -24,7 +25,7 @@ final class PanelContent {
     required this.reactions,
     required this.recents,
     required this.recentsShown,
-    required this.describe,
+    required this.known,
     required this.keyboardHeights,
     required this.dockWidths,
   });
@@ -48,8 +49,12 @@ final class PanelContent {
   /// `commit`.
   final DeferredRecentsStore recentsShown;
 
-  /// What is known of a piece of content.
-  final DescribeContent describe;
+  /// What is known of a piece of content: the readers that show a key, or
+  /// write it as text, ask it.
+  final KnownContent known;
+
+  /// What is known of a piece of content by its key.
+  DescribeContent get describe => known.describe;
 
   /// The keyboard height remembered per orientation, which the panel in the
   /// keyboard's place takes.
@@ -178,6 +183,7 @@ final class PackContent {
   /// The packs of [source] beside the [library].
   const PackContent({
     required this.source,
+    required this.retryFailed,
     required this.library,
     required this.libraryShown,
     required this.assets,
@@ -186,6 +192,10 @@ final class PackContent {
 
   /// Every pack by its id.
   final PackSource source;
+
+  /// Asks the server again for the packs it did not answer, as the panel
+  /// opens; nothing where it answered them all.
+  final VoidCallback retryFailed;
 
   /// The user's own lists: stickers, GIFs and installed packs.
   final ContentLibrary library;

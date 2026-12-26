@@ -3,7 +3,6 @@ import 'dart:ui' show FlutterView;
 
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:chat_composer/chat_composer.dart';
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_panel_field.dart';
@@ -32,12 +31,14 @@ import 'package:panel_shell/panel_shell.dart';
 /// the safe area the place does not cover ([fieldBottomPad]).
 final class ChatCaptionDock implements AttachCaptionDock {
   /// The dock of [caption] over the emoji page of [emoji], in [view], its
-  /// picks recorded in [recents]; [keyboardHeights] is the height remembered
+  /// picks recorded in [recents] and typed as [textOf] reads them (null types
+  /// nothing); [keyboardHeights] is the height remembered
   /// per orientation; [keyboard] is the
   /// platform's soft keyboard; [onDispose] runs as the dock is disposed.
   factory ChatCaptionDock({
     required EmojiPanelContent emoji,
     required RecentsStore recents,
+    required String? Function(ContentKey key) textOf,
     required KeyboardHeightStore keyboardHeights,
     required FlutterView view,
     required ComposerController caption,
@@ -74,6 +75,7 @@ final class ChatCaptionDock implements AttachCaptionDock {
     return ChatCaptionDock._(
       previews: emoji.previews,
       recents: recents,
+      textOf: textOf,
       caption: caption,
       keyboard: keyboard,
       ime: ime,
@@ -89,6 +91,7 @@ final class ChatCaptionDock implements AttachCaptionDock {
   ChatCaptionDock._({
     required ContentPreviewController previews,
     required RecentsStore recents,
+    required String? Function(ContentKey key) textOf,
     required this.caption,
     required SoftKeyboardPort keyboard,
     required this.ime,
@@ -100,6 +103,7 @@ final class ChatCaptionDock implements AttachCaptionDock {
     VoidCallback? onDispose,
   }) : _previews = previews,
        _recents = recents,
+       _textOf = textOf,
        _onDispose = onDispose,
        _keyboard = keyboard,
        _window = window,
@@ -129,6 +133,7 @@ final class ChatCaptionDock implements AttachCaptionDock {
 
   final ContentPreviewController _previews;
   final RecentsStore _recents;
+  final String? Function(ContentKey key) _textOf;
 
   /// The caption the panel types into.
   final ComposerController caption;
@@ -203,7 +208,7 @@ final class ChatCaptionDock implements AttachCaptionDock {
   void _onEvent(PanelEvent event) {
     switch (event) {
       case ContentPicked(:final key, :final recentsKind, :final source):
-        final text = AnimatedEmojiPack.textOf(key);
+        final text = _textOf(key);
         if (text == null) return;
         unawaited(HapticFeedback.selectionClick());
         caption.insertContent(

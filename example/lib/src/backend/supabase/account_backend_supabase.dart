@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/backend/account_library.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/backend/push_devices.dart';
@@ -140,12 +141,17 @@ final class AccountBackend$Supabase implements AccountBackend {
   @override
   MentionDirectory get mentions => const MentionDirectory.none();
 
+  /// The server keeps no packs yet.
+  @override
+  final AccountLibrary library = AccountLibrary.none();
+
   bool _$disposed = false;
 
   @override
   void dispose() {
     if (_$disposed) return;
     _$disposed = true;
+    library.dispose();
     sync.dispose();
     link.dispose();
   }

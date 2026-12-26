@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:attach_sheet/attach_sheet.dart' show AttachSentEdits;
+import 'package:chat_scroll_view_example/src/backend/fake/account_library.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
@@ -22,6 +25,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stac
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_tuning.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/account_packs.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart';
@@ -53,6 +57,7 @@ final class TestComposer {
     required this.attach,
     required this.assets,
     required this.drafts,
+    this.accountPacks,
   });
 
   /// The groups of [app], which stay the app's to free: for a test that has
@@ -66,6 +71,9 @@ final class TestComposer {
   );
 
   final TeardownStack _teardowns;
+
+  /// The account's packs, where [open] made them.
+  final AccountPacks? accountPacks;
 
   /// What the composer under test takes.
   final ComposerDependencies composer;
@@ -103,10 +111,16 @@ final class TestComposer {
 
   /// Makes the groups over [storage] (a new one unless given), with the
   /// stickers of [corpus] and, given a [giphyClient], Giphy's GIFs through it.
+  ///
+  /// The account's packs are in, unless [serve] says how the server
+  /// answers: they are then asked for and not waited for, or not asked for
+  /// at all where [asksForPacks] is false ([accountPacks] does then).
   static Future<TestComposer> open({
     FakeKeyValueStore? storage,
     CorpusStickerPack corpus = CorpusStickerPack.none,
     http.Client? giphyClient,
+    void Function(ChatServerRequests requests)? serve,
+    bool asksForPacks = true,
   }) async {
     final teardowns = TeardownStack();
     try {
@@ -115,6 +129,8 @@ final class TestComposer {
         storage: storage ?? FakeKeyValueStore(),
         corpus: corpus,
         giphyClient: giphyClient,
+        serve: serve,
+        asksForPacks: asksForPacks,
       );
     } on Object {
       await teardowns.unwind();
@@ -127,6 +143,8 @@ final class TestComposer {
     required FakeKeyValueStore storage,
     required CorpusStickerPack corpus,
     required http.Client? giphyClient,
+    required void Function(ChatServerRequests requests)? serve,
+    required bool asksForPacks,
   }) async {
     const tuning = PlaybackTuning.standard;
     const trace = MediaTrace.none;
@@ -177,7 +195,23 @@ final class TestComposer {
       DeviceLibrary(),
       (library) => library.dispose(),
     );
-    final known = KnownContent(corpus: corpus, giphy: giphy?.giphy);
+    final server = teardowns.own(
+      ChatServer$Fake(seed: BundledAccount.seed()),
+      (server) => server.dispose(),
+    );
+    serve?.call(server.requests);
+    final account = teardowns.own(
+      AccountLibrary$Fake(server),
+      (account) => account.dispose(),
+    );
+    final known = teardowns.own(
+      KnownContent(
+        held: stores.heldContent,
+        corpus: corpus,
+        giphy: giphy?.giphy,
+      )..follow(account, account: 'demo'),
+      (known) => known.dispose(),
+    );
     final editFiles = EditFiles.memory();
     final pipeline = MediaPipelineComposition.compose(
       teardowns: teardowns,
@@ -217,9 +251,12 @@ final class TestComposer {
       preferences: stores.preferences,
       glyphSupport: glyphs.probe,
       languages: const ['en'],
+      known: known,
     );
     final sources = await PacksComposition.panel(
       teardowns: teardowns,
+      server: account,
+      held: stores.heldContent,
       library: stores.library,
       seed: stores.packSeed,
       corpus: corpus,
@@ -227,6 +264,10 @@ final class TestComposer {
       known: known,
       emojiSource: emoji.source,
     );
+    if (asksForPacks) {
+      final packs = sources.packs.load();
+      if (serve == null) await packs;
+    }
     final panel = PacksComposition.content(
       catalog: catalog,
       emoji: emoji,
@@ -279,6 +320,7 @@ final class TestComposer {
     );
     return TestComposer._(
       teardowns,
+      accountPacks: sources.packs,
       composer: ComposerDependencies(
         panel: panel,
         mentions: MentionDirectory$Fake(BundledAccount.seed()),
