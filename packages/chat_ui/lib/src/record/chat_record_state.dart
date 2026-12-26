@@ -63,7 +63,8 @@ final class ChatRecordState {
   /// another may be sent.
   bool get isForbidden => denial != null && !canSwitchKind;
 
-  /// Whether the microphone runs for this chat.
+  /// Whether a voice or a round video is recorded for this chat now; a
+  /// dictation is not one.
   bool get isRecording => switch (phase) {
     RecordPhase$RecordingHeld() || RecordPhase$RecordingLocked() => true,
     RecordPhase() => false,

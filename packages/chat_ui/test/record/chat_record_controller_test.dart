@@ -10,6 +10,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_core/testing.dart';
 
 import 'chat_record_rig.dart';
 
@@ -574,6 +575,50 @@ void main() {
     rig.record.activate();
     async.flushMicrotasks();
     expect(rig.takes, hasLength(1));
+  });
+
+  group('a dictation the host started', () {
+    ChatRecordRig dictate(FakeAsync async, {required FakeRecordTextSink sink}) {
+      final rig = ChatRecordRig(
+        async,
+        speech: RecordSpeech(
+          recogniser: FakeRecordRecogniser(),
+          sink: sink,
+          accessFor: (_) => RecordSpeechAccess.insteadOfVoice,
+        ),
+      );
+      expect(rig.session.dictate('chat'), isTrue);
+      async.flushMicrotasks();
+      rig.session.hear(
+        const SpokenText([
+          SpokenWord('Hello', start: Duration.zero, end: Duration(seconds: 1)),
+        ]),
+      );
+      return rig;
+    }
+
+    check('has no recording and no panel of one', (async) {
+      final rig = dictate(async, sink: FakeRecordTextSink());
+      expect(rig.phase, isA<RecordPhase$DictatingHeld>());
+      expect(rig.record.value.panel, ChatRecordPanel.none);
+      expect(rig.record.value.isRecording, isFalse);
+      expect(rig.activity, isEmpty);
+    });
+
+    check('held, the button does nothing to it; locked, it sends the text', (
+      async,
+    ) {
+      final sink = FakeRecordTextSink();
+      final rig = dictate(async, sink: sink);
+      rig.record.activate();
+      async.flushMicrotasks();
+      expect(rig.phase, isA<RecordPhase$DictatingHeld>());
+      rig.session.lock();
+      rig.record.activate();
+      async.flushMicrotasks();
+      expect(sink.sent, hasLength(1));
+      expect(rig.phase, isA<RecordPhase$Idle>());
+    });
   });
 
   check('disposed it holds nothing and tells nobody', (async) {

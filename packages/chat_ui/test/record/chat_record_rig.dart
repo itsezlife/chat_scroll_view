@@ -21,6 +21,7 @@ final class ChatRecordRig {
     ChatCapabilities capabilities = const ChatCapabilities(),
     RecordLeave onLeave = RecordLeave.mayLeave,
     this.maySend,
+    this.speech,
   }) : policy = policy.copyWith(
          moments: {
            for (final cue in RecordCue.values) cue: ChromeMoment(cue.name),
@@ -32,6 +33,7 @@ final class ChatRecordRig {
       sender: desk,
       rules: desk.rules,
       onLeave: onLeave,
+      speech: speech,
     );
     // Every moment is heard, whatever a platform plays for it.
     ChromeCues.bind(
@@ -55,6 +57,7 @@ final class ChatRecordRig {
   final ChatRecordPolicy policy;
   final Set<RecordKind> kinds;
   final ChatRecordSendRule? maySend;
+  final RecordSpeech? speech;
   final FakeChatCapabilitiesSource capabilities;
   final RecordingCapabilityFeedback feedback = RecordingCapabilityFeedback();
   final RecordingChromeCueSink sink = RecordingChromeCueSink();

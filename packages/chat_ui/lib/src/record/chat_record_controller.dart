@@ -267,7 +267,10 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
         RecordPhase$Finishing() => value.panel,
         RecordPhase$Idle() ||
         RecordPhase$Starting() ||
-        RecordPhase$Refused() => ChatRecordPanel.none,
+        RecordPhase$Refused() ||
+        RecordPhase$DictatingHeld() ||
+        RecordPhase$DictatingLocked() ||
+        RecordPhase$DictationPaused() => ChatRecordPanel.none,
       },
       canSwitchKind: other != null && _rightDenial(other) == null,
       denial: _rightDenial(phase.kind),
@@ -607,8 +610,11 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
           RecordPhase$Paused() ||
           RecordPhase$Preview():
         _carryOut(const [RecordIntent.send()]);
+      case RecordPhase$DictatingLocked() || RecordPhase$DictationPaused():
+        _carryOut(const [RecordIntent.sendText()]);
       case RecordPhase$Starting() ||
           RecordPhase$RecordingHeld() ||
+          RecordPhase$DictatingHeld() ||
           RecordPhase$Finishing() ||
           RecordPhase$Refused():
         break;
@@ -741,7 +747,11 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
         case RecordIntent$Lock() ||
             RecordIntent$Resume() ||
             RecordIntent$StopToPreview() ||
-            RecordIntent$Cancel():
+            RecordIntent$Cancel() ||
+            RecordIntent$Pause() ||
+            RecordIntent$Dictate() ||
+            RecordIntent$KeepText() ||
+            RecordIntent$SendText():
           _applyToMine(intent);
         case RecordIntent$ShowHint() ||
             RecordIntent$OfferKinds() ||

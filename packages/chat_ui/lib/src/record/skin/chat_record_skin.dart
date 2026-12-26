@@ -408,7 +408,10 @@ final class ChatRecordSkin extends ChangeNotifier {
         _show(state, recording, isLocked: true, isPaused: true);
       case RecordPhase$Finishing():
         _leave(RecordLeaving.sent);
-      case RecordPhase$Preview():
+      case RecordPhase$Preview() ||
+          RecordPhase$DictatingHeld() ||
+          RecordPhase$DictatingLocked() ||
+          RecordPhase$DictationPaused():
         _leave(RecordLeaving.kept);
       case RecordPhase$Idle():
         _leave(RecordLeaving.cancelled);
