@@ -7,13 +7,16 @@ import 'package:flutter/foundation.dart';
 /// One clip of the [FrameCounterPack]: a GIF, a WebP or an MP4 at one rate.
 @immutable
 final class FrameCounterItem implements BundledItem {
-  const FrameCounterItem._(this.fps, this.extension);
+  const FrameCounterItem._(this.fps, this.extension, this.byteSize);
 
   /// Frames a second of the clip.
   final int fps;
 
   /// The file's extension, without the dot: `gif`, `webp` or `mp4`.
   final String extension;
+
+  /// How long its file is.
+  final int byteSize;
 
   @override
   ContentKey get key =>
@@ -28,6 +31,11 @@ final class FrameCounterItem implements BundledItem {
     mediaForm: extension == 'mp4' ? MediaForm.video : MediaForm.animatedImage,
     animated: true,
     size: const ContentSize(192, 144),
+    byteSize: byteSize,
+    mimeType: switch (extension) {
+      'mp4' => 'video/mp4',
+      final extension => 'image/$extension',
+    },
     spokenName: 'frame counter, $extension at $fps frames a second',
   );
 
@@ -55,10 +63,17 @@ abstract final class FrameCounterPack {
 
   /// Every clip: the GIFs, the WebPs, then the MP4s, each at 10, 15 and 25
   /// fps. The files are in `assets/frame_counter/`.
-  static final List<FrameCounterItem> items = List.unmodifiable([
-    for (final extension in ['gif', 'webp', 'mp4'])
-      for (final fps in [10, 15, 25]) FrameCounterItem._(fps, extension),
-  ]);
+  static const List<FrameCounterItem> items = [
+    FrameCounterItem._(10, 'gif', 24180),
+    FrameCounterItem._(15, 'gif', 35593),
+    FrameCounterItem._(25, 'gif', 39309),
+    FrameCounterItem._(10, 'webp', 6028),
+    FrameCounterItem._(15, 'webp', 9016),
+    FrameCounterItem._(25, 'webp', 10008),
+    FrameCounterItem._(10, 'mp4', 5530),
+    FrameCounterItem._(15, 'mp4', 7179),
+    FrameCounterItem._(25, 'mp4', 7389),
+  ];
 
   /// The message bodies the showcase chat shows of the clips: the title,
   /// then each clip as it is sent.

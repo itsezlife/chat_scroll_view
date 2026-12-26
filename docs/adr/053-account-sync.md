@@ -15,6 +15,7 @@ are pure Dart in `content_model`. A host plugs in any backend behind
 D1–D9 by the maintainer, 2026-12-07)  
 **Date**: 2026-12-07  
 **Amended**: 2026-12-26 (audio, proposed) — the update log gains **content opened** for a list of message ids, applied in the batch's transaction ([ADR 063](063-audio-in-the-chat.md), [ADR 051](051-local-message-cache.md) amendment); see the amendment at the end  
+**Amended**: 2026-12-26 — a summary may carry the user's rights and marks the saved chat; see the amendment at the end  
 **Relates to**: [ADR 020](020-package-topology.md) (amended below),
 [ADR 023](023-data-layering-and-persistence.md) (amended: two seams),
 [ADR 030](030-testing-policy.md) (fakes and contracts of the new seams),
@@ -588,3 +589,24 @@ A host may plug any backend behind `SyncSource`. Ours gains:
   cache (`CachedChatHistory.applyUpdates`); a queue reads the ids. A play on
   this device is told the same way (`SyncEngine.openedHere`), so neither has
   a second path.
+
+## Amendment (2026-12-26): the user's rights and the saved chat in a summary
+
+A chat list needs to know what the user may do in a chat without asking (a row
+that takes dropped files), and an open chat must hear at once that a right was
+taken away. The log already tells a chat again when it changes, so the
+summary is where both are told.
+
+| Item | Before | Now |
+| --- | --- | --- |
+| `ChatSummary.rights` | none; rights were asked of the server per chat | `EncodedChatRights?`, the host's text of them, opaque to the packages (rights are not content identity, [ADR 049](049-chat-capabilities.md)). Null: this server tells them another way |
+| `ChatSummary.saved` | none; the host named the saved chat by id | whether the chat is the user's own saved one |
+| `chat_summaries` | | `saved` and `rights`, added at the table's end by a step of the host's schema; a failed step drops the group, as any other |
+| Update kinds | | unchanged: other rights are the chat's `chatSummary` again |
+| Removal from a chat | `chatRemoved` | the same, and what an open chat reads it as: a chat that was in the list and left it is one the user is no longer in, until it is back |
+| Whose a draft is | the account's for chats the host shipped, the device's for the rest | the account's for every chat of the list |
+
+**Rejected.** Typed rights in `content_model`: the package would take an edge
+to `chat_capabilities` or repeat its reasons. An update kind of its own for
+rights: a client that does not know it would keep the old ones, while a
+summary replaces the row whole.

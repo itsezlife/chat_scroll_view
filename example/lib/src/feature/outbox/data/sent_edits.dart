@@ -46,9 +46,9 @@ final class SentEdits {
   final AccountMessages _messages;
   final OutgoingMedia _media;
 
-  /// Every file named now. Fails with a [FormatException] when a job or a
-  /// message cannot be read: what it names is not known, so nothing may be
-  /// deleted.
+  /// Every file named now. Fails when a job or a message cannot be read, or the
+  /// server not be asked what its messages name: that is then not known, so
+  /// nothing may be deleted.
   Future<Set<EditFile>> files() async {
     final read = {
       for (final job in await _unfinished()) ..._readByJob(job),
@@ -58,7 +58,8 @@ final class SentEdits {
       ...read,
       // What a missing one of them would be made again from.
       ...?await _kept?.filesOf(read),
-      for (final item in _ofMessages()) ?_shownOf(item.source),
+      for (final item in await _messages.mediaOnDevice())
+        ?_shownOf(item.source),
     };
   }
 
@@ -104,7 +105,7 @@ final class SentEdits {
       }
       paths.addAll(_givenTo(job));
     }
-    for (final item in _ofMessages()) {
+    for (final item in await _messages.mediaOnDevice()) {
       keys.add(item.mediaKey);
       read(item.source);
     }
@@ -198,9 +199,6 @@ final class SentEdits {
         ),
         null => null,
       };
-
-  // The items the messages show.
-  Iterable<OutgoingMediaItem> _ofMessages() => _messages.mediaOnDevice;
 
   // The files the job of an item reads.
   static Iterable<EditFile> _readBy(OutgoingSource? source) => [

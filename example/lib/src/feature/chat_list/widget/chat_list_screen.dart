@@ -337,10 +337,8 @@ class _ChatListPageState extends State<_ChatListPage>
   // --- Pages -----------------------------------------------------------------
 
   // What opens [summary]'s chat.
-  ChatListEntry _entryOf(ChatSummary summary) => ChatListEntry.ofSummary(
-    summary,
-    saved: widget.dependencies.isSaved(summary.chat),
-  );
+  ChatListEntry _entryOf(ChatSummary summary) =>
+      ChatListEntry.ofSummary(summary);
 
   @override
   Future<void>? openChat(ChatSummary chat) => _open(chat);

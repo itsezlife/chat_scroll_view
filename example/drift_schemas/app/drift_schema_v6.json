@@ -94,16 +94,6 @@
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": []
-          },
-          {
-            "name": "content_opened",
-            "getter_name": "contentOpened",
-            "moor_type": "bool",
-            "nullable": false,
-            "customConstraints": "NOT NULL DEFAULT FALSE CHECK (content_opened IN (0, 1))",
-            "default_dart": "const CustomExpression('FALSE')",
-            "default_client_dart": null,
-            "dsl_features": []
           }
         ],
         "is_virtual": false,
@@ -523,6 +513,26 @@
             "default_dart": "const CustomExpression('FALSE')",
             "default_client_dart": null,
             "dsl_features": []
+          },
+          {
+            "name": "saved",
+            "getter_name": "saved",
+            "moor_type": "bool",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT FALSE CHECK (saved IN (0, 1))",
+            "default_dart": "const CustomExpression('FALSE')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "rights",
+            "getter_name": "rights",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
@@ -759,7 +769,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"cached_messages\" (\"chat_id\" TEXT NOT NULL CHECK (chat_id <> ''), \"id\" INTEGER NOT NULL, \"sender\" TEXT NOT NULL, \"created_at\" INTEGER NOT NULL, \"updated_at\" INTEGER NOT NULL, \"deleted\" INTEGER NOT NULL DEFAULT FALSE CHECK (deleted IN (0, 1)), \"body\" TEXT NOT NULL, \"reactions\" BLOB, \"content_opened\" INTEGER NOT NULL DEFAULT FALSE CHECK (content_opened IN (0, 1)), PRIMARY KEY(chat_id, id)) STRICT;"
+          "sql": "CREATE TABLE IF NOT EXISTS \"cached_messages\" (\"chat_id\" TEXT NOT NULL CHECK (chat_id <> ''), \"id\" INTEGER NOT NULL, \"sender\" TEXT NOT NULL, \"created_at\" INTEGER NOT NULL, \"updated_at\" INTEGER NOT NULL, \"deleted\" INTEGER NOT NULL DEFAULT FALSE CHECK (deleted IN (0, 1)), \"body\" TEXT NOT NULL, \"reactions\" BLOB, PRIMARY KEY(chat_id, id)) STRICT;"
         }
       ]
     },
@@ -813,7 +823,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"chat_summaries\" (\"chat_id\" TEXT NOT NULL PRIMARY KEY CHECK (chat_id <> ''), \"title\" TEXT NOT NULL, \"kind\" TEXT NOT NULL CHECK (kind IN ('direct', 'group', 'channel')), \"avatar_version\" INTEGER, \"top_message\" TEXT CHECK (top_message IS NULL OR json_valid(top_message)), \"unread_count\" INTEGER NOT NULL CHECK (unread_count >= 0), \"unread_mentions\" INTEGER NOT NULL CHECK (unread_mentions >= 0), \"unread_reactions\" INTEGER NOT NULL CHECK (unread_reactions >= 0), \"read_inbox_max_id\" INTEGER NOT NULL CHECK (read_inbox_max_id >= 0), \"read_outbox_max_id\" INTEGER NOT NULL CHECK (read_outbox_max_id >= 0), \"marked_unread\" INTEGER NOT NULL CHECK (marked_unread IN (0, 1)), \"pinned_rank\" INTEGER CHECK (pinned_rank IS NULL OR pinned_rank >= 0), \"folder\" INTEGER NOT NULL, \"draft\" TEXT CHECK (draft IS NULL OR json_valid(draft)), \"muted\" INTEGER NOT NULL CHECK (muted IN (0, 1)), \"peer_user_id\" INTEGER, \"contact\" INTEGER NOT NULL DEFAULT FALSE CHECK (contact IN (0, 1)), \"bot\" INTEGER NOT NULL DEFAULT FALSE CHECK (bot IN (0, 1))) STRICT;"
+          "sql": "CREATE TABLE IF NOT EXISTS \"chat_summaries\" (\"chat_id\" TEXT NOT NULL PRIMARY KEY CHECK (chat_id <> ''), \"title\" TEXT NOT NULL, \"kind\" TEXT NOT NULL CHECK (kind IN ('direct', 'group', 'channel')), \"avatar_version\" INTEGER, \"top_message\" TEXT CHECK (top_message IS NULL OR json_valid(top_message)), \"unread_count\" INTEGER NOT NULL CHECK (unread_count >= 0), \"unread_mentions\" INTEGER NOT NULL CHECK (unread_mentions >= 0), \"unread_reactions\" INTEGER NOT NULL CHECK (unread_reactions >= 0), \"read_inbox_max_id\" INTEGER NOT NULL CHECK (read_inbox_max_id >= 0), \"read_outbox_max_id\" INTEGER NOT NULL CHECK (read_outbox_max_id >= 0), \"marked_unread\" INTEGER NOT NULL CHECK (marked_unread IN (0, 1)), \"pinned_rank\" INTEGER CHECK (pinned_rank IS NULL OR pinned_rank >= 0), \"folder\" INTEGER NOT NULL, \"draft\" TEXT CHECK (draft IS NULL OR json_valid(draft)), \"muted\" INTEGER NOT NULL CHECK (muted IN (0, 1)), \"peer_user_id\" INTEGER, \"contact\" INTEGER NOT NULL DEFAULT FALSE CHECK (contact IN (0, 1)), \"bot\" INTEGER NOT NULL DEFAULT FALSE CHECK (bot IN (0, 1)), \"saved\" INTEGER NOT NULL DEFAULT FALSE CHECK (saved IN (0, 1)), \"rights\" TEXT) STRICT;"
         }
       ]
     },

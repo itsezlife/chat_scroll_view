@@ -3,7 +3,6 @@ import 'dart:ui' show FlutterView;
 
 import 'package:attach_sheet/attach_sheet.dart' show AttachCaptionPopup;
 import 'package:chat_composer/chat_composer.dart' show ComposerController;
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/floating_panel.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTextRoot;
@@ -91,10 +90,7 @@ final class BoxEmojiPopup implements AttachCaptionPopup {
   void _onEvent(PanelEvent event) {
     switch (event) {
       case ContentPicked(:final key, :final recentsKind, :final source):
-        final text = switch (key) {
-          ContentKey$Unicode(:final sequence) => sequence,
-          _ => AnimatedEmojiPack.of(key)?.sequence,
-        };
+        final text = content.known.textOf(key);
         if (text == null) return;
         caption.insertContent(
           InlineContentRef(key: key, alternativeText: text),

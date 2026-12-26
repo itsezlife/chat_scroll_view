@@ -69,17 +69,20 @@ final class LocalIdStore implements OutboxIdStore {
 /// {"ids": [{"server": 20, "local": 21}]}
 /// ```
 ///
-/// Decoding throws a [FormatException] naming the field for text that is
-/// not that shape, or that gives a server id twice.
+/// Decoding throws a [FormatException] for text that is not JSON, and one
+/// naming the field for an object that is not that shape or gives a server id
+/// twice.
 final class LocalIdsCodec extends Codec<Map<int, int>, String> {
   /// The codec.
   const LocalIdsCodec();
 
   @override
-  Converter<Map<int, int>, String> get encoder => const _Encoder();
+  Converter<Map<int, int>, String> get encoder =>
+      const _Encoder().fuse(json.encoder);
 
   @override
-  Converter<String, Map<int, int>> get decoder => const _Decoder();
+  Converter<String, Map<int, int>> get decoder =>
+      json.decoder.fuse(const _Decoder());
 }
 
 abstract final class _Key {
@@ -88,30 +91,24 @@ abstract final class _Key {
   static const String local = 'local';
 }
 
-final class _Encoder extends Converter<Map<int, int>, String> {
+final class _Encoder extends Converter<Map<int, int>, Object?> {
   const _Encoder();
 
   @override
-  String convert(Map<int, int> input) => jsonEncode({
+  Map<String, Object?> convert(Map<int, int> input) => {
     _Key.ids: [
       for (final server in input.keys.toList()..sort())
         {_Key.server: server, _Key.local: input[server]},
     ],
-  });
+  };
 }
 
-final class _Decoder extends Converter<String, Map<int, int>> {
+final class _Decoder extends Converter<Object?, Map<int, int>> {
   const _Decoder();
 
   @override
-  Map<int, int> convert(String input) {
-    final Object? json;
-    try {
-      json = jsonDecode(input);
-    } on FormatException catch (error) {
-      throw FormatException('local ids: not JSON (${error.message})');
-    }
-    final ids = switch (json) {
+  Map<int, int> convert(Object? input) {
+    final ids = switch (input) {
       {_Key.ids: final List<Object?> ids} => ids,
       _ => throw const FormatException('local ids: no "${_Key.ids}" list'),
     };

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ReactionChipPolicy, ReactionChipPolicy$Mobile;
+import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/storage/setting_codecs.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:content_model/content_model.dart';
@@ -75,11 +76,26 @@ final class QuickReactionSetting {
   /// What a double press does.
   final StoredSetting<DoublePressAction> action;
 
-  /// The quick reaction; null for the first one a chat offers.
+  /// The quick reaction as it was chosen; null for the first one a chat
+  /// offers. [chosenOf] is the one to act on.
   final StoredSetting<Reaction?> reaction;
 
   /// Whether a message under the pointer shows the quick reaction's control.
   final StoredSetting<bool> control;
+
+  /// The user's choice where there are [available] reactions; null for none
+  /// made, and for an emoji that is no longer among them.
+  ///
+  /// The record is left as it is: the choice counts again once the server
+  /// has the reaction back. With none available there is nothing to check
+  /// it by (no answer yet, or a server that names none), and it stands.
+  Reaction? chosenOf(AvailableReactions available) =>
+      switch (reaction.value.value) {
+        Reaction$Emoji() && final chosen
+            when !available.isEmpty && !available.contains(chosen) =>
+          null,
+        final chosen => chosen,
+      };
 }
 
 /// A reaction ↔ its content key's text.

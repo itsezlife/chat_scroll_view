@@ -75,6 +75,27 @@ void main() {
     });
   });
 
+  test('a file is a call like the others: one nothing came back for reads '
+      'connecting, one that is not there is the server reached', () {
+    run((async) {
+      void read() {
+        transport.download('library', 'a.webp', end: 4).ignore();
+        async.flushMicrotasks();
+      }
+
+      server.reachable = false;
+      read();
+      expect(monitor.value, ConnectionStatus.connecting);
+
+      server
+        ..reachable = true
+        ..refuse['download'] = 'not_found';
+      read();
+      expect(monitor.value, ConnectionStatus.online);
+      expect(server.probes, 0);
+    });
+  });
+
   test('a busy server (a 5xx, a transient slug) is reached: online', () {
     fakeAsync((async) {
       final monitor = ConnectionMonitor();

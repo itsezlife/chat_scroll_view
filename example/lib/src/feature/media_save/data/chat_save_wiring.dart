@@ -1,9 +1,8 @@
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_content_source.dart';
-import 'package:content_assets/content_assets.dart' show MediaKeyContent;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart'
-    show AssetBundle, MethodChannel, MissingPluginException, PlatformException;
+    show MethodChannel, MissingPluginException, PlatformException;
 import 'package:mpx_core/mpx_core.dart'
     show
         AssetTransfer,
@@ -152,9 +151,9 @@ abstract final class ChatSaveWiring {
   /// engine for the rest.
   ///
   /// The engine lends only what it cached. The user's own outgoing items
-  /// live in their local files, the bundled content inside the app's package: asked to save one, the
-  /// saver found no file to lease, downloaded (the engine ends at once, with
-  /// nothing), tried once more and failed `noLease`. A source's file is lent
+  /// live in their local files: asked to save one, the saver would find no
+  /// file to lease, download (there is nothing to), try once more and fail
+  /// `noLease`. A source's file is lent
   /// as it is (its release gives the source's own lease back, never deletes
   /// it); its bytes answer `readBytes`, which the saver reads when no file
   /// is lent.
@@ -162,14 +161,6 @@ abstract final class ChatSaveWiring {
     TrackedTransfers engine, {
     required List<LocalContentSource> sources,
   }) => _LocalTransfers(engine, sources);
-
-  /// The content the app bundles (its demo documents and photos), read
-  /// through [bundle]: [pathOf] names a bundled key's asset, null for any
-  /// other key. Bundled files are small, so they are read whole.
-  static LocalContentSource bundled({
-    required AssetBundle bundle,
-    required String? Function(ContentKey key) pathOf,
-  }) => _BundledContent(bundle, pathOf);
 
   /// Reports [ChatSaveOp.saverWired] for [saver]; [transfers] says whether
   /// the composition handed it tracked transfers.
@@ -248,7 +239,7 @@ final class _LocalTransfers implements TrackedTransfers {
           path: file.path,
           onRelease: () async => file.release(),
         );
-      // Held in memory (the bundle), or read as it plays: no file to lend;
+      // Held in memory, or read as it plays: no file to lend;
       // `readBytes` answers what is whole.
       case final content?:
         content.release();
@@ -269,26 +260,5 @@ final class _LocalTransfers implements TrackedTransfers {
       case null:
         return _engine.readBytes(key);
     }
-  }
-}
-
-/// [ChatSaveWiring.bundled]: a bundled key's asset, read whole.
-final class _BundledContent implements LocalContentSource {
-  _BundledContent(this._bundle, this._pathOf);
-
-  final AssetBundle _bundle;
-  final String? Function(ContentKey key) _pathOf;
-
-  @override
-  Future<FetchedContent?> localContentOf(MediaKey key) async {
-    final path = switch (key.contentKey) {
-      final contentKey? => _pathOf(contentKey),
-      null => null,
-    };
-    if (path == null) return null;
-    final data = await _bundle.load(path);
-    return FetchedContent.bytes(
-      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-    );
   }
 }

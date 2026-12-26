@@ -16,8 +16,9 @@ import 'package:content_model/content_model.dart';
 /// `muted_until` is Unix seconds or null (on); a kind that is absent reads
 /// as on with preview. A value that is not such an object, or a field of
 /// another type, throws a [FormatException] naming it.
-final class NotifySettingsCodec
-    extends Codec<AccountNotifySettings, Map<String, Object?>> {
+///
+/// Fused with `json` it is the text a store keeps.
+final class NotifySettingsCodec extends Codec<AccountNotifySettings, Object?> {
   /// Creates the codec.
   const NotifySettingsCodec();
 
@@ -38,12 +39,10 @@ final class NotifySettingsCodec
   };
 
   @override
-  Converter<AccountNotifySettings, Map<String, Object?>> get encoder =>
-      const _Encoder();
+  Converter<AccountNotifySettings, Object?> get encoder => const _Encoder();
 
   @override
-  Converter<Map<String, Object?>, AccountNotifySettings> get decoder =>
-      const _Decoder();
+  Converter<Object?, AccountNotifySettings> get decoder => const _Decoder();
 }
 
 abstract final class _Key {
@@ -54,8 +53,7 @@ abstract final class _Key {
   static const String preview = 'preview';
 }
 
-final class _Encoder
-    extends Converter<AccountNotifySettings, Map<String, Object?>> {
+final class _Encoder extends Converter<AccountNotifySettings, Object?> {
   const _Encoder();
 
   @override
@@ -67,19 +65,20 @@ final class _Encoder
   };
 }
 
-final class _Decoder
-    extends Converter<Map<String, Object?>, AccountNotifySettings> {
+final class _Decoder extends Converter<Object?, AccountNotifySettings> {
   const _Decoder();
 
   @override
-  AccountNotifySettings convert(Map<String, Object?> input) =>
-      AccountNotifySettings(
-        direct: _kind(input, _Key.direct),
-        group: _kind(input, _Key.group),
-        channel: _kind(input, _Key.channel),
-      );
+  AccountNotifySettings convert(Object? input) => switch (input) {
+    final Map<Object?, Object?> kinds => AccountNotifySettings(
+      direct: _kind(kinds, _Key.direct),
+      group: _kind(kinds, _Key.group),
+      channel: _kind(kinds, _Key.channel),
+    ),
+    _ => throw const FormatException('Notification settings: not an object'),
+  };
 
-  static KindNotifySettings _kind(Map<String, Object?> input, String key) {
+  static KindNotifySettings _kind(Map<Object?, Object?> input, String key) {
     final Map<Object?, Object?> value;
     switch (input[key]) {
       case null:

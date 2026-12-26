@@ -2,15 +2,18 @@
 /// bundled files behind them.
 ///
 /// **Seam:** `SeedMediaMessages.all` as a chat of the in-process server has
-/// it, and `AccountChats$Fake.bundledFiles` with the bundle.
+/// it, and the files of `BundledAccount.seed` with the bundle.
 library;
 
-import 'package:chat_scroll_view_example/src/backend/fake/account_chats.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_people.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_messages.dart';
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+const SeedPerson _ann = BundledPeople.ada;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -18,7 +21,7 @@ void main() {
   List<MediaItem> itemsOf(MediaItemKind kind) => [
     for (final (index, seed) in SeedMediaMessages.all.indexed)
       ...seed
-          .toMessage(id: index, sender: 'Ann', time: DateTime(2026))
+          .toMessage(id: index, sender: _ann, time: DateTime(2026))
           .media
           .where((item) => item.kind == kind),
   ];
@@ -58,10 +61,7 @@ void main() {
 
   test('every file is in the bundle, as large as its message says', () async {
     final files = {
-      for (final file in const AccountChats$Fake(
-        messages: BundledMessages.comments,
-      ).bundledFiles)
-        file.key: file,
+      for (final file in BundledAccount.seed().files) file.key: file,
     };
     for (final kind in [
       MediaItemKind.voice,

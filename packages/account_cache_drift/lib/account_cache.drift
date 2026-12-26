@@ -154,7 +154,14 @@ CREATE TABLE IF NOT EXISTS chat_summaries (
     -- the table's end with a default, so a host's step adds them to an
     -- older table.
     contact BOOLEAN NOT NULL DEFAULT FALSE CHECK (contact IN (0, 1)),
-    bot BOOLEAN NOT NULL DEFAULT FALSE CHECK (bot IN (0, 1))
+    bot BOOLEAN NOT NULL DEFAULT FALSE CHECK (bot IN (0, 1)),
+    -- Whether it is the user's own saved chat, and what the user may do in
+    -- the chat, the host's encoding: null where the server does not tell it
+    -- with the chat, and for a row stored before the column was added (the
+    -- server's next word on the chat fills both). Added after `bot`, at the
+    -- table's end.
+    saved BOOLEAN NOT NULL DEFAULT FALSE CHECK (saved IN (0, 1)),
+    rights TEXT
 ) STRICT AS ChatSummaryRow;
 
 -- The user's chat filters: one row per filter, replaced as a whole on each

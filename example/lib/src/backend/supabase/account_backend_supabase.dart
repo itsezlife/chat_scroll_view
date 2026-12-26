@@ -1,8 +1,10 @@
+import 'package:chat_scroll_view_example/src/backend/account_library.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/backend/push_devices.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_chats_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
+import 'package:chat_scroll_view_example/src/backend/supabase/account_library_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_messages_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_reactions_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_session_supabase.dart';
@@ -16,6 +18,8 @@ import 'package:chat_scroll_view_example/src/backend/supabase/push_registry_supa
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/sync_source_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
+import 'package:chrome_foundation/chrome_foundation.dart'
+    show ValueListenableBridge;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:mpx_transfer/mpx_transfer.dart' show UploadTransport;
@@ -27,7 +31,7 @@ final class AccountBackend$Supabase implements AccountBackend {
   ///
   /// The session's user is kept in [store].
   /// [monitor] is the app's connection status, on which the backend has a
-  /// link of its own. [startChatId] is the chat opened where none is named.
+  /// link of its own.
   /// [uploads] stands in for the backend's storage, which takes no media
   /// yet. [describe] is what the app knows of a piece of content, for the
   /// chat list's previews.
@@ -35,7 +39,6 @@ final class AccountBackend$Supabase implements AccountBackend {
     SupabaseProject project, {
     required ConnectionMonitor monitor,
     required KeyValueStore store,
-    required int startChatId,
     required UploadTransport uploads,
     required DescribeContent describe,
   }) {
@@ -70,7 +73,7 @@ final class AccountBackend$Supabase implements AccountBackend {
         commands: commands,
       ),
       commands: commands,
-      reactions: AccountReactions$Supabase(client),
+      reactions: AccountReactions$Supabase(client, session: joined),
       notifySettings: NotifySettingsServer$Supabase(client),
       push: (
         registry: PushRegistry$Supabase(client),
@@ -78,7 +81,8 @@ final class AccountBackend$Supabase implements AccountBackend {
       ),
       uploads: uploads,
       link: link,
-      chats: AccountChats$Supabase(startChatId: startChatId),
+      chats: const AccountChats$Supabase(),
+      library: AccountLibrary$Supabase(client: client, session: joined),
     );
   }
 
@@ -93,9 +97,10 @@ final class AccountBackend$Supabase implements AccountBackend {
     required this.notifySettings,
     required this.push,
     required this.uploads,
-    required this.link,
+    required TransportLink link,
     required this.chats,
-  });
+    required this.library,
+  }) : _link = link;
 
   @override
   final AccountSession session;
@@ -130,8 +135,10 @@ final class AccountBackend$Supabase implements AccountBackend {
   @override
   final UploadTransport uploads;
 
+  final TransportLink _link;
+
   @override
-  final TransportLink link;
+  late final ValueListenable<bool> reachable = ValueListenableBridge(_link);
 
   @override
   final AccountChats chats;
@@ -140,13 +147,17 @@ final class AccountBackend$Supabase implements AccountBackend {
   @override
   MentionDirectory get mentions => const MentionDirectory.none();
 
+  @override
+  final AccountLibrary library;
+
   bool _$disposed = false;
 
   @override
   void dispose() {
     if (_$disposed) return;
     _$disposed = true;
+    library.dispose();
     sync.dispose();
-    link.dispose();
+    _link.dispose();
   }
 }

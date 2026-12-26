@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/feature/message/controller/message_reaction_choice.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/quick_reaction_setting.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatReactions;
@@ -22,7 +23,7 @@ final class MessageQuickReaction {
   const MessageQuickReaction({
     required this.setting,
     required this.choice,
-    required this.setOrder,
+    required this.set,
     required this.isBusy,
     required this.onReply,
   });
@@ -33,8 +34,8 @@ final class MessageQuickReaction {
   /// Sets reactions in the chat.
   final MessageReactionChoice choice;
 
-  /// The host's reactions, for the default one.
-  final List<Reaction> setOrder;
+  /// The reactions there are now, for the default one.
+  final AppReactionSet set;
 
   /// Whether the message at a row is not to be answered now: its edit is on
   /// its way, or the composer is editing.
@@ -45,11 +46,12 @@ final class MessageQuickReaction {
 
   ChatReactions get _reactions => choice.reactions;
 
-  /// The quick reaction in this chat: the user's, or the first the chat
-  /// offers; null where reactions are off.
+  /// The quick reaction in this chat: the user's
+  /// ([QuickReactionSetting.chosenOf]), or the first the chat offers; null
+  /// where reactions are off.
   Reaction? get reaction => _reactions.quickReaction(
-    setting.reaction.value.value,
-    setOrder: setOrder,
+    setting.chosenOf(set.available.value),
+    setOrder: set.order,
   );
 
   /// Whether a double press on the message at row [id] does anything now.
@@ -77,7 +79,7 @@ final class MessageQuickReaction {
   List<Reaction> offeredAt(int id) {
     if (_reactions.serverIdAt(id) == null || isBusy(id)) return const [];
     final strip = _reactions
-        .stripAt(id, setOrder: setOrder, recents: choice.recent)
+        .stripAt(id, setOrder: set.order, recents: choice.recent)
         .reactions;
     final quick = reaction;
     return {...strip.where((offered) => offered == quick), ...strip}.toList();

@@ -54,9 +54,14 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener, WidgetsBinding;
 ///
 /// ## Deletions and reads elsewhere
 ///
-/// Every [RemoveBatchMutation] from the data source clears the boundary,
+/// A [RemoveBatchMutation] from the data source clears the boundary,
 /// pending or not, whichever ids it removes — loaded, unloaded, or far from
 /// the boundary row. Update mutations (edits) leave it alone.
+///
+/// Rows a background refresh found missing ([CachedChatRemoval.missing]) are
+/// no such delete: nobody deleted them now, and the reader did not see it
+/// happen. The boundary stays, and one whose own row is gone moves to the
+/// next message that can carry it, as a pending boundary finds its row.
 ///
 /// Every notification of the `readElsewhere` listenable clears it too,
 /// whatever read id the change stored. Reading progress on this device
@@ -344,7 +349,16 @@ final class UnreadBoundaryController implements ValueListenable<int?> {
   }
 
   void _onMutation(ChatMutation mutation) {
-    if (mutation case RemoveBatchMutation()) clear();
+    switch (mutation) {
+      case RemoveBatchMutation(:final ids, reason: CachedChatRemoval.missing):
+        if (value case final boundary? when ids.contains(boundary)) {
+          setPendingBoundary(boundary);
+        }
+      case RemoveBatchMutation():
+        clear();
+      case _:
+        break;
+    }
   }
 
   void _onNewestKnownChanged() {

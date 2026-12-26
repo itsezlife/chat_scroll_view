@@ -285,7 +285,7 @@ class _ChatComposerState extends State<ChatComposer> {
         _input.leavingForKeyboard,
         _input.presentation.state,
         _input.shell.selectedPageId,
-        composer.query,
+        _input.suggestions,
         ListenableBridge(_input.linkPreview.card),
         ?widget.mediaEdit?.offer,
         ?record?.changes,
@@ -325,8 +325,7 @@ class _ChatComposerState extends State<ChatComposer> {
           },
           editBar: _editBar,
           suggestions: ChatSuggestions.header(
-            composer.query.value,
-            mentions: _input.mentions,
+            _input.suggestions,
             onPick: composer.replaceQuery,
           ),
           linkPreview: switch (_input.linkPreview.card.value) {

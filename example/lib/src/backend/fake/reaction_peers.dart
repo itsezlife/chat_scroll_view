@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_people.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
@@ -46,7 +47,7 @@ final class ReactionPeers {
   /// How many of the recent messages the peers react to on their own.
   static const int _reach = 4;
 
-  static const int _firstPeer = SyncChatSeed.firstPeer + 600;
+  static const int _firstPeer = ChatServerPerson.firstId + 600;
 
   final ValueNotifier<bool> _$running = ValueNotifier(false);
   Timer? _$timer;

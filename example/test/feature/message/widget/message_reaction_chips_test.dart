@@ -12,11 +12,13 @@ import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
-import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/message/controller/message_quick_reaction.dart';
@@ -50,9 +52,11 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 import '../../../support/chat_actions_fake.dart';
 import '../../../support/menu_surfaces.dart';
 import '../../../support/reacting_chat_actions.dart';
+import '../../../support/test_account.dart';
 import '../../../support/test_l10n.dart';
 import '../../../support/test_outbox.dart';
 import '../../../support/test_quick_reaction.dart';
+import '../../../support/test_reactions.dart';
 
 const _chat = ChatId('c1');
 const _heart = Reaction.emoji('❤️');
@@ -81,6 +85,19 @@ void main() {
   late List<int> clicked;
   late MessageReactionsBinding binding;
 
+  void serve(AccountSeed seed) {
+    server = ChatServer$Fake(seed: seed, peerDelay: Duration.zero);
+    demo = TestOutbox.over(transfers, server: server, networkCut: cut);
+    addTearDown(demo.dispose);
+  }
+
+  // The chat's kind where nobody may read who reacted.
+  void serveChannel() => serve(
+    TestAccount.of(const [
+      SeedChat(id: _chat, title: _chat, kind: ChatDeliveryKind.channel),
+    ]),
+  );
+
   setUp(() async {
     setting = await TestQuickReaction.load(FakeKeyValueStore());
     replied = [];
@@ -88,20 +105,18 @@ void main() {
     scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
     emoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
     state = MessageMediaState();
-    server = ChatServer$Fake(peerDelay: Duration.zero);
     transfers = FakeOutboxTransfers();
     cut = ValueNotifier(false);
-    demo = TestOutbox.over(transfers, server: server, networkCut: cut);
+    serve(TestAccount.seed);
     source = GeneratedChatDataSource(messageCount: 1);
     tapped = [];
-    flight = ReactionFlight(set: const AppReactionSet());
+    flight = ReactionFlight(set: TestReactions.bundled);
     addTearDown(() => flight.dispose());
     opened = [];
     clicked = [];
     addTearDown(scope.dispose);
     addTearDown(emoji.dispose);
     addTearDown(state.dispose);
-    addTearDown(demo.dispose);
   });
 
   ChatMessage$User message(
@@ -130,7 +145,9 @@ void main() {
     quick = MessageQuickReaction(
       setting: setting,
       choice: MessageReactionChoice(reactions: bound.reactions, flight: flight),
-      setOrder: const [_thumb, _heart],
+      set: TestReactions.of(
+        AlwaysStoppedAnimation(AvailableReactions(const [_thumb, _heart])),
+      ),
       isBusy: (_) => busy,
       onReply: replied.add,
     );
@@ -152,6 +169,7 @@ void main() {
       media: media,
       reactions: binding = MessageReactionsBinding(
         chat: bound.reactions,
+        set: TestReactions.bundled,
         kind: ChatKind.group,
         flight: flight,
         offeredAt: (id) =>
@@ -189,7 +207,7 @@ void main() {
                   flight: flight,
                   child: QuickReactionLayer(
                     controller: control,
-                    set: const AppReactionSet(),
+                    set: TestReactions.bundled,
                     child: ChatScrollView(
                       hasDoublePress: quick.isPossibleAt,
                       onDoublePress: (press) =>
@@ -545,7 +563,7 @@ void main() {
 
   testWidgets("where nobody may read who reacted, a chip's long press opens "
       'nothing', (tester) async {
-    server.anonymousReactions.add(_chat);
+    serveChannel();
     await show(tester, message('hello'));
     await peerChooses(tester, const [_heart]);
     await tester.longPress(chip(_heart));
@@ -553,34 +571,38 @@ void main() {
     expect(find.byType(ReactorsList), findsNothing);
   });
 
-  testWidgets('a secondary click on a chip opens who chose it, on the message '
-      'its menu; on a chip nobody may read, the menu too', (tester) async {
-    Future<void> click(Finder at) async {
-      await tester.tap(
-        at,
-        buttons: kSecondaryButton,
-        kind: PointerDeviceKind.mouse,
-      );
-      await tester.pumpAndSettle();
-    }
+  Future<void> secondaryClick(WidgetTester tester, Finder at) async {
+    await tester.tap(
+      at,
+      buttons: kSecondaryButton,
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+  }
 
+  testWidgets('a secondary click on a chip opens who chose it, on the message '
+      'its menu', (tester) async {
     await show(tester, message('hello'));
     await peerChooses(tester, const [_heart, _thumb]);
-    await click(chip(_heart));
+    await secondaryClick(tester, chip(_heart));
     expect(find.byType(ReactorRow), findsOneWidget);
     expect(clicked, isEmpty);
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
     expect(find.byType(ReactorRow), findsNothing);
 
-    await click(find.byType(ChatMarkdownBody));
+    await secondaryClick(tester, find.byType(ChatMarkdownBody));
     expect(clicked, [0]);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
-    server.anonymousReactions.add(_chat);
+  testWidgets('a secondary click on a chip nobody may read opens the '
+      "message's menu", (tester) async {
+    serveChannel();
+    await show(tester, message('hello'));
     await peerChooses(tester, const [_heart, _thumb, _thumb]);
-    await click(chip(_heart));
+    await secondaryClick(tester, chip(_heart));
     expect(find.byType(ReactorRow), findsNothing);
-    expect(clicked, [0, 0]);
+    expect(clicked, [0]);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   for (final platform in [TargetPlatform.android, TargetPlatform.macOS])

@@ -13,19 +13,18 @@ final class ChatListEntry {
     this.kind = ChatDeliveryKind.standard,
   });
 
-  /// The chat of [summary]; [saved] says it is the user's own saved chat,
-  /// which a summary lists as a direct one.
-  factory ChatListEntry.ofSummary(ChatSummary summary, {required bool saved}) =>
-      ChatListEntry(
-        id: ChatId.ofAccount(summary.chat),
-        title: summary.title,
-        kind: switch (summary.kind) {
-          _ when saved => ChatDeliveryKind.savedMessages,
-          ChatKind.direct => ChatDeliveryKind.privateChat,
-          ChatKind.group => ChatDeliveryKind.group,
-          ChatKind.channel => ChatDeliveryKind.channel,
-        },
-      );
+  /// The chat of [summary]; the user's own saved chat is of a kind of its
+  /// own here, a direct one in its summary.
+  factory ChatListEntry.ofSummary(ChatSummary summary) => ChatListEntry(
+    id: ChatId.ofAccount(summary.chat),
+    title: summary.title,
+    kind: switch (summary.kind) {
+      _ when summary.saved => ChatDeliveryKind.savedMessages,
+      ChatKind.direct => ChatDeliveryKind.privateChat,
+      ChatKind.group => ChatDeliveryKind.group,
+      ChatKind.channel => ChatDeliveryKind.channel,
+    },
+  );
 
   /// The chat's id, on its diagnostics events.
   final ChatId id;

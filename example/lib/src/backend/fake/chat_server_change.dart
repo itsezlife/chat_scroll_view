@@ -40,6 +40,13 @@ sealed class ChatServerChange {
     MessageReactions? reactions,
   ) = ChatServerChange$Reacted;
 
+  /// What the server says of [chatId] beside its messages changed.
+  const factory ChatServerChange.facts(ChatId chatId) = ChatServerChange$Facts;
+
+  /// The user is no longer in [chatId]: someone took them out of it.
+  const factory ChatServerChange.removed(ChatId chatId) =
+      ChatServerChange$Removed;
+
   const ChatServerChange._(this.chatId);
 
   /// The chat.
@@ -102,4 +109,16 @@ final class ChatServerChange$Reacted extends ChatServerChange {
 
   /// Its reactions now; null for none.
   final MessageReactions? reactions;
+}
+
+/// [ChatServerChange.facts].
+final class ChatServerChange$Facts extends ChatServerChange {
+  /// See [ChatServerChange.facts].
+  const ChatServerChange$Facts(super.chatId) : super._();
+}
+
+/// [ChatServerChange.removed].
+final class ChatServerChange$Removed extends ChatServerChange {
+  /// See [ChatServerChange.removed].
+  const ChatServerChange$Removed(super.chatId) : super._();
 }

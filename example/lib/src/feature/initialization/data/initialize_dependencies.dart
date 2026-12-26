@@ -5,13 +5,14 @@ import 'package:account_cache_drift/account_cache_drift.dart'
     show DriftMessageCache;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_backend_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/platform/database.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
+import 'package:chat_scroll_view_example/src/common/util/server_return_watch.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_facts.dart';
+import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/controller/frame_rate_boost.dart';
@@ -19,7 +20,7 @@ import 'package:chat_scroll_view_example/src/feature/app/controller/pre_ime_back
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/audio_composition.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/data/bundled_sound_sources.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/message_sound_files.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/playback_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/recording_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sent_recordings.dart';
@@ -49,6 +50,7 @@ import 'package:chat_scroll_view_example/src/feature/media_save/model/device_fil
 import 'package:chat_scroll_view_example/src/feature/media_stack/controller/system_reduced_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/message/data/reactions_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/app_notice_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notifications_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
@@ -56,6 +58,8 @@ import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_composit
 import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/data/app_wallpaper.dart';
+import 'package:chrome_foundation/chrome_foundation.dart'
+    show ValueListenableBridge;
 import 'package:content_assets/content_assets.dart';
 import 'package:control/control.dart';
 import 'package:emoji_catalog_pack/emoji_catalog_pack.dart'
@@ -69,6 +73,7 @@ import 'package:mpx/mpx.dart';
 import 'package:mpx_capture/mpx_capture.dart' show CaptureCache;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_library/mpx_library.dart';
+import 'package:mpx_transfer/mpx_transfer.dart' show TransferDownloads;
 import 'package:panel_pages/panel_pages.dart';
 
 /// Initializes the app and returns its [Dependencies].
@@ -241,6 +246,7 @@ _dependencySteps = <String, _InitializationStep>{
           account: dependencies.account,
           notifications: dependencies.notifications,
           journal: dependencies.journal,
+          reactions: dependencies.chat.reactions,
           saver: dependencies.files.saver,
           transfers: context.transfers,
         ),
@@ -434,8 +440,14 @@ _dependencySteps = <String, _InitializationStep>{
       ..known = KnownContent(
         corpus: context.corpus,
         giphy: giphy?.giphy,
+        held: context.stores.heldContent,
         items: dependencies.lab.bundledItems,
         kept: context.stores.keptEdits,
+      )
+      ..files = PacksComposition.files(
+        bytes: context.bytes,
+        known: context.known,
+        teardowns: context.teardowns,
       );
   },
   // What the media reads of the device: the network class the
@@ -480,9 +492,10 @@ _dependencySteps = <String, _InitializationStep>{
     final teardowns = context.teardowns;
     // The device library for the attach sheet's Gallery, made on its
     // first use; its thumbnails go through the pipeline.
-    final deviceLibrary = context.deviceLibrary = teardowns.own(
+    final deviceLibrary = context.deviceLibrary = teardowns.ownAsync(
       DeviceLibrary(make: context.environment.mediaLibrary),
       (library) => library.dispose(),
+      what: 'the device library',
     )..sound = dependencies.audio.arbiter;
     final media = MediaPipelineComposition.compose(
       teardowns: teardowns,
@@ -492,6 +505,7 @@ _dependencySteps = <String, _InitializationStep>{
       decoders: context.media.decoders,
       giphy: context.giphy,
       known: context.known,
+      files: context.files,
       edits: context.editFiles,
     );
     dependencies.chatStores = ChatStores(
@@ -499,7 +513,9 @@ _dependencySteps = <String, _InitializationStep>{
       drafts: context.stores.drafts,
       messages: context.stores.messages,
     );
-    context.fetcher = media.fetcher;
+    context
+      ..fetcher = media.fetcher
+      ..resolver = media.resolver;
     context
       ..outgoingMedia = media.outgoingMedia
       ..pipeline = media.pipeline;
@@ -532,16 +548,22 @@ _dependencySteps = <String, _InitializationStep>{
         ),
         monitor: context.connection.monitor,
         store: dependencies.keyValueStore,
-        startChatId: config.backendChatId,
-        uploads: UploadTransport$Fake(),
+        // In the process, cut off with the app's network.
+        uploads: UploadTransport$Fake.standIn(
+          isCut: () => !context.connection.monitor.network,
+        ),
         describe: context.known.describe,
       ),
       AppBackend.fake => await AccountBackend$Fake.open(
         server: context.teardowns.own(
-          await ChatServer$Fake.load(
-            dependencies.keyValueStore,
-            readDelay: context.environment.peerReadDelay,
-          ),
+          await context.environment.startChatServer(
+              dependencies.keyValueStore,
+              messages: config.bundledMessages,
+              showcaseClips: dependencies.lab.showcaseBodies,
+              showcaseFiles: dependencies.lab.bundledItems,
+              readDelay: context.environment.peerReadDelay,
+            )
+            ..requests.latency = context.environment.serverLatency,
           (server) => server.dispose(),
         ),
         // Without account sync nothing reads the log: it lists no chat
@@ -555,12 +577,6 @@ _dependencySteps = <String, _InitializationStep>{
             ? dependencies.keyValueStore
             : null,
         monitor: context.connection.monitor,
-        // A stand-in engine (a test's fake) answers at once.
-        commandLatency: context.environment.outboxTransfers == null
-            ? AccountMessages$Fake.defaultLatency
-            : Duration.zero,
-        bundledMessages: config.bundledMessages,
-        showcaseClips: dependencies.lab.showcaseBodies,
         media: context.outgoingMedia,
         describe: context.known.describe,
         ids: LocalIdStore(dependencies.keyValueStore),
@@ -570,13 +586,14 @@ _dependencySteps = <String, _InitializationStep>{
       backend,
       (backend) => backend.dispose(),
     );
-    // What the chats the server ships show is in the bundle: nothing for a
-    // server whose files are its own.
-    final files = backend.chats.bundledFiles;
-    context.known.add(files);
-    MediaPipelineComposition.know(context.pipeline, [
-      for (final file in files) file.descriptor,
-    ]);
+    // What the device holds is another account's until it is followed: the
+    // server's packs are asked for behind it.
+    context.known.follow(
+      backend.library,
+      account: backend.session.account,
+      reachable: backend.reachable,
+    );
+    context.teardowns.add(context.known.dispose);
   },
   // Awaited: it restores the sends a previous run left pending, which the
   // first frame's rows show, and account sync follows it. Before the asset
@@ -594,6 +611,11 @@ _dependencySteps = <String, _InitializationStep>{
       reactions: context.backend.reactions,
       uploads: context.backend.uploads,
       bytes: context.bytes,
+      downloads: TransferDownloads(
+        fetcher: context.fetcher,
+        resolver: context.resolver,
+        store: context.bytes,
+      ),
       deviceLibrary: context.deviceLibrary,
       outgoingMedia: context.outgoingMedia,
       describe: context.known.describe,
@@ -670,13 +692,35 @@ _dependencySteps = <String, _InitializationStep>{
             withPresence: environment.presence,
           )
         : null;
+    final chatFacts = context.teardowns.own(
+      AccountChatFacts(
+        chats: backend.chats,
+        storage: dependencies.keyValueStore,
+        reachable: backend.reachable,
+      ),
+      (facts) => facts.dispose(),
+    );
+    if (followed?.sync.engine case final engine?) chatFacts.follow(engine);
+    final chatRights = context.teardowns.own(
+      AccountChatRights(
+        facts: chatFacts,
+        chats: switch (followed) {
+          (:final sync, presence: _) => ValueListenableBridge(sync.chatList),
+          null => null,
+        },
+      ),
+      (rights) => rights.dispose(),
+    );
     final chats = ChatComposition.repository(
       backend: backend,
       cache: dependencies.messageCache,
       outbox: outbox,
       centerBands: stores.centerBands,
       drafts: stores.drafts,
+      facts: chatFacts,
+      rights: chatRights,
       sync: followed?.sync,
+      outliveLaunch: dependencies.config.chatsOutliveLaunch,
     );
     dependencies.account = switch (followed) {
       (:final sync, :final presence) => Account.synced(
@@ -684,6 +728,8 @@ _dependencySteps = <String, _InitializationStep>{
         connection: connection,
         outbox: outbox,
         chats: chats,
+        chatFacts: chatFacts,
+        chatRights: chatRights,
         lastSeen: stores.lastSeen,
         sync: sync,
         presence: presence,
@@ -693,6 +739,8 @@ _dependencySteps = <String, _InitializationStep>{
         connection: connection,
         outbox: outbox,
         chats: chats,
+        chatFacts: chatFacts,
+        chatRights: chatRights,
         lastSeen: stores.lastSeen,
       ),
     };
@@ -709,6 +757,20 @@ _dependencySteps = <String, _InitializationStep>{
           (unsent) => unsent.dispose(),
         );
       }),
+    );
+  },
+  // Which reactions there are: the server's last answer, loaded with the
+  // stores, shows from the start. The question goes out here and is started:
+  // no frame waits for the answer. Behind the sync, which opened the session
+  // it is asked in. What animates an emoji is the account's packs'.
+  'Ask for the reactions': (dependencies, context) {
+    context.reactions = ReactionsComposition.open(
+      teardowns: context.teardowns,
+      start: context.start,
+      kept: context.stores.availableReactions,
+      server: context.backend.reactions,
+      reachable: context.backend.reachable,
+      animated: context.known.animatedOf,
     );
   },
   // The message notifications beside the account's sync and presence. The
@@ -742,10 +804,16 @@ _dependencySteps = <String, _InitializationStep>{
   // is made before something plays.
   'Compose the playback': (dependencies, context) {
     final Dependencies(:account, :audio) = dependencies;
-    final bundled = BundledSoundSources(itemOf: context.known.itemOf);
+    final messages = context.teardowns.own(
+      MessageSoundFiles(
+        sourcesOf: context.files.playerSourcesOf,
+        read: (key) async => (await context.known.file(key))?.bytes,
+      ),
+      (files) => files.dispose(),
+    );
     final sent = SentRecordings();
     context.deviceLibrary.files = (otherwise) =>
-        TakePlayer.route(sent.route(bundled.route(otherwise)));
+        TakePlayer.route(sent.route(messages.route(otherwise)));
     dependencies.playback = PlaybackComposition.compose(
       teardowns: context.teardowns,
       start: context.start,
@@ -754,6 +822,7 @@ _dependencySteps = <String, _InitializationStep>{
       arbiter: audio.arbiter,
       library: context.deviceLibrary,
       sent: sent,
+      files: messages,
       transfers: context.trackedTransfers,
       self: () => account.backend.session.user?.id,
       mark: switch (account) {
@@ -787,6 +856,15 @@ _dependencySteps = <String, _InitializationStep>{
     );
     dependencies.assets = opened.assets;
     context.glyphFontsReady = opened.fontsReady;
+    // A picture whose download was cut off is asked for again once the server
+    // is reached.
+    context.teardowns.own(
+      ServerReturnWatch(
+        context.backend.reachable,
+        opened.assets.media.connectivityRestored,
+      ),
+      (watch) => watch.dispose(),
+    );
   },
   // The pause policies (ADR 022): one object turns what the app and the
   // platform report into layers of the clock the chat and the panel
@@ -858,14 +936,20 @@ _dependencySteps = <String, _InitializationStep>{
       preferences: context.stores.preferences,
       glyphSupport: context.glyphs.probe,
       languages: context.environment.languages,
+      known: context.known,
     );
   },
-  // Awaited, in memory only: the shipped packs are installed in the library
-  // and looked up, so a sticker the first chat shows is described at once.
+  // Awaited, on the device only: the user's packs it holds are looked up, so
+  // the panel's first open and a sticker the first chat shows have them at
+  // once. The server is asked behind it, started: before the first frame only
+  // where the device holds nothing to show meanwhile.
   'Make the panel sources': (dependencies, context) async {
     final InitializationContext(:teardowns, :stores, :emoji, :giphy) = context;
     final sources = await PacksComposition.panel(
       teardowns: teardowns,
+      server: context.backend.library,
+      reachable: context.backend.reachable,
+      held: stores.heldContent,
       library: stores.library,
       seed: stores.packSeed,
       corpus: context.corpus,
@@ -873,6 +957,13 @@ _dependencySteps = <String, _InitializationStep>{
       known: context.known,
       emojiSource: emoji.source,
       firstGifs: dependencies.lab.firstGifs,
+    );
+    unawaited(
+      context.start(
+        "the account's packs",
+        afterFirstFrame: stores.heldContent.record.value.installed.isNotEmpty,
+        sources.packs.load,
+      ),
     );
     final previews = teardowns.own(
       ContentPreviewController(library: stores.library),
@@ -903,9 +994,8 @@ _dependencySteps = <String, _InitializationStep>{
   },
   // What is not local downloads through the engine's tracked transfers
   // before it is copied out. What the device holds outside the engine's
-  // cache is read where it is: the user's outgoing items from the files
-  // they went out as (else their sources), the bundled content from the
-  // bundle.
+  // cache is read where it is: the user's outgoing items, from the files
+  // they went out as (else their sources).
   'Start the saver': (dependencies, context) {
     final tracked = switch (context.trackedTransfers) {
       final engine? => ChatSaveWiring.withLocal(
@@ -914,10 +1004,6 @@ _dependencySteps = <String, _InitializationStep>{
           // What an own item went out as before what it was picked as.
           context.sentFiles,
           context.outgoingMedia,
-          ChatSaveWiring.bundled(
-            bundle: rootBundle,
-            pathOf: (key) => context.known.itemOf(key)?.assetPath,
-          ),
         ],
       ),
       null => null,
@@ -951,6 +1037,7 @@ _dependencySteps = <String, _InitializationStep>{
         playback: dependencies.playback,
         recording: dependencies.recording,
         stores: dependencies.chatStores,
+        reactions: context.reactions,
         panel: dependencies.panel,
         editor: editor,
         pictures: pictures,

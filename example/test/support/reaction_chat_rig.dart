@@ -6,11 +6,10 @@ import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_chat_rights.dart';
-import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -47,25 +46,30 @@ import 'package:panel_catalog/panel_catalog.dart';
 
 import 'menu_surfaces.dart';
 import 'reacting_chat_actions.dart';
+import 'seed_capabilities.dart';
+import 'test_account.dart';
 import 'test_l10n.dart';
 import 'test_outbox.dart';
 import 'test_quick_reaction.dart';
+import 'test_reactions.dart';
 
 /// One message of a chat under the app's surfaces, with its chips, its
 /// message menu, the full reaction picker and the double press, over the fake
 /// server: what the chat screen composes for reactions. The menu is the
 /// platform's: a sheet from a press, a popup from a secondary click.
 final class ReactionChatRig {
-  ReactionChatRig._(this.tester);
+  ReactionChatRig._(this.tester, this.set);
 
-  /// Mounts the chat, [reactions] on its message chosen by peers.
+  /// Mounts the chat, [reactions] on its message chosen by peers; [set] is
+  /// which there are, the bundled account's when null.
   static Future<ReactionChatRig> open(
     WidgetTester tester, {
     ReactionCapabilities rights = const ReactionCapabilities(),
     List<Reaction> reactions = const [],
     List<Reaction> recents = const [],
+    AppReactionSet? set,
   }) async {
-    final rig = ReactionChatRig._(tester);
+    final rig = ReactionChatRig._(tester, set ?? TestReactions.bundled);
     for (final recent in recents.reversed) {
       await rig.recents.record(
         recent.key,
@@ -87,11 +91,17 @@ final class ReactionChatRig {
   /// The test.
   final WidgetTester tester;
 
+  /// The reactions there are.
+  final AppReactionSet set;
+
   /// The device's recents.
   final FakeRecentsStore recents = FakeRecentsStore();
 
   /// The server.
-  final ChatServer$Fake server = ChatServer$Fake(peerDelay: Duration.zero);
+  final ChatServer$Fake server = ChatServer$Fake(
+    seed: TestAccount.seed,
+    peerDelay: Duration.zero,
+  );
 
   /// Whether the server cannot be reached.
   final ValueNotifier<bool> cut = ValueNotifier(false);
@@ -100,7 +110,7 @@ final class ReactionChatRig {
   final FakeOutboxTransfers transfers = FakeOutboxTransfers();
 
   /// The flights.
-  final ReactionFlight flight = ReactionFlight(set: const AppReactionSet());
+  late final ReactionFlight flight = ReactionFlight(set: set);
 
   /// What the user chose a double press to do; the platform's default until
   /// changed.
@@ -149,12 +159,10 @@ final class ReactionChatRig {
       ]);
     rights = ChatCapabilitiesBinding(
       chatId: chatId,
-      initial: SeedChatRights.member
-          .resolve(
-            DateTime(2026),
-            messageLength: AppConfig.defaultMessageLengthMax,
-          )
-          .copyWith(reactions: can),
+      initial: SeedCapabilities.of(
+        ChatServerRights.member,
+        DateTime(2026),
+      ).copyWith(reactions: can),
       bulletins: surfaces,
       strings: () => ChatDenialStrings.of(TestL10n.en),
       hintBulletins: true,
@@ -173,7 +181,7 @@ final class ReactionChatRig {
     ]);
     final search = FakeSearchSource({
       'x': FakePages([
-        [CollectionItem.bare(const AppReactionSet().order[20].key)],
+        [CollectionItem.bare(TestReactions.bundled.order[20].key)],
       ]),
     });
     final selection = ChatSelectionController(
@@ -203,9 +211,9 @@ final class ReactionChatRig {
       flight: flight,
       recents: recents,
     );
-    final order = const AppReactionSet().order;
     final binding = MessageReactionsBinding(
       chat: chat.reactions,
+      set: set,
       kind: ChatKind.group,
       flight: flight,
     );
@@ -228,7 +236,7 @@ final class ReactionChatRig {
     final quick = MessageQuickReaction(
       setting: setting,
       choice: _choice,
-      setOrder: order,
+      set: set,
       isBusy: (_) => false,
       onReply: replied.add,
     );
@@ -326,6 +334,15 @@ final class ReactionChatRig {
     ))
       slot.reaction,
   ];
+
+  /// The open menu's Copy.
+  final Finder menuCopy = find.text(TestL10n.en.actionCopy);
+
+  /// Closes the open menu by a press beside it.
+  Future<void> closeMenu() async {
+    await tester.tapAt(const Offset(4, 890));
+    await tester.pumpAndSettle();
+  }
 
   /// The control that opens the picker.
   final Finder expand = find.byType(MessageMenuReactionExpand);

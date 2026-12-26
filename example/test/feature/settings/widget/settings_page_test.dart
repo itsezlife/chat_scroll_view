@@ -21,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/test_l10n.dart';
 import '../../../support/test_quick_reaction.dart';
+import '../../../support/test_reactions.dart';
 
 void main() {
   Future<void> pumpPage(
@@ -63,6 +64,7 @@ void main() {
               largeEmojiDesktopLimit: limit,
               corners: corners,
               quickReaction: quickReaction,
+              availableReactions: TestReactions.bundled.available,
             ),
             data: DataSettingsGroup(clearMessageCache: clearMessageCache),
             clipboard: FakeRichClipboard(),

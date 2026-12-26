@@ -77,16 +77,6 @@ class CachedMessages extends Table
         requiredDuringInsert: false,
         $customConstraints: '',
       );
-  late final GeneratedColumn<int> contentOpened = GeneratedColumn<int>(
-    'content_opened',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints:
-        'NOT NULL DEFAULT FALSE CHECK (content_opened IN (0, 1))',
-    defaultValue: const CustomExpression('FALSE'),
-  );
   @override
   List<GeneratedColumn> get $columns => [
     chatId,
@@ -97,7 +87,6 @@ class CachedMessages extends Table
     deleted,
     body,
     reactions,
-    contentOpened,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -142,10 +131,6 @@ class CachedMessages extends Table
         DriftSqlType.blob,
         data['${effectivePrefix}reactions'],
       ),
-      contentOpened: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}content_opened'],
-      )!,
     );
   }
 
@@ -172,7 +157,6 @@ class CachedMessagesData extends DataClass
   final int deleted;
   final String body;
   final i2.Uint8List? reactions;
-  final int contentOpened;
   const CachedMessagesData({
     required this.chatId,
     required this.id,
@@ -182,7 +166,6 @@ class CachedMessagesData extends DataClass
     required this.deleted,
     required this.body,
     this.reactions,
-    required this.contentOpened,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -197,7 +180,6 @@ class CachedMessagesData extends DataClass
     if (!nullToAbsent || reactions != null) {
       map['reactions'] = Variable<i2.Uint8List>(reactions);
     }
-    map['content_opened'] = Variable<int>(contentOpened);
     return map;
   }
 
@@ -213,7 +195,6 @@ class CachedMessagesData extends DataClass
       reactions: reactions == null && nullToAbsent
           ? const Value.absent()
           : Value(reactions),
-      contentOpened: Value(contentOpened),
     );
   }
 
@@ -231,7 +212,6 @@ class CachedMessagesData extends DataClass
       deleted: serializer.fromJson<int>(json['deleted']),
       body: serializer.fromJson<String>(json['body']),
       reactions: serializer.fromJson<i2.Uint8List?>(json['reactions']),
-      contentOpened: serializer.fromJson<int>(json['contentOpened']),
     );
   }
   @override
@@ -246,7 +226,6 @@ class CachedMessagesData extends DataClass
       'deleted': serializer.toJson<int>(deleted),
       'body': serializer.toJson<String>(body),
       'reactions': serializer.toJson<i2.Uint8List?>(reactions),
-      'contentOpened': serializer.toJson<int>(contentOpened),
     };
   }
 
@@ -259,7 +238,6 @@ class CachedMessagesData extends DataClass
     int? deleted,
     String? body,
     Value<i2.Uint8List?> reactions = const Value.absent(),
-    int? contentOpened,
   }) => CachedMessagesData(
     chatId: chatId ?? this.chatId,
     id: id ?? this.id,
@@ -269,7 +247,6 @@ class CachedMessagesData extends DataClass
     deleted: deleted ?? this.deleted,
     body: body ?? this.body,
     reactions: reactions.present ? reactions.value : this.reactions,
-    contentOpened: contentOpened ?? this.contentOpened,
   );
   CachedMessagesData copyWithCompanion(CachedMessagesCompanion data) {
     return CachedMessagesData(
@@ -281,9 +258,6 @@ class CachedMessagesData extends DataClass
       deleted: data.deleted.present ? data.deleted.value : this.deleted,
       body: data.body.present ? data.body.value : this.body,
       reactions: data.reactions.present ? data.reactions.value : this.reactions,
-      contentOpened: data.contentOpened.present
-          ? data.contentOpened.value
-          : this.contentOpened,
     );
   }
 
@@ -297,8 +271,7 @@ class CachedMessagesData extends DataClass
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted, ')
           ..write('body: $body, ')
-          ..write('reactions: $reactions, ')
-          ..write('contentOpened: $contentOpened')
+          ..write('reactions: $reactions')
           ..write(')'))
         .toString();
   }
@@ -313,7 +286,6 @@ class CachedMessagesData extends DataClass
     deleted,
     body,
     $driftBlobEquality.hash(reactions),
-    contentOpened,
   );
   @override
   bool operator ==(Object other) =>
@@ -326,8 +298,7 @@ class CachedMessagesData extends DataClass
           other.updatedAt == this.updatedAt &&
           other.deleted == this.deleted &&
           other.body == this.body &&
-          $driftBlobEquality.equals(other.reactions, this.reactions) &&
-          other.contentOpened == this.contentOpened);
+          $driftBlobEquality.equals(other.reactions, this.reactions));
 }
 
 class CachedMessagesCompanion extends UpdateCompanion<CachedMessagesData> {
@@ -339,7 +310,6 @@ class CachedMessagesCompanion extends UpdateCompanion<CachedMessagesData> {
   final Value<int> deleted;
   final Value<String> body;
   final Value<i2.Uint8List?> reactions;
-  final Value<int> contentOpened;
   final Value<int> rowid;
   const CachedMessagesCompanion({
     this.chatId = const Value.absent(),
@@ -350,7 +320,6 @@ class CachedMessagesCompanion extends UpdateCompanion<CachedMessagesData> {
     this.deleted = const Value.absent(),
     this.body = const Value.absent(),
     this.reactions = const Value.absent(),
-    this.contentOpened = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CachedMessagesCompanion.insert({
@@ -362,7 +331,6 @@ class CachedMessagesCompanion extends UpdateCompanion<CachedMessagesData> {
     this.deleted = const Value.absent(),
     required String body,
     this.reactions = const Value.absent(),
-    this.contentOpened = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : chatId = Value(chatId),
        id = Value(id),
@@ -379,7 +347,6 @@ class CachedMessagesCompanion extends UpdateCompanion<CachedMessagesData> {
     Expression<int>? deleted,
     Expression<String>? body,
     Expression<i2.Uint8List>? reactions,
-    Expression<int>? contentOpened,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -391,7 +358,6 @@ class CachedMessagesCompanion extends UpdateCompanion<CachedMessagesData> {
       if (deleted != null) 'deleted': deleted,
       if (body != null) 'body': body,
       if (reactions != null) 'reactions': reactions,
-      if (contentOpened != null) 'content_opened': contentOpened,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -405,7 +371,6 @@ class CachedMessagesCompanion extends UpdateCompanion<CachedMessagesData> {
     Value<int>? deleted,
     Value<String>? body,
     Value<i2.Uint8List?>? reactions,
-    Value<int>? contentOpened,
     Value<int>? rowid,
   }) {
     return CachedMessagesCompanion(
@@ -417,7 +382,6 @@ class CachedMessagesCompanion extends UpdateCompanion<CachedMessagesData> {
       deleted: deleted ?? this.deleted,
       body: body ?? this.body,
       reactions: reactions ?? this.reactions,
-      contentOpened: contentOpened ?? this.contentOpened,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -449,9 +413,6 @@ class CachedMessagesCompanion extends UpdateCompanion<CachedMessagesData> {
     if (reactions.present) {
       map['reactions'] = Variable<i2.Uint8List>(reactions.value);
     }
-    if (contentOpened.present) {
-      map['content_opened'] = Variable<int>(contentOpened.value);
-    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -469,7 +430,6 @@ class CachedMessagesCompanion extends UpdateCompanion<CachedMessagesData> {
           ..write('deleted: $deleted, ')
           ..write('body: $body, ')
           ..write('reactions: $reactions, ')
-          ..write('contentOpened: $contentOpened, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1586,6 +1546,23 @@ class ChatSummaries extends Table
     $customConstraints: 'NOT NULL DEFAULT FALSE CHECK (bot IN (0, 1))',
     defaultValue: const CustomExpression('FALSE'),
   );
+  late final GeneratedColumn<int> saved = GeneratedColumn<int>(
+    'saved',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT FALSE CHECK (saved IN (0, 1))',
+    defaultValue: const CustomExpression('FALSE'),
+  );
+  late final GeneratedColumn<String> rights = GeneratedColumn<String>(
+    'rights',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
   @override
   List<GeneratedColumn> get $columns => [
     chatId,
@@ -1606,6 +1583,8 @@ class ChatSummaries extends Table
     peerUserId,
     contact,
     bot,
+    saved,
+    rights,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1690,6 +1669,14 @@ class ChatSummaries extends Table
         DriftSqlType.int,
         data['${effectivePrefix}bot'],
       )!,
+      saved: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}saved'],
+      )!,
+      rights: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rights'],
+      ),
     );
   }
 
@@ -1724,6 +1711,8 @@ class ChatSummariesData extends DataClass
   final int? peerUserId;
   final int contact;
   final int bot;
+  final int saved;
+  final String? rights;
   const ChatSummariesData({
     required this.chatId,
     required this.title,
@@ -1743,6 +1732,8 @@ class ChatSummariesData extends DataClass
     this.peerUserId,
     required this.contact,
     required this.bot,
+    required this.saved,
+    this.rights,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1775,6 +1766,10 @@ class ChatSummariesData extends DataClass
     }
     map['contact'] = Variable<int>(contact);
     map['bot'] = Variable<int>(bot);
+    map['saved'] = Variable<int>(saved);
+    if (!nullToAbsent || rights != null) {
+      map['rights'] = Variable<String>(rights);
+    }
     return map;
   }
 
@@ -1808,6 +1803,10 @@ class ChatSummariesData extends DataClass
           : Value(peerUserId),
       contact: Value(contact),
       bot: Value(bot),
+      saved: Value(saved),
+      rights: rights == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rights),
     );
   }
 
@@ -1835,6 +1834,8 @@ class ChatSummariesData extends DataClass
       peerUserId: serializer.fromJson<int?>(json['peerUserId']),
       contact: serializer.fromJson<int>(json['contact']),
       bot: serializer.fromJson<int>(json['bot']),
+      saved: serializer.fromJson<int>(json['saved']),
+      rights: serializer.fromJson<String?>(json['rights']),
     );
   }
   @override
@@ -1859,6 +1860,8 @@ class ChatSummariesData extends DataClass
       'peerUserId': serializer.toJson<int?>(peerUserId),
       'contact': serializer.toJson<int>(contact),
       'bot': serializer.toJson<int>(bot),
+      'saved': serializer.toJson<int>(saved),
+      'rights': serializer.toJson<String?>(rights),
     };
   }
 
@@ -1881,6 +1884,8 @@ class ChatSummariesData extends DataClass
     Value<int?> peerUserId = const Value.absent(),
     int? contact,
     int? bot,
+    int? saved,
+    Value<String?> rights = const Value.absent(),
   }) => ChatSummariesData(
     chatId: chatId ?? this.chatId,
     title: title ?? this.title,
@@ -1902,6 +1907,8 @@ class ChatSummariesData extends DataClass
     peerUserId: peerUserId.present ? peerUserId.value : this.peerUserId,
     contact: contact ?? this.contact,
     bot: bot ?? this.bot,
+    saved: saved ?? this.saved,
+    rights: rights.present ? rights.value : this.rights,
   );
   ChatSummariesData copyWithCompanion(ChatSummariesCompanion data) {
     return ChatSummariesData(
@@ -1943,6 +1950,8 @@ class ChatSummariesData extends DataClass
           : this.peerUserId,
       contact: data.contact.present ? data.contact.value : this.contact,
       bot: data.bot.present ? data.bot.value : this.bot,
+      saved: data.saved.present ? data.saved.value : this.saved,
+      rights: data.rights.present ? data.rights.value : this.rights,
     );
   }
 
@@ -1966,7 +1975,9 @@ class ChatSummariesData extends DataClass
           ..write('muted: $muted, ')
           ..write('peerUserId: $peerUserId, ')
           ..write('contact: $contact, ')
-          ..write('bot: $bot')
+          ..write('bot: $bot, ')
+          ..write('saved: $saved, ')
+          ..write('rights: $rights')
           ..write(')'))
         .toString();
   }
@@ -1991,6 +2002,8 @@ class ChatSummariesData extends DataClass
     peerUserId,
     contact,
     bot,
+    saved,
+    rights,
   );
   @override
   bool operator ==(Object other) =>
@@ -2013,7 +2026,9 @@ class ChatSummariesData extends DataClass
           other.muted == this.muted &&
           other.peerUserId == this.peerUserId &&
           other.contact == this.contact &&
-          other.bot == this.bot);
+          other.bot == this.bot &&
+          other.saved == this.saved &&
+          other.rights == this.rights);
 }
 
 class ChatSummariesCompanion extends UpdateCompanion<ChatSummariesData> {
@@ -2035,6 +2050,8 @@ class ChatSummariesCompanion extends UpdateCompanion<ChatSummariesData> {
   final Value<int?> peerUserId;
   final Value<int> contact;
   final Value<int> bot;
+  final Value<int> saved;
+  final Value<String?> rights;
   final Value<int> rowid;
   const ChatSummariesCompanion({
     this.chatId = const Value.absent(),
@@ -2055,6 +2072,8 @@ class ChatSummariesCompanion extends UpdateCompanion<ChatSummariesData> {
     this.peerUserId = const Value.absent(),
     this.contact = const Value.absent(),
     this.bot = const Value.absent(),
+    this.saved = const Value.absent(),
+    this.rights = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ChatSummariesCompanion.insert({
@@ -2076,6 +2095,8 @@ class ChatSummariesCompanion extends UpdateCompanion<ChatSummariesData> {
     this.peerUserId = const Value.absent(),
     this.contact = const Value.absent(),
     this.bot = const Value.absent(),
+    this.saved = const Value.absent(),
+    this.rights = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : chatId = Value(chatId),
        title = Value(title),
@@ -2107,6 +2128,8 @@ class ChatSummariesCompanion extends UpdateCompanion<ChatSummariesData> {
     Expression<int>? peerUserId,
     Expression<int>? contact,
     Expression<int>? bot,
+    Expression<int>? saved,
+    Expression<String>? rights,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2128,6 +2151,8 @@ class ChatSummariesCompanion extends UpdateCompanion<ChatSummariesData> {
       if (peerUserId != null) 'peer_user_id': peerUserId,
       if (contact != null) 'contact': contact,
       if (bot != null) 'bot': bot,
+      if (saved != null) 'saved': saved,
+      if (rights != null) 'rights': rights,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2151,6 +2176,8 @@ class ChatSummariesCompanion extends UpdateCompanion<ChatSummariesData> {
     Value<int?>? peerUserId,
     Value<int>? contact,
     Value<int>? bot,
+    Value<int>? saved,
+    Value<String?>? rights,
     Value<int>? rowid,
   }) {
     return ChatSummariesCompanion(
@@ -2172,6 +2199,8 @@ class ChatSummariesCompanion extends UpdateCompanion<ChatSummariesData> {
       peerUserId: peerUserId ?? this.peerUserId,
       contact: contact ?? this.contact,
       bot: bot ?? this.bot,
+      saved: saved ?? this.saved,
+      rights: rights ?? this.rights,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2233,6 +2262,12 @@ class ChatSummariesCompanion extends UpdateCompanion<ChatSummariesData> {
     if (bot.present) {
       map['bot'] = Variable<int>(bot.value);
     }
+    if (saved.present) {
+      map['saved'] = Variable<int>(saved.value);
+    }
+    if (rights.present) {
+      map['rights'] = Variable<String>(rights.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2260,6 +2295,8 @@ class ChatSummariesCompanion extends UpdateCompanion<ChatSummariesData> {
           ..write('peerUserId: $peerUserId, ')
           ..write('contact: $contact, ')
           ..write('bot: $bot, ')
+          ..write('saved: $saved, ')
+          ..write('rights: $rights, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();

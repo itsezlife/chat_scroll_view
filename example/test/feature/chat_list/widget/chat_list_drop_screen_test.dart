@@ -60,7 +60,7 @@ void main() {
       () => createTestDependencies(accountSync: true),
     ))!;
     addTearDown(dependencies.dispose);
-    final chats = dependencies.account.backend.chats;
+    final rights = dependencies.account.chatRights;
     final list = await ChatListRig.dependenciesOver(
       chatList: dependencies.accountSync.chatList,
       unsent: ChatListUnsent(
@@ -69,12 +69,13 @@ void main() {
         wasSent: (_) => false,
         changes: ValueNotifier<int>(0),
       ),
-      capabilitiesOf: (entry) => chats.capabilitiesOf(
-        entry.id,
-        kind: entry.kind,
-        messageLength: AppConfig.defaultMessageLengthMax,
-        now: DateTime.now(),
-      ),
+      capabilitiesOf: (entry) => rights
+          .now(entry.id)
+          .resolve(
+            DateTime.now(),
+            kind: entry.kind,
+            messageLength: AppConfig.defaultMessageLengthMax,
+          ),
     );
     await tester.pumpWidget(
       dependencies.inject(

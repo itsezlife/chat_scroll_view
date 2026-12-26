@@ -19,6 +19,14 @@ package is pre-1.0.
 - A stored top message keeps `MessagePreview.viewOnce`, left out when false;
   one written before it reads as false.
 
+- `chat_summaries.saved` (`NOT NULL DEFAULT FALSE`) and `.rights` (nullable
+  text), at the table's end: `ChatSummary.saved` and `ChatSummary.rights`
+  stored and read back. A host whose database already has the table adds the
+  two columns in its next version's step, inside
+  `AccountCacheMigration.step`; a row stored before it reads not saved and
+  null rights until the server tells the chat again. A failed step drops the
+  group.
+
 - `cached_messages.reactions` (nullable bytes, the table's last column):
   `CachedMessage.reactions` stored through `MessageReactionsCodec` and read
   back; bytes that do not decode read as none, with an

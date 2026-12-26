@@ -39,7 +39,8 @@ final class AppPlayback {
   ///
   /// [memory] and [places] keep what is remembered over a restart. [mark]
   /// tells the account what was opened. [surface] makes the system's controls,
-  /// null where there are none, and [words] what they and the bar say.
+  /// null where there are none, and [words] what they and the bar say. [know]
+  /// hears of every item a chat offers before it plays.
   AppPlayback({
     required this.platform,
     required bool hasTouch,
@@ -52,6 +53,7 @@ final class AppPlayback {
     required NowPlayingSurface? Function() surface,
     required PlayerStrings Function() words,
     this.sent,
+    void Function(MediaItem item)? know,
     ViewOnceDevice device = const ViewOnceDevice$None(),
     TrackedTransfers? transfers,
   }) : _hasTouch = hasTouch,
@@ -61,6 +63,7 @@ final class AppPlayback {
        _mark = mark,
        _surface = surface,
        _words = words,
+       _know = know,
        _device = device,
        _transfers = transfers;
 
@@ -71,6 +74,7 @@ final class AppPlayback {
   final MarkContentOpened _mark;
   final NowPlayingSurface? Function() _surface;
   final PlayerStrings Function() _words;
+  final void Function(MediaItem item)? _know;
   final TrackedTransfers? _transfers;
   final ViewOnceDevice _device;
 
@@ -235,6 +239,7 @@ final class AppPlayback {
     MediaItem item, {
     required bool isOwn,
   }) {
+    _know?.call(item);
     _$facts[item] ??= ValueNotifier(
       PlayerBarFacts(
         sender: message.sender,

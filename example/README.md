@@ -33,10 +33,18 @@ Three kinds of code, with imports going one way:
 | The lab: debug tools, traces, tuning | `lib/src/feature/lab/` | all of the app, and the in-process server |
 
 `lib/src/feature/initialization/` builds one server and the lab, so it imports
-both. No other feature may import a server:
-`test/backend/backend_imports_test.dart` reads the import lines and has no
-exceptions left. It also holds that a server imports no feature, and that
-`lib/src/common/` imports neither.
+both. `test/backend/backend_imports_test.dart` reads the import lines and holds
+these rules:
+
+- no other feature imports a server, and the initialization imports only the
+  files its test lists;
+- a server imports no feature and not the other server, the interfaces import
+  neither, and `lib/src/common/` imports none of them;
+- what the in-process server starts with (`lib/src/backend/fake/fixtures/`,
+  `chat_server_seed.dart` and the chats' starting histories) is imported and
+  named by that server alone, the lab included: the rest of the app asks for
+  it. The one exception is the name of the default server's start,
+  `BundledAccount`, in `InitializationEnvironment`.
 
 A feature has up to four layers, `controller`, `data`, `model` and `widget`,
 and `platform` where a conditional import picks a file. A feature that has
@@ -57,7 +65,7 @@ start-up work composes itself in `data/<feature>_composition.dart`.
 | `media_save/` | saving, sharing and opening media and files | `ChatMediaSaves`, `DeviceFiles` | mpx's `MediaSaver`, `FileOpener` |
 | `media_stack/` | the bytes store, decoders, asset cache and pipeline | `MediaStackComposition`, `MediaPipelineComposition` | `PlaybackTuning`, `MediaTrace` |
 | `packs/` | what the panel lists: emoji, stickers, GIFs, installed packs, and the commands on them | `PacksComposition`, `PanelContent`, `LibraryActions` | `CollectionSource`, `SearchSource`, `PackSource` |
-| `capabilities/` | the open chat's rights and content protection | `ChatCapabilitiesBinding` | the `ChatCapabilities` that `AccountChats` answers |
+| `capabilities/` | the open chat's rights and content protection | `ChatCapabilitiesBinding` | the chat's `ChatRights`, live in `OpenedChat.rights` |
 | `wallpaper/` | the chats' wallpaper | `AppWallpaper`, `AppWallpaperScope` | `WallpaperChoice` |
 | `notifications/` | message notifications, the permission, their settings | `NotificationsComposition` | `PlatformNotifications`, `NotifySettingsServer` |
 | `audio/` | who may sound or record; the short sounds and haptics; the one player with its bar, full player and floating round video; the recorder and its place in the composer; what is played once | `AudioComposition`, `PlaybackComposition`, `RecordingComposition`; `AppAudio`, `AppPlayback`, `AppRecording` | `SoundPorts` |
@@ -69,8 +77,8 @@ start-up work composes itself in `data/<feature>_composition.dart`.
 `lib/src/common/` holds what several features share: `config/` (the launch
 flags), `router/` (`AppNavigator`, which opens one page or sheet per tap),
 `storage/` (the database, `StoredSetting`), `theme/`, `l10n/` (the ARB files),
-`model/` (`ChatId`, the message types, what is sent), `content/` (the bundled
-packs), `platform/`, `util/` and `widget/`.
+`model/` (`ChatId`, the message types, what is sent), `content/` (the
+reactions the chats draw, and the seam a bundled pack is read through), `platform/`, `util/` and `widget/`.
 
 ## Launch flags
 
@@ -104,6 +112,66 @@ against the comments there.
 | `PANEL_TRACE` | `true` logs the panel's signals, frame by frame. |
 | `FRAME_COUNTER_GIFS` | `true` lists the frame counter clips first on the GIF page. |
 
+## Where data comes from, and how it is read
+
+People, chats, messages, rights, packs, reactions and files come through the
+backend, account sync or the device's copy of them; no feature reads a list
+that ships with the app. A member of a backend interface is one of three
+things:
+
+| It is | Its form | Who owns waiting and failing |
+| --- | --- | --- |
+| a request | asynchronous, with what a real API takes: the chat, a query, a page | the feature that asks: it has a state for loading, loaded and failed |
+| a subscription | a stream or a listenable that moves as the server pushes | the last value stands until the next |
+| the client's own state | synchronous | nobody: it is on the device, such as who is signed in |
+
+What becomes a request shows the device's copy first, and nothing before the
+first frame waits for a server. A person is known by id, never found by name.
+A failure has two forms: a server that was not reached, which each interface
+names with its own exception and which is worth asking again, and anything
+else, which is a refusal. What the user sees of both:
+
+| Asked for | The server is slow | Not reached | Refuses |
+| --- | --- | --- | --- |
+| a chat, as it opens | the device's copy after 250 ms, brought up to date when the answer comes; a progress ring without one | the device's copy; without one a page says the server is not available, with a retry | a page says the chat did not open, with a retry; a copy already shown stays |
+| messages further on | placeholders | a tile in their place with a retry; asked again by itself, less and less often | the same |
+| who is online, how many members are | the member line known without it, or none | the last answer stays; asked again when the chat is shown and at the next poll | the same |
+| who reacted | placeholder rows | a line that says so; a tap asks again | the same |
+| a notification setting | the change shows at once | the change stays and is sent when the server is reached or at the next launch | the server's setting comes back |
+
+Packs and files have [their own table](#stickers-and-gifs-in-the-panel).
+
+There is no required form for decoding. Each place that reads or writes data
+is judged by four questions:
+
+1. What is it, and how does it arrive: an object, text, bytes, chunks?
+2. Whose is it: the app's own storage, its server, another service, a bundled
+   file? That decides how much is checked and what a bad value means.
+3. How large is it, and how often does it come?
+4. Who else reads or writes this form, and is it on devices already?
+
+`dart:convert` is looked at before anything is written by hand. What usually
+follows:
+
+| The data | Usually fits |
+| --- | --- |
+| kept or sent, read and written, with versions or several users | a value type and its own `Codec`, with the keys and defaults in one file |
+| JSON as bytes | `json.fuse(utf8)`, with no text in between |
+| the same mapping needed as an object and as text | the codec over the object, fused with `json` |
+| chunks or lines | `stream.transform` with the decoders |
+| one small read in one place | a pattern match on the spot |
+| a server's answers | the generated DTOs, then an adapter to the app's types |
+
+A bad value has a decided outcome (a default, the entry left out, a failure),
+and what is on devices still decodes: a stored version changes only when its
+form does.
+
+Where the work runs is decided by its cost: small and rare work stays where it
+is; large and rare work goes to a short isolate, decoding and mapping
+together; work that keeps coming and shows in a frame gets one long-lived
+isolate that keeps its converters. Measure before adding one, and note that on
+the web `compute` runs on the same thread.
+
 ## Use your own server
 
 `AccountBackend` (`lib/src/backend/backend.dart`) is everything the app asks
@@ -113,30 +181,46 @@ of a server. The start-up step "Connect the backend" builds one from
 | Member | Type | What it answers |
 | --- | --- | --- |
 | `session` | `AccountSession` | who is signed in, and the sign-in |
-| `sync` | `SyncSource` (`content_model`) | the account's update log: state, differences, the live feed |
+| `sync` | `SyncSource` (`content_model`) | the account's update log: state, differences, the live feed. A chat's summary in it says which chat is the saved one and may carry the user's rights |
 | `feed` | `ValueListenable<bool>?` | whether the live feed is up; null where it drops together with `link` |
 | `presence` | `PresenceRemote`, a `PresenceSource` (`content_model`) | who types, who is online; takes the last-seen privacy |
 | `history` | `ChatHistoryRemote` | spans of a chat's messages, where it ends, read marks, changes since a point |
 | `messages` | `AccountMessages` | `chat_outbox`'s message, action and edit senders, and who numbers the rows (`OutboxNumbering`) |
 | `commands` | `AccountCommands` | mute, pin, archive, delete, folders, contacts, drafts |
-| `reactions` | `AccountReactions` | who reacted to a message, the oldest reaction not seen, what the user may react with |
-| `notifySettings` | `NotifySettingsServer` | notification settings per kind of chat |
+| `reactions` | `AccountReactions` | which reactions there are, who reacted to a message, the oldest reaction not seen, what the user may react with |
+| `notifySettings` | `NotifySettingsServer` | notification settings per kind of chat; a change that did not reach it is sent again, a refused one is taken back |
 | `push` | `AccountPush`: a `PushRegistry` (`content_model`) and a `PushTokenSource` | the device's push registration; nothing calls it yet |
 | `uploads` | `UploadTransport` (`mpx_transfer`) | where media uploads go, unless `CHAT_UPLOAD_SERVER` names a server |
 | `link` | `TransportLink` (`content_model`) | whether the server can be reached |
-| `chats` | `AccountChats` | the chat opened by default, chats known before sync, the user's rights in a chat |
-| `mentions` | `MentionDirectory` | who and which hashtags the composer suggests |
+| `chats` | `AccountChats` | asked of one chat (`facts`): the member count, the slow mode, the documents its messages name, and the user's rights where its summary carries none |
+| `mentions` | `MentionDirectory` | whom and which hashtags a message of one chat may name, a page at a time, and which users a pasted mention may be of |
+| `library` | `AccountLibrary`: an `AccountPackList` (a `CollectionSource`), a `PackSource`, a `SearchSource` and a `ContentResolver` (`content_model`) | the packs the account has, any pack by its id, a search of their content, what a bare key is, and a file of a pack or a message by range |
 
 `dispose()` lets go of the server.
 
+Everything asked of the in-process server goes through its
+`ChatServerRequests`, so any request can be slow, cut off or refused as a real
+server's; `test/backend/fake/chat_server_requests_test.dart` has a case for
+each kind, uploads among them. What the app holds itself is asked of nobody:
+who is signed in, the device's copy of an open chat (`AccountMessages.openChat`
+and its `OpenChatFeed`), and what the client knows of the server's API
+(`takesMedia`, `keepsReadMarks`, `numbering`, `MentionDirectory.kinds`). One change of the
+user's is no request either: a chat's draft (`AccountCommands.draft`) is on the
+device first, and its row shows it with the server cut off too.
+
 To add one, write the class, give `AppBackend` a value for it and add its case
 to "Connect the backend" in
-`lib/src/feature/initialization/data/initialize_dependencies.dart`. Three
-members have a contract test that both servers here run; add your class to it: `test/backend/account_messages_test.dart`,
-`account_commands_test.dart` and `chat_history_remote_test.dart`. For `sync`,
-`presence` and `reactions`, `content_model/testing.dart` has
-`SyncSourceContract`, `PresenceSourceContract`, `ReactorsSourceContract` and
-`UnreadReactionsSourceContract`.
+`lib/src/feature/initialization/data/initialize_dependencies.dart`. The tests
+in `test/backend/` run over both servers here; add your class to them:
+`account_messages_test.dart`, `account_commands_test.dart`,
+`account_chats_test.dart`, `chat_history_remote_test.dart`,
+`account_reactions_test.dart` (which reactions there are),
+`mention_directory_test.dart` and `account_library_test.dart`. For `sync`,
+`presence`, `reactions` and `library`, `content_model/testing.dart` has
+`SyncSourceContract`, `PresenceSourceContract`, `ReactorsSourceContract`,
+`UnreadReactionsSourceContract`, `PackSourceContract`,
+`CollectionSourceContract`, `SearchSourceContract` and
+`ContentResolverContract`.
 
 ## What the Supabase backend lacks
 
@@ -145,11 +229,13 @@ members have a contract test that both servers here run; add your class to it: `
 | Media in a message | sent and stored | denied: it takes text alone, and the chat says so |
 | Uploads | kept in the process | the same in-process stand-in |
 | Recently sent files on the attach sheet's Files page | the chat's sent documents | none: its messages carry no media; the device's own files are listed |
-| A chat's draft in the list | written by the composer | read from other devices; the composer keeps its own on the device |
-| `@` and `#` suggestions | a fixed list | none, and a pasted mention stays plain text |
-| The user's rights in a chat | set per chat | told for reactions alone (`get_reaction_rules`): a channel is read-only, everything else is allowed |
+| `@` and `#` suggestions | the two of a direct chat; of any other its members, then the other users the server knows; the tags used in the chat | none: neither token opens a panel, and a pasted mention is sent as the name it shows |
+| Packs of stickers and custom emoji, and their files | the bundled demo packs, asked for like a real server's | the same packs once the project has the [content library](supabase/README.md#content-library): its migration, its seed and its files. Until then the panel lists what the device holds, the emoji, the local corpus and Giphy |
+| The user's rights in a chat | set per chat, told with its summary | not in a summary; told for reactions alone (`get_reaction_rules`): a channel is read-only, everything else is allowed, files up to 2000 MB |
+| Which reactions there are | a list in the server's order | the same list, with the [content library](supabase/README.md#content-library). Until then the last answer stays, and before any the message menu has no emoji strip where the chat allows all, the settings no quick reaction to choose, and a chip shows the emoji's glyph; a chat with a list of its own (`reactions_list`) offers that list |
 | The saved chat | one | none |
 | A group's or channel's member count | made up per chat | not told: the header says none |
+| Documents a message names by id | two of the bundled files | none: the message shows the document's name |
 | Who wrote an imported message | the bundled discussion's authors | rows of the seeded discussion carry a `legacy_sender`; which of those names are the importing user is a list in `lib/src/backend/supabase/legacy_senders.dart` |
 | A message from a peer while the app is away | the lab posts it | send it from another device |
 
@@ -208,15 +294,15 @@ They stay across launches (`KeptEdits`); the files are in the edits' folder.
 
 ## Stickers and GIFs in the panel
 
-The panel lists only real content:
+What the panel lists:
 
 - the emoji page: the emoji catalogue, then the installed packs of custom
   emoji (the animated emoji pack, not stickers);
 - the stickers page: the favourite stickers ("Favorites", with a tab of
   their own), the recent stickers, then the installed sticker packs in the
-  library's order (the local sticker corpus, a pack per folder; see "Local
-  sticker corpus" below). Without the corpus (a fresh checkout, CI) it
-  lists the favourites and the recents alone, and with neither it says
+  library's order (the local sticker corpus, a pack per folder, see "Local
+  sticker corpus" below, and the packs of the account's server). With none
+  of them it says
   "No stickers yet" (`PanelStrings.stickersEmpty`);
 - the GIF page: the saved GIFs as its recents, then Giphy's trending and
   search (see "Giphy GIFs" below). Without a key it lists the saved GIFs
@@ -231,15 +317,39 @@ first: a sent sticker becomes the first recent, a sent GIF the first saved
 GIF, wherever it was found (search too). A favourite is not listed again
 among the recents. The page lists what was sent since it last opened when it
 opens again, not while it is open; a removal shows at once. Each sticker and
-custom emoji names its pack (`ContentDescriptor.pack`), which the services'
-pack source serves by id from the bundled packs and the corpus.
+custom emoji names its pack (`ContentDescriptor.pack`), served by id from the
+corpus, the device's copy or the server.
+
+The packs are the server's (`AccountBackend.library`). `AccountPacks` asks for
+the account's list and for each pack behind the start, and `HeldContent` keeps
+the answers on the device (namespace `held_content`): the next launch shows
+them before the first frame, whatever the server does. On a first launch the
+stickers page shows a loading section until the server answers. A request that
+failed is made again when the server is reached and as the panel opens; one
+the server refused, as the panel opens alone. A key
+of no pack held, a clip in a message for one, is asked for once and kept
+(`KnownContent`).
+
+A file (a sticker, a clip, a photo or a document of a message) is asked of the
+server too, by its key and by range (`AccountLibrary.file`), and kept in the
+bytes store (`LibraryFiles`): a second showing, a later launch, a save or an
+open reads it there. The in-process server answers from the app bundle, which
+is its storage.
+
+| The server | A sticker, a clip, a photo | A file row, a save |
+| --- | --- | --- |
+| is slow | its preview or outline until it comes | the ring |
+| is not reached | keeps the preview; asked again once the server is reached | the download button again |
+| refuses, or has no such file | keeps the preview | the download button again |
+
+A clip plays from the store while the rest of it is still downloaded.
 
 The pages list the installed packs (`ContentLibrary.installedPacks`), not
-every pack the app knows. The packs the app ships (each corpus folder, the
-bundled demo sticker packs, the animated emoji) are installed once, on the
-first run that ships them (`ShippedPacksSeed`, namespace `library_seed`): one
-the user removes stays removed, and a pack shipped later (a corpus folder, or
-the demo packs on an install from before them) is installed on the next run. A tap on a pack's title opens its pack sheet (a bottom sheet
+every pack the app knows. The packs the account comes with (each corpus
+folder, and those the server lists) are installed once, on the first run that
+has them (`ShippedPacksSeed`, namespace `library_seed`): one
+the user removes stays removed, and one that comes later is installed on the
+next run. A tap on a pack's title opens its pack sheet (a bottom sheet
 on a phone, a centred box on desktop); Add and Remove change the panel at
 once, and a removal shows a bulletin with Undo for 2750 ms
 (`lib/src/feature/packs/widget/chat_pack_sheets.dart`). In a sticker sheet a
@@ -255,10 +365,9 @@ emoji ends with "This message contains emoji from ... pack." (one pack, by
 its title) or "... from N Packs." (several, each once), which opens one emoji
 sheet of them all (`lib/src/feature/message_menu/widget/message_contains_emoji_button.dart`).
 
-The bundled demo packs (Lottie, static and video stickers, MP4 clips and
-GIFs) are not installed and so are on no panel page: they stay in the app for the showcase
-chat, which shows every one of them, and one already among the recents, the
-favourites or the saved GIFs stays listed there. Tapping a sticker or GIF sends it as a message
+The demo packs (animated emoji, Lottie, static and video stickers) and the MP4
+clips and GIFs of no pack are what the in-process server starts with
+(`lib/src/backend/fake/fixtures/bundled_packs.dart`). Tapping a sticker or GIF sends it as a message
 and leaves the panel open; a sent sticker or GIF cannot be edited. Wiring:
 `lib/src/feature/packs/data/packs_composition.dart` (the page sources) and
 `lib/src/feature/composer/data/media_panel_pages.dart`.
@@ -298,6 +407,13 @@ Offline or with a busy server the page shows "Couldn't load GIFs" with a
 retry button under the saved GIFs; there are no demo clips beneath it.
 
 ## Chat rights
+
+The app has one value of the user's rights in a chat (`AccountChatRights`):
+what the chat's summary carries, else what `AccountChats.facts` said, else
+nothing denied beside what the chat's kind does. The chat list reads it and
+asks nothing. A change on the server reaches an open chat at once, as a new
+summary; a group or a channel the user was taken out of leaves the list, and
+the open chat stays with a bar that says so in place of the input row.
 
 Each chat in the list resolves its own chat capabilities: the private chats
 and "Design review" allow everything, the channels are read only, "Moderated

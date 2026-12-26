@@ -160,6 +160,8 @@ abstract final class SyncStoreContract {
             // Not what a channel carries either; round-tripped.
             contact: true,
             bot: true,
+            saved: true,
+            rights: const EncodedChatRights('{"writes":false}'),
           );
           await store.apply(SyncApplication(state: state(1), chats: [full]));
 

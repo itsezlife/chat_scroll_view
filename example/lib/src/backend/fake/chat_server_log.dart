@@ -4,6 +4,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.da
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_reactions.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:collection/collection.dart' show DeepCollectionEquality;
 import 'package:flutter/foundation.dart';
 
 /// One chat of the fake server as a store keeps it: its counter, how far a
@@ -43,7 +44,7 @@ final class ChatServerLog {
       other.readUpTo == readUpTo &&
       listEquals(other.messages, messages) &&
       mapEquals(other.changes, changes) &&
-      jsonEncode(other.reactions) == jsonEncode(reactions);
+      _$json.equals(other.reactions, reactions);
 
   @override
   int get hashCode => Object.hash(
@@ -53,8 +54,11 @@ final class ChatServerLog {
     Object.hashAllUnordered(
       changes.entries.map((entry) => Object.hash(entry.key, entry.value)),
     ),
-    jsonEncode(reactions),
+    _$json.hash(reactions),
   );
+
+  // The reactions are a JSON value: nested maps and lists compare by value.
+  static const DeepCollectionEquality _$json = DeepCollectionEquality();
 }
 
 /// The fake server's chats, by chat id, to the text a store keeps, and
@@ -72,23 +76,27 @@ final class ChatServerLog {
 /// | `changes` | [ChatServerLog.changes], an object of [HistoryChangeCodec] objects by message id; left out when empty |
 /// | `reactions` | [ChatServerLog.reactions], [ChatServerReactions]' form; left out when empty |
 ///
-/// Text that is not that shape throws a [FormatException] naming the
-/// field.
+/// Text that is not JSON, or not that shape, throws a [FormatException], the
+/// latter naming the field.
 final class ChatServerStateCodec
     extends Codec<Map<ChatId, ChatServerLog>, String> {
-  /// The codec.
-  const ChatServerStateCodec();
+  /// The codec, its messages read and written by [messages].
+  const ChatServerStateCodec({this.messages = const ChatServerMessageCodec()});
+
+  /// The messages' own codec: it knows who wrote those stored without their
+  /// sender's id.
+  final ChatServerMessageCodec messages;
 
   /// The version a written value carries.
   static const int version = 1;
 
   @override
   Converter<Map<ChatId, ChatServerLog>, String> get encoder =>
-      const _StateEncoder();
+      _StateEncoder(messages).fuse(json.encoder);
 
   @override
   Converter<String, Map<ChatId, ChatServerLog>> get decoder =>
-      const _StateDecoder();
+      json.decoder.fuse(_StateDecoder(messages));
 }
 
 abstract final class _LogKey {
@@ -100,18 +108,19 @@ abstract final class _LogKey {
 }
 
 final class _StateEncoder
-    extends Converter<Map<ChatId, ChatServerLog>, String> {
-  const _StateEncoder();
+    extends Converter<Map<ChatId, ChatServerLog>, Object?> {
+  const _StateEncoder(this.messages);
+
+  final ChatServerMessageCodec messages;
 
   @override
-  String convert(Map<ChatId, ChatServerLog> input) => jsonEncode({
+  Map<String, Object?> convert(Map<ChatId, ChatServerLog> input) => {
     for (final MapEntry(:key, :value) in input.entries)
       key: {
         _LogKey.nextId: value.nextId,
         _LogKey.readUpTo: ?value.readUpTo,
         _LogKey.messages: [
-          for (final message in value.messages)
-            const ChatServerMessageCodec().encode(message),
+          for (final message in value.messages) messages.encode(message),
         ],
         if (value.changes.isNotEmpty)
           _LogKey.changes: {
@@ -120,35 +129,28 @@ final class _StateEncoder
           },
         if (value.reactions.isNotEmpty) _LogKey.reactions: value.reactions,
       },
-  });
+  };
 }
 
 final class _StateDecoder
-    extends Converter<String, Map<ChatId, ChatServerLog>> {
-  const _StateDecoder();
+    extends Converter<Object?, Map<ChatId, ChatServerLog>> {
+  const _StateDecoder(this.messages);
+
+  final ChatServerMessageCodec messages;
 
   @override
-  Map<ChatId, ChatServerLog> convert(String input) {
-    final Object? json;
-    try {
-      json = jsonDecode(input);
-    } on FormatException catch (error) {
-      throw FormatException('Server state is not JSON (${error.message})');
-    }
-    final chats = switch (json) {
-      final Map<String, Object?> chats => chats,
-      _ => throw const FormatException('Server state is not an object'),
-    };
-    return {
+  Map<ChatId, ChatServerLog> convert(Object? input) => switch (input) {
+    final Map<String, Object?> chats => {
       for (final MapEntry(:key, :value) in chats.entries)
         ChatId(key): _log(ChatId(key), value),
-    };
-  }
+    },
+    _ => throw const FormatException('Server state is not an object'),
+  };
 
-  static ChatServerLog _log(ChatId chatId, Object? value) => switch (value) {
+  ChatServerLog _log(ChatId chatId, Object? value) => switch (value) {
     {
       _LogKey.nextId: final int nextId,
-      _LogKey.messages: final List<Object?> messages,
+      _LogKey.messages: final List<Object?> rows,
     } =>
       ChatServerLog(
         nextId: nextId,
@@ -159,17 +161,7 @@ final class _StateDecoder
             'Server chat $chatId "${_LogKey.readUpTo}" is not an int',
           ),
         },
-        messages: [
-          for (final message in messages)
-            switch (message) {
-              final Map<String, Object?> row =>
-                const ChatServerMessageCodec().decode(row),
-              _ => throw FormatException(
-                'Server chat $chatId "${_LogKey.messages}" holds a '
-                'non-object',
-              ),
-            },
-        ],
+        messages: [for (final message in rows) messages.decode(message)],
         changes: _changes(chatId, value[_LogKey.changes]),
         // Checked here, so a value that does not decode is the log's.
         reactions: ChatServerReactions.fromJson(

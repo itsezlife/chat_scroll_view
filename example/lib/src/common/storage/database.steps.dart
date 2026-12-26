@@ -1283,7 +1283,7 @@ final class Schema6 extends i0.VersionedSchema {
     kv,
     kvMetaUpdatedAtTrig,
   ];
-  late final Shape11 cachedMessages = Shape11(
+  late final Shape10 cachedMessages = Shape10(
     source: i0.VersionedTable(
       entityName: 'cached_messages',
       withoutRowId: false,
@@ -1298,7 +1298,6 @@ final class Schema6 extends i0.VersionedSchema {
         _column_5,
         _column_6,
         _column_51,
-        _column_52,
       ],
       attachedDatabase: database,
     ),
@@ -1352,7 +1351,7 @@ final class Schema6 extends i0.VersionedSchema {
     ),
     alias: null,
   );
-  late final Shape8 chatSummaries = Shape8(
+  late final Shape11 chatSummaries = Shape11(
     source: i0.VersionedTable(
       entityName: 'chat_summaries',
       withoutRowId: false,
@@ -1377,6 +1376,8 @@ final class Schema6 extends i0.VersionedSchema {
         _column_39,
         _column_40,
         _column_41,
+        _column_52,
+        _column_53,
       ],
       attachedDatabase: database,
     ),
@@ -1435,6 +1436,233 @@ class Shape11 extends i0.VersionedTable {
   Shape11({required super.source, required super.alias}) : super.aliased();
   i1.GeneratedColumn<String> get chatId =>
       columnsByName['chat_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get title =>
+      columnsByName['title']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get kind =>
+      columnsByName['kind']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get avatarVersion =>
+      columnsByName['avatar_version']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get topMessage =>
+      columnsByName['top_message']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get unreadCount =>
+      columnsByName['unread_count']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get unreadMentions =>
+      columnsByName['unread_mentions']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get unreadReactions =>
+      columnsByName['unread_reactions']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get readInboxMaxId =>
+      columnsByName['read_inbox_max_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get readOutboxMaxId =>
+      columnsByName['read_outbox_max_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get markedUnread =>
+      columnsByName['marked_unread']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get pinnedRank =>
+      columnsByName['pinned_rank']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get folder =>
+      columnsByName['folder']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get draft =>
+      columnsByName['draft']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get muted =>
+      columnsByName['muted']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get peerUserId =>
+      columnsByName['peer_user_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get contact =>
+      columnsByName['contact']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get bot =>
+      columnsByName['bot']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get saved =>
+      columnsByName['saved']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get rights =>
+      columnsByName['rights']! as i1.GeneratedColumn<String>;
+}
+
+i1.GeneratedColumn<int> _column_52(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'saved',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL DEFAULT FALSE CHECK (saved IN (0, 1))',
+      defaultValue: const i1.CustomExpression('FALSE'),
+    );
+i1.GeneratedColumn<String> _column_53(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'rights',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: '',
+    );
+
+final class Schema7 extends i0.VersionedSchema {
+  Schema7({required super.database}) : super(version: 7);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    cachedMessages,
+    cachedMessagesUpdated,
+    completeSpans,
+    chatBounds,
+    catchUpCursors,
+    syncState,
+    chatSummaries,
+    chatFilters,
+    kv,
+    kvMetaUpdatedAtTrig,
+  ];
+  late final Shape12 cachedMessages = Shape12(
+    source: i0.VersionedTable(
+      entityName: 'cached_messages',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: ['PRIMARY KEY(chat_id, id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_51,
+        _column_54,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index cachedMessagesUpdated = i1.Index(
+    'cached_messages_updated',
+    'CREATE INDEX IF NOT EXISTS cached_messages_updated ON cached_messages (chat_id, updated_at)',
+  );
+  late final Shape1 completeSpans = Shape1(
+    source: i0.VersionedTable(
+      entityName: 'complete_spans',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: ['PRIMARY KEY(chat_id, from_id)'],
+      columns: [_column_0, _column_7, _column_8],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape2 chatBounds = Shape2(
+    source: i0.VersionedTable(
+      entityName: 'chat_bounds',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [_column_9, _column_10, _column_11, _column_12, _column_13],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape3 catchUpCursors = Shape3(
+    source: i0.VersionedTable(
+      entityName: 'catch_up_cursors',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [_column_9, _column_14],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape4 syncState = Shape4(
+    source: i0.VersionedTable(
+      entityName: 'sync_state',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [_column_15, _column_16, _column_17],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape11 chatSummaries = Shape11(
+    source: i0.VersionedTable(
+      entityName: 'chat_summaries',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [
+        _column_9,
+        _column_18,
+        _column_19,
+        _column_20,
+        _column_21,
+        _column_22,
+        _column_23,
+        _column_24,
+        _column_25,
+        _column_26,
+        _column_27,
+        _column_28,
+        _column_29,
+        _column_30,
+        _column_31,
+        _column_39,
+        _column_40,
+        _column_41,
+        _column_52,
+        _column_53,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape9 chatFilters = Shape9(
+    source: i0.VersionedTable(
+      entityName: 'chat_filters',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [
+        _column_42,
+        _column_43,
+        _column_18,
+        _column_44,
+        _column_45,
+        _column_46,
+        _column_47,
+        _column_48,
+        _column_49,
+        _column_50,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape6 kv = Shape6(
+    source: i0.VersionedTable(
+      entityName: 'kv',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [
+        'CHECK((vstring IS NOT NULL)+(vint IS NOT NULL)+(vdouble IS NOT NULL)+(vbool IS NOT NULL)<= 1)',
+      ],
+      columns: [
+        _column_32,
+        _column_33,
+        _column_34,
+        _column_35,
+        _column_36,
+        _column_37,
+        _column_38,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger kvMetaUpdatedAtTrig = i1.Trigger(
+    'CREATE TRIGGER IF NOT EXISTS kv_meta_updated_at_trig AFTER UPDATE ON kv BEGIN UPDATE kv SET meta_updated_at = strftime(\'%s\', \'now\') WHERE k = NEW.k;END',
+    'kv_meta_updated_at_trig',
+  );
+}
+
+class Shape12 extends i0.VersionedTable {
+  Shape12({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get chatId =>
+      columnsByName['chat_id']! as i1.GeneratedColumn<String>;
   i1.GeneratedColumn<int> get id =>
       columnsByName['id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<String> get sender =>
@@ -1453,7 +1681,7 @@ class Shape11 extends i0.VersionedTable {
       columnsByName['content_opened']! as i1.GeneratedColumn<int>;
 }
 
-i1.GeneratedColumn<int> _column_52(String aliasedName) =>
+i1.GeneratedColumn<int> _column_54(String aliasedName) =>
     i1.GeneratedColumn<int>(
       'content_opened',
       aliasedName,
@@ -1469,6 +1697,7 @@ i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema4 schema) from3To4,
   required Future<void> Function(i1.Migrator m, Schema5 schema) from4To5,
   required Future<void> Function(i1.Migrator m, Schema6 schema) from5To6,
+  required Future<void> Function(i1.Migrator m, Schema7 schema) from6To7,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -1497,6 +1726,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from5To6(migrator, schema);
         return 6;
+      case 6:
+        final schema = Schema7(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from6To7(migrator, schema);
+        return 7;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -1509,6 +1743,7 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema4 schema) from3To4,
   required Future<void> Function(i1.Migrator m, Schema5 schema) from4To5,
   required Future<void> Function(i1.Migrator m, Schema6 schema) from5To6,
+  required Future<void> Function(i1.Migrator m, Schema7 schema) from6To7,
 }) => i0.VersionedSchema.stepByStepHelper(
   step: migrationSteps(
     from1To2: from1To2,
@@ -1516,5 +1751,6 @@ i1.OnUpgrade stepByStep({
     from3To4: from3To4,
     from4To5: from4To5,
     from5To6: from5To6,
+    from6To7: from6To7,
   ),
 );

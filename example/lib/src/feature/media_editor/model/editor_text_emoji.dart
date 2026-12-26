@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:content_model/content_model.dart';
 import 'package:mpx_core/mpx_core.dart' show HostContentKey;
 import 'package:mpx_editor/mpx_editor.dart';
@@ -13,11 +12,13 @@ abstract interface class EditorTextEmoji implements EditTextPanel {
   void dispose();
 
   /// Types into [text] what [event] says: an emoji of the chat by its content
-  /// key, any other as it is. Whether there was something to type.
+  /// key, any other as it is; a custom one stands in the text as
+  /// [textOf] reads it. Whether there was something to type.
   static bool type(
     PanelEvent event,
     EntitiesController text, {
     required RecentsStore recents,
+    required String? Function(ContentKey key) textOf,
   }) {
     switch (event) {
       case ContentPicked(:final key, :final recentsKind, :final source):
@@ -25,7 +26,7 @@ abstract interface class EditorTextEmoji implements EditTextPanel {
           case ContentKey$Unicode(:final sequence):
             text.insert(sequence);
           case _:
-            final sequence = AnimatedEmojiPack.of(key)?.sequence;
+            final sequence = textOf(key);
             if (sequence == null) return false;
             text.insert(sequence, picture: HostContentKey(key.encoded));
         }

@@ -1,8 +1,8 @@
 import 'dart:ui';
 
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodies.dart';
-import 'package:chat_scroll_view_example/src/common/content/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_document.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
@@ -18,6 +18,7 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 
 import '../../../support/test_dependencies.dart';
+import '../../../support/test_library.dart';
 
 const _metrics = InlineEmbedMetrics(
   fontSize: 15,
@@ -178,14 +179,15 @@ void main() {
   });
 
   group('the demo\'s documents', () {
-    test('are bundled, so a preview draws from bytes already here, and '
-        'the SVG one is a vector image', () {
+    test('are told by the server, the SVG one a vector image', () async {
       final diagram = BundledDocuments.document('diagram')!;
       final notes = BundledDocuments.document('notes')!;
 
-      final known = KnownContent(items: BundledDocuments.all);
-      expect(known.itemOf(diagram.key)?.assetPath, isNotNull);
-      expect(known.describe(diagram.key)?.mediaForm, MediaForm.vectorImage);
+      final server = TestLibrary(files: BundledDocuments.all);
+      final known = KnownContent()..follow(server.library, account: 'demo');
+      addTearDown(known.dispose);
+      final said = await known.resolve([diagram.key]);
+      expect(said[diagram.key]?.mediaForm, MediaForm.vectorImage);
       expect(SvgDocumentPreview.isSvg(name: notes.name), isFalse);
       expect(BundledDocuments.document('missing'), isNull);
     });
@@ -198,8 +200,10 @@ void main() {
     });
   });
 
-  testWidgets('through the app\'s dependencies the SVG document draws its own '
-      'picture, from the bundle, with nothing downloaded', (tester) async {
+  testWidgets('through the app\'s dependencies the SVG document downloads '
+      'nothing by itself, and draws its own picture once it was', (
+    tester,
+  ) async {
     final dependencies = (await tester.runAsync(createTestDependencies))!;
     addTearDown(dependencies.dispose);
     final host = MessageBodyContext(
@@ -217,7 +221,11 @@ void main() {
     ))!;
     addTearDown(embed.dispose);
     final binding = embed.previewBinding!;
+    await tester.runAsync(() => pumpEventQueue(times: 100));
+    expect(binding.transfer, isA<AssetTransfer$AwaitingUser>());
+
     await tester.runAsync(() async {
+      binding.download();
       for (var i = 0; i < 400 && !binding.readiness.isFinal; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }

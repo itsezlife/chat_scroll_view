@@ -79,7 +79,8 @@ abstract class ChatDataSource {
   /// The subclass may return fewer messages than the ID range spans when the
   /// conversation boundary lies inside the range. IDs not returned are treated
   /// as permanently absent, except the unconfirmed live tail past the highest
-  /// returned id (recent inserts) which stays unloaded for refill.
+  /// returned id (recent inserts) which stays unloaded for refill, and a row
+  /// already loaded, which stays until [removeMessages].
   Future<List<IChatMessage>> fetchRange({
     required int fromId,
     required int toId,
@@ -1452,6 +1453,11 @@ abstract class ChatDataSource {
   @internal
   bool coversChunkInFlight(int chunkIndex) =>
       _rangeFetch.coversChunkInFlight(chunkIndex);
+
+  /// Whether [chunkIndex] is in a range that failed and is fetched again when
+  /// its backoff ends.
+  @internal
+  bool awaitsRetry(int chunkIndex) => _rangeFetch.awaitsRetry(chunkIndex);
 
   /// Whether any range fetch token or retry timer is armed.
   @internal

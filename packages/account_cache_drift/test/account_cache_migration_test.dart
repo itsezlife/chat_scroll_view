@@ -245,6 +245,59 @@ void main() {
     expect(await database.select(database.messageExtras).get(), hasLength(1));
   });
 
+  test('the saved and rights columns added by their step keep the chat list, '
+      'reading false and null for the rows before them', () async {
+    // The chat list as a version before the columns made it.
+    final old = TestDatabase(NativeDatabase(file));
+    await old.customStatement('ALTER TABLE chat_summaries DROP COLUMN rights');
+    await old.customStatement('ALTER TABLE chat_summaries DROP COLUMN saved');
+    await old.close();
+
+    final dropped = <Object?>[];
+    final database = await upgrade((m, from, to) async {
+      final account = AccountCacheMigration(
+        m,
+        onDropped: (_, _, error, _) => dropped.add(error),
+      );
+      await account.step(() => _addRights(m));
+      await account.finish(from, to);
+    });
+
+    final store = DriftSyncStore(database);
+    expect(dropped, isEmpty);
+    expect(await cachedIds(database), [1]);
+    final [before] = await store.readChats();
+    expect((before.saved, before.rights), (false, null));
+
+    const rights = EncodedChatRights('the host\'s text');
+    await store.apply(
+      SyncApplication(
+        state: SyncState(pts: 5, date: DateTime.utc(2026)),
+        chats: [before.copyWith(saved: true, rights: () => rights)],
+      ),
+    );
+    final [after] = await store.readChats();
+    expect((after.saved, after.rights), (true, rights));
+  });
+
+  test('a rights step that fails drops only the cache group', () async {
+    final dropped = <Object?>[];
+    final database = await upgrade((m, from, to) async {
+      final account = AccountCacheMigration(
+        m,
+        onDropped: (_, _, error, _) => dropped.add(error),
+      );
+      // The columns are there already: adding them again fails.
+      await account.step(() => _addRights(m));
+      await account.finish(from, to);
+    });
+
+    expect(dropped, hasLength(1));
+    expect(await cachedIds(database), isEmpty);
+    await expectSynced(database, null, []);
+    expect(await database.select(database.messageExtras).get(), hasLength(1));
+  });
+
   test('the reactions column added by its step keeps the messages, without '
       'reactions until they are written', () async {
     // The messages as a version before the column made them.
@@ -482,6 +535,13 @@ Future<void> _addContentOpened(Migrator m) {
     tables.cachedMessages,
     tables.cachedMessages.contentOpened,
   );
+}
+
+// The host's step for the saved and rights columns.
+Future<void> _addRights(Migrator m) async {
+  final tables = AccountCacheTables(m.database);
+  await m.addColumn(tables.chatSummaries, tables.chatSummaries.saved);
+  await m.addColumn(tables.chatSummaries, tables.chatSummaries.rights);
 }
 
 // The host's step for the contact and bot columns and the filters table.

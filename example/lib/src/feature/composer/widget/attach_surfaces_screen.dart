@@ -41,9 +41,12 @@ final class AttachSurfaces$Screen implements AttachSurfaces {
 
   @override
   Widget? filesNoticePicture(BuildContext context, FileBrowserNotice notice) =>
-      FilesNoticeSticker.of(context, notice);
+      FilesNoticeSticker.of(dependencies.panel.known.noticeStickers, notice);
 
   @override
   Widget? galleryPicture(BuildContext context, LibraryPickerStatus status) =>
-      FilesNoticeSticker.ofGallery(context, status);
+      FilesNoticeSticker.ofGallery(
+        dependencies.panel.known.noticeStickers,
+        status,
+      );
 }

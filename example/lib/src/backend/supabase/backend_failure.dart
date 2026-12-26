@@ -45,6 +45,26 @@ sealed class BackendFailure implements Exception {
       message,
     ),
   };
+
+  /// What [ask] answers, for a seam of the backend: a server not reached, or
+  /// not able to answer now, is the seam's own exception ([unreachable]). So is
+  /// an answer that is not the function's: something else (a captive portal's
+  /// page) answered for it. A refusal goes up as it is.
+  static Future<T> reach<T>(
+    Future<T> Function() ask,
+    Exception Function(Object cause) unreachable,
+  ) async {
+    try {
+      return await ask();
+    } on BackendFailure catch (error, stackTrace) {
+      switch (error) {
+        case BackendFailure$Unreachable() || BackendFailure$Malformed():
+          Error.throwWithStackTrace(unreachable(error), stackTrace);
+        case BackendFailure$Refused():
+          rethrow;
+      }
+    }
+  }
 }
 
 /// A backend call that did not reach the server, or that the server could

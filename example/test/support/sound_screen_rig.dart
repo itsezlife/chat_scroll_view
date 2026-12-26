@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_cha
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_width_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
@@ -14,6 +15,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dar
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_markdown_theme.dart';
+import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -90,6 +92,15 @@ final class SoundScreenRig {
         await tester.pump(const Duration(seconds: 1));
       }
     });
+    // A file that is on the device, where a voice that needs its whole file
+    // plays from.
+    ContentDescriptor onDevice(BundledSound sound) {
+      final media = dependencies.account.outbox.media;
+      final key = media.mint();
+      media.know(key, OutgoingSource.file(sound.assetPath));
+      return sound.descriptor.copyWith(key: key.contentKey);
+    }
+
     final source = GeneratedChatDataSource(messageCount: 60);
     source.upsertMessages([
       for (final (index, sound) in [
@@ -106,7 +117,7 @@ final class SoundScreenRig {
           media: [
             MediaItem(
               id: MediaItemId('${58 + index}.0'),
-              descriptor: sound.descriptor,
+              descriptor: onDevice(sound),
               kind: sound.kind,
               audio: sound.audio,
               lifetime: playsOnce && index == 1

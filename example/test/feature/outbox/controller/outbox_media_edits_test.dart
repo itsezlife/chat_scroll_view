@@ -17,6 +17,7 @@ import 'package:attach_model/testing.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -36,6 +37,7 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 import 'package:mpx_ui/mpx_ui.dart' show EditedKeys;
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 const _chat = ChatId('c1');
@@ -122,7 +124,7 @@ void main() {
 
   setUp(() {
     transfers = FakeOutboxTransfers();
-    server = ChatServer$Fake(peerDelay: Duration.zero);
+    server = ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero);
     cut = ValueNotifier(false);
     rejections = 0;
     letGo = [];
@@ -378,9 +380,9 @@ void main() {
         contains('x.jpg'),
         reason: 'its cells read it',
       );
-      expect(await named(), {'a.jpg', 'b.jpg', 'c.jpg', 'x.jpg'});
 
       cut.value = false;
+      expect(await named(), {'a.jpg', 'b.jpg', 'c.jpg', 'x.jpg'});
       await uploaded();
       expect(again.binding.isEditPendingAt(_history), isFalse);
       expect(storedFiles(again), ['a.jpg', 'x.jpg', 'c.jpg']);
@@ -475,7 +477,10 @@ void main() {
       'or reverted', () async {
     for (final isApplied in [true, false]) {
       transfers = FakeOutboxTransfers();
-      server = ChatServer$Fake(peerDelay: Duration.zero);
+      server = ChatServer$Fake(
+        seed: TestAccount.seed,
+        peerDelay: Duration.zero,
+      );
       final bound = await album();
       final gone = row().media[0].id;
       replace(bound, 1, 'x');
@@ -494,6 +499,30 @@ void main() {
       ]);
       if (isApplied) await outbox.dispose();
     }
+  });
+
+  test('an item the server did not take out is back where it was; one it did '
+      'stays out', () async {
+    final bound = await album();
+    final shown = [for (final item in row().media) item.id];
+
+    cut.value = true;
+    bound.removeItem(_history, shown[1]);
+    expect(row().media.map((item) => item.id), [shown[0], shown[2]]);
+    await pumpEventQueue();
+    expect(row().media.map((item) => item.id), shown);
+
+    cut.value = false;
+    server.requests.refusals[ChatServerRequest.removeItem] = 'no';
+    bound.removeItem(_history, shown[1]);
+    await pumpEventQueue();
+    expect(row().media.map((item) => item.id), shown);
+
+    server.requests.refusals.clear();
+    bound.removeItem(_history, shown[1]);
+    await pumpEventQueue();
+    expect(row().media.map((item) => item.id), [shown[0], shown[2]]);
+    expect(storedFiles(bound), ['a.jpg', 'c.jpg']);
   });
 
   test('deleting the item an edit brings cancels the edit first', () async {
@@ -594,6 +623,26 @@ void main() {
         expect(decoded.media, hasLength(3));
         expect(codec.encode(decoded), codec.encode(version));
       }
+    });
+
+    test('an edit journaled on devices decodes, and is written the same', () {
+      const journaled =
+          r'{"body":"привет\n😀","editedAt":1796117400000000,'
+          '"media":[{"item":{"id":"item:a","kind":"photo",'
+          '"descriptor":{"key":"document:photo","mediaForm":"still",'
+          '"size":[1280,853],"byteSize":120400,"preview":{"raster":"AQID"}}},'
+          '"outgoing":{"key":"remote-local%3Aa","kind":"photo","w":4,"h":3,'
+          '"bytes":2048,"name":"фото.jpg","spoiler":true,"preview":"AQID"},'
+          '"upload":{"from":"remote","fingerprint":"f"}}]}';
+
+      final edit = codec.decode(utf8.encode(journaled));
+
+      expect(edit.body, 'привет\n😀');
+      expect(edit.editedAt, DateTime.utc(2026, 12, 1, 9, 30));
+      expect(edit.media!.single.outgoing!.fileName, 'фото.jpg');
+      expect(edit.media!.single.upload!.fingerprint, 'f');
+      expect(utf8.decode(codec.encode(edit)), journaled);
+      expect(() => codec.decode(utf8.encode('nope')), throwsFormatException);
     });
 
     test('an edit journaled before media reads without it', () {

@@ -198,11 +198,11 @@ final class NotificationPromptScheduleCodec
 
   @override
   Converter<NotificationPromptSchedule, String> get encoder =>
-      const _ScheduleEncoder();
+      const _ScheduleEncoder().fuse(json.encoder);
 
   @override
   Converter<String, NotificationPromptSchedule> get decoder =>
-      const _ScheduleDecoder();
+      json.decoder.fuse(const _ScheduleDecoder());
 }
 
 abstract final class _Key {
@@ -211,38 +211,33 @@ abstract final class _Key {
 }
 
 final class _ScheduleEncoder
-    extends Converter<NotificationPromptSchedule, String> {
+    extends Converter<NotificationPromptSchedule, Object?> {
   const _ScheduleEncoder();
 
   @override
-  String convert(NotificationPromptSchedule input) => jsonEncode({
+  Map<String, Object?> convert(NotificationPromptSchedule input) => {
     if (input.askAfter case final after?)
       _Key.askAfter: after.toUtc().millisecondsSinceEpoch,
     _Key.step: input.step,
-  });
+  };
 }
 
 final class _ScheduleDecoder
-    extends Converter<String, NotificationPromptSchedule> {
+    extends Converter<Object?, NotificationPromptSchedule> {
   const _ScheduleDecoder();
 
   @override
-  NotificationPromptSchedule convert(String input) {
-    final Object? json;
-    try {
-      json = jsonDecode(input);
-    } on FormatException catch (error) {
-      throw FormatException('Not JSON: ${error.message}', input);
-    }
-    if (json is! Map<String, Object?>) {
-      throw FormatException('Expected a JSON object', input);
-    }
-    final askAfter = switch (json[_Key.askAfter]) {
+  NotificationPromptSchedule convert(Object? input) {
+    final fields = switch (input) {
+      final Map<String, Object?> fields => fields,
+      _ => throw FormatException('Expected a JSON object', input),
+    };
+    final askAfter = switch (fields[_Key.askAfter]) {
       null => null,
       final int ms => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
       _ => throw FormatException('"${_Key.askAfter}" is not an int', input),
     };
-    final step = switch (json[_Key.step]) {
+    final step = switch (fields[_Key.step]) {
       final int step when step >= 0 => step,
       _ => throw FormatException(
         '"${_Key.step}" is not a count of at least 0',

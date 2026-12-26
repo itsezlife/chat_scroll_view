@@ -6,8 +6,6 @@ import 'package:attach_model/testing.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
@@ -30,6 +28,7 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart' show FakeFetcher;
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 void main() {
@@ -44,7 +43,7 @@ void main() {
   AppOutbox outboxOver(FakeOutboxTransfers transfers) => TestOutbox.over(
     transfers,
     server: server,
-    latency: AccountMessages$Fake.defaultLatency,
+    latency: TestOutbox.editLatency,
   );
 
   Future<OutboxChat> openChat({AppOutbox? over}) async {
@@ -55,7 +54,7 @@ void main() {
 
   setUp(() {
     transfers = FakeOutboxTransfers();
-    server = ChatServer$Fake(peerDelay: Duration.zero);
+    server = ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero);
     demo = outboxOver(transfers);
     source = GeneratedChatDataSource(messageCount: history);
   });
@@ -129,7 +128,7 @@ void main() {
 
   test('a sent message is the session\'s user\'s, on its way and once sent, '
       'whatever the outbox does to its row', () async {
-    const me = AccountSession$Fake.me;
+    const me = TestAccount.me;
     ChatMessage$User rowAt(int id) =>
         source.getMessage(id)! as ChatMessage$User;
     final bound = await openChat();
@@ -345,7 +344,7 @@ void main() {
         server: server,
         positions: OutgoingPositionStore(storage),
         localIds: LocalIdStore(storage),
-        latency: AccountMessages$Fake.defaultLatency,
+        latency: TestOutbox.editLatency,
       );
       final bound = await openChat();
       final failed = await failedPhoto(bound);
@@ -361,7 +360,7 @@ void main() {
         server: server,
         positions: OutgoingPositionStore(storage),
         localIds: LocalIdStore(storage),
-        latency: AccountMessages$Fake.defaultLatency,
+        latency: TestOutbox.editLatency,
       );
       addTearDown(restarted.dispose);
       await restarted.chat(chat).bind(history2).restore();
@@ -437,7 +436,7 @@ void main() {
 
     // The next run: the same engine journal, a fresh history.
     source = GeneratedChatDataSource(messageCount: history);
-    server = ChatServer$Fake(peerDelay: Duration.zero);
+    server = ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero);
     demo = outboxOver(transfers);
     await openChat();
 
@@ -769,7 +768,10 @@ void main() {
       await demo.dispose();
 
       source = GeneratedChatDataSource(messageCount: history);
-      server = ChatServer$Fake(peerDelay: Duration.zero);
+      server = ChatServer$Fake(
+        seed: TestAccount.seed,
+        peerDelay: Duration.zero,
+      );
       demo = outboxOver(transfers);
       await openChat();
 
@@ -797,7 +799,7 @@ void main() {
         FakeOutboxTransfers(),
         server: server,
         media: media,
-        latency: AccountMessages$Fake.defaultLatency,
+        latency: TestOutbox.editLatency,
       );
       server.history(chat).forEach(ChatServerRows(media).mediaOf);
 

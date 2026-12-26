@@ -21,6 +21,7 @@ import 'package:mpx_ui/mpx_ui.dart' show MediaViewer;
 
 import '../../../support/soft_keyboard_port_fake.dart';
 import '../../../support/synced_chat_list.dart';
+import '../../../support/test_account.dart';
 import '../../../support/test_dependencies.dart';
 
 final class _Source extends ChatDataSource {
@@ -62,7 +63,11 @@ _Source _chat() => _Source([
       ],
     ),
   ].indexed)
-    template.toMessage(id: id, sender: 'Alice', time: DateTime.utc(2026)),
+    template.toMessage(
+      id: id,
+      sender: TestAccount.alice,
+      time: DateTime.utc(2026),
+    ),
 ]);
 
 void main() {

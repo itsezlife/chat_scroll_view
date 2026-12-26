@@ -120,7 +120,6 @@ final class ChatListRig {
       accountCommands: server ?? AccountCommands$Answering(),
       unsent: unsent,
       capabilitiesOf: capabilitiesOf ?? (_) => const ChatCapabilities(),
-      isSaved: (chat) => chat == saved,
       stores: ChatListStores(
         archiveHidden: hidden,
         archiveHintShown: hint,
@@ -133,9 +132,6 @@ final class ChatListRig {
   }
 
   static final DateTime _now = DateTime.utc(2026, 12, 9, 12);
-
-  /// The user's own saved chat.
-  static const ChatId saved = ChatId('chat.saved');
 
   /// The id of chat [n].
   static ChatId id(int n) => ChatId('chat.$n');

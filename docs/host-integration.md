@@ -648,8 +648,9 @@ Set `ComposerSpec.messageLengthLimit` from the server's `message_length_max`
 text, shows the remaining count at 100 or fewer and refuses the `primary`
 action while it is negative. To send, apply the host's own trim (skip it for an
 emoji-only text), encode `composer.sendableText` (not `richText`: it downgrades
-the mentions this draft did not resolve; pass `confirmMention` to confirm
-pasted ones against your users) with `RichTextMarkdown.encode`, and `clear()`.
+the mentions this draft did not resolve; ask your server about the pasted ones
+and call `trustMention` for each user it confirms, or pass `confirmMention`
+where the device knows its users) with `RichTextMarkdown.encode`, and `clear()`.
 A draft is the markdown of `richText`, written to the `KeyValueStore` under the
 chat id (and the edited message's id) debounced on change, removed on send, and
 loaded with `restore(RichTextMarkdown.decode(...))`.
@@ -772,8 +773,10 @@ Three things stay the host's, because they are feedback or data:
 - **Suggestions.** Register `ComposerQueryKind`s (`@`, `#`), build the panel from
   `composer.query` (the demo host puts it in the header strip with
   `ComposerHeader.suggestion`), and on a pick call `replaceQuery` with a real
-  mention atom or hashtag. Answer `confirmMention` from your own members so a
-  pasted mention survives the send.
+  mention atom or hashtag. The members are the server's to list: ask as the
+  user types, after a pause, and drop an answer to an earlier token. A pasted
+  mention survives the send once the host confirmed it, through `trustMention`
+  as the server answers or `confirmMention` where the device knows.
 - **Link preview.** Listen to the composer's text, wait one second after the
   last keystroke (none when the text jumped by more than two characters or the
   caret follows a space), detect with `DetectionPolicy.urlsOnly` on a copy and
@@ -1571,8 +1574,8 @@ collection is retried by `CollectionSource.load`); a search that found nothing
 shows `gifsEmpty`. `attribution` is a line the page heads its list with, for a
 provider whose terms ask for one. Content that is fetched rather than bundled
 reaches the pipeline through a `ContentFetcher` and a `ContentResolver` of the
-host's (the demo host's Giphy and local-corpus ones sit in front of the
-bundled ones and hand on any key that is not theirs), and a message that
+host's (the demo host's Giphy and local-corpus ones sit in front of the ones
+of the account's server and hand on any key that is not theirs), and a message that
 references it carries the key (`![alt](document:<id>)`), so the resolver must
 be able to describe it again after a restart.
 
@@ -1638,11 +1641,11 @@ A name with no folder is in the folder named before it.
 | Process start: the log, the guarded zone, the binding, the failure screen | `example/lib/bootstrap.dart`, `example/lib/src/feature/initialization/data/app_binding.dart`, `example/lib/src/feature/initialization/widget/app_error.dart` |
 | Initialization: `$initializeApp`, the steps timed, the transient context, the environment a test replaces, the controller observer | `example/lib/src/feature/initialization/data/` (`initialization.dart`, `initialization_context.dart`, `initialization_environment.dart`, `initialization_metrics.dart`, `controller_observer.dart`) |
 | Composition root, disposal: the container, the steps in order, the teardowns freed in reverse | `example/lib/src/feature/initialization/model/dependencies.dart`, `example/lib/src/feature/initialization/data/initialize_dependencies.dart`, `example/lib/src/common/util/teardown_stack.dart` |
-| The backend: the bundle of seams one server answers (session, update log, presence, history, senders, account commands, notification settings, push, uploads, link, the chats, the mention directory), the in-process server's and Supabase's; one is built in the step "Connect the backend" and nothing else reads the choice | `example/lib/src/backend/backend.dart`, `example/lib/src/backend/account_commands.dart`, `example/lib/src/backend/fake/` (`AccountBackend$Fake`), `example/lib/src/backend/supabase/account_backend_supabase.dart` |
+| The backend: the bundle of seams one server answers (session, update log, presence, history, senders, account commands, notification settings, push, uploads, link, the chats, the mention directory, the reactions, the packs with their files), the in-process server's and Supabase's; one is built in the step "Connect the backend" and nothing else reads the choice | `example/lib/src/backend/backend.dart`, `example/lib/src/backend/account_commands.dart`, `example/lib/src/backend/fake/` (`AccountBackend$Fake`), `example/lib/src/backend/supabase/account_backend_supabase.dart` |
 | Step helpers, one per owner: the stores; the diagnostics journal; the bytes store, decoders, auto-download, asset cache and glyph probe; the asset pipeline, the device library and its route; the outbox and its engine; the connection status, account sync and presence; the notifications; the emoji sources, the corpus, Giphy and the panel's page sources | `example/lib/src/feature/app/data/app_stores.dart`, `example/lib/src/feature/diagnostics/data/diagnostics_composition.dart`, `example/lib/src/feature/media_stack/data/media_stack_composition.dart`, `media_pipeline_composition.dart`, `example/lib/src/feature/outbox/data/outbox_composition.dart`, `example/lib/src/feature/account/data/account_composition.dart`, `example/lib/src/feature/notifications/data/notifications_composition.dart`, `example/lib/src/feature/packs/data/packs_composition.dart` |
 | Video decoder probe and start (VM and web forks) | `example/lib/src/feature/media_stack/data/video_playback.dart`, `example/lib/src/feature/media_stack/platform/` (`video_playback.dart`, `video_playback_vm.dart`, `video_playback_js.dart`) |
 | Lottie decoder probe and start, the frame cache and its folder (VM and web forks) | `example/lib/src/feature/media_stack/data/lottie_playback.dart`, `example/lib/src/feature/media_stack/platform/` (`lottie_playback.dart`, `lottie_playback_vm.dart`, `lottie_playback_js.dart`), `example/lib/src/common/platform/` (`cache_directory.dart`, `cache_directory_vm.dart`, `cache_directory_js.dart`) |
-| Bundled packs: one lookup, fetcher and resolver, the packs the pack source serves, one collection source, the authored Lottie and static stickers | `example/lib/src/feature/packs/data/bundled_packs.dart`, `bundled_pack_source.dart`, `lottie_sticker_pack.dart`, `static_sticker_pack.dart` |
+| The account's packs: the server's seams, the app's requests with their loading and failed states, the copy kept on the device, what is known of a key, the files downloaded by range into the bytes store, the demo packs the in-process server starts with | `example/lib/src/backend/account_library.dart`, `example/lib/src/feature/packs/data/` (`account_packs.dart`, `held_content.dart`, `known_content.dart`, `library_files.dart`), `example/lib/src/backend/fake/fixtures/bundled_packs.dart` |
 | `Listenable.onError` policy, installed at boot | `example/lib/src/feature/initialization/data/listener_errors.dart`, `example/lib/src/feature/initialization/data/initialize_dependencies.dart` |
 | App scopes | `example/lib/src/feature/app/widget/app_chrome.dart` |
 | Opening a chat: the open as a process (its states, the spinner's grace, retry, what the outbox tells before the chat shows); its source, read mark, open position, draft and what it offers, as one value; the steps every repository shares; the account's chats, and a harness's own | `example/lib/src/feature/chat/controller/` (`chat_open_controller.dart`, `chat_open_state.dart`), `example/lib/src/feature/outbox/model/outbox_notice.dart`, `example/lib/src/feature/chat/data/` (`chat_repository.dart`, `chat_opening.dart`, `chat_open_position_resolver.dart`, `chat_composition.dart`), `example/lib/src/feature/chat/model/` (`opened_chat.dart`, `chat_open_position.dart`), `example/lib/src/feature/lab/data/chat_repository_lab.dart` |
@@ -1666,6 +1669,8 @@ A name with no folder is in the folder named before it.
 | Showcase conversation (`--dart-define=CHAT_SOURCE=showcase`) | `example/lib/src/backend/fake/fixtures/showcase_bodies.dart` |
 | Popup anchor, composer view, apply-formatting toast | `example/lib/src/feature/composer/widget/chat_composer.dart` |
 | Link prompt dialog, notes field with lists | `example/lib/src/feature/composer/widget/link_url_dialog.dart`, `example/lib/src/feature/settings/widget/notes_dialog.dart` |
+| Which reactions there are: the server's answer, the last one kept on the device | `example/lib/src/feature/message/` (`controller/available_reactions_controller.dart`, `data/available_reactions_setting.dart`, `data/reactions_composition.dart`), `example/lib/src/common/content/app_reaction_set.dart` |
+| What a chat's rights, member count and slow mode are: its summary's, else the answer asked for as it opens | `example/lib/src/feature/account/controller/` (`account_chat_rights.dart`, `account_chat_facts.dart`), `example/lib/src/feature/capabilities/controller/chat_capabilities_binding.dart` |
 | Suggestion panels, link preview, apply-formatting offer | `example/lib/src/feature/composer/widget/chat_suggestion_bar.dart`, `example/lib/src/backend/mention_directory.dart`, `example/lib/src/feature/composer/controller/chat_link_preview.dart`, `example/lib/src/feature/composer/controller/chat_format_offer.dart` |
 | Media save: the saver wiring, the per-kind entries, the saves of a menu, selection and viewer, the feedback and the debug panel | `example/lib/src/feature/media_save/` (`data/chat_save_wiring.dart`, `model/chat_save_entries.dart`, `controller/chat_media_saves.dart`, `controller/chat_save_feedback.dart`, `model/chat_save_strings.dart`, `widget/save_progress_dialog.dart`), `example/lib/src/feature/lab/widget/save_debug_panel.dart`; launch needs the declarations in `example/README.md` |
 | Outgoing messages: the engine, the outbox, the in-process server that answers it, the time pill and its motion, the error badge, the debug panel | `example/lib/src/feature/outbox/` (`data/app_transfers.dart`, `controller/app_outbox.dart` and `outbox_chat.dart`, `data/outbox_row_adapter.dart`), `example/lib/src/backend/fake/` (`ChatServer$Fake`), `example/lib/src/feature/message/` (`model/message_delivery.dart`, `widget/delivery_mark_motion.dart`, `widget/failed_badge.dart`), `example/lib/src/feature/lab/widget/outbox_debug_panel.dart`; launch flags in `example/README.md` |
@@ -1703,16 +1708,18 @@ return until the real one exists.
 | --- | --- | --- | --- |
 | 1 | `link`: a `TransportLink` on the app's `ConnectionMonitor` | the connection status; it is made before the calls that report to it | no |
 | 2 | `session`: `AccountSession` | everything. `signIn` runs before any chat opens, and `account` names the cache, which is dropped when the account changes | no |
-| 3 | `chats`: `AccountChats` | the chat opened by default, and the user's rights in each | `bundled` empty, `isSaved` false, `documentOf` null |
+| 3 | `chats`: `AccountChats` | `facts`: the member count, the slow mode, the documents its messages name, and the user's rights where the chat's summary has none. Asked as a chat opens, at most once a minute | an empty `ChatFacts` |
 | 4 | `history`: `ChatHistoryRemote` | reading a chat, from the device's cache first | `changes` null: a cached chat then does not catch up by itself after a log too long to list |
 | 5 | `messages`: `AccountMessages` | sending, editing, deleting, read marks | `openChat` null when account sync brings the chat's changes |
-| 6 | `sync`: `SyncSource`, with `feed` | the chat list, unread counts, live changes, notifications | `feed` null when it drops together with `link` |
+| 6 | `sync`: `SyncSource`, with `feed` | the chat list, unread counts, live changes, notifications | `feed` null when it drops together with `reachable` |
 | 7 | `commands`: `AccountCommands` | the chat list's commands, folders, contacts | answer `refused` |
 | 8 | `uploads`: an mpx `UploadTransport` | sending media | deny media in the message sender, so that the chat says so |
 | 9 | `presence`: `PresenceRemote` | typing, online, last seen | no: the bundle always has one, and the app starts it with sync |
-| 10 | `notifySettings`: `NotifySettingsServer` | the settings per kind of chat on every device | no: the settings store reads it at the start |
-| 11 | `mentions`: `MentionDirectory` | `@` and `#` suggestions | `MentionDirectory.none()` |
-| 12 | `push`: `AccountPush` | nothing yet: push is not wired | `PushRegistry$None` and `NoPushTokens` |
+| 10 | `notifySettings`: `NotifySettingsServer` | the settings per kind of chat on every device | throw `NotifySettingsUnreachable`: the device keeps what the user sets, and sends it once the server takes it |
+| 11 | `mentions`: `MentionDirectory` | `@` and `#` suggestions of one chat, and whom a paste may mention there | `MentionDirectory.none()` |
+| 12 | `reactions`: `AccountReactions` | `available`: which reactions there are, asked at each launch. `rightsIn`: what the user may react with in a chat. `reactors` and `unread`: who reacted, and the oldest reaction not seen | `AvailableReactions.none`; `rightsIn` null where `chats.facts` says it; `reactors` and `unread` throw `ReactionsUnreachable` |
+| 13 | `library`: `AccountLibrary` | the packs of stickers and custom emoji, their search, what a bare key is, and `file`: the bytes of every key the chats show, a pack's or a message's | `AccountLibrary.none()`: no packs, and the pictures and files of messages stay at their previews |
+| 14 | `push`: `AccountPush` | nothing yet: push is not wired | `PushRegistry$None` and `NoPushTokens` |
 
 Rules the interfaces do not show in their signatures:
 
@@ -1722,21 +1729,57 @@ Rules the interfaces do not show in their signatures:
   server whose sent rows the device numbers; `history` must leave those
   messages out.
 - **Failures.** `history` throws `ChatHistoryUnreachable` when asking again may
-  work, and anything else for a refusal. The senders and `commands` never
-  throw for either: they answer `unreachable`, or `rejected` / `refused` with
-  a code. The outbox sends an `unreachable` message again, so a refusal
-  reported as `unreachable` is retried without end.
+  work, and anything else for a refusal. `sync`, `presence`, `chats`,
+  `notifySettings`, `mentions`, `reactions` and `library` do the same, each
+  with an exception of its own. The senders and `commands` never throw for
+  either: they answer `unreachable`, or `rejected` / `refused` with a code.
+  The outbox sends an `unreachable` message again, and the device a
+  notification setting, so a refusal reported as `unreachable` is retried
+  without end.
 - **Whose message.** Every message carries its sender's id, and
   `session.user` says which id is the user's. Alignment, unread counts and
   following the tail all read that one comparison.
-- **Drafts.** The composer's draft goes to `commands.draft` for the chats in
-  `chats.bundled` alone. A server that lists none there keeps drafts on the
-  device, and drafts from other devices still show in the list.
+- **Drafts.** The composer's draft goes to `commands.draft` for every chat of
+  the account's list. The draft of any other chat stays on the device.
+- **Rights.** Send what the user may do in a chat with its summary
+  (`ChatSummary.rights`, the text of `ChatRightsCodec`) when the server knows
+  it: the chat list then asks nothing, and a change reaches an open chat at
+  once. A server that cannot leaves the field out and answers it in
+  `chats.facts`; an open chat then hears of a change within a minute.
+  Where neither says anything, all is allowed that the chat's kind allows. A
+  chat the user was removed from is `chatRemoved` in the log.
+- **The saved chat** is the one whose summary has `saved` set.
+- **Files.** `library.file` answers a range of the bytes of any key the chats
+  show, a pack's or a message's: null for a file the server does not have,
+  which is not asked for again, and a failure for one that could not be
+  answered now, which is. Each answer names the whole file's length.
 
 Test `sync` and `presence` with `SyncSourceContract` and
 `PresenceSourceContract` from `content_model/testing.dart`. For `messages`,
 `commands` and `history`, add the new class to the contract tests in
 `example/test/backend/`, which run once per server.
+
+### A backend with no update log
+
+A server that only pushes events over a socket and answers the account as it is
+now, with no numbered log to read from a cursor, still goes behind `SyncSource`.
+Write an `AccountFeed` (`example/lib/src/backend/feed/account_feed.dart`) for it
+and give account sync a `SyncSource$Feed` over that; nothing above the seam
+changes. The feed says each event as the `SyncUpdate`s it means, whether the
+socket is up (find a dead one with the socket's own heartbeat), and answers a
+page of the chat list, chats by id and the filters. An event that names a chat
+but not what changed in it is `SyncUpdate.chatTooLong`.
+
+After every drop and at every launch the app starts over: one request for the
+first page of chats, one for each hundred chats the device lists past it, one
+for the filters, and for an open chat its end and the rows it has loaded. Leave
+`ChatHistoryRemote.changes` null, or every cached chat is asked for too.
+
+What such a server cannot give: a notification for a message that came while
+the socket was down, other than by push; the messages missed in a chat not
+opened since, when offline; and a read on another device, a change of the
+notification settings or the outcome of an unanswered send, when the event was
+missed. A log per account, however short, gives all of them back.
 
 ### The interfaces beside the server
 
@@ -1758,10 +1801,14 @@ Test `sync` and `presence` with `SyncSourceContract` and
 | Keep for tests and offline work, or delete | `backend/fake/` | only the initialization, the lab and the tests import it |
 | Delete for a build without debug tools | `feature/lab/` | only the step "Compose the lab" imports it. `LAB=false` already leaves its code out of a build |
 
-What the shipped chats show (their photos, documents, member counts and the
-authors of their discussion) is in `example/lib/src/backend/fake/fixtures/` and
-reaches the app through `AccountBackend.chats`; a server of your own answers
-nothing there.
+What the shipped account holds (its user, people, chats, rights, member counts,
+documents, photos and the histories the chats start with) is one value, an
+`AccountSeed` (`example/lib/src/backend/fake/chat_server_seed.dart`). The fixtures
+in `example/lib/src/backend/fake/fixtures/` only build it
+(`BundledAccount.seed`); the in-process server is made with it
+(`BundledAccount.serve`, which `InitializationEnvironment.startChatServer`
+names) and keeps it to itself: every part of that backend asks the server. No
+other code reads it.
 
 To remove the in-process server, take out its case in "Connect the backend"
 and the parts of `InitializationContext` and

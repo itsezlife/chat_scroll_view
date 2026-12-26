@@ -1,22 +1,38 @@
 import 'dart:async';
+import 'dart:convert';
 
-import 'package:chat_scroll_view_example/src/backend/fake/account_session.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_change.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_history.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_library.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_log.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_people.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_reactions.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_send.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/backend/reaction_refusal.dart';
+import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
+import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:l/l.dart';
 
-/// The demo's chat server, in the process: one sequential id counter per
-/// chat that accepts a send only at its proposed id when that id is the
-/// next one (accept-if-next), and peers whose messages it posts.
+/// The demo's chat server, in the process, over the account it was made with:
+/// one sequential id counter per chat that accepts a send only at its proposed
+/// id when that id is the next one (accept-if-next), and peers whose messages
+/// it posts.
+///
+/// What it was made with is its own: whoever wants something of it asks, and
+/// what the app asks goes the way of [requests].
 ///
 /// Every message it stores goes to the chat's [deliveries], the author's
 /// own as its echo (with its client message id), after [deliveryDelay].
@@ -34,14 +50,16 @@ import 'package:l/l.dart';
 /// history outlives the app's run as a real server's does: what the user
 /// sent is still there after a restart, under the same ids.
 final class ChatServer$Fake {
-  /// A server with no chats, kept in memory only.
+  /// A server of the account [seed], kept in memory only.
   ChatServer$Fake({
+    required AccountSeed seed,
     this.deliveryDelay = Duration.zero,
     this.peerDelay = const Duration(milliseconds: 400),
     this.readDelay,
     this.answerHold = defaultAnswerHold,
     DateTime Function() now = DateTime.now,
-  }) : _now = now,
+  }) : _seed = seed,
+       _now = now,
        _storage = null,
        seededAt = now().toUtc(),
        clockOffset = ValueNotifier(Duration.zero);
@@ -49,6 +67,8 @@ final class ChatServer$Fake {
   ChatServer$Fake._stored(
     KeyValueStore store,
     Map<ChatId, ChatServerLog> logs, {
+    required AccountSeed seed,
+    required Iterable<ChatId> removed,
     required this.deliveryDelay,
     required this.peerDelay,
     required this.readDelay,
@@ -56,21 +76,24 @@ final class ChatServer$Fake {
     required this.seededAt,
     required Duration offset,
     required DateTime Function() now,
-  }) : _now = now,
+  }) : _seed = seed,
+       _now = now,
        _storage = store,
        clockOffset = ValueNotifier(offset) {
     for (final MapEntry(:key, :value) in logs.entries) {
-      _$chats[key] = _ChatLog.of(key, value);
+      _$chats[key] = _ChatLog.of(key, value, messageCodec);
     }
+    _$removed.addAll(removed);
     clockOffset.addListener(_persistOffset);
   }
 
-  /// A server whose chats are the ones [store] keeps, written back there
-  /// on each change. A value of another version, or one that does not
-  /// decode, starts it with no chats (reported as `outbox` /
+  /// A server over [seed] whose chats are the ones [store] keeps, written
+  /// back there on each change. A value of another version, or one that does
+  /// not decode, starts it with no chats (reported as `outbox` /
   /// `fakeServer`, event `stateUnreadable`).
   static Future<ChatServer$Fake> load(
     KeyValueStore store, {
+    required AccountSeed seed,
     Duration deliveryDelay = Duration.zero,
     Duration peerDelay = const Duration(milliseconds: 400),
     Duration? readDelay,
@@ -91,7 +114,9 @@ final class ChatServer$Fake {
         if (stored.version != ChatServerStateCodec.version) {
           throw FormatException('Unknown version ${stored.version}');
         }
-        logs = const ChatServerStateCodec().decode(stored.value);
+        logs = ChatServerStateCodec(
+          messages: _$codecOf(seed),
+        ).decode(stored.value);
       } on FormatException {
         ChatDiagnostics.current.emit(
           ChatEventLevel.warning,
@@ -126,6 +151,8 @@ final class ChatServer$Fake {
     return ChatServer$Fake._stored(
       store,
       logs,
+      seed: seed,
+      removed: await _removedIn(store),
       seededAt: seededAt,
       deliveryDelay: deliveryDelay,
       peerDelay: peerDelay,
@@ -134,6 +161,23 @@ final class ChatServer$Fake {
       offset: offset,
       now: now,
     );
+  }
+
+  // The chats an earlier run took the user out of; none where they were not
+  // kept, or do not read.
+  static Future<List<ChatId>> _removedIn(KeyValueStore store) async {
+    final kept = await store.read(namespace, _removedKey);
+    if (kept == null || kept.version != _removedVersion) return const [];
+    try {
+      return [
+        if (jsonDecode(kept.value) case final List<Object?> chats)
+          for (final chat in chats)
+            if (chat case final String chat) ChatId(chat),
+      ];
+    } on FormatException catch (error) {
+      l.w('The chats the user is out of were not read: ${error.message}');
+      return const [];
+    }
   }
 
   // The start of a server that has not kept one yet: now, or for one an
@@ -152,6 +196,58 @@ final class ChatServer$Fake {
   static const int _offsetVersion = 1;
   static const String _seededKey = 'seededAt';
   static const int _seededVersion = 1;
+  static const String _removedKey = 'removed';
+  static const int _removedVersion = 1;
+
+  final AccountSeed _seed;
+
+  /// Which account the server keeps.
+  String get account => _seed.account;
+
+  /// The account's user, whom the app signs in as.
+  SelfUser get self => _seed.self;
+
+  /// The terms the server gives its rights on.
+  ChatServerTerms get terms => _seed.terms;
+
+  /// The chats of the account's list, newest first, as the server starts with
+  /// them.
+  Iterable<ChatServerChat> get chats => _seed.listed.map(ChatServerChat.new);
+
+  /// The people who act in [chatId] beside the user, in order.
+  List<ChatServerPerson> actorsIn(ChatId chatId) => [
+    for (final person in _seed.actorsIn(chatId)) ChatServerPerson(person),
+  ];
+
+  /// How many members [chatId] has; null where it is not counted.
+  int? memberCountOf(ChatId chatId) => _seed.chat(chatId)?.memberCount;
+
+  /// Whom and what a message may name.
+  late final ChatServerPeople people = ChatServerPeople(this, _seed);
+
+  /// The packs the server keeps.
+  late final ChatServerLibrary library = ChatServerLibrary(
+    packs: _seed.packs,
+    content: _seed.content,
+    files: _seed.files,
+    requests: requests,
+  );
+
+  /// The messages of the chats: what they start with, dated [seededAt], and
+  /// what came after.
+  late final ChatServerHistory messages = ChatServerHistory(
+    this,
+    ChatSeeds(_seed.histories, at: seededAt),
+  );
+
+  /// The stored form of the server's messages.
+  late final ChatServerMessageCodec messageCodec = _$codecOf(_seed);
+
+  /// The body of a cached row the account's update log carries.
+  late final ChatServerBody bodies = ChatServerBody(messageCodec);
+
+  static ChatServerMessageCodec _$codecOf(AccountSeed seed) =>
+      ChatServerMessageCodec(legacySenders: seed.legacySenders);
 
   /// When the chats' first messages, the ones they start with, were sent. A
   /// [load]ed server keeps it across runs.
@@ -175,17 +271,24 @@ final class ChatServer$Fake {
   DateTime _serverNow() => _now().toUtc().add(clockOffset.value);
 
   void _persistOffset() {
+    _write(
+      _offsetKey,
+      StoredValue(
+        '${clockOffset.value.inMicroseconds}',
+        version: _offsetVersion,
+      ),
+    );
+  }
+
+  // Keeps [value] under [key], after the writes before it; nothing without a
+  // store. A failed write loses this change for the next run only.
+  void _write(String key, StoredValue value) {
     final store = _storage;
     if (store == null || _$disposed) return;
-    final value = StoredValue(
-      '${clockOffset.value.inMicroseconds}',
-      version: _offsetVersion,
-    );
     _$written = _$written
-        .then((_) => store.write(namespace, _offsetKey, value))
+        .then((_) => store.write(namespace, key, value))
         .onError<Object>(
-          (error, stack) =>
-              l.w('The demo server clock was not kept: $error', stack),
+          (error, stack) => l.w('The demo server was not kept: $error', stack),
         );
   }
 
@@ -209,7 +312,7 @@ final class ChatServer$Fake {
   /// chat. The marks of a chat with oneself or of a channel do not read it.
   static const Duration peerReadDelay = Duration(seconds: 2);
 
-  /// The name a peer's messages carry.
+  /// The name a peer's messages show, whoever of the chat's people sent them.
   static const String peerName = 'Peer';
 
   /// Hears that a peer will post into a chat [peerDelay] from now (the
@@ -217,9 +320,14 @@ final class ChatServer$Fake {
   /// peer type meanwhile.
   void Function(ChatId chatId)? onPeerWillPost;
 
-  static const String _rejectedCode = 'demo.rejected';
+  /// Answers which emoji a message may be answered with, the same for every
+  /// chat.
+  Future<AvailableReactions> availableReactions() => requests.answer(
+    ChatServerRequest.availableReactions,
+    () => _seed.reactions,
+  );
 
-  static const ChatServerMessageCodec _$codec = ChatServerMessageCodec();
+  static const String _rejectedCode = 'demo.rejected';
 
   final DateTime Function() _now;
   final Map<ChatId, _ChatLog> _$chats = {};
@@ -229,7 +337,7 @@ final class ChatServer$Fake {
   /// the client already holds; a chat already open keeps its counter.
   void open(ChatId chatId, {required int nextId}) {
     if (_$chats.containsKey(chatId)) return;
-    _$chats[chatId] = _ChatLog(chatId, nextId);
+    _$chats[chatId] = _ChatLog(chatId, nextId, messageCodec);
     _persist();
   }
 
@@ -279,7 +387,10 @@ final class ChatServer$Fake {
       // a device behind reads it again to have them.
       case ChatServerChange$Reacted(:final id):
         _$journal.add((chat: change.chatId, id: id));
-      case ChatServerChange$PeerRead() || ChatServerChange$UserRead():
+      case ChatServerChange$PeerRead() ||
+          ChatServerChange$UserRead() ||
+          ChatServerChange$Facts() ||
+          ChatServerChange$Removed():
         break;
     }
     if (!_$changes.isClosed) _$changes.add(change);
@@ -308,6 +419,89 @@ final class ChatServer$Fake {
     };
   }
 
+  /// The way of the app's requests to this server.
+  final ChatServerRequests requests = ChatServerRequests();
+
+  /// Answers what the server says of [chatId] beside its messages, through
+  /// [requests]. One the account does not have is answered with the terms of
+  /// every chat; one the user was taken out of is refused ([notAMember]).
+  Future<ChatFacts> chatFacts(ChatId chatId) =>
+      requests.answer(ChatServerRequest.chatFacts, () {
+        _checkMember(chatId);
+        return _factsOf(chatId);
+      });
+
+  /// What the user may do in [chatId], as the server tells it with the chat's
+  /// summary: the rights of [chatFacts].
+  ChatRights rightsIn(ChatId chatId) =>
+      _factsOf(chatId).rights ?? const ChatRights();
+
+  /// What the server refuses a request with that only a member of the chat may
+  /// make.
+  static const String notAMember = 'demo.not_a_member';
+
+  // The chats the user is no longer in; a [load]ed server keeps them across
+  // runs.
+  final Set<ChatId> _$removed = {};
+
+  /// Whether the user is no longer in [chatId]: they left, or were taken out.
+  bool isRemovedFrom(ChatId chatId) => _$removed.contains(chatId);
+
+  void _checkMember(ChatId chatId) {
+    if (isRemovedFrom(chatId)) throw const ChatServerRefused(notAMember);
+  }
+
+  /// Takes the user out of the group or channel [chatId], for good: the
+  /// account's devices hear that it is no longer theirs, and what only its
+  /// members may ask is refused ([notAMember]). Nothing when they are out of it
+  /// already.
+  void removeFromChat(ChatId chatId) {
+    if (!_$removed.add(chatId)) return;
+    _write(
+      _removedKey,
+      StoredValue(jsonEncode([..._$removed]), version: _removedVersion),
+    );
+    _changed(ChatServerChange.removed(chatId));
+  }
+
+  /// Gives the user [rights] in [chatId] in place of those they had
+  /// ([changeChatFacts]).
+  void changeRights(ChatId chatId, ChatServerRights rights) =>
+      changeChatFacts(chatId, _factsWith(chatId, rights));
+
+  /// Changes what the server says of [chatId] beside its messages: told to
+  /// the account's devices, and answered from then on ([chatFacts]).
+  void changeChatFacts(ChatId chatId, ChatFacts facts) {
+    _$facts[chatId] = facts;
+    _changed(ChatServerChange.facts(chatId));
+  }
+
+  // The facts changed in this run, by chat.
+  final Map<ChatId, ChatFacts> _$facts = {};
+
+  // When the dated bans end: a day after this run's first answer, and the
+  // same for every chat and answer.
+  late final DateTime _bannedUntil = _serverNow().add(const Duration(days: 1));
+
+  ChatFacts _factsOf(ChatId chatId) =>
+      _$facts[chatId] ?? _seededFactsOf(chatId);
+
+  ChatFacts _seededFactsOf(ChatId chatId) {
+    final chat = _seed.chat(chatId);
+    return _factsWith(chatId, chat?.rights);
+  }
+
+  ChatFacts _factsWith(ChatId chatId, ChatServerRights? rights) => ChatFacts(
+    rights: ChatServerRights.of(
+      rights,
+      bannedUntil: _bannedUntil,
+      terms: _seed.terms,
+    ),
+    slowMode: rights?.waitOn(_seed.terms),
+    memberCount: memberCountOf(chatId),
+    documents: _seed.documents,
+  );
+
   /// Every message [chatId] stores, oldest first: the chat's history as a
   /// client fetches it. Empty for a chat not open.
   List<ChatServerMessage> history(ChatId chatId) => switch (_$chats[chatId]) {
@@ -317,22 +511,17 @@ final class ChatServer$Fake {
 
   // The whole state, after a change; nothing without a store.
   void _persist() {
-    final store = _storage;
-    if (store == null || _$disposed) return;
-    final value = StoredValue(
-      const ChatServerStateCodec().encode({
-        for (final MapEntry(:key, :value) in _$chats.entries)
-          key: value.toLog(),
-      }),
-      version: ChatServerStateCodec.version,
+    if (_storage == null || _$disposed) return;
+    _write(
+      _stateKey,
+      StoredValue(
+        ChatServerStateCodec(messages: messageCodec).encode({
+          for (final MapEntry(:key, :value) in _$chats.entries)
+            key: value.toLog(),
+        }),
+        version: ChatServerStateCodec.version,
+      ),
     );
-    // A failed write loses this change for the next run only; the next one
-    // writes the whole state again.
-    _$written = _$written
-        .then((_) => store.write(namespace, _stateKey, value))
-        .onError<Object>(
-          (error, stack) => l.w('The demo server was not kept: $error', stack),
-        );
   }
 
   _ChatLog _chat(ChatId chatId) =>
@@ -470,14 +659,12 @@ final class ChatServer$Fake {
 
   /// The reactions of the message [id] of [chatId], stored or shipped with
   /// the client, as the user is told them; null for none.
-  MessageReactions? reactionsOf(ChatId chatId, int id) => _$chats[chatId]
-      ?.reactions
-      .pictureOf(id, named: !anonymousReactions.contains(chatId));
+  MessageReactions? reactionsOf(ChatId chatId, int id) =>
+      _$chats[chatId]?.reactions.pictureOf(id, named: !isAnonymous(chatId));
 
   /// Who reacted to the message [id] of [chatId], the newest first; nobody
   /// in a chat that does not tell.
-  List<Reactor> reactorsOf(ChatId chatId, int id) =>
-      anonymousReactions.contains(chatId)
+  List<Reactor> reactorsOf(ChatId chatId, int id) => isAnonymous(chatId)
       ? const []
       : _$chats[chatId]?.reactions.reactorsOf(id) ?? const [];
 
@@ -489,8 +676,9 @@ final class ChatServer$Fake {
   int unreadReactionsIn(ChatId chatId) =>
       _$chats[chatId]?.reactions.unreadMessages ?? 0;
 
-  /// The chats that do not tell who reacted (channels).
-  final Set<ChatId> anonymousReactions = {};
+  /// Whether [chatId] does not tell who reacted: a channel.
+  bool isAnonymous(ChatId chatId) =>
+      _seed.chat(chatId)?.kind == ChatDeliveryKind.channel;
 
   /// The code an armed [ChatServerScript.rejectReaction] refuses with, as the
   /// backend names it.
@@ -513,7 +701,7 @@ final class ChatServer$Fake {
     }
     if (chat.reactions.choose(
       id,
-      AccountSession$Fake.me.id,
+      _seed.self.id,
       reactions,
       at: _serverNow(),
       mine: true,
@@ -570,16 +758,21 @@ final class ChatServer$Fake {
   /// The script armed for [chatId], if any.
   ChatServerScript? armedOf(ChatId chatId) => _chat(chatId).armed;
 
-  /// A peer posts a message to [chatId] now; it is delivered as any other.
+  /// A peer posts a message to [chatId] now, the user [from] or else the first
+  /// who acts in it ([actorsIn]); it is delivered as any other.
   ///
   /// Reports `fakeServer` (`peer`) with the chat alone.
-  ChatServerMessage postPeer(ChatId chatId, {String body = 'A peer replies'}) {
+  ChatServerMessage postPeer(
+    ChatId chatId, {
+    String body = 'A peer replies',
+    UserId? from,
+  }) {
     _report(chatId, ChatServerScript.peer, null);
-    return _postPeer(chatId, body);
+    return _postPeer(chatId, body, from: from);
   }
 
-  ChatServerMessage _postPeer(ChatId chatId, String body) {
-    final message = _store(_chat(chatId), sender: peerName, body: body);
+  ChatServerMessage _postPeer(ChatId chatId, String body, {UserId? from}) {
+    final message = _storePeer(_chat(chatId), body, from: from);
     _deliver(chatId, message);
     return message;
   }
@@ -599,8 +792,15 @@ final class ChatServer$Fake {
     });
   }
 
-  /// Answers [send].
-  Future<ChatServerAnswer> send(ChatServerSend send) async {
+  /// Answers [send], through [requests]; one into a chat the user is no longer
+  /// in is refused ([notAMember]).
+  Future<ChatServerAnswer> send(ChatServerSend send) =>
+      requests.answer(ChatServerRequest.send, () {
+        _checkMember(send.chatId);
+        return _send(send);
+      });
+
+  Future<ChatServerAnswer> _send(ChatServerSend send) async {
     final chat = _chat(send.chatId);
     final cmid = send.clientMessageId;
     // Idempotent by the client message id: an earlier attempt's message is
@@ -630,11 +830,11 @@ final class ChatServer$Fake {
         _report(send.chatId, ChatServerScript.conflict, cmid);
         // Delivered after the answer: the client learns of it from the
         // conflict first.
-        delivered.add(_store(chat, sender: peerName, body: 'A peer was first'));
+        delivered.add(_storePeer(chat, 'A peer was first'));
       case ChatServerScript.replay:
         chat.armed = null;
         _report(send.chatId, ChatServerScript.replay, cmid);
-        delivered.add(_store(chat, sender: peerName, body: 'A peer was first'));
+        delivered.add(_storePeer(chat, 'A peer was first'));
         final message = _storeSend(chat, send);
         delivered.add(message);
         _later(send.chatId, delivered);
@@ -674,10 +874,21 @@ final class ChatServer$Fake {
     return ChatServerAnswer.accepted(message);
   }
 
+  ChatServerMessage _storePeer(_ChatLog chat, String body, {UserId? from}) =>
+      _store(
+        chat,
+        sender: peerName,
+        senderId: from ?? _seed.actorsIn(chat.id).firstOrNull?.id,
+        body: body,
+      );
+
+  // A client is signed in as the account's user, so what it sends is theirs
+  // whatever name it shows.
   ChatServerMessage _storeSend(_ChatLog chat, ChatServerSend send) {
     final message = _store(
       chat,
       sender: send.sender,
+      senderId: _seed.self.id,
       body: send.body,
       extras: send.extras,
       clientMessageId: send.clientMessageId,
@@ -696,6 +907,7 @@ final class ChatServer$Fake {
   ChatServerMessage _store(
     _ChatLog chat, {
     required String sender,
+    required UserId? senderId,
     required String body,
     Map<String, Object?> extras = const {},
     String? clientMessageId,
@@ -704,6 +916,7 @@ final class ChatServer$Fake {
     final message = ChatServerMessage(
       id: chat.nextId,
       sender: sender,
+      senderId: senderId,
       body: body,
       extras: extras,
       clientMessageId: clientMessageId,
@@ -753,6 +966,7 @@ final class ChatServer$Fake {
   void dispose() {
     if (_$disposed) return;
     _$disposed = true;
+    requests.isCut = () => true;
     unawaited(_$changes.close());
     clockOffset.dispose();
     for (final chat in _$chats.values) {
@@ -765,7 +979,8 @@ final class ChatServer$Fake {
 final class _ChatLog {
   _ChatLog(
     this.id,
-    this.nextId, {
+    this.nextId,
+    this.codec, {
     int? readUpTo,
     HistoryChanges? changes,
     ChatServerReactions? reactions,
@@ -774,10 +989,15 @@ final class _ChatLog {
        reactions = reactions ?? ChatServerReactions();
 
   /// The chat as [log] kept it.
-  factory _ChatLog.of(ChatId id, ChatServerLog log) {
+  factory _ChatLog.of(
+    ChatId id,
+    ChatServerLog log,
+    ChatServerMessageCodec codec,
+  ) {
     final chat = _ChatLog(
       id,
       log.nextId,
+      codec,
       readUpTo: log.readUpTo,
       changes: HistoryChanges(log.changes),
       reactions: ChatServerReactions.fromJson(log.reactions),
@@ -789,8 +1009,11 @@ final class _ChatLog {
   /// The chat's id.
   final ChatId id;
 
+  /// The [rows]' form.
+  final ChatServerMessageCodec codec;
+
   int nextId;
-  final Map<int, Map<String, Object?>> rows = {};
+  final Map<int, Object?> rows = {};
   final Map<String, int> byClientId = {};
   final StreamController<ChatServerMessage> deliveries =
       StreamController.broadcast();
@@ -805,7 +1028,7 @@ final class _ChatLog {
 
   /// Stores [message] at its id, the counter after it.
   void add(ChatServerMessage message) {
-    rows[message.id] = ChatServer$Fake._$codec.encode(message);
+    rows[message.id] = codec.encode(message);
     if (message.clientMessageId case final id?) byClientId[id] = message.id;
     if (message.id >= nextId) nextId = message.id + 1;
   }
@@ -837,8 +1060,7 @@ final class _ChatLog {
     readUpTo.dispose();
   }
 
-  ChatServerMessage message(int id) =>
-      ChatServer$Fake._$codec.decode(rows[id]!);
+  ChatServerMessage message(int id) => codec.decode(rows[id]);
 
   /// The stored messages from [from] up to, not including, [to]; none
   /// without a [from].

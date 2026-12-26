@@ -12,7 +12,7 @@ import 'package:chat_scroll_view_example/src/feature/notifications/controller/no
 import 'package:chat_ui/chat_ui.dart' show ChatListPresence;
 import 'package:chrome_foundation/chrome_foundation.dart' show PeekController;
 import 'package:content_model/content_model.dart'
-    show CachedChatId, ChatList, ChatTopMessage, ConnectionStatus;
+    show ChatList, ChatTopMessage, ConnectionStatus;
 import 'package:flutter/foundation.dart';
 
 /// What the chat list reads and writes, handed to its screen as one value:
@@ -30,7 +30,6 @@ final class ChatListDependencies {
     required this.actionLog,
     required this.accountCommands,
     required this.unsent,
-    required this.isSaved,
     required this.capabilitiesOf,
     required this.stores,
     required this.peeks,
@@ -56,11 +55,9 @@ final class ChatListDependencies {
   /// What the outbox holds of each chat.
   final ChatListUnsent unsent;
 
-  /// Whether a chat is the user's own saved one.
-  final bool Function(CachedChatId chat) isSaved;
-
-  /// What the user may do now in the chat an entry opens: whether its row
-  /// takes files dragged over it.
+  /// What the user may do now in the chat an entry opens, as far as the app
+  /// knows: whether its row takes files dragged over it. Nothing is asked for
+  /// it.
   final ChatCapabilities Function(ChatListEntry entry) capabilitiesOf;
 
   /// The choices kept on the device.

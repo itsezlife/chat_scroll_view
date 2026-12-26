@@ -1,5 +1,6 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ComposerStrings;
 import 'package:content_model/content_model.dart' show ReactionDenial;
 import 'package:meta/meta.dart';
@@ -28,6 +29,7 @@ final class ChatDenialStrings {
     required this.readOnly,
     required this.join,
     required this.requestToJoin,
+    required this.removed,
     required this.slowModeWait,
     required this.slowModePending,
     required this.notEditable,
@@ -46,6 +48,7 @@ final class ChatDenialStrings {
     readOnly: l10n.denialReadOnly,
     join: l10n.denialJoin,
     requestToJoin: l10n.denialRequestToJoin,
+    removed: l10n.denialRemoved,
     slowModeWait: l10n.denialSlowModeWait,
     slowModePending: l10n.denialSlowModePending,
     notEditable: (obstacle) => l10n.denialNotEditable(obstacle.name),
@@ -85,6 +88,10 @@ final class ChatDenialStrings {
   /// (`DenialReason.noWriteAccess(WriteAccess.requestToJoin())`).
   final String requestToJoin;
 
+  /// The bar of a chat the user is no longer in
+  /// (`DenialReason.noWriteAccess` of [ChatRights.removedAccess]).
+  final String removed;
+
   /// An early send during slow mode's countdown, with the wait left as
   /// `m:ss`.
   final String Function(String countdown) slowModeWait;
@@ -114,6 +121,10 @@ final class ChatDenialStrings {
     DenialReason$NoWriteAccess(access: WriteAccess$Join()) => join,
     DenialReason$NoWriteAccess(access: WriteAccess$RequestToJoin()) =>
       requestToJoin,
+    DenialReason$NoWriteAccess(
+      access: WriteAccess$Custom(tag: ChatRights.removedAccess),
+    ) =>
+      removed,
     DenialReason$Reaction(:final denial) => reaction(denial),
     DenialReason$NoWriteAccess() ||
     DenialReason$Other() => unavailable(subject(action)),

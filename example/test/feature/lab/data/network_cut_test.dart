@@ -4,6 +4,7 @@ library;
 
 import 'dart:io';
 
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/outbox_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/network_cut.dart';
@@ -26,7 +27,10 @@ void main() {
   setUp(() async {
     final directory = Directory.systemTemp.createTempSync('cut_transfers_');
     addTearDown(() => directory.deleteSync(recursive: true));
-    transport = UploadTransport$Fake(latency: Duration.zero);
+    transport = UploadTransport$Fake(
+      ChatServerRequests(),
+      latency: Duration.zero,
+    );
     transfers = await Transfers.open(
       cache: const TransferBytesCache(keyOf: MpxStack.cacheKeyOf),
       directory: directory.path,
@@ -81,20 +85,14 @@ void main() {
     );
   });
 
-  test("the engine hooks cut the in-process transport and the engine's "
+  test("the engine hooks cut the engine's "
       'connectivity, and act out a system interruption', () {
-    final hooks = TransferDebugHooks.engine(
-      transfers,
-      cut: cut,
-      transport: transport,
-    );
+    final hooks = TransferDebugHooks.engine(transfers, cut: cut);
 
     hooks.cutNetwork(cut: true);
-    expect(transport.offline, isTrue);
     expect(hooks.snapshot()?.online, isFalse);
 
     hooks.cutNetwork(cut: false);
-    expect(transport.offline, isFalse);
     expect(hooks.snapshot()?.online, isTrue);
 
     expect(hooks.simulateSystemInterruption(), 0, reason: 'no jobs');

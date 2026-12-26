@@ -33,7 +33,9 @@ final class MessageBodyContext {
   /// Connects the bodies to [assets] and weighs [policy] for each message.
   ///
   /// [documents] answers what the row of a document a message names by id
-  /// shows, null for an id nobody knows; [documentPreviews] is the policy of
+  /// shows, null for an id nobody knows; where they come later than the
+  /// messages, [documentsVersion] changes with them, and the bodies make
+  /// their embeds again. [documentPreviews] is the policy of
   /// SVG previews on those rows, null for none.
   ///
   /// [stickerFor] is the host's `unicode` to `document` map for a lone emoji.
@@ -66,6 +68,9 @@ final class MessageBodyContext {
   /// [media] is how a message with media or a link preview is drawn; without
   /// it such a message shows its text alone.
   ///
+  /// [described] tells that `describe` knows more than it did: a document it
+  /// had no answer for may be a sticker now.
+  ///
   /// [reactions] is what the messages' reactions are drawn and pressed with.
   ///
   /// [trace] is told what the chat embeds. [plainText], where given, shows
@@ -75,9 +80,11 @@ final class MessageBodyContext {
     required this.policy,
     required ChatDocument? Function(String id) documents,
     required ContentKey? Function(ContentKey key) stickerFor,
+    ValueListenable<Object?>? documentsVersion,
     StickerPlayMemory? plays,
     this.playbackFor = ChatStickerPlayback.defaultFor,
     DescribeContent? describe,
+    Listenable? described,
     ValueListenable<bool>? held,
     ChatMediaSizePolicy? mediaSizes,
     AutoDownloadContext? downloadContext,
@@ -88,18 +95,21 @@ final class MessageBodyContext {
     this.plainText,
     this.reactions = const MessageReactionsBinding(),
     MediaTrace trace = MediaTrace.none,
-  }) : embedResolver = trace.chatResolver(
-         DocumentEmbedResolver(
-           scope: assets,
-           documents: documents,
-           previews: documentPreviews,
-           style: documentStyle,
-           stages: stages,
-           otherwise: ContentEmbedResolver(
+  }) : embedResolvers = _$EmbedResolvers(
+         documentsVersion,
+         () => trace.chatResolver(
+           DocumentEmbedResolver(
              scope: assets,
-             held: held,
-             downloadContext: downloadContext,
+             documents: documents,
+             previews: documentPreviews,
+             style: documentStyle,
              stages: stages,
+             otherwise: ContentEmbedResolver(
+               scope: assets,
+               held: held,
+               downloadContext: downloadContext,
+               stages: stages,
+             ),
            ),
          ),
        ),
@@ -128,7 +138,8 @@ final class MessageBodyContext {
        plays = plays ?? StickerPlayMemory(),
        mediaSizes = mediaSizes ?? ReferenceMediaSizes.forPlatform(),
        _stickerFor = stickerFor,
-       _describe = describe;
+       _describe = describe,
+       changes = Listenable.merge([policy, described]);
 
   /// What lies over the art of a lone GIF: the status control (cancel and an
   /// arc while it downloads, download while it waits for a tap or failed,
@@ -155,8 +166,12 @@ final class MessageBodyContext {
 
   /// Turns the image spans of a markdown body (`![alt](document:id)`) into
   /// embeds on the cache. A target that is not content (a link, a mention)
-  /// is not its to resolve.
-  final InlineEmbedResolver embedResolver;
+  /// is not its to resolve. The one of now ([embedResolvers]).
+  InlineEmbedResolver get embedResolver => embedResolvers.value;
+
+  /// [embedResolver], another one once the documents changed: a body disposes
+  /// and re-makes its embeds when handed a different one.
+  final ValueListenable<InlineEmbedResolver> embedResolvers;
 
   /// Makes the embed of an emoji-only body's item. It is not an
   /// [InlineEmbedResolver]: the emoji-only body sizes by count with presets
@@ -176,6 +191,10 @@ final class MessageBodyContext {
   /// The host's decision for each message, live: the user's setting changes
   /// it while the screen is open.
   final ValueListenable<LargeEmojiPolicy> policy;
+
+  /// What an emoji-only body is drawn again for: the [policy], and more
+  /// being known of the content it holds.
+  final Listenable changes;
 
   /// Which stickers this screen already played.
   final StickerPlayMemory plays;
@@ -217,4 +236,32 @@ final class MessageBodyContext {
     },
     _ => null,
   };
+}
+
+/// A resolver for each version of the documents, made as it is first read. It
+/// holds no listener of its own, so it needs no freeing.
+final class _$EmbedResolvers implements ValueListenable<InlineEmbedResolver> {
+  _$EmbedResolvers(this._version, this._make);
+
+  final ValueListenable<Object?>? _version;
+  final InlineEmbedResolver Function() _make;
+  late Object? _madeFor = _version?.value;
+  late InlineEmbedResolver _made = _make();
+
+  @override
+  InlineEmbedResolver get value {
+    final version = _version?.value;
+    if (!identical(version, _madeFor)) {
+      _madeFor = version;
+      _made = _make();
+    }
+    return _made;
+  }
+
+  @override
+  void addListener(VoidCallback listener) => _version?.addListener(listener);
+
+  @override
+  void removeListener(VoidCallback listener) =>
+      _version?.removeListener(listener);
 }

@@ -1,6 +1,6 @@
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
@@ -21,6 +21,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 void main() {
@@ -40,17 +41,20 @@ void main() {
 
   setUp(() {
     diagnostics = RecordingDiagnostics.install();
-    server = ChatServer$Fake(peerDelay: Duration.zero);
+    server = ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero);
     demo = TestOutbox.over(
       FakeOutboxTransfers(),
       server: server,
-      latency: AccountMessages$Fake.defaultLatency,
+      latency: TestOutbox.editLatency,
     );
     engine = _TransferDebugHooks$Fake();
     exits = 0;
     actions = OutboxDebugActions(engine: engine, exit: () => exits++);
     journal = DiagnosticsJournal.memory();
-    transport = UploadTransport$Fake(latency: Duration.zero);
+    transport = UploadTransport$Fake(
+      ChatServerRequests(),
+      latency: Duration.zero,
+    );
   });
 
   tearDown(() async {

@@ -14,8 +14,11 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_open_window.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
+import 'package:chat_scroll_view_example/src/feature/account/model/chat_facts_state.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_state.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
@@ -27,6 +30,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/test_account.dart';
 import '../../../support/test_outbox.dart';
 
 const ChatId _chat = ChatId('c1');
@@ -86,7 +90,10 @@ final class _Rig {
   }
 
   final FakeOutboxTransfers transfers = FakeOutboxTransfers();
-  final ChatServer$Fake server = ChatServer$Fake(peerDelay: Duration.zero);
+  final ChatServer$Fake server = ChatServer$Fake(
+    seed: TestAccount.seed,
+    peerDelay: Duration.zero,
+  );
   final GeneratedChatDataSource source = GeneratedChatDataSource(
     messageCount: _history,
   );
@@ -105,6 +112,8 @@ final class _Rig {
       chatId: _chat,
       source: source,
       outbox: chat,
+      facts: ValueNotifier(const ChatFactsState.loading(ChatFacts())),
+      rights: ValueNotifier(const ChatRights()),
       readMark: null,
       position: const ChatOpenPosition.message(
         anchor: 1,

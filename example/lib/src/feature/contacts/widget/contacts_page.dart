@@ -10,7 +10,6 @@ import 'package:chat_scroll_view_example/src/common/widget/listen_value_builder.
 import 'package:chat_scroll_view_example/src/feature/contacts/controller/contacts_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page_frame.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
-import 'package:chat_ui/chat_ui.dart' show ChatIdentityScope;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, ChatSummary;
@@ -49,20 +48,13 @@ class ContactsPage extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) {
-    final identity = context.getInheritedWidgetOfExactType<ChatIdentityScope>();
-    return ControllerScope(
-      () => ContactsController(
-        data: data,
-        commands: commands,
-        isSaved: identity?.isSaved ?? (_) => false,
-      ),
-      child: SettingsPageFrame(
-        title: context.l10n.pageContacts,
-        children: (context) => const [_ContactsSection()],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ControllerScope(
+    () => ContactsController(data: data, commands: commands),
+    child: SettingsPageFrame(
+      title: context.l10n.pageContacts,
+      children: (context) => const [_ContactsSection()],
+    ),
+  );
 }
 
 /// The contacts and "Add contact", over the page's [ContactsController].
