@@ -12,6 +12,7 @@ import 'package:chrome_foundation/src/tokens/panel_tokens.dart';
 import 'package:chrome_foundation/src/tokens/placeholder_tokens.dart';
 import 'package:chrome_foundation/src/tokens/pointer_menu_tokens.dart';
 import 'package:chrome_foundation/src/tokens/reaction_chip_tokens.dart';
+import 'package:chrome_foundation/src/tokens/record_tokens.dart';
 import 'package:chrome_foundation/src/tokens/selection_menu_tokens.dart';
 import 'package:chrome_foundation/src/tokens/spoiler_tokens.dart';
 import 'package:flutter/widgets.dart';
@@ -59,6 +60,9 @@ enum ChromeThemeAspect {
 
   /// [ReactionChipTokens].
   reactionChip,
+
+  /// [RecordTokens].
+  record,
 }
 
 /// The **chrome theme scope**: provides the palette and token groups to the
@@ -96,6 +100,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
     AttachTokens? attach,
     ChatListTokens? chatList,
     ReactionChipTokens? reactionChip,
+    RecordTokens? record,
     super.key,
   }) : _palette = palette,
        _composer =
@@ -169,6 +174,12 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
            switch (palette) {
              final palette? => ReactionChipTokens.fromPalette(palette),
              null => null,
+           },
+       _record =
+           record ??
+           switch (palette) {
+             final palette? => RecordTokens.fromPalette(palette),
+             null => null,
            };
 
   /// A scope supplying every part of [data] verbatim.
@@ -190,6 +201,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
          attach: data.attach,
          chatList: data.chatList,
          reactionChip: data.reactionChip,
+         record: data.record,
          key: key,
          child: child,
        );
@@ -207,6 +219,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
   final AttachTokens? _attach;
   final ChatListTokens? _chatList;
   final ReactionChipTokens? _reactionChip;
+  final RecordTokens? _record;
 
   Object? _part(ChromeThemeAspect aspect) => switch (aspect) {
     ChromeThemeAspect.palette => _palette,
@@ -222,6 +235,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
     ChromeThemeAspect.attach => _attach,
     ChromeThemeAspect.chatList => _chatList,
     ChromeThemeAspect.reactionChip => _reactionChip,
+    ChromeThemeAspect.record => _record,
   };
 
   /// The whole theme at [context]; depends on every part.
@@ -241,6 +255,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
     attach: attachOf(context),
     chatList: chatListOf(context),
     reactionChip: reactionChipOf(context),
+    record: recordOf(context),
   );
 
   /// The semantic palette at [context].
@@ -297,6 +312,10 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
   /// The reaction chip tokens at [context].
   static ReactionChipTokens reactionChipOf(BuildContext context) =>
       _lookup(context, ChromeThemeAspect.reactionChip)._reactionChip!;
+
+  /// The record control tokens at [context].
+  static RecordTokens recordOf(BuildContext context) =>
+      _lookup(context, ChromeThemeAspect.record)._record!;
 
   static ChromeThemeScope _lookup(
     BuildContext context,

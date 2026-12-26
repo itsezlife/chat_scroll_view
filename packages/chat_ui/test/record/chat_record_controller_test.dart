@@ -1,0 +1,598 @@
+/// The record control of one chat, on a session with no recorder.
+library;
+
+import 'dart:async';
+
+import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chat_ui/chat_ui.dart';
+import 'package:content_model/content_model.dart' show SendActionKind;
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_core/mpx_core.dart';
+
+import 'chat_record_rig.dart';
+
+void main() {
+  // Inside a widget test, for the gesture binding a velocity is read by.
+  void check(String name, void Function(FakeAsync async) body) =>
+      testWidgets(name, (tester) async => fakeAsync(body));
+
+  const take = RecordedTake(
+    path: '/kept',
+    kind: RecordKind.voice,
+    duration: Duration(seconds: 7),
+    waveform: [1, 2],
+  );
+
+  group('the press', () {
+    check('held it records and says how far it slid, let go it sends', (async) {
+      final rig = ChatRecordRig(async)..down();
+      expect(rig.record.value.isPressed, isTrue);
+      expect(rig.phase, isA<RecordPhase$Idle>());
+      rig.wait(150);
+      expect(rig.phase, isA<RecordPhase$RecordingHeld>());
+      expect(rig.record.value.panel, ChatRecordPanel.recording);
+      expect(rig.record.value.isRecording, isTrue);
+      rig
+        ..session.record(const Duration(seconds: 1))
+        ..slide(-1, 0)
+        ..slide(-36, 0);
+      expect(rig.record.value.progress.cancel, closeTo(0.25, 1e-9));
+      rig.up();
+      expect(rig.takes.single.$1, 'chat');
+      expect(rig.takes.single.$2.duration, const Duration(seconds: 1));
+      expect(rig.phase, isA<RecordPhase$Idle>());
+      expect(rig.record.value.panel, ChatRecordPanel.none);
+      expect(rig.record.value.isPressed, isFalse);
+    });
+
+    check('slid aside it cancels, slid up it locks', (async) {
+      final rig = ChatRecordRig(async)
+        ..hold()
+        ..slide(0, 0)
+        ..slide(-140, 0);
+      expect(rig.phase, isA<RecordPhase$Idle>());
+      rig
+        ..up()
+        ..hold()
+        ..slide(0, 0)
+        ..slide(0, -57);
+      expect(rig.phase, isA<RecordPhase$RecordingLocked>());
+      rig.up();
+      expect(rig.phase, isA<RecordPhase$RecordingLocked>());
+      expect(rig.takes, isEmpty);
+    });
+
+    check('mirrored, it cancels to the right', (async) {
+      final rig = ChatRecordRig(async)
+        ..record.isMirrored = true
+        ..hold()
+        ..slide(0, 0)
+        ..slide(-140, 0);
+      expect(rig.phase, isA<RecordPhase$RecordingHeld>());
+      rig.slide(140, 0);
+      expect(rig.phase, isA<RecordPhase$Idle>());
+    });
+
+    check('the row the skin gives shortens the way to cancel', (async) {
+      final rig = ChatRecordRig(async)
+        ..record.layout = const ChatRecordLayout(rowWidth: 200)
+        ..hold()
+        ..slide(0, 0)
+        ..slide(-70, 0);
+      expect(rig.phase, isA<RecordPhase$Idle>());
+    });
+
+    check('a flick to the side of an iOS press cancels', (async) {
+      final rig = ChatRecordRig(async, policy: ChatRecordPolicy.ios)..hold();
+      for (var step = 1; step <= 5; step++) {
+        rig
+          ..wait(10)
+          ..slide(-10.0 * step, 0);
+      }
+      rig.up();
+      expect(rig.takes, isEmpty);
+      expect(rig.moments.last, 'cancelled');
+    });
+
+    check('by place, letting go over no part of the control cancels', (async) {
+      bool button(Offset at) => at.dx > 250;
+      bool bar(Offset at) => at.dx < 100;
+      final rig = ChatRecordRig(async, policy: ChatRecordPolicy.desktop)
+        ..record.addRegion(button)
+        ..record.addRegion(bar)
+        ..hold(kind: PointerDeviceKind.mouse)
+        ..slide(-250, 0)
+        ..up();
+      expect(rig.takes, hasLength(1), reason: 'over the bar');
+      rig
+        ..hold(kind: PointerDeviceKind.mouse)
+        ..slide(-150, 0)
+        ..up();
+      expect(rig.takes, hasLength(1), reason: 'between them');
+    });
+
+    check('the system takes it: locked, not lost', (async) {
+      final rig = ChatRecordRig(async)..hold();
+      rig.record.onPointer(const PointerCancelEvent(pointer: 1));
+      expect(rig.phase, isA<RecordPhase$RecordingLocked>());
+    });
+
+    check('a second finger is left out', (async) {
+      final rig = ChatRecordRig(async)..hold();
+      rig.record
+        ..onPointer(const PointerDownEvent(pointer: 9))
+        ..onPointer(const PointerUpEvent(pointer: 9));
+      async.flushMicrotasks();
+      expect(rig.phase, isA<RecordPhase$RecordingHeld>());
+    });
+
+    check('a tap switches the kind and asks the skin for the hint', (async) {
+      final rig = ChatRecordRig(async)..tapButton();
+      expect(rig.record.value.kind, RecordKind.round);
+      expect(rig.store.kinds, {'chat': RecordKind.round});
+      expect(rig.requests, [const RecordIntent.showHint(RecordHint.hold)]);
+      expect(rig.moments, ['kindSwitched']);
+    });
+
+    check('a burst of taps on send sends once and does no more', (async) {
+      final rig = ChatRecordRig(async)..lock();
+      for (var tap = 0; tap < 5; tap++) {
+        rig
+          ..tapButton()
+          ..wait(40);
+      }
+      expect(rig.takes, hasLength(1));
+      expect(rig.record.value.kind, RecordKind.voice);
+      expect(rig.phase, isA<RecordPhase$Idle>());
+      rig
+        ..wait(500)
+        ..hold();
+      expect(rig.phase, isA<RecordPhase$RecordingHeld>());
+    });
+  });
+
+  group('V-18 entry', () {
+    check('R-22 a denied kind starts no session and is reported', (async) {
+      final rig = ChatRecordRig(
+        async,
+        capabilities: denying(voice: true, round: true),
+      );
+      expect(rig.record.value.isForbidden, isTrue);
+      expect(rig.record.value.denial, const DenialReason.everyone());
+      rig.down();
+      expect(rig.feedback.denials, [
+        (
+          action: CapabilityAction.sendVoice,
+          reason: const DenialReason.everyone(),
+        ),
+      ]);
+      rig
+        ..wait(300)
+        ..up();
+      expect(rig.phase, isA<RecordPhase$Idle>());
+      expect(rig.requests, isEmpty);
+      expect(rig.moments, ['recordRefused']);
+    });
+
+    check('R-22 the other kind is a tap away, and holding is denied', (async) {
+      final rig = ChatRecordRig(async, capabilities: denying(voice: true));
+      expect(rig.record.value.isForbidden, isFalse);
+      rig
+        ..hold()
+        ..up();
+      expect(rig.phase, isA<RecordPhase$Idle>());
+      expect(rig.feedback.denials.single.action, CapabilityAction.sendVoice);
+      rig.tapButton();
+      expect(rig.record.value.kind, RecordKind.round);
+      rig.hold();
+      expect(rig.phase, isA<RecordPhase$RecordingHeld>());
+    });
+
+    check('R-22 a tap does not switch to a denied kind', (async) {
+      final rig = ChatRecordRig(async, capabilities: denying(round: true))
+        ..tapButton();
+      expect(rig.record.value.kind, RecordKind.voice);
+      expect(rig.requests, [const RecordIntent.showHint(RecordHint.hold)]);
+    });
+
+    check('R-20 a kind that is not offered is never recorded', (async) {
+      final rig = ChatRecordRig(async, kinds: const {RecordKind.voice});
+      rig.session.switchKind('another', RecordKind.round);
+      expect(rig.record.value.kind, RecordKind.voice);
+      rig.hold();
+      expect(rig.phase.kind, RecordKind.voice);
+      expect(rig.moments, ['started'], reason: 'nobody switched the kind');
+    });
+
+    check('attempts in a row reach the host once a while', (async) {
+      final rig = ChatRecordRig(
+        async,
+        capabilities: denying(voice: true, round: true),
+      );
+      for (var tap = 0; tap < 5; tap++) {
+        rig
+          ..tapButton()
+          ..wait(100);
+      }
+      expect(rig.feedback.denials, hasLength(1));
+      expect(rig.moments, hasLength(5));
+      rig
+        ..async.elapse(rig.policy.deniedRepeatWindow)
+        ..tapButton();
+      expect(rig.feedback.denials, hasLength(2));
+    });
+
+    check('rights that change are shown at once', (async) {
+      final rig = ChatRecordRig(async);
+      rig.capabilities.set(denying(voice: true, round: true));
+      expect(rig.record.value.isForbidden, isTrue);
+      rig.capabilities.set(const ChatCapabilities());
+      expect(rig.record.value.denial, isNull);
+    });
+
+    for (final (name, policy) in [
+      ('desktop', ChatRecordPolicy.desktop),
+      ('web', ChatRecordPolicy.web),
+    ]) {
+      check('R-23 $name: slow mode holds the start', (async) {
+        final rig = ChatRecordRig(
+          async,
+          policy: policy,
+          capabilities: slowFor(30),
+        )..record.activate();
+        async.flushMicrotasks();
+        expect(rig.phase, isA<RecordPhase$Idle>());
+        final denial = rig.feedback.denials.single;
+        expect(denial.action, CapabilityAction.sendNow);
+        expect(
+          denial.reason,
+          DenialReason.restricted(until: DateTime(2026, 1, 1, 0, 0, 30)),
+        );
+        async.elapse(const Duration(seconds: 30));
+        rig.lock();
+        expect(rig.phase, isA<RecordPhase$RecordingLocked>());
+      });
+    }
+
+    for (final (name, policy) in [
+      ('Android', ChatRecordPolicy.android),
+      ('iOS', ChatRecordPolicy.ios),
+    ]) {
+      check('R-23 $name: slow mode holds the send, in the preview', (async) {
+        final rig = ChatRecordRig(
+          async,
+          policy: policy,
+          capabilities: slowFor(30),
+        )..hold();
+        expect(rig.phase, isA<RecordPhase$RecordingHeld>());
+        rig.up();
+        expect(rig.phase, isA<RecordPhase$Preview>());
+        rig.record.activate();
+        async.flushMicrotasks();
+        expect(rig.phase, isA<RecordPhase$Preview>());
+        expect(rig.takes, isEmpty);
+        expect(rig.feedback.denials.first.action, CapabilityAction.sendNow);
+        async.elapse(const Duration(seconds: 30));
+        rig.record.activate();
+        async.flushMicrotasks();
+        expect(rig.takes, hasLength(1));
+      });
+    }
+
+    check('R-26 a refusal is told, and never shown', (async) {
+      final rig = ChatRecordRig(async);
+      final panels = <ChatRecordPanel>{};
+      rig.record.addListener(() => panels.add(rig.record.value.panel));
+      rig
+        ..session.refuseNext = const RecordRefusal.permission()
+        ..down()
+        ..wait(200);
+      expect(rig.refusals, [const RecordRefusal.permission()]);
+      expect(rig.phase, isA<RecordPhase$Idle>());
+      expect(panels, {ChatRecordPanel.none});
+      expect(rig.moments, ['refused']);
+      rig.up();
+      expect(rig.takes, isEmpty);
+    });
+  });
+
+  group('without a pointer', () {
+    check('activated it records by itself, activated again it sends', (async) {
+      final rig = ChatRecordRig(async)..lock();
+      expect(rig.phase, isA<RecordPhase$RecordingLocked>());
+      rig.record.activate();
+      async.flushMicrotasks();
+      expect(rig.takes, hasLength(1));
+      rig.record.activate();
+      async.flushMicrotasks();
+      expect(rig.phase, isA<RecordPhase$Idle>(), reason: 'guarded');
+    });
+
+    check('raised, it is one start', (async) {
+      final rig = ChatRecordRig(async);
+      expect(rig.record.start(raised: true), isTrue);
+      async.flushMicrotasks();
+      expect(rig.moments, ['raised']);
+    });
+
+    check('R-37 keys record, play, ask and send', (async) {
+      final rig = ChatRecordRig(async, policy: ChatRecordPolicy.desktop);
+      expect(rig.record.key(RecordKey.submit), isFalse);
+      expect(rig.record.key(RecordKey.recordRound), isTrue);
+      async.flushMicrotasks();
+      expect(rig.phase, isA<RecordPhase$RecordingLocked>());
+      expect(rig.phase.kind, RecordKind.round);
+
+      rig
+        ..answer = false
+        ..record.key(RecordKey.dismiss);
+      async.flushMicrotasks();
+      expect(rig.questions, [ChatRecordQuestion.discard]);
+      expect(rig.phase, isA<RecordPhase$RecordingLocked>());
+
+      rig.record.tap(RecordButton.pause);
+      expect(rig.record.value.panel, ChatRecordPanel.preview);
+      expect(rig.record.key(RecordKey.togglePreview), isTrue);
+      expect(rig.requests, [const RecordIntent.togglePreview()]);
+      expect(rig.record.key(RecordKey.submit), isTrue);
+      async.flushMicrotasks();
+      expect(rig.takes, hasLength(1));
+    });
+
+    check('a key for a denied kind says so', (async) {
+      final rig = ChatRecordRig(
+        async,
+        policy: ChatRecordPolicy.desktop,
+        capabilities: denying(round: true),
+      );
+      expect(rig.record.key(RecordKey.recordRound), isTrue);
+      expect(
+        rig.feedback.denials.single.action,
+        CapabilityAction.sendRoundVideo,
+      );
+      expect(rig.phase, isA<RecordPhase$Idle>());
+    });
+
+    check('the preview is cut, opened once, recorded on, thrown away', (async) {
+      final rig = ChatRecordRig(async)..preview();
+      const range = RecordTrim(Duration.zero, Duration(milliseconds: 500));
+      rig.record.trim(range);
+      expect((rig.phase as RecordPhase$Preview).take.trim, range);
+      rig.record
+        ..trim(null)
+        ..tap(RecordButton.pause);
+      expect(rig.phase, isA<RecordPhase$RecordingLocked>());
+      rig.record.tap(RecordButton.cancel);
+      expect(rig.phase, isA<RecordPhase$Idle>());
+    });
+  });
+
+  group('R15 moments', () {
+    check('each cue of the session is one moment', (async) {
+      final rig = ChatRecordRig(async)
+        ..hold()
+        ..slide(0, 0)
+        ..slide(0, -57)
+        ..up();
+      rig.record.tap(RecordButton.pause);
+      rig.record.tap(RecordButton.pause);
+      rig.session
+        ..pause()
+        ..resume();
+      rig.record.activate();
+      async.flushMicrotasks();
+      expect(rig.moments, [
+        'started',
+        'locked',
+        'stopped',
+        'resumed',
+        'paused',
+        'resumed',
+        'sent',
+      ]);
+    });
+
+    check('another chat of the app plays none of them', (async) {
+      final rig = ChatRecordRig(async);
+      rig.open('other');
+      rig
+        ..lock()
+        ..record.activate();
+      async.flushMicrotasks();
+      expect(rig.moments, ['started', 'sent']);
+      rig.sink.played.clear();
+      rig
+        ..wait(1000)
+        ..tapButton();
+      expect(rig.moments, ['kindSwitched']);
+    });
+
+    check('sliding to where letting go cancels is one, each time', (async) {
+      final rig = ChatRecordRig(async)..hold();
+      rig.sink.played.clear();
+      rig
+        ..slide(0, 0)
+        ..slide(-80, 0)
+        ..slide(-90, 0)
+        ..slide(-20, 0)
+        ..slide(-85, 0);
+      expect(rig.moments, ['recordCancelArmed', 'recordCancelArmed']);
+    });
+  });
+
+  group('R-28 presence', () {
+    check('the chat hears the kind while it records, then the end', (async) {
+      final rig = ChatRecordRig(async)..hold();
+      expect(rig.activity, isNotEmpty);
+      expect(rig.activity.toSet(), {SendActionKind.recordingVoice});
+      rig.up();
+      expect(rig.activity.last, isNull);
+      expect(rig.activity.where((kind) => kind == null), hasLength(1));
+    });
+
+    check('a pause is an end', (async) {
+      final rig = ChatRecordRig(async)..preview();
+      expect(rig.activity.last, isNull);
+    });
+
+    check('on the web nobody hears', (async) {
+      final rig = ChatRecordRig(async, policy: ChatRecordPolicy.web)..lock();
+      expect(rig.activity, isEmpty);
+    });
+  });
+
+  group('coming and going', () {
+    check('a locked take is kept under the chat and comes back', (async) {
+      final rig = ChatRecordRig(async)..lock();
+      expect(rig.record.leave(), RecordLeave.mayLeave);
+      async.flushMicrotasks();
+      expect(rig.store.takes.keys, ['chat']);
+      expect(rig.phase, isA<RecordPhase$Idle>());
+      rig.record.dispose();
+
+      final again = rig.open('chat');
+      expect(again.value.panel, ChatRecordPanel.preview);
+      expect(
+        (again.value.phase as RecordPhase$Preview).take.duration,
+        const Duration(seconds: 1),
+      );
+    });
+
+    check('disposing leaves without asking', (async) {
+      final rig = ChatRecordRig(async, onLeave: RecordLeave.asksToPause)
+        ..lock()
+        ..record.dispose();
+      async.flushMicrotasks();
+      expect(rig.questions, isEmpty);
+      expect(rig.store.takes.keys, ['chat']);
+    });
+
+    check('a take comes back once the session is free', (async) {
+      final rig = ChatRecordRig(async);
+      rig.store.takes['other'] = take;
+      rig.lock();
+      final other = rig.open('other');
+      expect(other.value.isElsewhere, isTrue);
+      expect(other.value.phase, isA<RecordPhase$Idle>());
+      rig.record.leave();
+      async.flushMicrotasks();
+      expect((other.value.phase as RecordPhase$Preview).take, take);
+    });
+
+    check('a press in another chat never touches the recording', (async) {
+      final rig = ChatRecordRig(async)..lock();
+      final other = rig.open('other');
+      rig.down(on: other);
+      rig.wait(300);
+      other
+        ..activate()
+        ..tap(RecordButton.cancel)
+        ..setViewOnce(viewOnce: true)
+        ..switchKind(RecordKind.round);
+      expect(other.key(RecordKey.submit), isFalse);
+      expect(other.leave(), RecordLeave.mayLeave);
+      async.flushMicrotasks();
+      expect(rig.phase, isA<RecordPhase$RecordingLocked>());
+      expect(rig.phase.ownerKey, 'chat');
+    });
+
+    check('letting go asks, and no is a veto', (async) {
+      final rig = ChatRecordRig(async, onLeave: RecordLeave.asksToDiscard)
+        ..answer = false
+        ..lock();
+      bool? gone;
+      unawaited(rig.record.letGo().then((value) => gone = value));
+      async.flushMicrotasks();
+      expect(gone, isFalse);
+      expect(rig.questions, [ChatRecordQuestion.discard]);
+      expect(rig.phase, isA<RecordPhase$RecordingLocked>());
+
+      rig.answer = true;
+      unawaited(rig.record.letGo().then((value) => gone = value));
+      async.flushMicrotasks();
+      expect(gone, isTrue);
+      expect(rig.phase, isA<RecordPhase$Idle>());
+      expect(rig.store.takes, isEmpty);
+    });
+
+    check('letting go with a pause keeps the take', (async) {
+      final rig = ChatRecordRig(async, onLeave: RecordLeave.asksToPause)
+        ..lock();
+      bool? gone;
+      unawaited(rig.record.letGo().then((value) => gone = value));
+      async.flushMicrotasks();
+      expect(gone, isTrue);
+      expect(rig.questions, [ChatRecordQuestion.pause]);
+      expect(rig.store.takes.keys, ['chat']);
+    });
+
+    check('one question at a time', (async) {
+      final rig = ChatRecordRig(async, onLeave: RecordLeave.asksToDiscard)
+        ..answer = null
+        ..lock();
+      final answers = <bool>[];
+      unawaited(rig.record.letGo().then(answers.add));
+      unawaited(rig.record.letGo().then(answers.add));
+      async.flushMicrotasks();
+      expect(rig.questions, hasLength(1));
+      expect(answers, [false]);
+    });
+
+    check('a send that fails after the chat left keeps the take', (async) {
+      final rig = ChatRecordRig(async)
+        ..gate = Completer<void>()
+        ..takesEverything = false
+        ..lock()
+        ..record.activate();
+      expect(rig.phase, isA<RecordPhase$Finishing>());
+      expect(rig.record.value.panel, ChatRecordPanel.recording);
+      rig.record.dispose();
+      rig.gate!.complete();
+      async.flushMicrotasks();
+      expect(rig.session.phase.value, isA<RecordPhase$Idle>());
+      expect(rig.store.takes.keys, ['chat']);
+    });
+  });
+
+  check('R-42 it stops and waits for a decision', (async) {
+    var decision = Completer<bool>();
+    final rig = ChatRecordRig(
+      async,
+      maySend: (kind) => RecordSendAnswer.wait(decision.future),
+    )..lock();
+    rig.record.activate();
+    async.flushMicrotasks();
+    expect(rig.record.value.isRecording, isFalse);
+    expect(rig.takes, isEmpty);
+    decision.complete(false);
+    async.flushMicrotasks();
+    expect(rig.record.value.panel, ChatRecordPanel.preview);
+
+    decision = Completer<bool>()..complete(true);
+    rig.record.activate();
+    async.flushMicrotasks();
+    expect(rig.takes, hasLength(1));
+  });
+
+  check('disposed it holds nothing and tells nobody', (async) {
+    final rig = ChatRecordRig(async);
+    var heard = 0;
+    rig.record
+      ..addListener(() => heard++)
+      ..dispose()
+      ..dispose();
+    heard = 0;
+    rig
+      ..tapButton()
+      ..record.activate()
+      ..record.enter();
+    async.flushMicrotasks();
+    expect(rig.record.start(), isFalse);
+    expect(heard, 0);
+    expect(rig.capabilities.isListenedTo, isFalse);
+    expect(rig.desk.isOpen('chat'), isFalse);
+    expect(async.pendingTimers, isEmpty);
+  });
+}

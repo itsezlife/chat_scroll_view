@@ -11,6 +11,7 @@ import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
 import 'package:chrome_foundation/src/strings/panel_strings.dart';
 import 'package:chrome_foundation/src/strings/presence_strings.dart';
 import 'package:chrome_foundation/src/strings/reaction_strings.dart';
+import 'package:chrome_foundation/src/strings/record_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 
 /// All **chrome strings**: grouped, host-provided text for the panel, the
@@ -26,7 +27,8 @@ import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 ///
 /// The UI locale is independent of the search language set.
 final class ChromeStrings {
-  /// Strings made of the fourteen groups.
+  /// Strings made of the fourteen groups every host has, and [record] where
+  /// the host records.
   const ChromeStrings({
     required this.panel,
     required this.composer,
@@ -42,6 +44,7 @@ final class ChromeStrings {
     required this.notification,
     required this.reaction,
     required this.semantics,
+    this.record,
   });
 
   /// Panel copy.
@@ -84,6 +87,9 @@ final class ChromeStrings {
 
   /// Who reacted to a message: the menu's row, its page and its dates.
   final ReactionStrings reaction;
+
+  /// The record control; null in a host that does not record.
+  final RecordStrings? record;
 
   /// Announcements and labels for assistive technology.
   final SemanticsStrings semantics;

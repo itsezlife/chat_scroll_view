@@ -1,0 +1,399 @@
+import 'package:chat_ui/src/record/chat_record_press_area.dart';
+import 'package:chat_ui/src/record/skin/chat_record_skin.dart';
+import 'package:chat_ui/src/record/skin/chat_record_style.dart';
+import 'package:chat_ui/src/record/skin/record_frames.dart';
+import 'package:chat_ui/src/record/skin/record_moment.dart';
+import 'package:chat_ui/src/record/skin/record_painters.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/widgets.dart';
+
+/// Builds one part of the record control from its [skin].
+///
+/// The part repaints itself: it listens to the skin, or draws with a painter
+/// that does.
+typedef ChatRecordPartBuilder =
+    Widget Function(BuildContext context, ChatRecordSkin skin);
+
+/// The composer's record button with everything that comes over it: the
+/// circle, the lock, and a cancelled recording on its way into the bin.
+///
+/// It goes around the button the composer draws, where a bare
+/// [ChatRecordPressArea] would (it has one inside):
+///
+/// ```dart
+/// ActionDescriptor(
+///   id: 'record',
+///   onPointer: record.onPointer,
+///   wrap: (context, button) => ChatRecordButton(skin: skin, child: button),
+///   …
+/// )
+/// ```
+///
+/// The parts are in the overlay, over the page and under every route pushed
+/// later. Each is drawn around the middle of the button, in the middle of a
+/// box of [extent], and a host replaces it with a builder.
+class ChatRecordButton extends StatefulWidget {
+  /// A record button of [skin] around the composer's own [child].
+  const ChatRecordButton({
+    required this.skin,
+    required this.child,
+    this.circleBuilder,
+    this.lockBuilder,
+    this.leaveBuilder,
+    this.onFocusHighlight,
+    super.key,
+  });
+
+  /// What is drawn.
+  final ChatRecordSkin skin;
+
+  /// The composer's button.
+  final Widget child;
+
+  /// The circle with its waves and glyph; null for the stock one.
+  final ChatRecordPartBuilder? circleBuilder;
+
+  /// The lock; null for the stock one. A tap on it while it is the pause is
+  /// this widget's to hear.
+  final ChatRecordPartBuilder? lockBuilder;
+
+  /// What outlives the row as the recording leaves: the dot of a sent one, the
+  /// grains and the bin of a cancelled one; null for the stock ones.
+  final ChatRecordPartBuilder? leaveBuilder;
+
+  /// Hears whether the keyboard's focus is to be shown on the button.
+  final ValueChanged<bool>? onFocusHighlight;
+
+  /// The box the parts are drawn in, the button's middle in its middle. They
+  /// may draw past it.
+  static const Size extent = Size(400, 520);
+
+  @override
+  State<ChatRecordButton> createState() => _ChatRecordButtonState();
+}
+
+class _ChatRecordButtonState extends State<ChatRecordButton> {
+  late ChatRecordStyle _style;
+  final LayerLink _link = LayerLink();
+  final OverlayPortalController _portal = OverlayPortalController();
+
+  ChatRecordSkin get _skin => widget.skin;
+
+  @override
+  void initState() {
+    super.initState();
+    _attach();
+    if (_skin.moment.isShown) _portal.show();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _skin.speed = ChromeMotionScope.of(context).speed;
+  }
+
+  @override
+  void didUpdateWidget(ChatRecordButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.skin, widget.skin)) return;
+    _detach(oldWidget.skin);
+    _attach();
+    _skin.speed = ChromeMotionScope.of(context).speed;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _onSkin();
+    });
+  }
+
+  @override
+  void dispose() {
+    _detach(_skin);
+    super.dispose();
+  }
+
+  void _attach() {
+    _style = _skin.style;
+    _skin
+      ..addListener(_onSkin)
+      ..placeButton(_rect)
+      ..record.addRegion(_overCircle);
+  }
+
+  void _detach(ChatRecordSkin skin) => skin
+    ..removeListener(_onSkin)
+    ..placeButton(null)
+    ..record.removeRegion(_overCircle);
+
+  void _onSkin() {
+    if (_skin.style != _style) setState(() => _style = _skin.style);
+    final isShown = _skin.moment.isShown;
+    if (isShown == _portal.isShowing) return;
+    isShown ? _portal.show() : _portal.hide();
+  }
+
+  Rect? _rect() => switch (context.findRenderObject()) {
+    final RenderBox box when box.attached && box.hasSize =>
+      box.localToGlobal(Offset.zero) & box.size,
+    _ => null,
+  };
+
+  bool _overCircle(Offset position) {
+    final middle = _rect()?.center;
+    final moment = _skin.moment;
+    if (middle == null || !moment.isShown) return false;
+    final frame = RecordCircleFrame.at(moment, _skin.style);
+    return (position - middle - _mirrored(frame.centre)).distance <=
+        frame.radius;
+  }
+
+  Offset _mirrored(Offset place) =>
+      _skin.record.isMirrored ? Offset(-place.dx, place.dy) : place;
+
+  Widget _overlay(BuildContext context) => Positioned(
+    left: 0,
+    top: 0,
+    child: CompositedTransformFollower(
+      link: _link,
+      targetAnchor: Alignment.center,
+      followerAnchor: Alignment.center,
+      showWhenUnlinked: false,
+      child: SizedBox.fromSize(
+        size: ChatRecordButton.extent,
+        child: ChromeTextRoot(
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              if (_style.lock != null) _part(widget.lockBuilder, _stockLock),
+              _part(widget.circleBuilder, _stockCircle),
+              _part(widget.leaveBuilder, _stockLeave),
+              Positioned.fill(
+                child: _Taps(skin: _skin, mirrored: _mirrored),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _part(ChatRecordPartBuilder? builder, ChatRecordPartBuilder stock) =>
+      Positioned.fill(
+        child: IgnorePointer(
+          child: ExcludeSemantics(
+            child: RepaintBoundary(
+              child: Builder(
+                builder: (context) => (builder ?? stock)(context, _skin),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  static Widget _stockLock(BuildContext context, ChatRecordSkin skin) =>
+      switch (skin.style.lock) {
+        final spec? => CustomPaint(
+          painter: RecordLockPainter(
+            skin: skin,
+            spec: spec,
+            tokens: ChromeThemeScope.recordOf(context),
+            icons: ChromeIconScope.of(context),
+            isMirrored: Directionality.of(context) == TextDirection.rtl,
+          ),
+        ),
+        null => const SizedBox.shrink(),
+      };
+
+  static Widget _stockCircle(BuildContext context, ChatRecordSkin skin) =>
+      CustomPaint(
+        painter: RecordCirclePainter(
+          skin: skin,
+          tokens: ChromeThemeScope.recordOf(context),
+          icons: ChromeIconScope.of(context),
+          isMirrored: Directionality.of(context) == TextDirection.rtl,
+        ),
+      );
+
+  static Widget _stockLeave(BuildContext context, ChatRecordSkin skin) =>
+      CustomPaint(
+        painter: RecordLeavePainter(
+          skin: skin,
+          tokens: ChromeThemeScope.recordOf(context),
+          icons: ChromeIconScope.of(context),
+          isMirrored: Directionality.of(context) == TextDirection.rtl,
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => OverlayPortal(
+    controller: _portal,
+    overlayChildBuilder: _overlay,
+    child: CompositedTransformTarget(
+      link: _link,
+      child: ChatRecordPressArea(
+        controller: _skin.record,
+        onFocusHighlight: widget.onFocusHighlight,
+        child: RecordButtonFade(
+          skin: _skin,
+          frameOf: (moment) => RecordButtonFrame.record(moment, _skin.style),
+          child: widget.child,
+        ),
+      ),
+    ),
+  );
+}
+
+/// What a finger can do over the button once the recording is locked: send
+/// with the whole circle, pause with the pill.
+class _Taps extends StatelessWidget {
+  const _Taps({required this.skin, required this.mirrored});
+
+  final ChatRecordSkin skin;
+  final Offset Function(Offset place) mirrored;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: skin,
+    builder: (context, _) {
+      final moment = skin.moment;
+      if (!moment.isLocked || moment.leaving != null) {
+        return const SizedBox.shrink();
+      }
+      final middle = ChatRecordButton.extent.center(Offset.zero);
+      final circle = RecordCircleFrame.at(moment, skin.style);
+      final lock = switch (skin.style.lock) {
+        final spec? => RecordLockFrame.at(moment, skin.style, spec),
+        null => null,
+      };
+      final strings = ChromeStringsScope.recordOf(context);
+      final onPointer = skin.record.onPointer;
+      return Stack(
+        children: [
+          if (skin.style.hasCircle)
+            Positioned.fromRect(
+              rect: Rect.fromCircle(
+                center: middle + mirrored(circle.centre),
+                radius: circle.radius,
+              ),
+              // The composer's button under it is the one that is spoken.
+              child: ClipOval(
+                child: Listener(
+                  behavior: HitTestBehavior.opaque,
+                  onPointerDown: onPointer,
+                  onPointerMove: onPointer,
+                  onPointerUp: onPointer,
+                  onPointerCancel: onPointer,
+                ),
+              ),
+            ),
+          if (lock != null && lock.isPause)
+            Positioned.fromRect(
+              rect: lock.pill.shift(middle),
+              child: Semantics(
+                container: true,
+                button: true,
+                label: moment.paused > 0 ? strings.resume : strings.pause,
+                child: ChromeInk(
+                  color: ChromeThemeScope.recordOf(
+                    context,
+                  ).lockIcon.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(lock.pill.width / 2),
+                  onTap: skin.pause,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+/// One of the composer's own buttons as a [RecordButtonFrame] has it. It
+/// stays laid out and spoken while it is not seen.
+class RecordButtonFade extends StatelessWidget {
+  /// Shows [child] as [frameOf] has it.
+  const RecordButtonFade({
+    required this.skin,
+    required this.frameOf,
+    required this.child,
+    super.key,
+  });
+
+  /// What is drawn.
+  final ChatRecordSkin skin;
+
+  /// The button at a moment.
+  final RecordButtonFrame Function(RecordMoment moment) frameOf;
+
+  /// The composer's button.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: skin,
+    child: child,
+    builder: (context, child) {
+      final frame = frameOf(skin.moment);
+      final turn = skin.record.isMirrored ? -frame.turn : frame.turn;
+      return Opacity(
+        opacity: frame.alpha.clamp(0, 1),
+        alwaysIncludeSemantics: true,
+        child: Transform.scale(
+          scale: frame.scale,
+          child: Transform.rotate(
+            angle: turn * RecordButtonFrame.radians,
+            child: child,
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// The composer's button at the start of the row, whose place the dot and
+/// then the bin take: it goes as a recording begins and turns in as the bin
+/// turns out.
+///
+/// The host puts it around that button; without it the button only sits
+/// under the bin for a moment.
+class ChatRecordLeading extends StatelessWidget {
+  /// The leading [child] beside the control of [skin].
+  const ChatRecordLeading({required this.skin, required this.child, super.key});
+
+  /// What is drawn.
+  final ChatRecordSkin skin;
+
+  /// The composer's button.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => RecordButtonFade(
+    skin: skin,
+    frameOf: (moment) =>
+        RecordButtonFrame.leading(moment, skin.style, skin.binTimes),
+    child: child,
+  );
+}
+
+/// The composer's text beside the control: it fades in after the row has
+/// gone, a little later when the recording was sent.
+///
+/// The host puts it around what the row takes the place of; without it the
+/// text is simply there.
+class ChatRecordField extends StatelessWidget {
+  /// The composer's [child] beside the control of [skin].
+  const ChatRecordField({required this.skin, required this.child, super.key});
+
+  /// What is drawn.
+  final ChatRecordSkin skin;
+
+  /// The composer's text.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => RecordButtonFade(
+    skin: skin,
+    frameOf: (moment) =>
+        RecordButtonFrame.field(moment, skin.style, skin.binTimes),
+    child: child,
+  );
+}

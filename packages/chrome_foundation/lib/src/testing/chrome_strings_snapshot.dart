@@ -23,6 +23,7 @@ abstract final class ChromeStringsSnapshot {
     final media = strings.media;
     final presence = strings.presence;
     final reaction = strings.reaction;
+    final record = strings.record;
     return {
       for (final id in _knownPageIds) 'panel.tabLabel[$id]': panel.tabLabel(id),
       for (final id in _knownCategoryIds)
@@ -470,6 +471,14 @@ abstract final class ChromeStringsSnapshot {
       'semantics.variantsAction': semantics.variantsAction,
       'semantics.categoryStripLabel': semantics.categoryStripLabel,
       'semantics.stickerPackStripLabel': semantics.stickerPackStripLabel,
+      if (record != null) ...{
+        'record.slideToCancel': record.slideToCancel,
+        'record.releaseToSend': record.releaseToSend,
+        'record.cancel': record.cancel,
+        'record.pause': record.pause,
+        'record.resume': record.resume,
+        'record.recording[0:05]': record.recording('0:05'),
+      },
       for (final (reaction, name) in [('👍', 'emoji'), (null, 'custom')])
         for (final mine in [false, true])
           'semantics.reactionChip[$name, 2${mine ? ', mine' : ''}]': semantics

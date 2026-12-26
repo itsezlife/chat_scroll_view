@@ -1,0 +1,766 @@
+import 'dart:async';
+
+import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chat_ui/src/record/chat_record_desk.dart';
+import 'package:chat_ui/src/record/chat_record_policy.dart';
+import 'package:chat_ui/src/record/chat_record_state.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:content_model/content_model.dart' show SendActionKind;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:mpx_core/mpx_core.dart';
+
+/// What the user is asked before a recording is left.
+enum ChatRecordQuestion {
+  /// Whether to throw the recording away.
+  discard,
+
+  /// Whether to stop recording and keep the take for later.
+  pause,
+}
+
+/// Whether [position], in the window's coordinates, is over a part of the
+/// record control.
+typedef ChatRecordRegion = bool Function(Offset position);
+
+/// How the control is laid out, as far as its gesture needs to know.
+@immutable
+final class ChatRecordLayout {
+  /// Creates a layout.
+  const ChatRecordLayout({
+    this.rowWidth = double.infinity,
+    this.lockHeight = 0,
+    this.width = RecordWidthClass.narrow,
+  });
+
+  /// How wide the row is that a recording slides over.
+  final double rowWidth;
+
+  /// How far up the lock is full, for a gesture that goes by place; 0 when
+  /// there is no lock.
+  final double lockHeight;
+
+  /// How wide the window is.
+  final RecordWidthClass width;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatRecordLayout &&
+      other.rowWidth == rowWidth &&
+      other.lockHeight == lockHeight &&
+      other.width == width;
+
+  @override
+  int get hashCode => Object.hash(rowWidth, lockHeight, width);
+}
+
+/// The record control of one chat, with no widget: raw presses in, one
+/// [ChatRecordState] out, over the app's one record session.
+///
+/// The host makes one per chat it opens, and only where it has a session; a
+/// host with none makes no controller and offers no record action. The
+/// session is the host's and is not disposed here.
+///
+/// ```dart
+/// final record = ChatRecordController(
+///   session: session,
+///   desk: desk, // the one the session was made with
+///   ownerKey: chatId,
+///   policy: ChatRecordPolicy.of(platform),
+///   confirm: askTheUser,
+///   capabilities: capabilities,
+///   feedback: feedback,
+/// );
+/// // The composer's action: onPointer: record.onPointer,
+/// // wrap: a ChatRecordPressArea; its panel: record.value.panel.
+/// ```
+///
+/// ## Before a recording
+///
+/// | The user may | Press | Tap | Hold |
+/// | --- | --- | --- | --- |
+/// | send this kind | — | the gesture's: switches the kind, or a hint | records |
+/// | send only the other kind | — | switches to it | denied |
+/// | send neither | denied | — | — |
+/// | send, but slow mode holds the start | — | the gesture's | denied |
+/// | send, but the session records elsewhere | nothing | nothing | nothing |
+///
+/// "Denied" starts no session: the attempt goes to the capability feedback,
+/// whose host shows it on the topmost surface. A tap keeps the kind when the
+/// other one is denied. While slow mode holds the send, a recording that is
+/// sent stops in its preview, and a preview stays there; both are denied.
+///
+/// ## Coming and going
+///
+/// Made, it brings back the take kept for the chat. [leave] and [letGo] end
+/// the chat's hold on the recording by the platform's rule, [enter] takes it
+/// up again, [dispose] leaves without asking. There is one controller on
+/// screen per owner key.
+///
+/// ## Listeners
+///
+/// [addListener] hears [value] change; [addRequestListener] what only the
+/// skin can do: a hint to show, the kinds to offer, the preview to play or
+/// pause. A listener added twice hears once. After [dispose] every call is a
+/// silent no-op.
+final class ChatRecordController implements ValueListenable<ChatRecordState> {
+  /// A control of [session] for the chat with [ownerKey].
+  ///
+  /// [desk] is the one the session asks. [kinds] are what the host offers
+  /// here. [confirm] asks the user a question over the recording and
+  /// completes with whether they agreed. [maySend] is the chat's own answer
+  /// before a send: `wait` stops the recording while a price or a time is
+  /// settled. [onActivity] hears what the user records, as often as the level
+  /// changes, and null when they stopped: a throttle of the presence brings
+  /// it to its cadence. [onRefused] hears why a recording did not start or go
+  /// on, for the topmost surface.
+  ///
+  /// [now] is the wall clock slow mode is read by, [clock] one that never
+  /// goes back, for tests.
+  ChatRecordController({
+    required RecordSession session,
+    required ChatRecordDesk desk,
+    required this.ownerKey,
+    required this.policy,
+    required Future<bool> Function(ChatRecordQuestion question) confirm,
+    Set<RecordKind> kinds = const {RecordKind.voice, RecordKind.round},
+    ChatCapabilitiesSource? capabilities,
+    CapabilityFeedback feedback = CapabilityFeedback.none,
+    ChatRecordSendRule? maySend,
+    ValueChanged<SendActionKind?>? onActivity,
+    ValueChanged<RecordRefusal>? onRefused,
+    DateTime Function()? now,
+    ValueGetter<Duration>? clock,
+  }) : assert(kinds.isNotEmpty, 'a record control needs a kind to record'),
+       kinds = Set.unmodifiable(kinds),
+       _session = session,
+       _desk = desk,
+       _confirm = confirm,
+       _capabilities = capabilities,
+       _feedback = feedback,
+       _hostMaySend = maySend,
+       _onActivity = onActivity,
+       _onRefused = onRefused,
+       _now = now ?? DateTime.now,
+       _clock = clock ?? _elapsed {
+    _$lastOwner = session.phase.value.ownerKey;
+    session.phase.addListener(_onPhase);
+    _$cues = session.cues.listen(_onCue);
+    capabilities?.addListener(_refresh);
+    enter();
+  }
+
+  /// Whose recordings these are: the chat's key.
+  final Object ownerKey;
+
+  /// The platform's rules.
+  final ChatRecordPolicy policy;
+
+  /// What may be recorded here.
+  final Set<RecordKind> kinds;
+
+  /// How the control is laid out; the skin sets it.
+  ChatRecordLayout layout = const ChatRecordLayout();
+
+  /// Whether the control is laid out from right to left, so that it cancels
+  /// to the right; the press area sets it.
+  bool isMirrored = false;
+
+  final RecordSession _session;
+  final ChatRecordDesk _desk;
+  final Future<bool> Function(ChatRecordQuestion question) _confirm;
+  final ChatCapabilitiesSource? _capabilities;
+  final CapabilityFeedback _feedback;
+  final ChatRecordSendRule? _hostMaySend;
+  final ValueChanged<SendActionKind?>? _onActivity;
+  final ValueChanged<RecordRefusal>? _onRefused;
+  final DateTime Function() _now;
+  final ValueGetter<Duration> _clock;
+
+  static final Stopwatch _$stopwatch = Stopwatch()..start();
+  static Duration _elapsed() => _$stopwatch.elapsed;
+
+  final ValueNotifier<ChatRecordState> _$state = ValueNotifier(
+    const ChatRecordState(),
+  );
+  final List<VoidCallback> _$listeners = [];
+  final List<ValueChanged<RecordIntent>> _$requestListeners = [];
+  late final StreamSubscription<RecordCue> _$cues;
+  bool _$disposed = false;
+
+  /// Takes the chat's answers off the desk; null while the chat is left.
+  void Function()? _$close;
+
+  /// Whether the kept take is still to be asked for: the session was busy.
+  bool _$restores = false;
+
+  /// Whose recording a cue of an idle session is about.
+  Object? _$lastOwner;
+
+  /// Whether the switch of the kind under way was asked for here.
+  bool _$switching = false;
+
+  /// Whether the chat was told that the user records.
+  bool _$isActive = false;
+
+  /// Whether a question is open.
+  bool _$asking = false;
+
+  // --- State -----------------------------------------------------------------
+
+  @override
+  ChatRecordState get value => _$state.value;
+
+  /// Whether the chat has its hold on the recording: made or entered, and not
+  /// left since.
+  bool get isEntered => _$close != null;
+
+  /// Whether [dispose] ran.
+  bool get isDisposed => _$disposed;
+
+  @override
+  void addListener(VoidCallback listener) {
+    if (_$disposed || _$listeners.contains(listener)) return;
+    _$listeners.add(listener);
+    _$state.addListener(listener);
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    if (_$listeners.remove(listener)) _$state.removeListener(listener);
+  }
+
+  /// Hears the intents that are the control's to carry out
+  /// (`RecordIntent.isForControl`): the hint to show, the kinds to offer, the
+  /// preview to play or pause.
+  void addRequestListener(ValueChanged<RecordIntent> listener) {
+    if (_$disposed || _$requestListeners.contains(listener)) return;
+    _$requestListeners.add(listener);
+  }
+
+  /// Stops [listener] hearing them.
+  void removeRequestListener(ValueChanged<RecordIntent> listener) =>
+      _$requestListeners.remove(listener);
+
+  bool get _isMine => _session.phase.value.ownerKey == ownerKey;
+
+  void _refresh() {
+    if (_$disposed) return;
+    final session = _session.phase.value;
+    final isElsewhere =
+        session.ownerKey != null && session.ownerKey != ownerKey;
+    final phase = _isMine
+        ? session
+        : RecordPhase.idle(
+            kind: kinds.contains(session.kind) ? session.kind : kinds.first,
+          );
+    final other = _otherThan(phase.kind);
+    _$state.value = ChatRecordState(
+      phase: phase,
+      progress: _gesture.progress,
+      isPressed: _gesture.isPressed,
+      panel: switch (phase) {
+        RecordPhase$RecordingHeld() ||
+        RecordPhase$RecordingLocked() ||
+        RecordPhase$Paused() => ChatRecordPanel.recording,
+        RecordPhase$Preview() => ChatRecordPanel.preview,
+        RecordPhase$Finishing() => value.panel,
+        RecordPhase$Idle() ||
+        RecordPhase$Starting() ||
+        RecordPhase$Refused() => ChatRecordPanel.none,
+      },
+      canSwitchKind: other != null && _rightDenial(other) == null,
+      denial: _rightDenial(phase.kind),
+      isElsewhere: isElsewhere,
+    );
+  }
+
+  RecordKind? _otherThan(RecordKind kind) =>
+      kinds.where((other) => other != kind).firstOrNull;
+
+  // --- The session -----------------------------------------------------------
+
+  void _onPhase() {
+    final phase = _session.phase.value;
+    if (phase.ownerKey case final owner?) _$lastOwner = owner;
+    if (phase case RecordPhase$Refused(:final reason)) {
+      // What it was before follows in the same turn: there is nothing to show.
+      if (_isMine) _onRefused?.call(reason);
+      return;
+    }
+    _refresh();
+    _tellActivity();
+    if (phase is RecordPhase$Idle && _$restores) {
+      // After whatever the session is in the middle of.
+      scheduleMicrotask(_restore);
+    }
+  }
+
+  void _tellActivity() {
+    if (!policy.sendsActivity) return;
+    if (value.isRecording) {
+      _$isActive = true;
+      _onActivity?.call(switch (value.kind) {
+        RecordKind.voice => SendActionKind.recordingVoice,
+        RecordKind.round => SendActionKind.recordingRound,
+      });
+    } else if (_$isActive) {
+      _$isActive = false;
+      _onActivity?.call(null);
+    }
+  }
+
+  void _onCue(RecordCue cue) {
+    final bool isMine;
+    if (cue == RecordCue.kindSwitched) {
+      isMine = _$switching;
+      _$switching = false;
+    } else {
+      isMine = _$lastOwner == ownerKey;
+    }
+    if (!isMine) return;
+    if (policy.moments[cue] case final moment?) ChromeCues.play(moment);
+  }
+
+  // --- Coming and going ------------------------------------------------------
+
+  /// The chat is on screen: the take kept for it comes back into its preview,
+  /// as soon as the session is free.
+  void enter() {
+    if (_$disposed || isEntered) return;
+    _$close = _desk.open(ownerKey, _maySend);
+    _$restores = !_isMine;
+    _refresh();
+    _restore();
+  }
+
+  void _restore() {
+    if (!_$restores || !isEntered) return;
+    if (_session.phase.value is! RecordPhase$Idle) return;
+    _$restores = false;
+    unawaited(_session.restore(ownerKey));
+  }
+
+  /// The chat is about to leave the screen. By the platform's rule its
+  /// recording is kept as a take, or the answer says what to ask and nothing
+  /// changes. Without [mayAsk] it leaves whatever the answer.
+  RecordLeave leave({bool mayAsk = true}) {
+    if (_$disposed || !isEntered) return RecordLeave.mayLeave;
+    final isFinishing =
+        _isMine && _session.phase.value is RecordPhase$Finishing;
+    final answer = _session.leave(ownerKey, mayAsk: mayAsk);
+    if (answer != RecordLeave.mayLeave) return answer;
+    _$close?.call();
+    _$close = null;
+    _$restores = false;
+    _endPress();
+    _refresh();
+    if (isFinishing) _followFinishing(_session, _desk, ownerKey);
+    return answer;
+  }
+
+  /// Whether the chat lets go of its recording: before the chat is left,
+  /// before a player bar is closed and before a jump that leads away from it.
+  ///
+  /// It asks what the platform asks. True, and the recording is kept or
+  /// thrown away; false vetoes, and nothing changed. False too while a
+  /// question is open. A chat that stays on screen after all calls [enter].
+  Future<bool> letGo() async {
+    if (_$disposed || !isEntered) return true;
+    if (_$asking) return false;
+    switch (leave()) {
+      case RecordLeave.mayLeave:
+        return true;
+      case RecordLeave.asksToDiscard:
+        if (!await _ask(ChatRecordQuestion.discard)) return false;
+        _applyToMine(const RecordIntent.cancel());
+      case RecordLeave.asksToPause:
+        if (!await _ask(ChatRecordQuestion.pause)) return false;
+    }
+    leave(mayAsk: false);
+    return true;
+  }
+
+  /// Leaves without asking and stops telling anyone.
+  void dispose() {
+    if (_$disposed) return;
+    leave(mayAsk: false);
+    _$disposed = true;
+    _endPress();
+    _session.phase.removeListener(_onPhase);
+    unawaited(_$cues.cancel());
+    _capabilities?.removeListener(_refresh);
+    _$listeners.clear();
+    _$requestListeners.clear();
+    _regions.clear();
+    _$state.dispose();
+  }
+
+  /// A send that was under way as the chat left may come back untaken, into a
+  /// preview nobody shows, and hold the session: it is left once more.
+  static void _followFinishing(
+    RecordSession session,
+    ChatRecordDesk desk,
+    Object ownerKey,
+  ) {
+    late final VoidCallback follow;
+    follow = () {
+      if (session.phase.value is RecordPhase$Finishing) return;
+      session.phase.removeListener(follow);
+      if (desk.isOpen(ownerKey)) return;
+      session.leave(ownerKey, mayAsk: false);
+    };
+    session.phase.addListener(follow);
+  }
+
+  Future<bool> _ask(ChatRecordQuestion question) async {
+    if (_$asking) return false;
+    _$asking = true;
+    try {
+      return await _confirm(question) && !_$disposed;
+    } finally {
+      _$asking = false;
+    }
+  }
+
+  // --- Rights ----------------------------------------------------------------
+
+  static CapabilityAction _actionOf(RecordKind kind) => switch (kind) {
+    RecordKind.voice => CapabilityAction.sendVoice,
+    RecordKind.round => CapabilityAction.sendRoundVideo,
+  };
+
+  DenialReason? _rightDenial(RecordKind kind) =>
+      _capabilities?.value.sending.reasonFor(_actionOf(kind));
+
+  /// Reports why [kind] may not be sent, or, where slow mode [counts], why
+  /// not now. False when it may.
+  bool _denies(RecordKind kind, {required bool counts}) {
+    if (_rightDenial(kind) case final reason?) {
+      _report(_actionOf(kind), reason);
+      return true;
+    }
+    final slowMode = _capabilities?.value.slowMode ?? SlowMode.none;
+    final now = _now();
+    if (!counts || slowMode.canSendAt(now)) return false;
+    final remaining = slowMode.remainingAt(now);
+    _report(
+      CapabilityAction.sendNow,
+      remaining > Duration.zero
+          ? DenialReason.restricted(until: now.add(remaining))
+          : const DenialReason.sendPending(),
+      remaining: remaining > Duration.zero ? remaining : null,
+    );
+    return true;
+  }
+
+  final Map<CapabilityAction, Duration> _reportedAt = {};
+
+  void _report(
+    CapabilityAction action,
+    DenialReason reason, {
+    Duration? remaining,
+  }) {
+    final at = _clock();
+    final last = _reportedAt[action];
+    final repeated = last != null && at - last < policy.deniedRepeatWindow;
+    if (!repeated) _reportedAt[action] = at;
+    _feedback.onDenied(
+      action,
+      reason,
+      consumer: CapabilityConsumer.composer,
+      remaining: remaining,
+      repeated: repeated,
+    );
+  }
+
+  /// Reports a start that is denied, with the moment of a refused press.
+  bool _deniesStart(RecordKind kind) {
+    final holdsStart = policy.slowMode == ChatRecordSlowMode.holdsStart;
+    if (!_denies(kind, counts: holdsStart)) return false;
+    ChromeCues.play(ChromeMoment.recordRefused);
+    return true;
+  }
+
+  RecordSendAnswer _maySend(RecordKind kind) {
+    if (_denies(kind, counts: true)) {
+      return _session.phase.value is RecordPhase$Preview
+          ? const RecordSendAnswer.no()
+          // Stops into the preview, where it can wait.
+          : RecordSendAnswer.wait(Future.value(false));
+    }
+    return _hostMaySend?.call(kind) ?? const RecordSendAnswer.send();
+  }
+
+  // --- The press -------------------------------------------------------------
+
+  RecordGestureState _gesture = RecordGestureState.none;
+  RecordInputClass _input = RecordInputClass.touch;
+  Timer? _wake;
+  final Set<ChatRecordRegion> _regions = {};
+
+  /// The one pointer followed, where it went down and how fast it goes.
+  ({int id, Offset origin, VelocityTracker velocity})? _pointer;
+
+  /// When a press of the button sent; null once it does not matter.
+  Duration? _sentAt;
+
+  /// Adds a part of the control: letting go over none of them is outside.
+  /// Without any, everywhere is inside.
+  void addRegion(ChatRecordRegion region) => _regions.add(region);
+
+  /// Takes a part of the control away.
+  void removeRegion(ChatRecordRegion region) => _regions.remove(region);
+
+  /// Takes the raw events of the composer's action: one down, its moves, one
+  /// up or cancel. Other pointers meanwhile are left out.
+  void onPointer(PointerEvent event) {
+    if (_$disposed) return;
+    if (event is PointerDownEvent) return _down(event);
+    final pointer = _pointer;
+    if (pointer == null || event.pointer != pointer.id) return;
+    final way = event.position - pointer.origin;
+    switch (event) {
+      case PointerMoveEvent():
+        pointer.velocity.addPosition(event.timeStamp, event.position);
+        _step(
+          RecordGestureEvent.moved(
+            at: _clock(),
+            dx: _along(way.dx),
+            dy: way.dy,
+            isInside: _isInside(event.position),
+          ),
+        );
+      case PointerUpEvent():
+        _pointer = null;
+        final speed = pointer.velocity.getVelocity().pixelsPerSecond;
+        _step(
+          RecordGestureEvent.up(
+            at: _clock(),
+            dx: _along(way.dx),
+            dy: way.dy,
+            vx: _along(speed.dx),
+            vy: speed.dy,
+            isInside: _isInside(event.position),
+          ),
+        );
+      case PointerCancelEvent():
+        _pointer = null;
+        _step(RecordGestureEvent.cancelled(at: _clock()));
+    }
+  }
+
+  void _down(PointerDownEvent event) {
+    if (_pointer != null || !_takesPress()) return;
+    _pointer = (
+      id: event.pointer,
+      origin: event.position,
+      velocity: VelocityTracker.withKind(event.kind)
+        ..addPosition(event.timeStamp, event.position),
+    );
+    _input = switch (event.kind) {
+      PointerDeviceKind.mouse ||
+      PointerDeviceKind.trackpad => RecordInputClass.mouse,
+      _ => RecordInputClass.touch,
+    };
+    _step(
+      RecordGestureEvent.down(
+        at: _clock(),
+        input: _input,
+        isSecondary: event.buttons & kSecondaryButton != 0,
+      ),
+    );
+  }
+
+  /// Whether a press of the button means anything now; a denied one is told.
+  bool _takesPress() {
+    if (value.isElsewhere) return false;
+    if (value.phase is! RecordPhase$Idle) return true;
+    if (_sentAt case final sentAt?) {
+      if (_clock() - sentAt < policy.sendGuard) return false;
+      _sentAt = null;
+    }
+    return !(value.isForbidden && _deniesStart(value.kind));
+  }
+
+  double _along(double dx) => isMirrored ? -dx : dx;
+
+  bool _isInside(Offset position) =>
+      _regions.isEmpty || _regions.any((region) => region(position));
+
+  /// Forgets a press whose recording is gone.
+  void _endPress() {
+    _wake?.cancel();
+    _wake = null;
+    _pointer = null;
+    _gesture = RecordGestureState.none;
+  }
+
+  /// The button was activated without a pointer, by assistive technology or
+  /// the keyboard: starts a recording that goes on by itself, or sends it.
+  void activate() {
+    if (_$disposed || !_takesPress()) return;
+    switch (value.phase) {
+      case RecordPhase$Idle():
+        _carryOut(const [RecordIntent.start(), RecordIntent.lock()]);
+      case RecordPhase$RecordingLocked() ||
+          RecordPhase$Paused() ||
+          RecordPhase$Preview():
+        _carryOut(const [RecordIntent.send()]);
+      case RecordPhase$Starting() ||
+          RecordPhase$RecordingHeld() ||
+          RecordPhase$Finishing() ||
+          RecordPhase$Refused():
+        break;
+    }
+  }
+
+  /// Another button of the control was tapped: cancel, or pause, which goes
+  /// on from the preview.
+  void tap(RecordButton button) =>
+      _step(RecordGestureEvent.tapped(button, at: _clock()));
+
+  /// A key went down that the host gave [key]'s meaning. Whether it did
+  /// anything: one that did not is another's.
+  bool key(RecordKey key, {bool isRepeat = false}) {
+    if (_$disposed || value.isElsewhere) return false;
+    final kind = switch (key) {
+      RecordKey.recordVoice => RecordKind.voice,
+      RecordKey.recordRound => RecordKind.round,
+      RecordKey.submit || RecordKey.togglePreview || RecordKey.dismiss => null,
+    };
+    if (kind != null &&
+        kind != value.kind &&
+        kinds.contains(kind) &&
+        policy.gesture.keys.contains(key) &&
+        !isRepeat &&
+        value.phase is RecordPhase$Idle &&
+        _rightDenial(kind) != null) {
+      // The gesture sees no other kind to switch to, and would say nothing.
+      return _deniesStart(kind);
+    }
+    return _step(RecordGestureEvent.key(key, at: _clock(), isRepeat: isRepeat));
+  }
+
+  /// Hears [event] and carries out what it means; whether it meant anything.
+  bool _step(RecordGestureEvent event) {
+    if (_$disposed) return false;
+    final before = _gesture;
+    final (:state, :intents) = policy.gesture.step(
+      before,
+      event,
+      RecordGestureContext(
+        phase: value.phase,
+        canSwitchKind: value.canSwitchKind,
+        rowWidth: layout.rowWidth,
+        lockHeight: layout.lockHeight,
+        width: layout.width,
+      ),
+    );
+    _gesture = state;
+    _wake?.cancel();
+    _wake = switch (state.wakesAt) {
+      final at? => Timer(at - _clock(), () {
+        // A timer may be a little ahead of the clock: it is time all the same.
+        final now = _clock();
+        _step(RecordGestureEvent.time(at: now < at ? at : now));
+      }),
+      null => null,
+    };
+    _armCancel(before, state);
+    _refresh();
+    _carryOut(intents);
+    return intents.isNotEmpty;
+  }
+
+  /// Tells the moment a held recording is slid to where letting go cancels.
+  void _armCancel(RecordGestureState before, RecordGestureState after) {
+    if (!after.isPressed || value.phase is! RecordPhase$RecordingHeld) return;
+    final at = switch (policy.gesture.rulesFor(_input, layout.width)) {
+      RecordPressRules$Hold(
+        slide: RecordSlideRules$ByDistance(:final releaseCancels),
+      ) =>
+        releaseCancels,
+      RecordPressRules$Hold() => 1.0,
+      RecordPressRules$Click() => null,
+    };
+    if (at == null) return;
+    if (before.progress.cancel < at && after.progress.cancel >= at) {
+      ChromeCues.play(ChromeMoment.recordCancelArmed);
+    }
+  }
+
+  // --- Intents ---------------------------------------------------------------
+
+  /// Makes [kind] the next recording's, as when it was chosen from a menu.
+  void switchKind(RecordKind kind) {
+    if (_$disposed || !kinds.contains(kind) || value.kind == kind) return;
+    if (_session.phase.value is! RecordPhase$Idle) return;
+    _$switching = true;
+    _session.switchKind(ownerKey, kind);
+  }
+
+  /// Keeps only [range] of the take in the preview; null keeps all of it.
+  void trim(RecordTrim? range) {
+    if (_ownsSession) _session.trim(range);
+  }
+
+  /// Lets the recording be opened only once, or freely.
+  void setViewOnce({required bool viewOnce}) {
+    if (_ownsSession) _session.setViewOnce(viewOnce: viewOnce);
+  }
+
+  /// Starts a recording with no press on the button, [raised] when the phone
+  /// at the ear did. False when it is denied or the session is busy.
+  bool start({bool raised = false}) {
+    if (_$disposed) return false;
+    final kind = value.kind;
+    if (_session.phase.value is! RecordPhase$Idle || _deniesStart(kind)) {
+      return false;
+    }
+    // The session may stand on a kind that is not offered here.
+    if (_session.phase.value.kind != kind) _session.switchKind(ownerKey, kind);
+    return _session.start(ownerKey, raised: raised);
+  }
+
+  bool get _ownsSession => !_$disposed && _isMine;
+
+  void _carryOut(List<RecordIntent> intents) {
+    for (final intent in intents) {
+      switch (intent) {
+        case RecordIntent$Start():
+          // What follows is about the recording that did not start.
+          if (!start()) return;
+        case RecordIntent$SwitchKind(:final kind):
+          switchKind(kind);
+        case RecordIntent$AskToDiscard():
+          unawaited(_askToDiscard());
+        case RecordIntent$Send():
+          if (value.phase is! RecordPhase$RecordingHeld) _sentAt = _clock();
+          _applyToMine(intent);
+        case RecordIntent$Lock() ||
+            RecordIntent$Resume() ||
+            RecordIntent$StopToPreview() ||
+            RecordIntent$Cancel():
+          _applyToMine(intent);
+        case RecordIntent$ShowHint() ||
+            RecordIntent$OfferKinds() ||
+            RecordIntent$TogglePreview():
+          for (final listener in List.of(_$requestListeners)) {
+            listener(intent);
+          }
+      }
+    }
+  }
+
+  /// The session is the app's: an intent never reaches another's recording.
+  void _applyToMine(RecordIntent intent) {
+    if (_ownsSession) intent.applyTo(_session, ownerKey: ownerKey);
+  }
+
+  Future<void> _askToDiscard() async {
+    if (await _ask(ChatRecordQuestion.discard)) {
+      _applyToMine(const RecordIntent.cancel());
+    }
+  }
+}

@@ -119,6 +119,7 @@ import 'tokens/panel_tokens_test.dart' as panel_tokens_test;
 import 'tokens/placeholder_tokens_test.dart' as placeholder_tokens_test;
 import 'tokens/pointer_menu_tokens_test.dart' as pointer_menu_tokens_test;
 import 'tokens/reaction_chip_tokens_test.dart' as reaction_chip_tokens_test;
+import 'tokens/record_tokens_test.dart' as record_tokens_test;
 import 'tokens/selection_menu_tokens_test.dart' as selection_menu_tokens_test;
 import 'tokens/spoiler_tokens_test.dart' as spoiler_tokens_test;
 
@@ -291,5 +292,6 @@ void main() {
     'tokens/reaction_chip_tokens_test.dart',
     reaction_chip_tokens_test.main,
   );
+  group('tokens/record_tokens_test.dart', record_tokens_test.main);
   group('tokens/spoiler_tokens_test.dart', spoiler_tokens_test.main);
 }

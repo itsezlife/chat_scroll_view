@@ -34,6 +34,9 @@
 /// Which gestures open the message menu, and which entries it offers per
 /// message state, press, right and platform (`MessageMenuPolicy`).
 ///
+/// Recording in a chat, with no widget: `ChatRecordController` over the app's
+/// record session, which asks the `ChatRecordDesk`.
+///
 /// A chat's picture is one widget wherever a chat shows (`ChatAvatar`): the
 /// row, the header, the preview, a question about it. Which chat is the
 /// user's saved one, and how pictures are drawn, the host says once
@@ -177,3 +180,17 @@ export 'src/reactions/unread_reactions_controller.dart';
 export 'src/reactions/unread_reactions_policy.dart';
 export 'src/reactions/unread_reactions_sight.dart';
 export 'src/reactions/unread_reactions_state.dart';
+export 'src/record/chat_record_controller.dart';
+export 'src/record/chat_record_desk.dart';
+export 'src/record/chat_record_policy.dart';
+export 'src/record/chat_record_press_area.dart';
+export 'src/record/chat_record_state.dart';
+export 'src/record/skin/chat_record_button.dart';
+export 'src/record/skin/chat_record_row.dart';
+export 'src/record/skin/chat_record_skin.dart';
+export 'src/record/skin/chat_record_style.dart';
+export 'src/record/skin/record_dust.dart';
+export 'src/record/skin/record_frames.dart';
+export 'src/record/skin/record_moment.dart';
+export 'src/record/skin/record_painters.dart';
+export 'src/record/skin/record_wave.dart';

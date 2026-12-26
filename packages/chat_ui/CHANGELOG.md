@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- The look of the record control: `ChatRecordSkin` over a `ChatRecordController`, drawn by `ChatRecordButton` (the circle with its level waves, the lock that travels, snaps and becomes the pause, a cancelled recording that crumbles into a bin) and `ChatRecordRow` (the dot, the rolling time, the words that slide and become the cancel action). `ChatRecordStyle` has a preset per platform and every size and motion in it; each part has a builder. Where a part is at a moment is a pure function (`RecordMoment`, `RecordCircleFrame`, `RecordLockFrame`, …). `RecordWave` draws a level blob around anything.
+
+- The record control without its widgets: `ChatRecordController`, one per open chat over the app's record session, takes the raw presses of the composer's record action and gives one `ChatRecordState` (phase, slide, panel, denial). `ChatRecordDesk` answers the session for the chat on screen and hands its takes to the host; `ChatRecordPolicy` has a preset per platform; `ChatRecordPressArea` gives the button a tap for assistive technology and the keyboard and keeps its slide from the page. A host with no session makes no controller.
+
 - The chat list, its swipe and tabs, and the reaction chips name `ChromeMoment`s to `ChromeCues`; what plays by default is the same. `ChatUiCues.bindViewport` joins the chat viewport's cues to the same door; a host calls it once as it starts.
 
 - A row that leaves the list under a held finger ends its preview after the frame: it used to throw in debug builds.

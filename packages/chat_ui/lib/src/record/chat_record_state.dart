@@ -1,0 +1,98 @@
+import 'package:chat_capabilities/chat_capabilities.dart' show DenialReason;
+import 'package:flutter/foundation.dart';
+import 'package:mpx_core/mpx_core.dart';
+
+/// What takes the place of a chat's input row while it is recorded in.
+enum ChatRecordPanel {
+  /// Nothing: the row is the text's.
+  none,
+
+  /// A recording under way or standing still.
+  recording,
+
+  /// The recorded take, to be heard, cut and sent.
+  preview,
+}
+
+/// What a chat's record control shows: where the chat's own recording is and
+/// how far the press on the button has slid.
+@immutable
+final class ChatRecordState {
+  /// Creates a state.
+  const ChatRecordState({
+    this.phase = const RecordPhase.idle(),
+    this.progress = const RecordGestureProgress(),
+    this.isPressed = false,
+    this.panel = ChatRecordPanel.none,
+    this.canSwitchKind = false,
+    this.denial,
+    this.isElsewhere = false,
+  });
+
+  /// Where the chat's recording is; idle while the session records for
+  /// another owner. Never refused: a refusal is told, not shown.
+  final RecordPhase phase;
+
+  /// How far the slide is. It stays where the press ended until the next one,
+  /// for a leaving animation to start from.
+  final RecordGestureProgress progress;
+
+  /// Whether the button is pressed and the press still counts.
+  final bool isPressed;
+
+  /// What fills the composer's panel slot. A recording that only starts has
+  /// no panel yet, so a permission prompt or a refusal never flashes one; one
+  /// that is being handed over keeps the panel it had.
+  final ChatRecordPanel panel;
+
+  /// Whether a tap on the idle button may switch to the other kind.
+  final bool canSwitchKind;
+
+  /// Why the user may not send what the button records now; null when they
+  /// may. Slow mode is not told here.
+  final DenialReason? denial;
+
+  /// Whether the session is busy with another owner's recording: the button
+  /// gives nothing meanwhile.
+  final bool isElsewhere;
+
+  /// What is recorded, or would be next.
+  RecordKind get kind => phase.kind;
+
+  /// Whether the button is there only to say no: neither this kind nor
+  /// another may be sent.
+  bool get isForbidden => denial != null && !canSwitchKind;
+
+  /// Whether the microphone runs for this chat.
+  bool get isRecording => switch (phase) {
+    RecordPhase$RecordingHeld() || RecordPhase$RecordingLocked() => true,
+    RecordPhase() => false,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatRecordState &&
+      other.phase == phase &&
+      other.progress == progress &&
+      other.isPressed == isPressed &&
+      other.panel == panel &&
+      other.canSwitchKind == canSwitchKind &&
+      other.denial == denial &&
+      other.isElsewhere == isElsewhere;
+
+  @override
+  int get hashCode => Object.hash(
+    phase,
+    progress,
+    isPressed,
+    panel,
+    canSwitchKind,
+    denial,
+    isElsewhere,
+  );
+
+  @override
+  String toString() =>
+      'ChatRecordState($phase, $progress, pressed: $isPressed, '
+      '${panel.name}, denial: $denial, elsewhere: $isElsewhere)';
+}

@@ -12,6 +12,7 @@ import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
 import 'package:chrome_foundation/src/strings/panel_strings.dart';
 import 'package:chrome_foundation/src/strings/presence_strings.dart';
 import 'package:chrome_foundation/src/strings/reaction_strings.dart';
+import 'package:chrome_foundation/src/strings/record_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 import 'package:flutter/widgets.dart';
 
@@ -107,6 +108,17 @@ class ChromeStringsScope extends InheritedWidget {
   /// The strings of who reacted at [context]; see [of].
   static ReactionStrings reactionOf(BuildContext context) =>
       of(context).reaction;
+
+  /// The record control's strings at [context]; see [of]. A host that records
+  /// supplies `ChromeStrings.record`.
+  static RecordStrings recordOf(BuildContext context) {
+    final record = of(context).record;
+    assert(
+      record != null,
+      'The record control needs its words: supply ChromeStrings.record.',
+    );
+    return record!;
+  }
 
   /// The semantics strings at [context]; see [of].
   static SemanticsStrings semanticsOf(BuildContext context) =>

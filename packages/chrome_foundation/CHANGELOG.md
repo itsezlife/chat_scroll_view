@@ -15,6 +15,14 @@ package is pre-1.0.
   optional: the transcribe button for a screen reader, and what stands in
   place of a transcript.
 
+### Added (the record control)
+
+- `RecordTokens`: the colours of the record control, in `ChromeThemeData.record`
+  and `ChromeThemeScope.recordOf`. The raw `ChromeThemeData` constructor now
+  requires them; `fromPalette` derives them.
+- `RecordStrings` in `ChromeStrings.record`: optional, so a host that does not
+  record gives none; `ChromeStringsScope.recordOf` asserts them.
+
 ### Added (the header panel stack)
 
 - `HeaderPanelController`: the rows under a screen's header with no widgets:
