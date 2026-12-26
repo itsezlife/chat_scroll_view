@@ -1,6 +1,6 @@
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_histories.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_mentions.dart';

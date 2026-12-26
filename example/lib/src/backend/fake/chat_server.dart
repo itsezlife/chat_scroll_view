@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_change.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_history.dart';
@@ -13,6 +12,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_reactions.
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_send.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/backend/reaction_refusal.dart';

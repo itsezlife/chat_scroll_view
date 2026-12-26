@@ -141,7 +141,7 @@ to "Connect the backend" in
 `lib/src/feature/initialization/data/initialize_dependencies.dart`. Six
 members have a contract test that both servers here run; add your class to it: `test/backend/account_messages_test.dart`,
 `account_commands_test.dart`, `account_chats_test.dart`,
-`chat_history_remote_test.dart` `account_reactions_test.dart` (which
+`chat_history_remote_test.dart`, `account_reactions_test.dart` (which
 reactions there are) and `mention_directory_test.dart`. For `sync`, `presence`, `reactions` and `library` (see
 `test/backend/account_library_test.dart`), `content_model/testing.dart` has
 `SyncSourceContract`, `PresenceSourceContract`, `ReactorsSourceContract`,

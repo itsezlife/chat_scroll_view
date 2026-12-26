@@ -1,6 +1,6 @@
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/library_sources.dart'
     show LibraryPage;
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';

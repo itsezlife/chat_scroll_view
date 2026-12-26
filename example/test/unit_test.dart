@@ -16,10 +16,10 @@ import 'backend/account_reactions_test.dart' as account_reactions_test;
 import 'backend/backend_imports_test.dart' as backend_imports_test;
 import 'backend/backend_test.dart' as backend_test;
 import 'backend/chat_history_remote_test.dart' as chat_history_remote_test;
-import 'backend/fake/account_seed_test.dart' as account_seed_test;
 import 'backend/fake/chat_server_link_test.dart' as chat_server_link_test;
 import 'backend/fake/chat_server_requests_test.dart'
     as chat_server_requests_test;
+import 'backend/fake/chat_server_seed_test.dart' as chat_server_seed_test;
 import 'backend/fake/chat_server_test.dart' as chat_server_test;
 import 'backend/fake/fixtures/animated_emoji_pack_test.dart'
     as animated_emoji_pack_test;
@@ -2020,7 +2020,7 @@ void main() {
     'feature/settings/widget/quick_reaction_settings_test.dart',
     quick_reaction_settings_test.main,
   );
-  group('backend/fake/account_seed_test.dart', account_seed_test.main);
+  group('backend/fake/chat_server_seed_test.dart', chat_server_seed_test.main);
   group('backend/account_reactions_test.dart', account_reactions_test.main);
   group(
     'feature/message/controller/available_reactions_controller_test.dart',

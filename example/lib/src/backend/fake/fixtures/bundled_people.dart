@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:content_model/content_model.dart' show UserId;
 
 /// The people of the bundled chats. Their ids are kept on devices (who

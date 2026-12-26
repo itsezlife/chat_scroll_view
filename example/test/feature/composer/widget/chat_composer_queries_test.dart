@@ -135,7 +135,7 @@ void main() {
       expectChromeText(tester, within: line);
 
       cut = false;
-      final before = requests.reached;
+      final before = requests.asked;
       requests.latency = const Duration(milliseconds: 100);
       final at = tester.getCenter(line);
       for (var tap = 0; tap < 3; tap++) {
@@ -143,7 +143,7 @@ void main() {
       }
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
-      expect(requests.reached - before, 1);
+      expect(requests.asked - before, 1);
       expect(find.text('@alice'), findsOneWidget);
       expect(rig.set.composer.hasFocus, isTrue);
     });

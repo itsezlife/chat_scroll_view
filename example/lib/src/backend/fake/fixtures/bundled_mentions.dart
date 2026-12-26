@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 
 /// Whom and what a message of the bundled chats may name.
 abstract final class BundledMentions {

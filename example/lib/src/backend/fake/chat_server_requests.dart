@@ -154,9 +154,9 @@ final class ChatServerRequests {
   /// The kinds of request the server refuses, each with the code it says.
   final Map<ChatServerRequest, String> refusals = {};
 
-  /// How many requests have reached the server.
-  int get reached => _$reached;
-  int _$reached = 0;
+  /// How many requests went out to the server, whatever became of them.
+  int get asked => _$asked;
+  int _$asked = 0;
 
   static bool _never() => false;
 
@@ -171,12 +171,12 @@ final class ChatServerRequests {
     FutureOr<T> Function() handler,
   ) async {
     if (isCut()) throw const ChatServerUnreachable();
+    _$asked++;
     final latency = latencies[request] ?? this.latency;
     if (latency > Duration.zero) {
       await Future<void>.delayed(latency);
       if (isCut()) throw const ChatServerUnreachable();
     }
-    _$reached++;
     if (refusals[request] case final code?) throw ChatServerRefused(code);
     final answer = handler();
     if (answer is! Future<T>) return answer;

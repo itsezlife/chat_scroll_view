@@ -1,7 +1,7 @@
 import 'package:chat_scroll_view_example/src/backend/fake/account_library.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,8 +54,8 @@ final class TestLibrary {
   /// How long each answer takes.
   set latency(Duration latency) => _server.requests.latency = latency;
 
-  /// How many requests reached the server.
-  int get asked => _server.requests.reached;
+  /// How many requests went out to the server.
+  int get asked => _server.requests.asked;
 }
 
 /// A piece of content a test names, its file no real one.

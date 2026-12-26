@@ -414,6 +414,8 @@ void main() {
 
       final opened = await synced.account.chats.open(chat);
       expect(opened.facts.value.facts, const ChatFacts());
+      // As the chat's screen does for as long as it is open.
+      opened.facts.addListener(() {});
 
       await _until(() => opened.facts.value is ChatFactsState$Failed);
       server.requests.refusals.clear();
