@@ -369,6 +369,7 @@ class _SurfaceState extends State<_Surface> with TickerProviderStateMixin {
     _motion.travels && _anchor != null ? _open.value : 1,
     anchor: _anchorIn(window),
     window: window,
+    bars: MediaQuery.viewPaddingOf(context),
     style: widget.style,
     isRound: widget.request.isRound,
   );

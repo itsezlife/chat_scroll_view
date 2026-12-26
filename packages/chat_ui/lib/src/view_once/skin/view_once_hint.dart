@@ -81,11 +81,13 @@ class ViewOnceHint extends StatelessWidget {
     final span = _spanOf(wordsOf(context, once), style, look.nameStyle);
     final scaler = MediaQuery.textScalerOf(context);
     final direction = Directionality.of(context);
+    final gap = once.request.isRound ? look.roundGap : look.gap;
+    final align = once.request.isRound ? TextAlign.center : look.textAlign;
     final painter = TextPainter(
       text: span,
       textDirection: direction,
       textScaler: scaler,
-      textAlign: TextAlign.center,
+      textAlign: align,
     );
     final most = math.min(look.maxWidth, width - look.edge * 2);
     final text = _balanced(painter, most - look.padding.horizontal);
@@ -122,7 +124,7 @@ class ViewOnceHint extends StatelessWidget {
       children: [
         Positioned(
           left: left,
-          top: target.top - look.gap - box.height,
+          top: target.top - gap - box.height,
           width: box.width,
           height: box.height,
           child: ValueListenableBuilder(
@@ -173,7 +175,7 @@ class ViewOnceHint extends StatelessWidget {
                     liveRegion: true,
                     child: Text.rich(
                       span,
-                      textAlign: TextAlign.center,
+                      textAlign: align,
                       textScaler: scaler,
                     ),
                   ),

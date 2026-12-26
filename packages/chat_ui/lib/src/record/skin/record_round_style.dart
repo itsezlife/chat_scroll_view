@@ -92,7 +92,7 @@ final class RecordRoundMotion extends Equatable {
   /// into the bin. Null leaves it over its place.
   final double? leaveAside;
 
-  /// A picture that was there for a shorter time goes straight down.
+  /// The picture of a recording no longer than this goes straight down.
   final Duration asideAfter;
 
   /// The chat goes dark.

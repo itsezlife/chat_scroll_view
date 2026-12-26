@@ -65,6 +65,102 @@ void main() {
       expect(rig.takes, isEmpty);
     });
 
+    check('TB-04 let go too early it says so until the next one', (async) {
+      final rig = ChatRecordRig(async);
+      rig.session.holdsStart = true;
+      rig
+        ..down()
+        ..wait(200);
+      expect(rig.phase, isA<RecordPhase$Starting>());
+      expect(rig.record.value.wasTooShort, isFalse);
+      rig.up();
+      expect(rig.phase, isA<RecordPhase$Idle>());
+      expect(rig.record.value.wasTooShort, isTrue);
+      rig
+        ..down()
+        ..wait(200);
+      expect(rig.record.value.wasTooShort, isFalse);
+      rig.record.tap(RecordButton.cancel);
+      expect(rig.phase, isA<RecordPhase$Idle>());
+      expect(rig.record.value.wasTooShort, isFalse);
+    });
+
+    check('TB-03 locked before it records, it says so at once', (async) {
+      final rig = ChatRecordRig(async);
+      rig.session.holdsStart = true;
+      rig
+        ..down()
+        ..wait(200);
+      expect(rig.record.value.isLocked, isFalse);
+      rig
+        ..slide(0, 0)
+        ..slide(0, -57);
+      expect(rig.phase, isA<RecordPhase$Starting>());
+      expect(rig.record.value.isLocked, isTrue);
+      rig
+        ..up()
+        ..record.tap(RecordButton.cancel);
+      expect(rig.phase, isA<RecordPhase$Idle>());
+      expect(rig.record.value.isLocked, isFalse);
+      rig
+        ..down()
+        ..wait(200);
+      expect(rig.phase, isA<RecordPhase$Starting>());
+      expect(rig.record.value.isLocked, isFalse);
+    });
+
+    check('TB-05 TB-06 let go before the shortest it tells to hold, while '
+        'hardly anything is recorded', (async) {
+      List<RecordHint> hintsAfter(
+        int recorded, {
+        ChatRecordPolicy policy = ChatRecordPolicy.android,
+      }) {
+        final rig =
+            ChatRecordRig(
+                async,
+                policy: policy,
+                minimum: const Duration(milliseconds: 800),
+              )
+              ..down()
+              ..wait(400)
+              ..session.record(Duration(milliseconds: recorded))
+              ..up();
+        expect(rig.phase, isA<RecordPhase$Idle>());
+        expect(rig.takes, isEmpty);
+        return [
+          for (final intent in rig.requests)
+            if (intent is RecordIntent$ShowHint) intent.hint,
+        ];
+      }
+
+      expect(hintsAfter(0), [RecordHint.hold]);
+      expect(hintsAfter(99), [RecordHint.hold]);
+      expect(hintsAfter(100), isEmpty);
+      expect(hintsAfter(799), isEmpty);
+      final own = ChatRecordPolicy.android.copyWith(
+        hintsUnder: const Duration(milliseconds: 400),
+      );
+      expect(hintsAfter(399, policy: own), [RecordHint.hold]);
+      expect(hintsAfter(400, policy: own), isEmpty);
+      expect(hintsAfter(0, policy: ChatRecordPolicy.desktop), isEmpty);
+    });
+
+    check('a cancelled one tells nothing', (async) {
+      final rig = ChatRecordRig(async)
+        ..down()
+        ..wait(200)
+        ..record.tap(RecordButton.cancel);
+      expect(rig.phase, isA<RecordPhase$Idle>());
+      expect(rig.requests, isEmpty);
+    });
+
+    check('with one kind a tap tells to hold once', (async) {
+      final rig = ChatRecordRig(async, kinds: {RecordKind.round})
+        ..session.holdsStart = true
+        ..tapButton();
+      expect(rig.requests, [const RecordIntent.showHint(RecordHint.hold)]);
+    });
+
     check('mirrored, it cancels to the right', (async) {
       final rig = ChatRecordRig(async)
         ..record.isMirrored = true

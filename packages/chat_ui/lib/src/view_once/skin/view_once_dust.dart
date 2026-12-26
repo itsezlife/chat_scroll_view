@@ -75,10 +75,13 @@ final class ViewOnceDust {
   );
 
   /// The square at [index], [time] after the message went.
-  ({Offset at, double alpha}) squareAt(int index, Duration time) {
-    final column = index % _across;
-    final home = Offset(column * side, (index ~/ _across) * side);
-    final flown = _flown(column / _across, time.inMicroseconds / 1e6);
+  ({Offset at, double alpha}) squareAt(int index, Duration time) =>
+      _squareAt(index, _flown((index % _across) / _across, _secondsOf(time)));
+
+  static double _secondsOf(Duration time) => time.inMicroseconds / 1e6;
+
+  ({Offset at, double alpha}) _squareAt(int index, double flown) {
+    final home = Offset((index % _across) * side, (index ~/ _across) * side);
     final square = _squares[index];
     return (
       at: home + square.way * flown + Offset(0, look.pull * flown * flown / 2),
@@ -104,9 +107,15 @@ final class ViewOnceDust {
     final transforms = Float32List(length * 4);
     final rects = Float32List(length * 4);
     final colors = Int32List(length);
+    final seconds = _secondsOf(time);
+    // A column's squares come loose together.
+    final flown = [
+      for (var column = 0; column < _across; column++)
+        _flown(column / _across, seconds),
+    ];
     var count = 0;
     for (var index = 0; index < length; index++) {
-      final (:at, :alpha) = squareAt(index, time);
+      final (:at, :alpha) = _squareAt(index, flown[index % _across]);
       if (alpha <= 0) continue;
       final left = (index % _across) * side * scale;
       final top = (index ~/ _across) * side * scale;

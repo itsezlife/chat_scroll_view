@@ -40,16 +40,22 @@ final class ViewOnceSkinRig {
     double pixelRatio = 1,
     ChromeStrings? strings,
     double top = 560,
+    String timeLabel = '',
+    bool autoFirstFrame = true,
   }) async {
     tester.view
       ..physicalSize = window * pixelRatio
       ..devicePixelRatio = pixelRatio;
     addTearDown(tester.view.reset);
-    final once = ViewOnceRig(policy: policy ?? ViewOncePolicy.of(platform));
+    final once = ViewOnceRig(
+      policy: policy ?? ViewOncePolicy.of(platform),
+      autoFirstFrame: autoFirstFrame,
+    );
     addTearDown(once.once.dispose);
     final request = ViewOnceRig.request(
       isRound: isRound,
       isIncoming: isIncoming,
+      timeLabel: timeLabel,
       waveform: Waveform.fromPeaks([
         for (var i = 0; i < 100; i++)
           (15 + 14 * math.sin(i / 3) * math.cos(i / 11)).round(),
@@ -256,7 +262,7 @@ final class ViewOnceSkinRig {
     }
   }
 
-  Finder get message => find.byKey(messageOnSurface);
+  Finder get message => find.byKey(messageOnSurface, skipOffstage: false);
   Rect get messageRect => tester.getRect(message);
   Rect get rowRect => tester.getRect(find.byKey(_row));
 

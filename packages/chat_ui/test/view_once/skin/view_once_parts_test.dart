@@ -141,6 +141,17 @@ void main() {
     });
   }
 
+  testWidgets('android: a second leaves the time as it begins', (tester) async {
+    final rig = await ViewOnceSkinRig.pump(tester);
+    await rig.open();
+    rig.once.engine.advance(const Duration(milliseconds: 300));
+    await rig.run(const Duration(milliseconds: 100));
+    expect(
+      find.descendant(of: rig.message, matching: find.text('00:09')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('what was played is gone from the waveform', (tester) async {
     final rig = await ViewOnceSkinRig.pump(tester);
     await rig.open();
@@ -260,9 +271,14 @@ void main() {
     expect(rig.once.phase, ViewOncePhase.held);
   });
 
-  testWidgets('the round video\'s picture comes over the still one with its '
-      'first frame', (tester) async {
-    final rig = await ViewOnceSkinRig.pump(tester, isRound: true, top: 400);
+  testWidgets('ios: the round video\'s picture comes over the still one with '
+      'its first frame', (tester) async {
+    final rig = await ViewOnceSkinRig.pump(
+      tester,
+      platform: SoundPlatform.ios,
+      isRound: true,
+      top: 400,
+    );
     await rig.open();
     expect(
       tester
@@ -277,4 +293,119 @@ void main() {
     );
     expect(find.byType(Texture), findsOneWidget);
   });
+
+  group('android: the round video\'s row picture', () {
+    // The hole's width, as a share of the circle's; null once it is gone.
+    double? hole(WidgetTester tester) {
+      final cover = find.byType(ViewOnceRoundCover);
+      return cover.evaluate().isEmpty
+          ? null
+          : tester.widget<ViewOnceRoundCover>(cover).hole;
+    }
+
+    testWidgets('opens from its middle, and is gone', (tester) async {
+      final rig = await ViewOnceSkinRig.pump(tester, isRound: true, top: 400);
+      await rig.open(settle: Duration.zero);
+      final wide = <double>[];
+      for (var i = 0; i < 20; i++) {
+        if (hole(tester) case final at?) wide.add(at);
+        await rig.run(const Duration(milliseconds: 16));
+      }
+      expect(wide.first, lessThan(0.3));
+      expect(wide, [...wide]..sort());
+      expect(wide.last, greaterThan(0.8));
+      await rig.run(const Duration(seconds: 1));
+      expect(hole(tester), isNull);
+      expect(find.byType(Texture), findsOneWidget);
+    });
+
+    testWidgets('comes back over the moving one on the way to the row', (
+      tester,
+    ) async {
+      final rig = await ViewOnceSkinRig.pump(
+        tester,
+        isRound: true,
+        isIncoming: false,
+        top: 400,
+      );
+      await rig.open();
+      await tester.tap(find.byKey(ViewOnceSurface.closeKey));
+      await rig.run(const Duration(milliseconds: 100));
+      expect(hole(tester), lessThan(1));
+    });
+
+    testWidgets('a hole over no picture yet is dark', (tester) async {
+      final rig = await ViewOnceSkinRig.pump(
+        tester,
+        isRound: true,
+        top: 400,
+        autoFirstFrame: false,
+      );
+      await rig.open();
+      expect(find.byType(Texture), findsNothing);
+      expect(hole(tester), isNull);
+      expect(
+        find.descendant(
+          of: find.byType(ViewOnceRound),
+          matching: find.byWidgetPredicate(
+            (it) => it is ColoredBox && it.color == const Color(0xFF000000),
+          ),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  testWidgets('android: a round video has what is left of it at its lower '
+      'start and when it was sent at its end', (tester) async {
+    final rig = await ViewOnceSkinRig.pump(
+      tester,
+      isRound: true,
+      top: 400,
+      timeLabel: '21:00',
+    );
+    await rig.open();
+    final circle = tester.getRect(find.byType(ViewOnceRound));
+    final left = tester.getRect(find.byType(MediaRoundClock));
+    final sent = tester.getRect(find.byKey(ViewOnceRoundLine.sentKey));
+    expect(left.left, moreOrLessEquals(circle.left, epsilon: 0.01));
+    expect(sent.right, moreOrLessEquals(circle.right, epsilon: 0.01));
+    for (final pill in [left, sent]) {
+      expect(pill.height, 17);
+      expect(circle.bottom - pill.bottom, moreOrLessEquals(5.5, epsilon: 0.01));
+    }
+    expect(find.text('00:10'), findsOneWidget);
+    expect(find.text('21:00'), findsOneWidget);
+    // The bars have taken the dot's place.
+    expect(
+      tester.widget<MediaRoundClock>(find.byType(MediaRoundClock)).motion.value,
+      isA<MediaRoundMotion>().having((it) => it.bars, 'bars', 1),
+    );
+    rig.once.engine.advance(const Duration(milliseconds: 1300));
+    await rig.run(const Duration(milliseconds: 100));
+    expect(find.text('00:08'), findsOneWidget);
+  });
+
+  testWidgets('a round video sent at no told time has only what is left', (
+    tester,
+  ) async {
+    final rig = await ViewOnceSkinRig.pump(tester, isRound: true, top: 400);
+    await rig.open();
+    expect(find.byType(MediaRoundClock), findsOneWidget);
+    expect(find.byKey(ViewOnceRoundLine.sentKey), findsNothing);
+  });
+
+  for (final platform in [SoundPlatform.ios, SoundPlatform.desktop]) {
+    testWidgets('${platform.name}: a round video has no line', (tester) async {
+      final rig = await ViewOnceSkinRig.pump(
+        tester,
+        platform: platform,
+        isRound: true,
+        top: 400,
+        timeLabel: '21:00',
+      );
+      await rig.open();
+      expect(find.byType(ViewOnceRoundLine), findsNothing);
+    });
+  }
 }

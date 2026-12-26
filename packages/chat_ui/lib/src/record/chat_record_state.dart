@@ -27,6 +27,8 @@ final class ChatRecordState {
     this.canSwitchKind = false,
     this.denial,
     this.isElsewhere = false,
+    this.isLocked = false,
+    this.wasTooShort = false,
   });
 
   /// Where the chat's recording is; idle while the session records for
@@ -57,6 +59,14 @@ final class ChatRecordState {
   /// gives nothing meanwhile.
   final bool isElsewhere;
 
+  /// Whether the recording goes on without the press, or will as soon as it
+  /// has started.
+  final bool isLocked;
+
+  /// Whether the last recording here was let go before it was long enough to
+  /// keep, so that it ended as if it had never begun. Until the next begins.
+  final bool wasTooShort;
+
   /// What is recorded, or would be next.
   RecordKind get kind => phase.kind;
 
@@ -85,7 +95,9 @@ final class ChatRecordState {
       other.panel == panel &&
       other.canSwitchKind == canSwitchKind &&
       other.denial == denial &&
-      other.isElsewhere == isElsewhere;
+      other.isElsewhere == isElsewhere &&
+      other.isLocked == isLocked &&
+      other.wasTooShort == wasTooShort;
 
   @override
   int get hashCode => Object.hash(
@@ -96,6 +108,8 @@ final class ChatRecordState {
     canSwitchKind,
     denial,
     isElsewhere,
+    isLocked,
+    wasTooShort,
   );
 
   @override

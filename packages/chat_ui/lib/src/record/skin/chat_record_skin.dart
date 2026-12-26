@@ -850,6 +850,8 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
             if (hasBin) binTimes.endsWith(motion),
           ]),
         );
+      case RecordLeaving.takenBack:
+        return (row: motion.rowTakenBack, all: motion.takeBack.duration);
       case RecordLeaving.kept || null:
         return (
           row: Duration.zero,
@@ -992,14 +994,32 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
         // Handed over; its row is on the way.
         break;
       case RecordPhase$Idle():
-        _leave(RecordLeaving.cancelled);
+        _leave(
+          _isTakenBack(state)
+              ? RecordLeaving.takenBack
+              : RecordLeaving.cancelled,
+        );
         _leavePreview(RecordLeaving.cancelled);
-      case RecordPhase$Starting() || RecordPhase$Refused():
-        // A start may be refused: nothing flashes before it is one.
+      case RecordPhase$Starting(:final ownerKey, :final kind):
+        if (!_style.comesAtStart) break;
+        _show(
+          state,
+          LiveRecording(ownerKey: ownerKey, kind: kind),
+          isLocked: state.isLocked,
+        );
+      case RecordPhase$Refused():
         break;
     }
     _settle();
     _refresh();
+  }
+
+  /// Whether what ended had hardly begun.
+  bool _isTakenBack(ChatRecordState state) {
+    final motion = _style.motion;
+    final shownAt = _shownAt;
+    if (!motion.takesBack || shownAt == null || _isResumed) return false;
+    return state.wasTooShort || _now - shownAt < motion.takesBackWithin;
   }
 
   /// [phase] waits: the control goes, and the row of the take comes.

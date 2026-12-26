@@ -166,9 +166,10 @@ void main() {
   });
 
   group('cancelled', () {
-    RecordRoundFrame left(int time, {Duration? age}) => at(
+    RecordRoundFrame left(int time, {Duration? age, Duration? elapsed}) => at(
       RecordRoundMoment(
         age: age ?? there,
+        elapsed: elapsed ?? there,
         leaving: RecordLeaving.cancelled,
         leftFor: ms(time),
       ),
@@ -184,8 +185,30 @@ void main() {
       expect(left(180).alpha, 0);
     });
 
-    test('one that had hardly come goes straight down', () {
-      expect(left(90, age: ms(250)).picture.center.dx, closeTo(192, 1e-6));
+    test('TB-09 straight down while hardly anything was recorded, however '
+        'long it was there', () {
+      double middle(int elapsed) =>
+          left(90, elapsed: ms(elapsed)).picture.center.dx;
+      expect(middle(0), closeTo(192, 1e-6));
+      expect(middle(300), closeTo(192, 1e-6));
+      expect(middle(301), lessThan(120));
+    });
+
+    test('TB-04 on its way in it turns back from where it is', () {
+      final came = at(RecordRoundMoment(age: ms(90)));
+      final turned = left(0, age: ms(90), elapsed: Duration.zero);
+      expect(turned.picture, came.picture);
+      expect(turned.veil, came.veil);
+      // From 0.775 of its size and 104 below its place, 5/9 of the way out.
+      final later = left(60, age: ms(150), elapsed: Duration.zero);
+      expect(later.picture.width, closeTo(356 * 0.4, 0.01));
+      expect(later.picture.center.dy, closeTo(363.5 + 104 + 312 * 5 / 9, 0.01));
+      expect(later.alpha, closeTo(0.75 * 4 / 9, 1e-4));
+      expect(later.buttons, later.alpha);
+      expect(later.veil, lessThan(came.veil));
+      final last = left(179, age: ms(269), elapsed: Duration.zero);
+      expect(last.picture.width, closeTo(35.6, 1));
+      expect(last.picture.center.dy, closeTo(363.5 + 416, 1));
     });
 
     test('and the chat comes back', () {

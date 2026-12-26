@@ -11,6 +11,7 @@ final class ViewOnceRequest {
     this.peerName = '',
     this.isPersonal = true,
     this.isOwnChat = false,
+    this.timeLabel = '',
   });
 
   /// The item, its message and its chat.
@@ -26,6 +27,10 @@ final class ViewOnceRequest {
   /// Whether it is the user's chat with themselves.
   final bool isOwnChat;
 
+  /// When the message was sent, as its row tells it: a round video has it
+  /// beside it. Empty shows none.
+  final String timeLabel;
+
   /// Whether someone else sent the message.
   bool get isIncoming => entry.isIncoming;
 
@@ -38,10 +43,12 @@ final class ViewOnceRequest {
       other.entry == entry &&
       other.peerName == peerName &&
       other.isPersonal == isPersonal &&
-      other.isOwnChat == isOwnChat;
+      other.isOwnChat == isOwnChat &&
+      other.timeLabel == timeLabel;
 
   @override
-  int get hashCode => Object.hash(entry, peerName, isPersonal, isOwnChat);
+  int get hashCode =>
+      Object.hash(entry, peerName, isPersonal, isOwnChat, timeLabel);
 
   @override
   String toString() => 'ViewOnceRequest($entry)';

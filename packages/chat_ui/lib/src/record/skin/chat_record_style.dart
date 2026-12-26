@@ -985,6 +985,12 @@ final class RecordMotion extends Equatable {
     this.binTilt = 12,
     this.binTurn = 20,
     this.binSwap = const Duration(milliseconds: 260),
+    this.takesBack = true,
+    this.takesBackWithin = const Duration(milliseconds: 300),
+    this.takeBack = const MotionSpec(
+      Duration(milliseconds: 150),
+      accelerateDecelerate,
+    ),
   });
 
   /// The curve a finger's fling slows on.
@@ -1093,6 +1099,31 @@ final class RecordMotion extends Equatable {
   /// The composer's own button takes the bin's place.
   final Duration binSwap;
 
+  /// Whether a recording that was too short to keep, or was cancelled within
+  /// [takesBackWithin], goes the way it came, with no [cancel].
+  final bool takesBack;
+
+  /// A recording cancelled this soon after the control came is taken back.
+  final Duration takesBackWithin;
+
+  /// All of the control goes at once, and the composer comes back.
+  final MotionSpec takeBack;
+
+  /// When a recording that is taken back gives the composer its row: half way.
+  Duration get rowTakenBack => takeBack.duration ~/ 2;
+
+  /// How far the row of one has gone, [time] after it was taken back, and how
+  /// far the composer's text has come in its place.
+  ({double row, double field}) takesRowBack(Duration time) {
+    final half = rowTakenBack;
+    double on(Duration time) => half <= Duration.zero
+        ? (time < Duration.zero ? 0 : 1)
+        : takeBack.curve.transform(
+            (time.inMicroseconds / half.inMicroseconds).clamp(0.0, 1.0),
+          );
+    return (row: on(time), field: on(time - half));
+  }
+
   /// A copy with the given values replaced.
   RecordMotion copyWith({
     MotionSpec? enter,
@@ -1127,6 +1158,9 @@ final class RecordMotion extends Equatable {
     double? binTilt,
     double? binTurn,
     Duration? binSwap,
+    bool? takesBack,
+    Duration? takesBackWithin,
+    MotionSpec? takeBack,
   }) => RecordMotion(
     enter: enter ?? this.enter,
     rowEnter: rowEnter ?? this.rowEnter,
@@ -1160,6 +1194,9 @@ final class RecordMotion extends Equatable {
     binTilt: binTilt ?? this.binTilt,
     binTurn: binTurn ?? this.binTurn,
     binSwap: binSwap ?? this.binSwap,
+    takesBack: takesBack ?? this.takesBack,
+    takesBackWithin: takesBackWithin ?? this.takesBackWithin,
+    takeBack: takeBack ?? this.takeBack,
   );
 
   @override
@@ -1196,6 +1233,9 @@ final class RecordMotion extends Equatable {
     binTilt,
     binTurn,
     binSwap,
+    takesBack,
+    takesBackWithin,
+    takeBack,
   ];
 }
 
@@ -1225,6 +1265,7 @@ final class ChatRecordStyle extends Equatable {
     this.hint = const RecordHintSpec(),
     this.preview = RecordPreviewSpec.android,
     this.flight = RecordFlightSpec.android,
+    this.comesAtStart = true,
   });
 
   /// The preset of [platform].
@@ -1347,7 +1388,9 @@ final class ChatRecordStyle extends Equatable {
       swapShift: -22,
       swapScale: 0.25,
     ),
+    comesAtStart: false,
     motion: RecordMotion(
+      takesBack: false,
       enter: MotionSpec(Duration(milliseconds: 500), _springOut),
       rowEnter: MotionSpec(Duration(milliseconds: 400), RecordMotion.quint),
       rowEnterShift: 40,
@@ -1509,7 +1552,9 @@ final class ChatRecordStyle extends Equatable {
       cancelInkRadius: 50,
       swapShift: 0,
     ),
+    comesAtStart: false,
     motion: RecordMotion(
+      takesBack: false,
       enter: MotionSpec(Duration(milliseconds: 120), Curves.linear),
       rowEnter: MotionSpec(Duration(milliseconds: 120), Curves.linear),
       rowEnterShift: 0,
@@ -1595,7 +1640,9 @@ final class ChatRecordStyle extends Equatable {
       arrow: Size.zero,
       hintSway: 0,
     ),
+    comesAtStart: false,
     motion: RecordMotion(
+      takesBack: false,
       enter: MotionSpec(Duration(milliseconds: 150), Curves.ease),
       rowEnter: MotionSpec(Duration(milliseconds: 150), Curves.ease),
       rowEnterShift: 0,
@@ -1685,6 +1732,11 @@ final class ChatRecordStyle extends Equatable {
   /// grows and fades where it is. A round video's is `RecordRoundMotion.flight`.
   final RecordFlightSpec? flight;
 
+  /// Whether the control comes as soon as a recording starts, before the
+  /// microphone or the camera answers; otherwise once it records. A round
+  /// video's picture has its own: [RecordRoundSpec.comesAtStart].
+  final bool comesAtStart;
+
   /// Whether a circle grows out of the composer's button.
   bool get hasCircle => circle.radius > 0 || circle.levelGrowth > 0;
 
@@ -1701,6 +1753,7 @@ final class ChatRecordStyle extends Equatable {
     RecordPreviewSpec? preview,
     RecordFlightSpec? flight,
     bool withoutFlight = false,
+    bool? comesAtStart,
   }) => ChatRecordStyle(
     circle: circle ?? this.circle,
     waves: waves ?? this.waves,
@@ -1711,6 +1764,7 @@ final class ChatRecordStyle extends Equatable {
     hint: hint ?? this.hint,
     preview: preview ?? this.preview,
     flight: withoutFlight ? null : flight ?? this.flight,
+    comesAtStart: comesAtStart ?? this.comesAtStart,
   );
 
   @override
@@ -1724,5 +1778,6 @@ final class ChatRecordStyle extends Equatable {
     hint,
     preview,
     flight,
+    comesAtStart,
   ];
 }

@@ -22,6 +22,7 @@ final class ChatRecordRig {
     RecordLeave onLeave = RecordLeave.mayLeave,
     this.maySend,
     this.speech,
+    Duration minimum = Duration.zero,
   }) : policy = policy.copyWith(
          moments: {
            for (final cue in RecordCue.values) cue: ChromeMoment(cue.name),
@@ -34,6 +35,7 @@ final class ChatRecordRig {
       rules: desk.rules,
       onLeave: onLeave,
       speech: speech,
+      minimum: minimum,
       skin: RecordSkinPolicies.android,
     );
     // Every moment is heard, whatever a platform plays for it.
