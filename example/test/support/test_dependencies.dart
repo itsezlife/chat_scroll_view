@@ -1,5 +1,7 @@
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
@@ -103,8 +105,17 @@ InitializationEnvironment testEnvironment({
   PlatformNotificationsStarter notifications = _fakeNotifications,
   Future<void> Function()? firstFrame,
   SupabaseProject? supabase,
+  AccountSeed? seed,
 }) => InitializationEnvironment(
   config: config,
+  serverSeed: switch (seed) {
+    final seed? =>
+      ({
+        messages = BundledMessages.commentsWithShowcase,
+        showcaseClips = const [],
+      }) => seed,
+    null => BundledAccount.seed,
+  },
   openSupabase: ({required url, required publishableKey}) async =>
       supabase ??
       (throw StateError('This test gave no Supabase project to open')),
@@ -164,6 +175,7 @@ Future<Dependencies> createTestDependencies({
   PlatformNotificationsStarter notifications = _fakeNotifications,
   SupabaseProject? supabase,
   IDeviceSignals? deviceSignals,
+  AccountSeed? seed,
 }) => $initializeDependencies(
   environment: testEnvironment(
     config: config,
@@ -184,6 +196,7 @@ Future<Dependencies> createTestDependencies({
     startSaver: startSaver,
     mediaLibrary: mediaLibrary,
     databaseDirectory: databaseDirectory,
+    seed: seed,
   ),
 );
 
