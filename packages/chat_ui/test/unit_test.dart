@@ -131,6 +131,12 @@ import 'reactions/unread_reactions_controller_test.dart'
     as reactions_unread_reactions_controller_test;
 import 'reactions/unread_reactions_sight_test.dart'
     as reactions_unread_reactions_sight_test;
+import 'record/chat_record_controller_test.dart'
+    as record_chat_record_controller_test;
+import 'record/chat_record_desk_test.dart' as record_chat_record_desk_test;
+import 'record/chat_record_policy_test.dart' as record_chat_record_policy_test;
+import 'record/chat_record_press_area_test.dart'
+    as record_chat_record_press_area_test;
 
 void main() {
   group(
@@ -360,5 +366,15 @@ void main() {
   group(
     'reactions_unread_reactions_sight_test',
     reactions_unread_reactions_sight_test.main,
+  );
+  group(
+    'record_chat_record_controller_test',
+    record_chat_record_controller_test.main,
+  );
+  group('record_chat_record_desk_test', record_chat_record_desk_test.main);
+  group('record_chat_record_policy_test', record_chat_record_policy_test.main);
+  group(
+    'record_chat_record_press_area_test',
+    record_chat_record_press_area_test.main,
   );
 }

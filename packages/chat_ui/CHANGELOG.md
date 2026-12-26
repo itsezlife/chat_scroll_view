@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The record control without its widgets: `ChatRecordController`, one per open chat over the app's record session, takes the raw presses of the composer's record action and gives one `ChatRecordState` (phase, slide, panel, denial). `ChatRecordDesk` answers the session for the chat on screen and hands its takes to the host; `ChatRecordPolicy` has a preset per platform; `ChatRecordPressArea` gives the button a tap for assistive technology and the keyboard and keeps its slide from the page. A host with no session makes no controller.
+
 - The chat list, its swipe and tabs, and the reaction chips name `ChromeMoment`s to `ChromeCues`; what plays by default is the same. `ChatUiCues.bindViewport` joins the chat viewport's cues to the same door; a host calls it once as it starts.
 
 - A row that leaves the list under a held finger ends its preview after the frame: it used to throw in debug builds.

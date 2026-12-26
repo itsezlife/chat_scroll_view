@@ -270,6 +270,7 @@ seam: a skin draws the state and calls the methods.
 | `PageDownController` | The page-down control: when it shows, its unread badge, which rows count as read (`PageDownReadPolicy`), a press. | `PageDownViewport` |
 | `ChatBackLadder` | One back closes one layer of the chat, the innermost first, then leaves (`ChatBackPolicy`). | `ChatBackSurfaces` |
 | `ChatHeaderController` | The header's modes (chat, search, selection), the selection it still draws as it fades out, one action at a time (`HeaderTapGuard`). | — |
+| `ChatRecordController` | Recording in the chat: what a press, a slide, a key or a tap of the record button does, what the composer's panel shows, who may record, what is asked before leaving (`ChatRecordPolicy`). | the app's `RecordSession` and its `ChatRecordDesk` |
 | `EmojiInteractionBatcher` | Taps on a message's large emoji, sent to the other user in batches of a second at most. | `EmojiInteractionSink` |
 
 ```dart
@@ -289,6 +290,44 @@ ValueListenableBuilder(
   ),
 );
 ```
+
+### Recording
+
+The host brings the record session; `chat_ui` knows only its contract. With no
+session, make no controller and leave the action out.
+
+```dart
+// Once for the app.
+final desk = ChatRecordDesk(onTake: (chatId, take) => sendTake(chatId, take));
+final session = createRecordSession(rules: desk.rules, sender: desk);
+
+// Once for an open chat.
+final record = ChatRecordController(
+  session: session,
+  desk: desk,
+  ownerKey: chatId,
+  policy: ChatRecordPolicy.of(platform),
+  confirm: askInADialog,
+  capabilities: capabilities,
+  feedback: feedback,
+);
+
+// The composer's action.
+ActionDescriptor(
+  id: 'record',
+  icon: icon,
+  semanticLabel: label,
+  onPointer: record.onPointer,
+  wrap: (context, button) =>
+      ChatRecordPressArea(controller: record, child: button),
+);
+```
+
+Leave the action's `capability` null: the controller reports a denial itself,
+and a tap may still switch to the kind that is allowed. Ask
+`await record.letGo()` before the chat is left, a player bar is closed or a
+jump leads away; false means stay. A raised start plays its tone through the
+session's own start sound (`ChromeMoment.recordRaised`), not through a cue.
 
 `testing.dart` has a fake for each seam (`PageDownViewport$Fake`,
 `ChatReadSink$Fake`, `ChatBackSurfaces$Fake`, …), hand-run frames

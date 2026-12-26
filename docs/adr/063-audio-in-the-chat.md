@@ -118,7 +118,10 @@ amendment's; the waveform's drag is the
 | Owner key | The chat gives its own key to the app-wide session. The chat keeps a paused take beside its text draft; on return the session lifts it back into the preview. |
 | Presence | While recording the chat sends the presence action for the kind at the policy's cadence (V-18). |
 | Send | Hands the take to `chat_outbox` as one job ([ADR 048](048-outgoing-messages.md) amendment), through a host-fed callback: `chat_ui` has no edge to `chat_outbox`. |
-| Cues | The record session emits its own cue events; the control maps them to the cue door's moments. |
+| Cues | The record session emits its own cue events; the control maps them to the cue door's moments. A raised start is `recordStarted`: its tone is the session's own start sound, before the microphone opens. |
+| Headless | `ChatRecordController`, one per open chat, over the one session. The session is made before any chat, so its rules and its sender are the app's `ChatRecordDesk`, which asks the chat on screen under the owner key. An intent never reaches another chat's recording, and only the owner's control plays a cue. |
+| Slow mode | Holds the start on the desktop and the web; on the phones it holds the send, which stops in the preview. |
+| Denied kind | With the other kind allowed a tap switches to it on every platform; with none allowed a press is denied. |
 
 ### Player surfaces (`chat_ui`)
 
