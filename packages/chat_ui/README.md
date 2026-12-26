@@ -593,7 +593,7 @@ final playback = ChatItemPlayback(
   owner: chatId,
   entryOf: rows.playbackEntryOf,
   startOf: (entry) => store.positionOf(entry.key),
-  queueOf: (entry) => PlaybackSourceQueue(
+  queueOf: (entry, start) => PlaybackSourceQueue(
     ChatHistoryQueueSource(
       start: entry,
       shown: source,

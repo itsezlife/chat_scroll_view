@@ -11,6 +11,7 @@ import 'package:content_model/content_model.dart'
 import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart'
     show RaiseDetector, SoundArbiter, SoundPlatform;
+import 'package:mpx_player/mpx_player.dart' show PlaybackVolumeKeys;
 
 /// The app's sound: the one owner of what sounds and records, and the door
 /// its short sounds and haptics go through.
@@ -32,6 +33,7 @@ final class AppAudio {
     required this.previews,
     required this.vibrates,
     this.ear,
+    this.volumeKeys,
     this.isRingerSilent,
   }) {
     door = ChromeCues(
@@ -80,6 +82,9 @@ final class AppAudio {
   /// Tells that the phone is at the ear; the arbiter's. Null without an
   /// earpiece.
   final RaiseDetector? ear;
+
+  /// The presses of the volume keys; null where an app gets none.
+  final PlaybackVolumeKeys? volumeKeys;
 
   /// Whether the device's ringer makes no sound now; null where the device
   /// does not tell.

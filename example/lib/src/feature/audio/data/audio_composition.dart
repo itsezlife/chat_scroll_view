@@ -84,6 +84,7 @@ abstract final class AudioComposition {
       settings: settings,
       previews: NoticePreviews(player: player),
       ear: ear,
+      volumeKeys: ports.volumeKeys,
       vibrates: haptics is! NoHapticPlayer,
       isRingerSilent: switch ((ports.platform, ports.samples)) {
         (SoundPlatform.android, final hands?) =>

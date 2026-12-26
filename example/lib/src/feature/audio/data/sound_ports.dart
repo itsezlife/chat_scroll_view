@@ -71,8 +71,6 @@ final class SoundPorts {
     this.volumeKeys,
   });
 
-  static RaiseDetector? _noEar() => null;
-
   /// This device's. With [recordsSilence] it opens no microphone and a voice
   /// is silence: for a check whose user is not to be asked.
   factory SoundPorts.device({bool recordsSilence = false}) {
@@ -223,6 +221,8 @@ final class SoundPorts {
   /// Opens what tells that the phone is at the ear; null without an earpiece.
   /// Asked once, by the arbiter's composition.
   final RaiseDetector? Function() openEar;
+
+  static RaiseDetector? _noEar() => null;
 
   /// Has the volume keys change how loud the earpiece is, or the loudspeaker
   /// again; null where the system does it by itself.
