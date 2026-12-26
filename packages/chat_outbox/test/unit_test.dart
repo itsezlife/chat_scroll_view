@@ -56,6 +56,7 @@ import 'outbox/chat_outbox_send_test.dart' as outbox_chat_outbox_send_test;
 import 'outbox/chat_outbox_sender_test.dart' as outbox_chat_outbox_sender_test;
 import 'outbox/chat_outbox_status_changes_test.dart'
     as outbox_chat_outbox_status_changes_test;
+import 'outbox/chat_outbox_take_test.dart' as outbox_chat_outbox_take_test;
 import 'outbox/chat_outbox_test.dart' as outbox_chat_outbox_test;
 import 'outbox/outgoing_receipts_test.dart' as outbox_outgoing_receipts_test;
 import 'send/outgoing_clock_test.dart' as send_outgoing_clock_test;
@@ -165,6 +166,7 @@ void main() {
     'outbox/chat_outbox_status_changes_test.dart',
     outbox_chat_outbox_status_changes_test.main,
   );
+  group('outbox/chat_outbox_take_test.dart', outbox_chat_outbox_take_test.main);
   group('outbox/chat_outbox_test.dart', outbox_chat_outbox_test.main);
   group(
     'outbox/outgoing_receipts_test.dart',

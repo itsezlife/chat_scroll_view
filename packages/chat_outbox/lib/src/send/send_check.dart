@@ -1,5 +1,6 @@
 import 'package:attach_model/attach_model.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chat_outbox/src/send/outgoing_take.dart';
 import 'package:content_model/content_model.dart';
 import 'package:meta/meta.dart';
 
@@ -42,6 +43,29 @@ abstract final class SendCheck {
   }) =>
       _slowMode(capabilities.slowMode, now: now, inFlight: inFlight) ??
       _limits(send, capabilities.limits);
+
+  /// The refusal of [take] under [capabilities] at [now], or null when it
+  /// may go: slow mode, then the file size once the file has one.
+  static SendRefusal? ofTake(
+    OutgoingTake take,
+    ChatCapabilities capabilities, {
+    required DateTime now,
+    required bool inFlight,
+  }) {
+    final slow = _slowMode(capabilities.slowMode, now: now, inFlight: inFlight);
+    if (slow != null) return slow;
+    return switch ((take.file.byteSize, capabilities.limits.fileSize)) {
+      (final size?, final limit?) when size > limit => (
+        action: take.kind == MediaItemKind.round
+            ? CapabilityAction.sendRoundVideo
+            : CapabilityAction.sendVoice,
+        reason: const DenialReason.other(_fileSize),
+        rule: _fileSize,
+        remaining: null,
+      ),
+      _ => null,
+    };
+  }
 
   /// The refusal of a retry under [capabilities] at [now], or null when it
   /// may go: slow mode alone, since a retried message passed the limits

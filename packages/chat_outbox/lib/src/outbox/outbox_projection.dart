@@ -4,6 +4,7 @@ import 'package:chat_outbox/src/message/outgoing_ids.dart';
 import 'package:chat_outbox/src/message/outgoing_message.dart';
 import 'package:chat_outbox/src/message/outgoing_status.dart';
 import 'package:chat_outbox/src/outbox/outbox_send_origins.dart';
+import 'package:chat_outbox/src/send/outgoing_take.dart';
 import 'package:content_model/content_model.dart';
 import 'package:meta/meta.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -75,6 +76,11 @@ final class OutboxProjection {
   /// left its job (the job's snapshot no longer lists it).
   final Map<MediaItemId, MediaKey> _$mediaKeys = {};
 
+  /// The files of each message that were still being written when it was
+  /// sent, by item: known in this run only.
+  final Map<OutgoingRef, Map<MediaItemId, OutgoingTakeFile$Growing>> _$growing =
+      {};
+
   /// Where each message's send to the server stands; a message not here
   /// has no sender call out and no accept ([SendPhase]).
   final Map<OutgoingRef, SendPhase> _$phases = {};
@@ -115,6 +121,24 @@ final class OutboxProjection {
   bool hasText(ChatId chatId, ClientMessageId clientMessageId) =>
       _$withText.contains(_ref(chatId, clientMessageId));
 
+  /// Records the files of the message [clientMessageId] of [chatId] that
+  /// still grow, by item.
+  void putGrowing(
+    ChatId chatId,
+    ClientMessageId clientMessageId,
+    Map<MediaItemId, OutgoingTakeFile$Growing> files,
+  ) => _$growing[_ref(chatId, clientMessageId)] = files;
+
+  /// Forgets what [putGrowing] recorded.
+  void dropGrowing(ChatId chatId, ClientMessageId clientMessageId) =>
+      _$growing.remove(_ref(chatId, clientMessageId));
+
+  /// The files [putGrowing] recorded, until the message is sent or gone.
+  Map<MediaItemId, OutgoingTakeFile$Growing> growingOf(
+    ChatId chatId,
+    ClientMessageId clientMessageId,
+  ) => _$growing[_ref(chatId, clientMessageId)] ?? const {};
+
   /// The media key of item [id], when its send gave one.
   MediaKey? mediaKeyOf(MediaItemId id) => _$mediaKeys[id];
 
@@ -142,6 +166,7 @@ final class OutboxProjection {
     };
     if (drop case final drop?) {
       origins.dropMessage(message.chatId, message.clientMessageId, drop);
+      _$growing.remove(ref);
     }
     _changed(message.chatId);
   }
@@ -160,6 +185,7 @@ final class OutboxProjection {
     _$jobs.remove(_ref(chatId, clientMessageId));
     _$undecodable.remove(_ref(chatId, clientMessageId));
     _$withText.remove(_ref(chatId, clientMessageId));
+    _$growing.remove(_ref(chatId, clientMessageId));
     // An abandoned call outlives its message: its answer still tells
     // whether the server stored a copy ([endSend]), which ends the phase.
     if (_$phases[_ref(chatId, clientMessageId)]

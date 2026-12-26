@@ -47,4 +47,5 @@ export 'src/outbox/outgoing_retry.dart';
 export 'src/send/outgoing_clock.dart';
 export 'src/send/outgoing_message_sender.dart';
 export 'src/send/outgoing_send_item.dart';
+export 'src/send/outgoing_take.dart';
 export 'src/transfers/outbox_transfers.dart';

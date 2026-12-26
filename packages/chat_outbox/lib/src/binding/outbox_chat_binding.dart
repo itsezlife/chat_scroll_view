@@ -28,6 +28,7 @@ import 'package:chat_outbox/src/outbox/outgoing_retry.dart';
 import 'package:chat_outbox/src/send/outgoing_clock.dart';
 import 'package:chat_outbox/src/send/outgoing_message_sender.dart';
 import 'package:chat_outbox/src/send/outgoing_send_item.dart';
+import 'package:chat_outbox/src/send/outgoing_take.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -701,7 +702,33 @@ final class OutboxChatBinding<M, E extends Object> {
       origins: origins,
       itemOf: itemOf,
     );
-    if (message == null) return null;
+    return message == null ? null : _sending(message, atBottom: atBottom);
+  }
+
+  /// Sends the recording [take] as one message; null when the chat's
+  /// capabilities refuse it. [payload] also gets the take's media item;
+  /// [itemOf] and [itemId] are [ChatOutbox.sendTake]'s, the rest is as for
+  /// [send].
+  OutgoingMessage? sendTake(
+    OutgoingTake take, {
+    required M Function(MediaItem item, DateTime sentAt) payload,
+    required OutgoingTakeResolver itemOf,
+    MediaItemId? itemId,
+    bool? atBottom,
+  }) {
+    if (_gone) return null;
+    final sentAt = _stamp();
+    final message = _outbox.sendTake(
+      chatId,
+      take,
+      payload: (item) => payload(item, sentAt),
+      itemOf: itemOf,
+      itemId: itemId,
+    );
+    return message == null ? null : _sending(message, atBottom: atBottom);
+  }
+
+  OutgoingMessage _sending(OutgoingMessage message, {bool? atBottom}) {
     if (atBottom != null) _$atBottomAtSend[message.clientMessageId] = atBottom;
     _$statuses[message.clientMessageId] = message.status;
     _changed();
