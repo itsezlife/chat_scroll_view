@@ -382,9 +382,7 @@ class _MediaBubbleState extends State<MediaBubble> {
         _ => null,
       };
 
-  bool _readOpened() =>
-      widget.isOutgoing ||
-      (widget.host.sounds?.isOpened(widget.messageId) ?? true);
+  bool _readOpened() => widget.host.sounds?.isOpened(widget.messageId) ?? true;
 
   void _onOpened() {
     if (!mounted) return;

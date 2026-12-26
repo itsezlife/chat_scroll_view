@@ -68,8 +68,14 @@ final class ChatPlayback implements MessageSounds {
     queueOf: _queueOf,
   );
 
+  // In the chat with oneself there is nobody to open the user's own.
   @override
-  bool isOpened(int id) => _app.openedContent.has(chat, id);
+  bool isOpened(int id) =>
+      peer.isOwn ||
+      switch (_source.getMessage(id)) {
+        final ChatMessage$User message => _app.isOpened(chat, message),
+        _ => _app.openedContent.has(chat, id),
+      };
 
   // Its items may be asked for from now on.
   @override

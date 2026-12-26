@@ -263,7 +263,7 @@ abstract interface class AccountMessages {
 /// Every value here is what the device has been told so far, there at once and
 /// asked of nobody: [deliveries] and [readPoint] move as the server pushes, and
 /// the rest stands as the last push left it ([isDeleted], [mediaOf], [reacted],
-/// [reactionsOf]). The two calls that tell the server something
+/// [reactionsOf], [opened]). The two calls that tell the server something
 /// ([sendStarted], [removeItem]) are requests.
 abstract interface class OpenChatFeed {
   /// Every message stored in the chat from now on. Account sync brings the
@@ -295,6 +295,9 @@ abstract interface class OpenChatFeed {
 
   /// The reactions of the message [serverId] now; null for none.
   MessageReactions? reactionsOf(int serverId);
+
+  /// The messages whose voice or round video was opened, by server id.
+  Iterable<int> get opened;
 }
 
 /// The server's side of reactions beside a message's own: its counts and the

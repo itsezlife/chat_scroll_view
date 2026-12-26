@@ -214,7 +214,8 @@ final class OutboxChat {
         (settlement) => _tell(OutboxNotice.editSettled(settlement)),
       )
       ..addReactedListener(_showServerReactions)
-      ..addHistoryStaleListener(_showServerReactions);
+      ..addOpenedListener(_showOpened)
+      ..addHistoryStaleListener(_showServerMarks);
     _$source = source;
     // Before the restore puts any row in: the server counts on from the
     // history the source holds.
@@ -235,7 +236,8 @@ final class OutboxChat {
     return binding;
   }
 
-  /// Restores the chat ([OutboxChatBinding.restore]), its reactions with it;
+  /// Restores the chat ([OutboxChatBinding.restore]), its reactions and what
+  /// was opened with it;
   /// awaited on every open, after [bind].
   Future<void> restore() async {
     await binding.restore();
@@ -244,26 +246,53 @@ final class OutboxChat {
       _$followsData = true;
       _$source?.addDataListener(_onData);
     }
-    _showServerReactions();
+    _showServerMarks();
     reactions.refresh();
     unreadReactions?.restored();
   }
 
-  // --- Reactions -------------------------------------------------------------
+  // --- What the server keeps beside a message --------------------------------
 
   bool _$followsData = false;
-  bool _$reactionsScheduled = false;
+  bool _$marksScheduled = false;
 
-  // A data change may bring a shipped row, which is read without the
-  // reactions the server keeps of it: they show once the change is through.
+  // A data change may bring a shipped row, which is read without what the
+  // server keeps beside it: that shows once the change is through.
   void _onData() {
-    if (_$reactionsScheduled || (_$feed?.reacted.isEmpty ?? true)) return;
-    _$reactionsScheduled = true;
+    final feed = _$feed;
+    if (_$marksScheduled ||
+        feed == null ||
+        feed.reacted.isEmpty && feed.opened.isEmpty) {
+      return;
+    }
+    _$marksScheduled = true;
     scheduleMicrotask(() {
-      _$reactionsScheduled = false;
-      if (!_$disposed) _showServerReactions();
+      _$marksScheduled = false;
+      if (!_$disposed) _showServerMarks();
     });
   }
+
+  void _showServerMarks() {
+    _showServerReactions();
+    if (_$feed case final remote?) _showOpened({...remote.opened});
+  }
+
+  // The rows of the server's [messages] say that their content was opened:
+  // nothing closes one again.
+  void _showOpened(Set<int> messages) {
+    final binding = _$binding;
+    if (binding == null) return;
+    for (final serverId in messages) {
+      if (binding.rowOfServer(serverId) case final id?) {
+        if (_$source?.getMessage(id) case final ChatMessage$User row
+            when !row.contentOpened) {
+          binding.replaceRow(row.withContentOpened(), reason: 'opened');
+        }
+      }
+    }
+  }
+
+  // --- Reactions -------------------------------------------------------------
 
   /// The chat's reactions: what each message shows and what a choice does.
   late final ChatReactions reactions = ChatReactions(

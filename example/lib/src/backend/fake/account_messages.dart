@@ -144,6 +144,9 @@ final class OpenChatFeed$Fake implements OpenChatFeed {
       _server.reactionsOf(_chatId, serverId);
 
   @override
+  Iterable<int> get opened => _server.openedIn(_chatId);
+
+  @override
   bool isDeleted(int serverId) =>
       _server.historyChanges(_chatId).isDeleted(serverId);
 

@@ -192,6 +192,17 @@ final class SoundScreenRig {
   ChatServer$Fake get server =>
       (dependencies.account.backend as AccountBackend$Fake).server;
 
+  /// [happen] on the server; the device hears of it.
+  Future<void> elsewhere(void Function(ChatServer$Fake server) happen) async {
+    happen(server);
+    // The account's cache writes in real time.
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(pumpEventQueue);
+      await settle(1);
+    }
+    await settle();
+  }
+
   /// What was sent last reaches the server.
   Future<void> publish() async {
     _transfers.setState(

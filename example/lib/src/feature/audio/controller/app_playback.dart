@@ -220,6 +220,11 @@ final class AppPlayback {
     return opened;
   }
 
+  /// Whether [message] of [chat] was opened: the account says so, or it was
+  /// here and the account is still to be told.
+  bool isOpened(ChatId chat, ChatMessage$User message) =>
+      message.contentOpened || openedContent.has(chat, message.id);
+
   /// What [message] of [chat] has to play.
   List<ChatPlaybackEntry> entriesOf(ChatId chat, IChatMessage message) {
     if (message is! ChatMessage$User || spent.has(chat, message.id)) {
@@ -253,7 +258,7 @@ final class AppPlayback {
       messageId: message.id,
       item: item,
       isIncoming: !isOwn,
-      isOpened: openedContent.has(chat, message.id),
+      isOpened: isOpened(chat, message),
       needsWhole: message.isProtected,
     );
   }
