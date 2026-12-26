@@ -14,7 +14,6 @@ import 'dart:ui' as ui;
 import 'package:attach_model/attach_model.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
@@ -154,7 +153,7 @@ void main() {
             peerDelay: Duration.zero,
           ),
           media: media,
-          latency: AccountMessages$Fake.defaultLatency,
+          latency: TestOutbox.editLatency,
         );
         final bound = demo.chat(chat);
         final source = GeneratedChatDataSource(messageCount: 3);

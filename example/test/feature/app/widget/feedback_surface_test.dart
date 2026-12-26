@@ -24,8 +24,8 @@ import 'package:chat_composer/testing.dart'
     show FakeDraftBubbleBuilder, ManualComposerClock, RecordingDraftOptionsHost;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatDataSource, ChatMessageMenuRequest, IChatMessage;
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -95,7 +95,7 @@ void main() {
     // The app's stack and surface layer, as `AppChrome` puts them.
     surfaces = BulletinSurfaces();
     rights = ChatCapabilitiesBinding(
-      initial: SeedCapabilities.of(SeedRights.banned, DateTime.now()),
+      initial: SeedCapabilities.of(ChatServerRights.banned, DateTime.now()),
       chatId: const ChatId('chat-1'),
       bulletins: surfaces,
       strings: () => ChatDenialStrings.of(TestL10n.en),

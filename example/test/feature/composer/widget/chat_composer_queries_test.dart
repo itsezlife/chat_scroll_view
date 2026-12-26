@@ -5,6 +5,13 @@
 /// into the field and tapping a suggestion.
 library;
 
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
+    show AppConfig;
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/mention_suggestions_controller.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_suggestion_bar.dart';
+import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
@@ -12,10 +19,13 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../support/input_harness.dart';
 import '../../../support/test_composer.dart';
 
-Future<InputRig> _pumpRig(WidgetTester tester) async {
+Future<InputRig> _pumpRig(
+  WidgetTester tester, {
+  ChatId chat = const ChatId('rig-chat'),
+}) async {
   final dependencies = (await tester.runAsync(TestComposer.open))!;
   addTearDown(dependencies.dispose);
-  return InputRig.pump(tester, dependencies: dependencies);
+  return InputRig.pump(tester, dependencies: dependencies, chatId: chat);
 }
 
 void main() {
@@ -82,11 +92,84 @@ void main() {
     });
   });
 
+  group('the server', () {
+    late ChatServerRequests requests;
+
+    Future<InputRig> pump(WidgetTester tester) async {
+      final dependencies = (await tester.runAsync(
+        () => TestComposer.open(serve: (asked) => requests = asked),
+      ))!;
+      addTearDown(dependencies.dispose);
+      return InputRig.pump(tester, dependencies: dependencies);
+    }
+
+    testWidgets('slow: the panel says so after a moment, then has the '
+        'answer', (tester) async {
+      final rig = await pump(tester);
+      requests.latency = const Duration(seconds: 1);
+
+      await rig.typeInField(tester, '@al');
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(ChatSuggestions.slowKey), findsNothing);
+      await tester.pump(MentionSuggestionsController.slowAfter);
+      expect(find.byKey(ChatSuggestions.slowKey), findsOneWidget);
+      expect(find.text('Looking…'), findsOneWidget);
+      expectChromeText(tester, within: find.byKey(ChatSuggestions.slowKey));
+
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.byKey(ChatSuggestions.slowKey), findsNothing);
+      expect(find.text('@alice'), findsOneWidget);
+    });
+
+    testWidgets('cut off: a line asks again when tapped, once for a burst of '
+        'taps', (tester) async {
+      final rig = await pump(tester);
+      var cut = true;
+      requests.isCut = () => cut;
+      await rig.typeInField(tester, '@al');
+      await tester.pumpAndSettle();
+      final line = find.byKey(ChatSuggestions.failedKey);
+      expect(line, findsOneWidget);
+      expect(find.text("Couldn't load. Tap to retry"), findsOneWidget);
+      expectChromeText(tester, within: line);
+
+      cut = false;
+      final before = requests.asked;
+      requests.latency = const Duration(milliseconds: 100);
+      final at = tester.getCenter(line);
+      for (var tap = 0; tap < 3; tap++) {
+        await tester.tapAt(at);
+      }
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      expect(requests.asked - before, 1);
+      expect(find.text('@alice'), findsOneWidget);
+      expect(rig.set.composer.hasFocus, isTrue);
+    });
+
+    testWidgets('refusing: the line stands, and the text is sent as it '
+        'is', (tester) async {
+      final rig = await pump(tester);
+      requests.refusals[ChatServerRequest.members] = 'no';
+      await rig.typeInField(tester, '@al');
+      await tester.pumpAndSettle();
+      expect(find.byKey(ChatSuggestions.failedKey), findsOneWidget);
+
+      await rig.set.submit();
+      expect(rig.sent, ['[@al](username:al)']);
+    });
+  });
+
   group('typing #', () {
     testWidgets('opens the hashtag panel, and a pick inserts a hashtag', (
       tester,
     ) async {
-      final rig = await _pumpRig(tester);
+      final rig = await _pumpRig(
+        tester,
+        // The tags are of this chat's messages.
+        chat: AppConfig.bundledChat,
+      );
 
       await rig.typeInField(tester, '#ta');
       await tester.pumpAndSettle();
@@ -131,6 +214,34 @@ void main() {
           Entity(0, 6, EntityKind.mention('u1')),
           Entity(7, 6, EntityKind.username('ghost')),
         ]),
+      );
+    });
+
+    testWidgets('is sent as a name while the server has not said, and as the '
+        'user once it has', (tester) async {
+      late ChatServerRequests requests;
+      final dependencies = (await tester.runAsync(
+        () => TestComposer.open(serve: (asked) => requests = asked),
+      ))!;
+      addTearDown(dependencies.dispose);
+      final rig = await InputRig.pump(tester, dependencies: dependencies);
+      await dependencies.clipboard.write(
+        RichText('@alice', const [Entity(0, 6, EntityKind.mention('u1'))]),
+      );
+      requests.latency = const Duration(seconds: 1);
+      rig.set.composer.requestFocus();
+      await tester.pump();
+      await rig.set.composer.paste();
+      await tester.pump();
+
+      expect(
+        rig.set.composer.sendableText.entities.single.kind,
+        const EntityKind.username('alice'),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        rig.set.composer.sendableText.entities.single.kind,
+        const EntityKind.mention('u1'),
       );
     });
   });

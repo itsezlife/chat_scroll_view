@@ -6,7 +6,6 @@ import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatMutation, ChatPreImeBackClaim, RemoveBatchMutation;
-import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
@@ -28,8 +27,10 @@ import 'package:chat_scroll_view_example/src/feature/composer/controller/compose
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_media.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_panel_field.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/ime_sample_feed.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/mention_suggestions_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/panel_playback_hold.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/panel_texture_warmer.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/pasted_mentions.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/emoji_panel_page.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/data/media_panel_pages.dart';
@@ -204,7 +205,6 @@ final class ComposerSession implements AttachUnderlay {
           onPastedMedia: (media) => set._onPastedMedia(media),
           queryKinds: dependencies.mentions.queryKinds,
           onPaste: (paste) => set._onPaste(paste),
-          confirmMention: dependencies.mentions.knowsUser,
           capabilityFeedback: chat.feedback,
           chatId: chat.id,
         ),
@@ -391,9 +391,23 @@ final class ComposerSession implements AttachUnderlay {
              ),
          correlation: () => ChatCorrelation(chatId: chat.id),
          capabilities: chat.capabilities,
+       ),
+       suggestions = MentionSuggestionsController(
+         chat: chat.id,
+         directory: dependencies.mentions,
+         query: composer.query,
+         reachable: dependencies.reachable,
+       ),
+       _pastedMentions = PastedMentions(
+         chat: chat.id,
+         directory: dependencies.mentions,
+         trust: composer.trustMention,
+         reachable: dependencies.reachable,
        ) {
     teardowns
       ..add(linkPreview.dispose)
+      ..add(suggestions.dispose)
+      ..add(_pastedMentions.dispose)
       ..add(_formatOffer.dispose)
       ..add(_busy.dispose)
       ..add(_editing.dispose)
@@ -487,8 +501,10 @@ final class ComposerSession implements AttachUnderlay {
 
   PanelContent get _panel => _dependencies.panel;
 
-  /// Who and what the composer's suggestion panels offer.
-  MentionDirectory get mentions => _dependencies.mentions;
+  /// What the composer's suggestion panels offer in this chat.
+  final MentionSuggestionsController suggestions;
+
+  final PastedMentions _pastedMentions;
 
   /// The most code points of plain text a message may have now, or null for
   /// no limit: the one the set was made with, else the [capabilities]'
@@ -963,6 +979,7 @@ final class ComposerSession implements AttachUnderlay {
   void _onPaste(ComposerPaste paste) {
     if (_disposed) return;
     _setOffer(ChatFormatOffer.of(paste, composer.richText));
+    _pastedMentions.check(composer.richText, paste.range);
   }
 
   void _setOffer(ChatFormatOffer? offer) {

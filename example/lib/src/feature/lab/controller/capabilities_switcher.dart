@@ -1,5 +1,5 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 
 /// One on / off row of the debug switcher: a right (on is allowed), the
@@ -125,7 +125,7 @@ enum CapabilityToggle {
     ChatCapabilities value,
     DateTime now, {
     required ChatLimits limits,
-    SeedTerms terms = const SeedTerms(),
+    ChatServerTerms terms = const ChatServerTerms(),
   }) {
     final on = !isOn(value);
     if (_mediaKind case final kind?) {
@@ -218,7 +218,7 @@ enum WriteAccessChoice {
   final String label;
 
   /// The write access it sets, on the server's [terms].
-  WriteAccess accessOn(SeedTerms terms) => switch (this) {
+  WriteAccess accessOn(ChatServerTerms terms) => switch (this) {
     canWrite => const WriteAccess.canWrite(),
     readOnly => const WriteAccess.readOnly(),
     join => const WriteAccess.join(),
@@ -239,7 +239,7 @@ final class CapabilitiesSwitcher {
   /// The switcher over [host]'s value, on the server's [terms].
   CapabilitiesSwitcher(
     this.host, {
-    this.terms = const SeedTerms(),
+    this.terms = const ChatServerTerms(),
     this.guard = defaultGuard,
     DateTime Function() now = DateTime.now,
   }) : _now = now,
@@ -253,7 +253,7 @@ final class CapabilitiesSwitcher {
 
   /// What the server gives a slow mode and a ban on; the demo's own where the
   /// app runs over another server.
-  final SeedTerms terms;
+  final ChatServerTerms terms;
 
   /// The repeat window of each row.
   final Duration guard;

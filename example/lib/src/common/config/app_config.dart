@@ -97,9 +97,13 @@ final class AppConfig {
   /// Which server the account is on.
   final AppBackend backend;
 
+  /// The chat of the bundled messages, which the in-process server holds
+  /// outside the account's list.
+  static const ChatId bundledChat = ChatId('chat');
+
   /// The chat the app opens where none is named.
   ChatId get startChat => switch (backend) {
-    AppBackend.fake => const ChatId('chat'),
+    AppBackend.fake => bundledChat,
     AppBackend.supabase => ChatId.ofBackend(backendChatId),
   };
 

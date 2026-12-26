@@ -1,8 +1,8 @@
 import 'package:chat_scroll_view_example/src/backend/account_library.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_library.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_library_supabase.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
@@ -51,10 +51,7 @@ final class TestLibrary implements TestLibraryRig {
            files: files,
          ),
        ) {
-    _server.requests.isCut = () {
-      if (!cut) asked++;
-      return cut;
-    };
+    _server.requests.isCut = () => cut;
     library = AccountLibrary$Fake(_server, pageSize: pageSize);
     addTearDown(() {
       library.dispose();
@@ -86,10 +83,9 @@ final class TestLibrary implements TestLibraryRig {
   @override
   set latency(Duration latency) => _server.requests.latency = latency;
 
-  /// How many requests reached the server; one that takes time counts again
-  /// as its answer goes out.
+  /// How many requests went out to the server.
   @override
-  int asked = 0;
+  int get asked => _server.requests.asked;
 }
 
 /// The packs of a Supabase project, over its in-memory server, and how its

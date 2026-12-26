@@ -1,10 +1,108 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_history.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_library.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_people.dart';
 
 /// What the app asks the in-process server, by the handler that answers it.
 enum ChatServerRequest {
+  /// `SyncSource.state`.
+  syncState,
+
+  /// `SyncSource.difference`.
+  difference,
+
+  /// `SyncSource.chats`.
+  chatList,
+
+  /// `SyncSource.chatsById`.
+  chatsById,
+
+  /// `SyncSource.filters`.
+  filters,
+
+  /// [ChatServerHistory.ends].
+  historyEnds,
+
+  /// [ChatServerHistory.span].
+  history,
+
+  /// `MessageChangesSource.changesSince`.
+  messageChanges,
+
+  /// `AccountMessages.mediaOnDevice`.
+  mediaOnDevice,
+
+  /// [ChatServer$Fake.send].
+  send,
+
+  /// The user's edit of a message.
+  edit,
+
+  /// The user's delete of a message.
+  deleteMessage,
+
+  /// The user's removal of one item of a message.
+  removeItem,
+
+  /// The word that a message with media is on its way.
+  sendStarted,
+
+  /// The user's read mark.
+  readMark,
+
+  /// The user's reactions on a message.
+  react,
+
+  /// The user's reading of the reactions on their messages.
+  readReactions,
+
+  /// A command of the chat list (a pin, a mute, a deleted chat).
+  chatCommand,
+
+  /// A change of the chat filters.
+  filterCommand,
+
+  /// A change of the contacts.
+  contactCommand,
+
+  /// `PresenceSource.statuses`.
+  statuses,
+
+  /// `PresenceSource.chatOnline`.
+  chatOnline,
+
+  /// `PresenceSource.setOnline`.
+  setOnline,
+
+  /// `PresenceSource.sendAction`.
+  sendAction,
+
+  /// `PresenceRemote.setPrivacy`.
+  lastSeenPrivacy,
+
+  /// `ReactorsSource.page`.
+  reactors,
+
+  /// `UnreadReactionsSource.oldest`.
+  unreadReaction,
+
+  /// `NotifySettingsServer.get`.
+  notifySettings,
+
+  /// `NotifySettingsServer.set` and `reset`.
+  changeNotifySettings,
+
+  /// [ChatServerPeople.members].
+  members,
+
+  /// [ChatServerPeople.hashtags].
+  hashtags,
+
+  /// [ChatServerPeople.mentionable].
+  mentionable,
+
   /// [ChatServer$Fake.chatFacts].
   chatFacts,
 
@@ -30,14 +128,14 @@ enum ChatServerRequest {
   file,
 }
 
-/// The one way of the app's requests to the in-process server: every handler
-/// of [ChatServer$Fake] answers through [answer], so each can be slow, cut off
-/// or refused as a real server's.
+/// The one way of the app's requests to the in-process server: every one is
+/// answered through [answer], so each can be slow, cut off or refused as a real
+/// server's.
 ///
 /// | | Every request | One kind of request |
 /// | --- | --- | --- |
 /// | slow | [latency] | [latencies] |
-/// | not reached | [isCut], the account's link | |
+/// | not reached | [isCut]: the network gone, the server silent or closed | |
 /// | refused | | [refusals], until taken out |
 final class ChatServerRequests {
   /// Requests that take no time and are all answered, until told otherwise.
@@ -50,31 +148,41 @@ final class ChatServerRequests {
   final Map<ChatServerRequest, Duration> latencies = {};
 
   /// Whether the server cannot be reached now; it always can until an
-  /// account's link says otherwise.
+  /// account's connection says otherwise.
   bool Function() isCut = _never;
 
   /// The kinds of request the server refuses, each with the code it says.
   final Map<ChatServerRequest, String> refusals = {};
 
+  /// How many requests went out to the server, whatever became of them.
+  int get asked => _$asked;
+  int _$asked = 0;
+
   static bool _never() => false;
 
   /// The answer of [handler] to [request], run when it reaches the server.
   ///
-  /// Throws [ChatServerUnreachable] when the server is not reached, as the
-  /// request goes out or while it is under way, and [ChatServerRefused] for a
-  /// refusal.
+  /// Throws [ChatServerUnreachable] when the server is not reached as the
+  /// request goes out or while it is under way, and when it is gone before a
+  /// [handler] that takes its own time is done (what was asked may then be done); [ChatServerRefused] for
+  /// a refusal, which a [handler] may throw too.
   Future<T> answer<T>(
     ChatServerRequest request,
     FutureOr<T> Function() handler,
   ) async {
     if (isCut()) throw const ChatServerUnreachable();
+    _$asked++;
     final latency = latencies[request] ?? this.latency;
     if (latency > Duration.zero) {
       await Future<void>.delayed(latency);
       if (isCut()) throw const ChatServerUnreachable();
     }
     if (refusals[request] case final code?) throw ChatServerRefused(code);
-    return handler();
+    final answer = handler();
+    if (answer is! Future<T>) return answer;
+    final late = await answer;
+    if (isCut()) throw const ChatServerUnreachable();
+    return late;
   }
 }
 

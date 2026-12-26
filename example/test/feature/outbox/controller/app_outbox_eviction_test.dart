@@ -10,7 +10,6 @@ import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatDataSource, IChatMessage;
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_chunk.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_data_source.dart';
@@ -45,7 +44,7 @@ void main() {
     demo = TestOutbox.over(
       transfers,
       server: server,
-      latency: AccountMessages$Fake.defaultLatency,
+      latency: TestOutbox.editLatency,
     );
     source = GeneratedChatDataSource(messageCount: history);
   });
@@ -164,7 +163,7 @@ void main() {
       server: server,
       positions: OutgoingPositionStore(storage),
       localIds: LocalIdStore(storage),
-      latency: AccountMessages$Fake.defaultLatency,
+      latency: TestOutbox.editLatency,
     );
     final bound = await openChat();
     bound.sendText('before the restart');
@@ -177,7 +176,7 @@ void main() {
       server: server,
       positions: OutgoingPositionStore(storage),
       localIds: LocalIdStore(storage),
-      latency: AccountMessages$Fake.defaultLatency,
+      latency: TestOutbox.editLatency,
     );
     addTearDown(restarted.dispose);
     await restarted.chat(chat).bind(next).restore();

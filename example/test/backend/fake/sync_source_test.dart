@@ -5,8 +5,8 @@
 /// through `SyncSource` and its live feed.
 library;
 
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_send.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
@@ -68,7 +68,6 @@ Future<(ChatServer$Fake, SyncSource$Fake)> _logOver({
     server: server,
     reachable: reachable,
     store: store,
-    latency: Duration.zero,
     describe: BundledPacks.describe,
   );
   addTearDown(() {
@@ -270,7 +269,8 @@ void main() {
         'is back', () async {
       final reachable = ValueNotifier(true);
       addTearDown(reachable.dispose);
-      final (_, log) = await _logOver(reachable: reachable);
+      final (server, log) = await _logOver(reachable: reachable);
+      server.requests.isCut = () => !reachable.value;
       var resubscribed = 0;
       final batches = <UpdateBatch>[];
       log.listen(onBatch: batches.add, onResubscribed: () => resubscribed++);
@@ -299,7 +299,6 @@ void main() {
       final second = await SyncSource$Fake.load(
         server: server,
         store: store,
-        latency: Duration.zero,
         describe: BundledPacks.describe,
       );
       addTearDown(second.dispose);
@@ -428,7 +427,6 @@ void main() {
       final second = await SyncSource$Fake.load(
         server: server,
         store: store,
-        latency: Duration.zero,
         describe: BundledPacks.describe,
       );
       addTearDown(second.dispose);
@@ -476,7 +474,6 @@ void main() {
       final second = await SyncSource$Fake.load(
         server: server,
         store: store,
-        latency: Duration.zero,
         describe: BundledPacks.describe,
       );
       addTearDown(second.dispose);
@@ -495,7 +492,6 @@ void main() {
         final log = await SyncSource$Fake.load(
           server: server,
           store: store,
-          latency: Duration.zero,
           describe: BundledPacks.describe,
         );
         addTearDown(log.dispose);
@@ -527,7 +523,6 @@ void main() {
       final seeded = await SyncSource$Fake.load(
         server: updated,
         store: store,
-        latency: Duration.zero,
         describe: BundledPacks.describe,
       );
       addTearDown(seeded.dispose);
@@ -641,7 +636,6 @@ void main() {
       final second = await SyncSource$Fake.load(
         server: server,
         store: store,
-        latency: Duration.zero,
         describe: BundledPacks.describe,
       );
       addTearDown(second.dispose);

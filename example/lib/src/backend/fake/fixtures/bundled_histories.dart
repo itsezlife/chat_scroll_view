@@ -1,4 +1,3 @@
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/comments_assets.dart';
@@ -8,7 +7,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/seed_media_me
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/showcase_bodies.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/seed_histories.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart'
-    show BundledMessages;
+    show AppConfig, BundledMessages;
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/self_user.dart';
 
@@ -47,7 +46,7 @@ final class BundledHistories implements SeedHistories {
           bodies: ShowcaseBodies.withClips(showcaseClips),
           media: SeedMediaMessages.all,
         ),
-        BundledMessages.comments when chatId == AccountSeed.lone =>
+        BundledMessages.comments when chatId == AppConfig.bundledChat =>
           ChatSeed$Comments(
             await _comments(),
             at: at,

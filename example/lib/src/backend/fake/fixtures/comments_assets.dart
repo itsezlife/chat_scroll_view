@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/discussion_authors.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/platform/asset_bytes.dart'
     as environment_specific;

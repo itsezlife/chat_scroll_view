@@ -2750,6 +2750,18 @@ abstract class AppLocalizations {
   /// **'Назад'**
   String get reactionBack;
 
+  /// In place of the people or hashtags a message may name, while the server is slow to answer.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ищем…'**
+  String get suggestionsSlow;
+
+  /// In place of the people or hashtags a message may name, when the server did not answer.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не загрузилось. Нажмите, чтобы повторить'**
+  String get suggestionsFailed;
+
   /// No description provided for @reactionLoadFailed.
   ///
   /// In ru, this message translates to:
@@ -5761,6 +5773,24 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'{day}.{month}.{year}'**
   String attachFilesDate(String day, String month, String year);
+
+  /// Heading in the lab's server panel: what the server can push into the open chat.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервер меняет этот чат'**
+  String get labServerPushes;
+
+  /// In the lab's server panel: the server gives the user these rights in the open chat.
+  ///
+  /// In ru, this message translates to:
+  /// **'{rights, select, member{Разрешить мне здесь всё} readOnly{Оставить мне только чтение} banned{Запретить мне медиа и стикеры} slowMode{Включить медленный режим} other{}}'**
+  String labServerRights(String rights);
+
+  /// In the lab's server panel: the server takes the user out of the open group or channel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Исключить меня из этого чата'**
+  String get labServerRemove;
 }
 
 class _AppLocalizationsDelegate

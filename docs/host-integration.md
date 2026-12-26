@@ -648,8 +648,9 @@ Set `ComposerSpec.messageLengthLimit` from the server's `message_length_max`
 text, shows the remaining count at 100 or fewer and refuses the `primary`
 action while it is negative. To send, apply the host's own trim (skip it for an
 emoji-only text), encode `composer.sendableText` (not `richText`: it downgrades
-the mentions this draft did not resolve; pass `confirmMention` to confirm
-pasted ones against your users) with `RichTextMarkdown.encode`, and `clear()`.
+the mentions this draft did not resolve; ask your server about the pasted ones
+and call `trustMention` for each user it confirms, or pass `confirmMention`
+where the device knows its users) with `RichTextMarkdown.encode`, and `clear()`.
 A draft is the markdown of `richText`, written to the `KeyValueStore` under the
 chat id (and the edited message's id) debounced on change, removed on send, and
 loaded with `restore(RichTextMarkdown.decode(...))`.
@@ -772,8 +773,10 @@ Three things stay the host's, because they are feedback or data:
 - **Suggestions.** Register `ComposerQueryKind`s (`@`, `#`), build the panel from
   `composer.query` (the demo host puts it in the header strip with
   `ComposerHeader.suggestion`), and on a pick call `replaceQuery` with a real
-  mention atom or hashtag. Answer `confirmMention` from your own members so a
-  pasted mention survives the send.
+  mention atom or hashtag. The members are the server's to list: ask as the
+  user types, after a pause, and drop an answer to an earlier token. A pasted
+  mention survives the send once the host confirmed it, through `trustMention`
+  as the server answers or `confirmMention` where the device knows.
 - **Link preview.** Listen to the composer's text, wait one second after the
   last keystroke (none when the text jumped by more than two characters or the
   caret follows a space), detect with `DetectionPolicy.urlsOnly` on a copy and
@@ -1710,7 +1713,7 @@ return until the real one exists.
 | 8 | `uploads`: an mpx `UploadTransport` | sending media | deny media in the message sender, so that the chat says so |
 | 9 | `presence`: `PresenceRemote` | typing, online, last seen | no: the bundle always has one, and the app starts it with sync |
 | 10 | `notifySettings`: `NotifySettingsServer` | the settings per kind of chat on every device | no: the settings store reads it at the start |
-| 11 | `mentions`: `MentionDirectory` | `@` and `#` suggestions | `MentionDirectory.none()` |
+| 11 | `mentions`: `MentionDirectory` | `@` and `#` suggestions of one chat, and whom a paste may mention there | `MentionDirectory.none()` |
 | 12 | `push`: `AccountPush` | nothing yet: push is not wired | `PushRegistry$None` and `NoPushTokens` |
 
 Rules the interfaces do not show in their signatures:
@@ -1769,11 +1772,12 @@ Test `sync` and `presence` with `SyncSourceContract` and
 
 What the shipped account holds (its user, people, chats, rights, member counts,
 documents, photos and the histories the chats start with) is one value, an
-`AccountSeed` (`example/lib/src/backend/fake/account_seed.dart`). The fixtures
+`AccountSeed` (`example/lib/src/backend/fake/chat_server_seed.dart`). The fixtures
 in `example/lib/src/backend/fake/fixtures/` only build it
-(`BundledAccount.seed`, named once, by `InitializationEnvironment.serverSeed`);
-the in-process server is made with it, and every part of that backend answers
-from its server's. No other code reads it.
+(`BundledAccount.seed`); the in-process server is made with it
+(`BundledAccount.serve`, which `InitializationEnvironment.startChatServer`
+names) and keeps it to itself: every part of that backend asks the server. No
+other code reads it.
 
 To remove the in-process server, take out its case in "Connect the backend"
 and the parts of `InitializationContext` and

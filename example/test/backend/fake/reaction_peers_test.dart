@@ -4,8 +4,8 @@
 /// stores is what they did.
 library;
 
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/reaction_peers.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
@@ -35,7 +35,6 @@ void main() {
     );
     log = await SyncSource$Fake.load(
       server: server,
-      latency: Duration.zero,
       describe: BundledPacks.describe,
     );
     recent = [(id: 9, own: false), (id: 8, own: true), (id: 7, own: true)];

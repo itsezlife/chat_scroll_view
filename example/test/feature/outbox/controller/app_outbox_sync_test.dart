@@ -11,9 +11,9 @@ library;
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_reactions.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/away_posts.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
@@ -59,7 +59,6 @@ void main() {
     demo = TestOutbox.over(transfers = FakeOutboxTransfers(), server: server);
     log = await SyncSource$Fake.load(
       server: server,
-      latency: Duration.zero,
       describe: BundledPacks.describe,
     );
     sync = AccountSync(

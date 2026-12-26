@@ -17,7 +17,7 @@ typedef ChatFixtureLoader = Future<ChatDataSource> Function();
 /// Only the screens given it open over the harness's source. The app also opens
 /// chats with no screen (the unsent messages of an earlier run, a reply to a
 /// notification), over the account's own history: a test that restarts the app
-/// gives the server the history instead (`AccountSeed.histories`).
+/// gives the server the history instead.
 final class ChatRepository$Lab implements ChatRepository {
   /// Chats of the app's account and stores, their messages [source]'s.
   /// [outlivesLaunch] is whether they are the same conversations at the next

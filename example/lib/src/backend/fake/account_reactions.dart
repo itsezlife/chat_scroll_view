@@ -18,9 +18,14 @@ final class AccountReactions$Fake implements AccountReactions {
   final ChatServer$Fake _server;
 
   @override
-  Future<AvailableReactions> available() async {
+  Future<AvailableReactions> available() =>
+      _reach(_server.availableReactions());
+
+  /// The answer of [call], a server not reached told as the reactions' seams
+  /// tell it.
+  static Future<T> _reach<T>(Future<T> call) async {
     try {
-      return await _server.availableReactions();
+      return await call;
     } on ChatServerUnreachable catch (error, stackTrace) {
       Error.throwWithStackTrace(ReactionsUnreachable(error), stackTrace);
     }
@@ -37,7 +42,7 @@ final class AccountReactions$Fake implements AccountReactions {
 }
 
 /// Who reacted, from the demo's in-process [server]. A cursor is how many
-/// reactors came before; it never fails.
+/// reactors came before.
 final class ReactorsSource$Fake implements ReactorsSource {
   /// Reads [server].
   const ReactorsSource$Fake(this.server);
@@ -52,9 +57,28 @@ final class ReactorsSource$Fake implements ReactorsSource {
     required int limit,
     Reaction? only,
     String? cursor,
-  }) async {
+  }) => AccountReactions$Fake._reach(
+    server.requests.answer(
+      ChatServerRequest.reactors,
+      () => _pageOf(
+        ChatId.ofAccount(chat),
+        message,
+        limit: limit,
+        only: only,
+        cursor: cursor,
+      ),
+    ),
+  );
+
+  ReactorsPage _pageOf(
+    ChatId chat,
+    int message, {
+    required int limit,
+    required Reaction? only,
+    required String? cursor,
+  }) {
     final all = [
-      for (final reactor in server.reactorsOf(ChatId.ofAccount(chat), message))
+      for (final reactor in server.reactorsOf(chat, message))
         if (only == null || reactor.reaction == only) reactor,
     ];
     final start = math.min(int.parse(cursor ?? '0'), all.length);
@@ -76,6 +100,10 @@ final class UnreadReactionsSource$Fake implements UnreadReactionsSource {
   final ChatServer$Fake server;
 
   @override
-  Future<int?> oldest(CachedChatId chat) async =>
-      server.oldestUnreadReactionIn(ChatId.ofAccount(chat));
+  Future<int?> oldest(CachedChatId chat) => AccountReactions$Fake._reach(
+    server.requests.answer(
+      ChatServerRequest.unreadReaction,
+      () => server.oldestUnreadReactionIn(ChatId.ofAccount(chat)),
+    ),
+  );
 }

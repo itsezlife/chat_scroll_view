@@ -5,9 +5,9 @@ import 'package:meta/meta.dart';
 /// The terms an in-process server gives its rights on, the same in every
 /// chat.
 @immutable
-final class SeedTerms {
+final class ChatServerTerms {
   /// The demo's terms unless given.
-  const SeedTerms({
+  const ChatServerTerms({
     this.slowModeInterval = const Duration(seconds: 30),
     this.fileSizeLimit = 2000 * 1024 * 1024,
     this.unlock = 'boost',
@@ -29,8 +29,8 @@ final class SeedTerms {
 /// A real host resolves its rights (creator, admin, a personal ban with its
 /// date, the default ban, a boost) into outcomes; the demo names four
 /// chats' worth of outcomes instead, so each denied form has a chat that
-/// shows it. Which chat has which is the seed's (`SeedChat.rights`).
-enum SeedRights {
+/// shows it. Which chat has which is the seed's (its chat's to say).
+enum ChatServerRights {
   /// A member who may do everything, within the demo backend's limits.
   member,
 
@@ -54,9 +54,9 @@ enum SeedRights {
   /// old, so that every edit can be tried on the messages they start with. A
   /// chat's default is the user's own messages, for a time.
   static ChatRights of(
-    SeedRights? rights, {
+    ChatServerRights? rights, {
     required DateTime bannedUntil,
-    SeedTerms terms = const SeedTerms(),
+    ChatServerTerms terms = const ChatServerTerms(),
   }) => ChatRights(
     writes: switch (rights) {
       null => null,
@@ -80,6 +80,6 @@ enum SeedRights {
 
   /// How long a member of a chat with these rights waits between two sends on
   /// [terms]; null outside slow mode.
-  Duration? waitOn(SeedTerms terms) =>
+  Duration? waitOn(ChatServerTerms terms) =>
       this == slowMode ? terms.slowModeInterval : null;
 }

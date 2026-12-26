@@ -79,11 +79,11 @@ final class AccountMessages$Supabase implements AccountMessages {
   bool get takesMedia => false;
 
   @override
-  Iterable<OutgoingMediaItem> get mediaOnDevice => const [];
+  Future<List<OutgoingMediaItem>> mediaOnDevice() async => const [];
 
   /// Null: the chat's source and account sync hear the server themselves.
   @override
-  OpenChatRemote? openChat(ChatId chatId, ChatDataSource source) => null;
+  OpenChatFeed? openChat(ChatId chatId, ChatDataSource source) => null;
 
   static String _newWriteTag() {
     final random = math.Random.secure();

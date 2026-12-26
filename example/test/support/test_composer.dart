@@ -330,7 +330,7 @@ final class TestComposer {
       accountPacks: sources.packs,
       composer: ComposerDependencies(
         panel: panel,
-        mentions: MentionDirectory$Fake(BundledAccount.seed()),
+        mentions: MentionDirectory$Fake(server),
         clipboard: clipboard,
       ),
       attach: AttachDependencies(

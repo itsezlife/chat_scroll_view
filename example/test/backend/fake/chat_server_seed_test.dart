@@ -7,15 +7,15 @@
 library;
 
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_send.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_people.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -45,11 +45,13 @@ void main() {
           kind: ChatDeliveryKind.group,
           actors: [UserId(20)],
           memberCount: 3,
-          rights: SeedRights.slowMode,
+          rights: ChatServerRights.slowMode,
         ),
       ],
-      terms: SeedTerms(slowModeInterval: Duration(seconds: 5)),
-      hashtags: ['ours'],
+      terms: ChatServerTerms(slowModeInterval: Duration(seconds: 5)),
+      hashtags: {
+        _group: ['ours'],
+      },
     );
     const theirs = AccountSeed(
       self: SelfUser(UserId(2), 'Lou'),
@@ -63,7 +65,9 @@ void main() {
           memberCount: 9,
         ),
       ],
-      hashtags: ['theirs'],
+      hashtags: {
+        _group: ['theirs'],
+      },
     );
 
     test('share nothing: the user, the chats, the counts, the rights and '
@@ -76,8 +80,17 @@ void main() {
       expect((facts.$1.memberCount, facts.$2.memberCount), (3, 9));
       expect(facts.$1.slowMode, const Duration(seconds: 5));
       expect(facts.$2.slowMode, isNull);
-      expect(a.mentions.suggestionsOf('hashtag', '').single.label, '#ours');
-      expect(b.mentions.suggestionsOf('hashtag', '').single.label, '#theirs');
+      Future<List<String>> tagsOf(AccountBackend$Fake backend) async => [
+        for (final tag in (await backend.mentions.suggestions(
+          _group,
+          'hashtag',
+          '',
+          limit: 5,
+        )).items)
+          tag.label,
+      ];
+      expect(await tagsOf(a), ['#ours']);
+      expect(await tagsOf(b), ['#theirs']);
     });
 
     test(
@@ -201,7 +214,6 @@ Future<AccountBackend$Fake> _backendOf(AccountSeed seed) async {
     server: server,
     draftOf: (_) async => null,
     monitor: monitor,
-    commandLatency: Duration.zero,
     media: OutgoingMedia(),
     describe: BundledPacks.describe,
     ids: LocalIdStore(FakeKeyValueStore()),

@@ -1,7 +1,6 @@
 import 'dart:ui' show AppLifecycleState;
 
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
@@ -61,7 +60,7 @@ void main() {
       OutboxTransfers.of(harness.transfers),
       server: server,
       networkCut: cut,
-      latency: AccountMessages$Fake.defaultLatency,
+      latency: TestOutbox.editLatency,
     );
     addTearDown(demo.dispose);
   });
@@ -182,7 +181,7 @@ void main() {
     expect(rowsReading('held'), isEmpty);
 
     // The copy's delete reaches the server.
-    await Future<void>.delayed(AccountMessages$Fake.defaultLatency * 2);
+    await Future<void>.delayed(TestOutbox.editLatency * 2);
     await pumpEventQueue();
     expect(rowsReading('held'), isEmpty);
     expect(

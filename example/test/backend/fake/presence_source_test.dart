@@ -9,8 +9,8 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatListRow;
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/presence_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
@@ -81,13 +81,11 @@ final class _Rig {
     );
     final log = await SyncSource$Fake.load(
       server: server,
-      latency: Duration.zero,
       describe: BundledPacks.describe,
     );
     final demo = PresenceSource$Fake(
       log: log,
       server: server,
-      latency: Duration.zero,
       now: () => clock,
     );
     return _Rig._(server, log, demo);
@@ -110,7 +108,7 @@ final class _Rig {
     self: TestAccount.me.id,
     policy: PresencePolicy.android,
     summaryOf: summaryOf,
-    senderOf: demo.userOf,
+    senderOf: (_, _) => null,
     now: () => clock,
   )..start();
 
@@ -211,19 +209,7 @@ void main() {
     final posted = rig.server.history(_direct).single;
     expect(posted.body, 'A short reply');
     // The host hears every committed incoming message.
-    account.presence.heardMessage(
-      _direct,
-      rig.demo.userOf(
-        _direct,
-        CachedMessage(
-          id: 1,
-          sender: ChatServer$Fake.peerName,
-          createdAt: DateTime.utc(2026),
-          updatedAt: DateTime.utc(2026),
-          body: rig.server.bodies.codec.encode(posted),
-        ),
-      )!,
-    );
+    account.presence.heardMessage(_direct, posted.senderId!);
     expect(activity.value.isEmpty, isTrue);
     await rig.finish(tester);
   });

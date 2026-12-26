@@ -442,6 +442,8 @@
   "reactionCount": "{count, plural, one{1 reaction} other{{count} reactions}}",
   "reactionEveryone": "Everyone",
   "reactionBack": "Back",
+  "suggestionsSlow": "Looking…",
+  "suggestionsFailed": "Couldn't load. Tap to retry",
   "reactionLoadFailed": "Couldn't load. Tap to retry",
   "reactionTodayAt": "today at {time}",
   "reactionYesterdayAt": "yesterday at {time}",
@@ -943,5 +945,8 @@
   "attachFilesAccessNeeded": "Allow access to browse these files.",
   "attachFilesAccessDenied": "Access was denied. Allow it in the system settings.",
   "attachFilesAccessGone": "This storage is no longer available.",
-  "attachFilesDate": "{month}/{day}/{year}"
+  "attachFilesDate": "{month}/{day}/{year}",
+  "labServerPushes": "The server changes this chat",
+  "labServerRights": "{rights, select, member{Let me do everything here} readOnly{Let me only read here} banned{Forbid me media and stickers here} slowMode{Put this chat in slow mode} other{}}",
+  "labServerRemove": "Remove me from this chat"
 }

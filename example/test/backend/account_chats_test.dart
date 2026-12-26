@@ -8,11 +8,11 @@ library;
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_chats.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_chats_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
@@ -21,6 +21,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
 import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -47,7 +48,7 @@ ChatServer$Fake _server({DateTime Function() now = DateTime.now}) {
           id: _strict,
           title: 'Strict',
           kind: ChatDeliveryKind.group,
-          rights: SeedRights.banned,
+          rights: ChatServerRights.banned,
         ),
       ],
       documents: {'notes': _notes},
@@ -157,12 +158,44 @@ void main() {
     });
   });
 
+  test('a chat the user was taken out of is answered with that, by this run '
+      'of the server and the next', () async {
+    final store = FakeKeyValueStore();
+    Future<ChatServer$Fake> launch() async {
+      final server = await ChatServer$Fake.load(
+        store,
+        seed: const AccountSeed(
+          self: TestAccount.me,
+          chats: [
+            SeedChat(id: _team, title: 'Team', kind: ChatDeliveryKind.group),
+          ],
+        ),
+      );
+      addTearDown(server.dispose);
+      return server;
+    }
+
+    final first = await launch();
+    first.removeFromChat(_team);
+    await pumpEventQueue();
+    for (final server in [first, await launch()]) {
+      expect(server.isRemovedFrom(_team), isTrue);
+      await expectLater(
+        server.chatFacts(_team),
+        throwsA(isA<ChatServerRefused>()),
+      );
+      expect(
+        await AccountChats$Fake(server).facts(_team),
+        const ChatFacts(rights: ChatRights.removed()),
+      );
+    }
+  });
+
   test('facts the server changes are told by the log as the chat again, and '
       'answered from then on', () async {
     final server = _server();
     final log = await SyncSource$Fake.load(
       server: server,
-      latency: Duration.zero,
       describe: BundledPacks.describe,
     );
     addTearDown(log.dispose);

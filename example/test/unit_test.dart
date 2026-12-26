@@ -16,10 +16,10 @@ import 'backend/account_reactions_test.dart' as account_reactions_test;
 import 'backend/backend_imports_test.dart' as backend_imports_test;
 import 'backend/backend_test.dart' as backend_test;
 import 'backend/chat_history_remote_test.dart' as chat_history_remote_test;
-import 'backend/fake/account_seed_test.dart' as account_seed_test;
 import 'backend/fake/chat_server_link_test.dart' as chat_server_link_test;
 import 'backend/fake/chat_server_requests_test.dart'
     as chat_server_requests_test;
+import 'backend/fake/chat_server_seed_test.dart' as chat_server_seed_test;
 import 'backend/fake/chat_server_test.dart' as chat_server_test;
 import 'backend/fake/fixtures/animated_emoji_pack_test.dart'
     as animated_emoji_pack_test;
@@ -41,6 +41,7 @@ import 'backend/fake/reactors_source_test.dart' as reactors_source_test;
 import 'backend/fake/sync_source_state_test.dart' as sync_source_state_test;
 import 'backend/fake/sync_source_test.dart' as sync_source_test;
 import 'backend/fake/upload_transport_test.dart' as upload_transport_test;
+import 'backend/mention_directory_test.dart' as mention_directory_test;
 import 'backend/supabase/account_library_supabase_test.dart'
     as account_library_supabase_test;
 import 'backend/supabase/backend_adapter_test.dart' as backend_adapter_test;
@@ -311,10 +312,14 @@ import 'feature/composer/controller/composer_session_test.dart'
     as composer_session_test;
 import 'feature/composer/controller/files_page_wiring_test.dart'
     as files_page_wiring_test;
+import 'feature/composer/controller/mention_suggestions_controller_test.dart'
+    as mention_suggestions_controller_test;
 import 'feature/composer/controller/panel_playback_hold_test.dart'
     as panel_playback_hold_test;
 import 'feature/composer/controller/panel_texture_warmer_test.dart'
     as panel_texture_warmer_test;
+import 'feature/composer/controller/pasted_mentions_test.dart'
+    as pasted_mentions_test;
 import 'feature/composer/data/draft_store_stored_test.dart'
     as draft_store_stored_test;
 import 'feature/composer/data/http_open_graph_resolver_test.dart'
@@ -685,6 +690,7 @@ import 'panel_perf/frame_metrics_test.dart' as panel_perf_frame_metrics_test;
 import 'panel_perf/report_test.dart' as panel_perf_report_test;
 
 void main() {
+  group('backend/mention_directory_test.dart', mention_directory_test.main);
   group('backend/chat_history_remote_test.dart', chat_history_remote_test.main);
   group(
     'feature/chat/controller/chat_actions_test.dart',
@@ -1645,6 +1651,14 @@ void main() {
     chat_edit_focus_test.main,
   );
   group(
+    'feature/composer/controller/mention_suggestions_controller_test.dart',
+    mention_suggestions_controller_test.main,
+  );
+  group(
+    'feature/composer/controller/pasted_mentions_test.dart',
+    pasted_mentions_test.main,
+  );
+  group(
     'feature/composer/controller/composer_session_seams_test.dart',
     composer_session_seams_test.main,
   );
@@ -2013,7 +2027,7 @@ void main() {
     'feature/settings/widget/quick_reaction_settings_test.dart',
     quick_reaction_settings_test.main,
   );
-  group('backend/fake/account_seed_test.dart', account_seed_test.main);
+  group('backend/fake/chat_server_seed_test.dart', chat_server_seed_test.main);
   group('backend/account_reactions_test.dart', account_reactions_test.main);
   group(
     'feature/message/controller/available_reactions_controller_test.dart',

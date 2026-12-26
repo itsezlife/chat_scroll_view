@@ -471,11 +471,10 @@ void main() {
 
       expect(back.content, 'old');
       expect(back.senderId, isNull);
-      expect(ChatMessageCacheCodec.senderIdOf(row), isNull);
     });
 
-    test('the sender\'s id is read of a row alone too; one that is no whole '
-        'number is refused', () {
+    test('the sender\'s id is read back; one that is no whole number is '
+        'refused', () {
       CachedMessage row(String id) => CachedMessage(
         id: 3,
         sender: 's',
@@ -484,7 +483,10 @@ void main() {
         body: '{"v":3,"kind":"user","content":"x","senderId":$id}',
       );
 
-      expect(ChatMessageCacheCodec.senderIdOf(row('4')), const UserId(4));
+      expect(
+        (codec.decode(row('4')) as ChatMessage$User).senderId,
+        const UserId(4),
+      );
       expect(() => codec.decode(row('"4"')), throwsFormatException);
     });
 

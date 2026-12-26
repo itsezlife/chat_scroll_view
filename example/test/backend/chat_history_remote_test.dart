@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_histories.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
@@ -252,7 +252,6 @@ _Rig _inProcess({required bool withSent, ChatServer$Fake? server}) {
       demo,
       ChatServerRows(OutgoingMedia()),
       withSent: withSent,
-      pageLatency: Duration.zero,
     ),
     chat: chat,
     oldest: 0,

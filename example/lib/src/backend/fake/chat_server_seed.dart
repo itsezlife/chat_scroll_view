@@ -1,5 +1,5 @@
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/seed_histories.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
@@ -14,8 +14,8 @@ import 'package:meta/meta.dart';
 /// it, their chats, and what those chats hold.
 ///
 /// Built once and given to the server as it is made (`ChatServer$Fake`),
-/// which owns it: every part of the fake backend answers from the server's,
-/// so two servers with different seeds share nothing. Who a person is, is
+/// which owns it and shows it to nobody: every part of the fake backend asks
+/// the server, so two servers with different seeds share nothing. Who a person is, is
 /// their id; a name is only what is shown.
 @immutable
 final class AccountSeed {
@@ -30,16 +30,12 @@ final class AccountSeed {
     this.files = const [],
     this.packs = const [],
     this.content = const [],
-    this.terms = const SeedTerms(),
+    this.terms = const ChatServerTerms(),
     this.handles = const [],
-    this.hashtags = const [],
+    this.hashtags = const {},
     this.reactions = AvailableReactions.none,
     this.legacySenders = const {},
   });
-
-  /// The chat a seed may hold outside the account's list, which the app opens
-  /// where none is named.
-  static const ChatId lone = ChatId('chat');
 
   /// The signed-in user: no one else on the server shares the id.
   final SelfUser self;
@@ -72,13 +68,13 @@ final class AccountSeed {
   final List<BundledItem> content;
 
   /// The terms the server's rights are given on.
-  final SeedTerms terms;
+  final ChatServerTerms terms;
 
-  /// Whom a message may mention.
+  /// Whom a message may mention in any chat, beside the chat's own members.
   final List<SeedHandle> handles;
 
-  /// The tags a message may name.
-  final List<String> hashtags;
+  /// The tags the messages a chat starts with name, by chat.
+  final Map<ChatId, List<String>> hashtags;
 
   /// The emoji a message may be answered with, in the server's order.
   final AvailableReactions reactions;
@@ -168,7 +164,7 @@ final class SeedChat {
   final int? memberCount;
 
   /// What the user may do in it; null for what its kind allows.
-  final SeedRights? rights;
+  final ChatServerRights? rights;
 
   /// Whether the chat's other user starts as a contact (the saved chat counts
   /// as one), for the chat filters' kinds.

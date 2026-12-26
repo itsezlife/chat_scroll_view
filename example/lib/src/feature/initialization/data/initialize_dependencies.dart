@@ -5,8 +5,6 @@ import 'package:account_cache_drift/account_cache_drift.dart'
     show DriftMessageCache;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_messages.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_backend_supabase.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
@@ -535,13 +533,11 @@ _dependencySteps = <String, _InitializationStep>{
       ),
       AppBackend.fake => await AccountBackend$Fake.open(
         server: context.teardowns.own(
-          await ChatServer$Fake.load(
+          await context.environment.startChatServer(
               dependencies.keyValueStore,
-              seed: context.environment.serverSeed(
-                messages: config.bundledMessages,
-                showcaseClips: dependencies.lab.showcaseBodies,
-                showcaseFiles: dependencies.lab.bundledItems,
-              ),
+              messages: config.bundledMessages,
+              showcaseClips: dependencies.lab.showcaseBodies,
+              showcaseFiles: dependencies.lab.bundledItems,
               readDelay: context.environment.peerReadDelay,
             )
             ..requests.latency = context.environment.serverLatency
@@ -559,10 +555,6 @@ _dependencySteps = <String, _InitializationStep>{
             ? dependencies.keyValueStore
             : null,
         monitor: context.connection.monitor,
-        // A stand-in engine (a test's fake) answers at once.
-        commandLatency: context.environment.outboxTransfers == null
-            ? AccountMessages$Fake.defaultLatency
-            : Duration.zero,
         media: context.outgoingMedia,
         describe: context.known.describe,
         ids: LocalIdStore(dependencies.keyValueStore),

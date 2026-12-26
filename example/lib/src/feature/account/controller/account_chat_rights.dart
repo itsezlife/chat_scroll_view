@@ -20,7 +20,9 @@ import 'package:listen/listen.dart' as listen;
 /// | its facts carry them ([AccountChatFacts]) | the facts' |
 /// | none | [ChatRights.new]: nothing is denied beside what the chat's kind does |
 ///
-/// A summary is pushed, so a change of the rights in it is here at once.
+/// A summary is pushed, so a change of the rights in it is here at once. A
+/// group or channel gone from the list is kept as left, so the next launch,
+/// whose list never had it, opens it so too, with or without the server.
 final class AccountChatRights {
   /// The rights the summaries of [chats] and the [facts] say. [chats] is null
   /// for an account nothing keeps current: its rights are the facts' alone.
@@ -37,8 +39,8 @@ final class AccountChatRights {
   final listen.ValueListenable<List<ChatSummary>>? _chats;
   final foundation.ValueNotifier<int> _$changes = foundation.ValueNotifier(0);
 
-  // The rights each listed chat's summary carries.
-  Map<ChatId, EncodedChatRights?> _$listed = const {};
+  // The listed chats, whose summaries may carry the rights in them.
+  Map<ChatId, ChatSummary> _$listed = const {};
 
   // The chats that left the list in this run.
   final Set<ChatId> _$removed = {};
@@ -52,7 +54,7 @@ final class AccountChatRights {
   /// them.
   ChatRights now(ChatId chat) {
     if (_$removed.contains(chat)) return const ChatRights.removed();
-    return switch (_$listed[chat]) {
+    return switch (_$listed[chat]?.rights) {
           final text? => _readOf(chat, text),
           null => null,
         } ??
@@ -84,12 +86,18 @@ final class AccountChatRights {
     if (chats == null) return;
     final listed = {
       for (final summary in chats.value)
-        ChatId.ofAccount(summary.chat): summary.rights,
+        ChatId.ofAccount(summary.chat): summary,
     };
-    for (final chat in _$listed.keys) {
-      if (!listed.containsKey(chat)) _$removed.add(chat);
+    for (final MapEntry(key: chat, value: summary) in _$listed.entries) {
+      if (listed.containsKey(chat)) continue;
+      _$removed.add(chat);
+      // A conversation of two is deleted, never left: the other still has it.
+      if (summary.kind != ChatKind.direct) _facts.leave(chat);
     }
-    _$removed.removeWhere(listed.containsKey);
+    for (final chat in _$removed.where(listed.containsKey).toList()) {
+      _$removed.remove(chat);
+      if (listed[chat]?.kind != ChatKind.direct) _facts.rejoin(chat);
+    }
     _$listed = listed;
     _$changes.value++;
   }

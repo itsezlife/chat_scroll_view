@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:chat_outbox/chat_outbox.dart' show OutboxNumbering;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_history_remote.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_histories.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -46,11 +46,7 @@ void main() {
     cache = FakeMessageCache();
     sent = OutboxHistory$Fake(server, ChatServerRows(OutgoingMedia()));
     remote = _CountedRemote(
-      ChatHistoryRemote$Fake(
-        server,
-        ChatServerRows(OutgoingMedia()),
-        pageLatency: Duration.zero,
-      ),
+      ChatHistoryRemote$Fake(server, ChatServerRows(OutgoingMedia())),
     );
   });
 
@@ -218,7 +214,6 @@ void main() {
       server,
       ChatServerRows(OutgoingMedia()),
       withSent: true,
-      pageLatency: Duration.zero,
     );
     server.postPeer(_chat, body: 'New');
     // From the server, then from the device.

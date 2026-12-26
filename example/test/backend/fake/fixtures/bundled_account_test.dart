@@ -5,11 +5,11 @@
 library;
 
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
@@ -36,7 +36,6 @@ void main() {
       server: server,
       draftOf: draftOf ?? (_) async => null,
       monitor: monitor,
-      commandLatency: Duration.zero,
       media: OutgoingMedia(),
       describe: BundledPacks.describe,
       ids: LocalIdStore(FakeKeyValueStore()),
@@ -138,7 +137,10 @@ void main() {
 
   test('the chats show every form of the rights', () {
     final named = {for (final chat in BundledAccount.chats) ?chat.rights};
-    expect(named, containsAll([SeedRights.banned, SeedRights.slowMode]));
+    expect(
+      named,
+      containsAll([ChatServerRights.banned, ChatServerRights.slowMode]),
+    );
     // The other two are a channel's and every other chat's.
     expect({
       for (final chat in BundledAccount.chats)
@@ -156,7 +158,10 @@ void main() {
       expect(facts.memberCount, chat.memberCount, reason: chat.title);
       expect(
         (facts.rights!.media.isNotEmpty, facts.slowMode != null),
-        (chat.rights == SeedRights.banned, chat.rights == SeedRights.slowMode),
+        (
+          chat.rights == ChatServerRights.banned,
+          chat.rights == ChatServerRights.slowMode,
+        ),
         reason: chat.title,
       );
     }

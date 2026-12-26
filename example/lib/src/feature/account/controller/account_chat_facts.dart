@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/storage/chat_facts_codec.dart';
 import 'package:chat_scroll_view_example/src/common/storage/chat_records.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/chat_facts_state.dart';
@@ -19,6 +20,7 @@ import 'package:listen/listen.dart' as listen;
 /// | the first time a chat's facts are wanted | [of] |
 /// | as a chat opens, unless its answer is [freshness] young | [open] |
 /// | when account sync told the chat again and someone listens to its facts: at once, or as the answer held turns [freshness] old | [follow], [refresh] |
+/// | when the account's list lost the chat, or has it again, and someone listens | [leave], [rejoin] |
 /// | after a failure, once the connection is back or the chat opens | by itself, [open] |
 ///
 /// The log tells a chat again for much that is none of its facts (a mute, a
@@ -93,6 +95,32 @@ final class AccountChatFacts {
     if (held.state.isWatched) _want(chat, held);
   }
 
+  /// The user is no longer in [chat], as the account's list tells before the
+  /// server is asked: kept, so the next launch opens the chat so too, and an
+  /// answer to what was asked before is dropped.
+  void leave(ChatId chat) => _replace(
+    chat,
+    ChatFacts(
+      rights: const ChatRights.removed(),
+      documents: known(chat)?.documents ?? const {},
+    ),
+  );
+
+  /// The user is in [chat] again: what was kept of it as [leave] left it goes.
+  void rejoin(ChatId chat) => _replace(chat, null);
+
+  void _replace(ChatId chat, ChatFacts? facts) {
+    if (_$disposed) return;
+    unawaited(_keep(chat, facts));
+    final held = _$held[chat];
+    if (held == null) return;
+    held
+      ..told += 1
+      ..answeredAt = null
+      ..state.value = ChatFactsState.loading(facts ?? const ChatFacts());
+    if (held.state.isWatched) _want(chat, held);
+  }
+
   // Asks where the answer held is old or none; a fresh one that may have
   // changed is asked for once it is old, if someone still listens then.
   void _want(ChatId chat, _$Held held) {
@@ -155,7 +183,7 @@ final class AccountChatFacts {
       l.w('The kept facts of a chat were not read: $error', stackTrace);
       return;
     }
-    if (_$disposed || held.answeredAt != null) return;
+    if (_$disposed || held.answeredAt != null || held.told > 0) return;
     held.state.value = switch (held.state.value) {
       ChatFactsState$Failed() => ChatFactsState.failed(facts),
       _ => ChatFactsState.loading(facts),
@@ -169,6 +197,7 @@ final class AccountChatFacts {
       ..asking = true
       ..changed = false
       ..state.value = ChatFactsState.loading(held.state.value.facts);
+    final told = held.told;
     ChatFacts? answer;
     try {
       answer = await _chats.facts(chat);
@@ -179,6 +208,11 @@ final class AccountChatFacts {
     }
     if (_$disposed) return;
     held.asking = false;
+    if (told != held.told) {
+      // Asked before the user left the chat, or was let back in.
+      if (held.state.isWatched) _want(chat, held);
+      return;
+    }
     final had = held.state.value.facts;
     if (answer != null) {
       final said = answer;
@@ -195,15 +229,16 @@ final class AccountChatFacts {
     }
   }
 
-  Future<void> _keep(ChatId chat, ChatFacts facts) async {
+  // Null keeps nothing of the chat.
+  Future<void> _keep(ChatId chat, ChatFacts? facts) async {
     try {
-      await _records.write(
-        chat,
-        StoredValue(
+      await _records.write(chat, switch (facts) {
+        final facts? => StoredValue(
           const ChatFactsCodec().encode(facts),
           version: ChatFactsCodec.version,
         ),
-      );
+        null => null,
+      });
     } on Object catch (error, stackTrace) {
       l.w('The facts of a chat were not kept: $error', stackTrace);
     }
@@ -246,6 +281,9 @@ final class _$Held {
 
   /// Whether the server told the chat again after it was asked.
   bool changed = false;
+
+  /// How many times the account's list told whether the user is in the chat.
+  int told = 0;
 
   /// When the server answered last in this run; null before it did.
   DateTime? answeredAt;

@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_change.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_people.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source_state.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
@@ -22,7 +22,7 @@ import 'package:l/l.dart';
 /// stores a message of it: the [chat], and the end of the history it starts
 /// with.
 typedef _Listed = ({
-  SeedChat chat,
+  ChatServerChat chat,
 
   // How many messages the history holds (ids `0..shippedCount-1`): the
   // server's counter of the chat starts after them.
@@ -94,15 +94,14 @@ typedef _Listed = ({
 /// it comes back every listener hears it resubscribed, which is the
 /// engine's reconnect.
 ///
-/// Requests take [latency] (so Updating shows) and throw [SyncUnreachable]
-/// while the server cannot be reached.
+/// Every request goes the way of the server's others ([ChatServerRequests]):
+/// it throws [SyncUnreachable] while the server cannot be reached.
 final class SyncSource$Fake implements SyncSource {
   SyncSource$Fake._({
     required ChatServer$Fake server,
     required List<_Listed> chats,
     required foundation.ValueListenable<bool>? reachable,
     required KeyValueStore? store,
-    required this.latency,
     required DateTime Function() now,
     required DescribeContent describe,
     required SyncSourceState kept,
@@ -122,7 +121,11 @@ final class SyncSource$Fake implements SyncSource {
        _$muted = {...kept.muted},
        _$markedUnread = {...kept.markedUnread},
        _$archived = {...kept.archived},
-       _$left = {...kept.left},
+       _$left = {
+         ...kept.left,
+         for (final (:chat, shippedCount: _, newest: _, date: _) in chats)
+           if (server.isRemovedFrom(chat.id)) chat.id,
+       },
        _$cleared = {...kept.cleared},
        _$seeded = kept.seeded,
        _$told = {...kept.told},
@@ -145,7 +148,7 @@ final class SyncSource$Fake implements SyncSource {
 
   /// A log over [server] of its account, whose cursor, read marks, pins and
   /// mutes [store] keeps (none kept without one). It lists the account's chats
-  /// ([AccountSeed.listed]), none unless [listsChats]. A chat the server has
+  /// ([ChatServer$Fake.chats]), none unless [listsChats]. A chat the server has
   /// not opened yet opens with its counter after its shipped history. [drafts]
   /// are the user's unsent drafts as the device kept them, by chat.
   ///
@@ -161,7 +164,6 @@ final class SyncSource$Fake implements SyncSource {
     foundation.ValueListenable<bool>? reachable,
     KeyValueStore? store,
     Map<ChatId, ChatDraft> drafts = const {},
-    Duration latency = defaultLatency,
     DateTime Function() now = DateTime.now,
   }) async {
     final chats = [if (listsChats) ...await _listedOf(server, now())];
@@ -174,12 +176,14 @@ final class SyncSource$Fake implements SyncSource {
         if (chat.unread) chat.id,
     };
     final kept = await _read(store);
+    // A server kept from before it told who is out of a chat learns it from the
+    // log; nothing hears the change yet.
+    kept.left.forEach(server.removeFromChat);
     final log = SyncSource$Fake._(
       server: server,
       chats: chats,
       reachable: reachable,
       store: store,
-      latency: latency,
       now: now,
       describe: describe,
       kept: kept,
@@ -216,9 +220,9 @@ final class SyncSource$Fake implements SyncSource {
     ChatServer$Fake server,
     DateTime now,
   ) async => [
-    for (final (index, chat) in server.seed.listed.indexed)
-      switch (await server.seeds.listedOf(chat.id)) {
-        ChatSeed(:final count, :final newest) => (
+    for (final (index, chat) in server.chats.indexed)
+      switch (await server.messages.listed(chat.id)) {
+        (:final count, :final newest) => (
           chat: chat,
           shippedCount: count,
           newest: newest,
@@ -270,9 +274,6 @@ final class SyncSource$Fake implements SyncSource {
   static const String namespace = 'demo_sync';
   static const String _stateKey = 'state';
 
-  /// The [latency] unless given.
-  static const Duration defaultLatency = Duration(milliseconds: 250);
-
   /// How many updates one difference lists before it answers a slice.
   static const int sliceLimit = 100;
 
@@ -284,10 +285,7 @@ final class SyncSource$Fake implements SyncSource {
   final DateTime Function() _now;
 
   /// The user the log is of: their messages are outgoing.
-  SelfUser get self => _server.seed.self;
-
-  /// How long each request takes.
-  final Duration latency;
+  SelfUser get self => _server.self;
 
   late final StreamSubscription<ChatServerChange> _$subscription;
   final List<({SyncUpdate update, int pts, DateTime date})> _$log = [];
@@ -327,7 +325,7 @@ final class SyncSource$Fake implements SyncSource {
   Future<void> _$written = Future.value();
 
   /// The chats of the account, in the order they were listed.
-  Iterable<SeedChat> get directory =>
+  Iterable<ChatServerChat> get directory =>
       _chats.values.map((listed) => listed.chat);
 
   /// Whether the server can be reached now.
@@ -555,7 +553,8 @@ final class SyncSource$Fake implements SyncSource {
     if (_$disposed || !_chats.containsKey(chatId) || isGone(chatId)) return;
     switch (how) {
       case ChatDeletion.leave:
-        _$left.add(chatId);
+        // The server tells the log, as when someone else takes the user out.
+        return _server.removeFromChat(chatId);
       case ChatDeletion.forMe || ChatDeletion.forEveryone:
         _$cleared[chatId] = _newestIdOf(chatId) ?? -1;
     }
@@ -975,14 +974,16 @@ final class SyncSource$Fake implements SyncSource {
   SyncState get _current => SyncState(pts: _$pts, date: _now().toUtc());
 
   @override
-  Future<SyncState> state() async {
-    await _request();
-    return _current;
-  }
+  Future<SyncState> state() =>
+      _asked(ChatServerRequest.syncState, () => _current);
 
   @override
-  Future<Difference> difference(SyncState from, {int? limit}) async {
-    await _request();
+  Future<Difference> difference(SyncState from, {int? limit}) => _asked(
+    ChatServerRequest.difference,
+    () => _differenceSince(from, limit: limit),
+  );
+
+  Difference _differenceSince(SyncState from, {required int? limit}) {
     // A cursor ahead of the log (a run that kept its cursor but not its
     // updates) or older than this run's start: the log cannot list what
     // the device missed.
@@ -1009,8 +1010,12 @@ final class SyncSource$Fake implements SyncSource {
   }
 
   @override
-  Future<ChatListPage> chats({required int limit, PageToken? after}) async {
-    await _request();
+  Future<ChatListPage> chats({required int limit, PageToken? after}) => _asked(
+    ChatServerRequest.chatList,
+    () => _chatsAfter(after, limit: limit),
+  );
+
+  ChatListPage _chatsAfter(PageToken? after, {required int limit}) {
     final all = [
       for (final chat in _chats.keys)
         if (!isGone(chat)) _summaryOf(chat),
@@ -1027,21 +1032,19 @@ final class SyncSource$Fake implements SyncSource {
   }
 
   @override
-  Future<List<ChatSummary>> chatsById(Iterable<CachedChatId> ids) async {
-    await _request();
-    return [
+  Future<List<ChatSummary>> chatsById(Iterable<CachedChatId> ids) => _asked(
+    ChatServerRequest.chatsById,
+    () => [
       for (final id in ids.toSet())
         if (ChatId.ofAccount(id) case final chat
             when _chats.containsKey(chat) && !isGone(chat))
           _summaryOf(chat),
-    ];
-  }
+    ],
+  );
 
   @override
-  Future<ChatFilters> filters() async {
-    await _request();
-    return _$filters;
-  }
+  Future<ChatFilters> filters() =>
+      _asked(ChatServerRequest.filters, () => _$filters);
 
   @override
   void Function() listen({
@@ -1056,9 +1059,12 @@ final class SyncSource$Fake implements SyncSource {
     };
   }
 
-  Future<void> _request() async {
-    if (latency > Duration.zero) await Future<void>.delayed(latency);
-    if (!reachable) throw const SyncUnreachable('demo: the server is cut off');
+  Future<T> _asked<T>(ChatServerRequest request, T Function() answer) async {
+    try {
+      return await _server.requests.answer(request, answer);
+    } on ChatServerUnreachable catch (error, stackTrace) {
+      Error.throwWithStackTrace(SyncUnreachable(error), stackTrace);
+    }
   }
 
   /// Stops hearing the server and drops the listeners. Idempotent.

@@ -7,7 +7,6 @@ import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.da
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_request_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_session.dart';
 import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
-import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
 import 'package:content_model/content_model.dart';
 
 /// [PresenceSource] over the backend: the signed-in user's private
@@ -104,10 +103,6 @@ final class PresenceSource$Supabase implements PresenceRemote {
   @override
   Future<void> setPrivacy(LastSeenPrivacy privacy) =>
       _reached(_client.setLastSeenPrivacy(privacy.value));
-
-  @override
-  UserId? userOf(CachedChatId chat, CachedMessage message) =>
-      ChatMessageCacheCodec.senderIdOf(message);
 
   // [call], a server not reached told as the presence seam tells it.
   static Future<T> _reached<T>(Future<T> call) async {

@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_people.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
-import 'package:chat_scroll_view_example/src/common/storage/chat_message_cache_codec.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' as foundation;
 
@@ -20,8 +20,7 @@ import 'package:flutter/foundation.dart' as foundation;
 ///
 /// ## Peers
 ///
-/// Who acts in a chat is the server's seed's to say
-/// ([AccountSeed.actorsIn]): the other user of a direct chat, some members of a
+/// Who acts in a chat is the server's to say ([ChatServer$Fake.actorsIn]): the other user of a direct chat, some members of a
 /// group (one, two or three of them at once), nobody in a channel or the saved
 /// chat.
 ///
@@ -36,9 +35,9 @@ import 'package:flutter/foundation.dart' as foundation;
 ///
 /// Up while the server can be reached ([reachable]) and the feed is not
 /// lost ([loseFeed], as a socket dead in the background); back up, every
-/// listener hears it resubscribed and asks the statuses again. Requests
-/// take [latency] and throw [PresenceUnreachable] while the server cannot
-/// be reached.
+/// listener hears it resubscribed and asks the statuses again. Every request
+/// goes the way of the server's others ([ChatServerRequests]) and throws
+/// [PresenceUnreachable] while the server cannot be reached.
 final class PresenceSource$Fake implements PresenceRemote {
   /// The presence of [log]'s chats on [server], reachable while [reachable]
   /// says so.
@@ -46,7 +45,6 @@ final class PresenceSource$Fake implements PresenceRemote {
     required SyncSource$Fake log,
     required ChatServer$Fake server,
     foundation.ValueListenable<bool>? reachable,
-    this.latency = const Duration(milliseconds: 150),
     this.grant = const Duration(seconds: 70),
     DateTime Function()? now,
   }) : _log = log,
@@ -85,9 +83,6 @@ final class PresenceSource$Fake implements PresenceRemote {
   /// How long a peer types before a body of [length] characters.
   static Duration typingLeadOf(int length) =>
       Duration(milliseconds: (length * 40).clamp(1500, 4000));
-
-  /// How long each request takes.
-  final Duration latency;
 
   /// How long one heartbeat of the user keeps them online on the server.
   final Duration grant;
@@ -136,11 +131,11 @@ final class PresenceSource$Fake implements PresenceRemote {
   }
 
   @override
-  Future<void> setPrivacy(LastSeenPrivacy value) async {
-    await _answer();
-    privacy.value = value;
-    ownRevision.value++;
-  }
+  Future<void> setPrivacy(LastSeenPrivacy value) =>
+      _asked(ChatServerRequest.lastSeenPrivacy, () {
+        privacy.value = value;
+        ownRevision.value++;
+      });
 
   // --- PresenceSource --------------------------------------------------------
 
@@ -158,23 +153,29 @@ final class PresenceSource$Fake implements PresenceRemote {
   }
 
   @override
-  Future<Map<UserId, UserStatus>> statuses(Iterable<UserId> users) async {
+  Future<Map<UserId, UserStatus>> statuses(Iterable<UserId> users) {
     final asked = users.toSet();
-    await _answer();
-    return {for (final user in asked) user: ?_$status[user]};
+    return _asked(
+      ChatServerRequest.statuses,
+      () => {for (final user in asked) user: ?_$status[user]},
+    );
   }
 
   @override
-  Future<ChatOnline> chatOnline(CachedChatId chat) async {
-    await _answer();
+  Future<ChatOnline> chatOnline(CachedChatId chat) => _asked(
+    ChatServerRequest.chatOnline,
+    () => _onlineIn(ChatId.ofAccount(chat)),
+  );
+
+  ChatOnline _onlineIn(ChatId chat) {
     final now = _now();
-    final peers = peersOf(ChatId.ofAccount(chat));
+    final peers = peersOf(chat);
     final online = peers.where((peer) => _isOnline(peer.id, now)).length;
     final own = switch (ownStatus.value) {
       UserStatus$Online(:final until) when until.isAfter(now) => 1,
       _ => 0,
     };
-    final members = _server.seed.chat(ChatId.ofAccount(chat))?.memberCount ?? 0;
+    final members = _server.memberCountOf(chat) ?? 0;
     return ChatOnline(
       members: members,
       online: (online + own).clamp(0, members),
@@ -182,27 +183,30 @@ final class PresenceSource$Fake implements PresenceRemote {
   }
 
   @override
-  Future<DateTime> setOnline({required bool online}) async {
-    await _answer();
-    final now = _now();
-    heartbeats++;
-    ownStatus.value = online
-        ? UserStatus.online(now.add(grant))
-        : UserStatus.offline(now);
-    ownRevision.value++;
-    return now;
-  }
+  Future<DateTime> setOnline({required bool online}) =>
+      _asked(ChatServerRequest.setOnline, () {
+        final now = _now();
+        heartbeats++;
+        ownStatus.value = online
+            ? UserStatus.online(now.add(grant))
+            : UserStatus.offline(now);
+        ownRevision.value++;
+        return now;
+      });
 
   @override
-  Future<void> sendAction(CachedChatId chat, SendActionKind? kind) async {
-    await _answer();
-    sentActions.add((chat: chat, kind: kind));
-    ownRevision.value++;
-  }
+  Future<void> sendAction(CachedChatId chat, SendActionKind? kind) =>
+      _asked(ChatServerRequest.sendAction, () {
+        sentActions.add((chat: chat, kind: kind));
+        ownRevision.value++;
+      });
 
-  Future<void> _answer() async {
-    if (latency > Duration.zero) await Future<void>.delayed(latency);
-    if (!reachable) throw const PresenceUnreachable('demo: offline');
+  Future<T> _asked<T>(ChatServerRequest request, T Function() answer) async {
+    try {
+      return await _server.requests.answer(request, answer);
+    } on ChatServerUnreachable catch (error, stackTrace) {
+      Error.throwWithStackTrace(PresenceUnreachable(error), stackTrace);
+    }
   }
 
   // --- Driving the peers ------------------------------------------------------
@@ -214,17 +218,7 @@ final class PresenceSource$Fake implements PresenceRemote {
   bool get feedUp => _$feedUp;
 
   /// The peers who act in [chatId], in order; empty for nobody.
-  List<SeedPerson> peersOf(ChatId chatId) => _server.seed.actorsIn(chatId);
-
-  /// The user [message] of [chat] is from, as its row says: the log's in the
-  /// server's stored form, a history's in the app's own; null for nobody
-  /// known.
-  @override
-  UserId? userOf(CachedChatId chat, CachedMessage message) =>
-      switch (_server.bodies.tryDecode(message.body)) {
-        final stored? => stored.senderId,
-        null => ChatMessageCacheCodec.senderIdOf(message),
-      };
+  List<ChatServerPerson> peersOf(ChatId chatId) => _server.actorsIn(chatId);
 
   /// The first [count] peers of [chatId] (at most three) start [kind] now;
   /// it lives on the device as any send action does unless refreshed.

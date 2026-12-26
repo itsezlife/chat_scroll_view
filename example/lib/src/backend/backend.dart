@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/backend/push_devices.dart';
 import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/common/model/message_edit.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
@@ -78,7 +79,7 @@ abstract interface class AccountBackend {
   /// The chats the app opens and ships with.
   AccountChats get chats;
 
-  /// Who and what a message written in these chats may name.
+  /// Who and what a message written in one of the chats may name.
   MentionDirectory get mentions;
 
   /// The packs of stickers and custom emoji the server keeps.
@@ -107,15 +108,11 @@ abstract interface class AccountSession {
   Future<SelfUser> signIn();
 }
 
-/// The server's side of presence: the package's seam, and the two things
-/// the app asks of the same server beside it.
+/// The server's side of presence: the package's seam, and what the app tells
+/// the same server beside it.
 abstract interface class PresenceRemote implements PresenceSource {
   /// Tells the server who sees the user's last seen time.
   Future<void> setPrivacy(LastSeenPrivacy privacy);
-
-  /// The user [message] of [chat], as the account's log brought it, came
-  /// from; null for nobody known.
-  UserId? userOf(CachedChatId chat, CachedMessage message);
 }
 
 /// A server's messages of a chat, for the device's copy of them: what a chat
@@ -244,19 +241,26 @@ abstract interface class AccountMessages {
   /// Every media item of the user's messages the server names by what the
   /// device sent, for one that keeps no bytes of them: the device's files the
   /// messages are still read from. Empty for a server with copies of its own.
-  /// Throws a [FormatException] when an item cannot be read: what it names is
-  /// then not known.
-  Iterable<OutgoingMediaItem> get mediaOnDevice;
+  ///
+  /// Asked before files are deleted. Throws when the server does not answer or
+  /// an item cannot be read: what the messages name is then not known.
+  Future<List<OutgoingMediaItem>> mediaOnDevice();
 
-  /// Opens [chatId], shown from [source], and answers what the server says
+  /// Opens [chatId], shown from [source], and follows what the server says
   /// in it beside its messages. Called once per chat, before anything is sent
   /// from it; null for a server whose chat needs no such thing.
-  OpenChatRemote? openChat(ChatId chatId, ChatDataSource source);
+  OpenChatFeed? openChat(ChatId chatId, ChatDataSource source);
 }
 
-/// What a server tells of an open chat without account sync, and takes of it
-/// beside the outbox's own messages.
-abstract interface class OpenChatRemote {
+/// What a server told of an open chat, for one that tells it apart from the
+/// chat's rows: a subscription that lasts as long as the chat is open.
+///
+/// Every value here is what the device has been told so far, there at once and
+/// asked of nobody: [deliveries] and [readPoint] move as the server pushes, and
+/// the rest stands as the last push left it ([isDeleted], [mediaOf], [reacted],
+/// [reactionsOf]). The two calls that tell the server something
+/// ([sendStarted], [removeItem]) are requests.
+abstract interface class OpenChatFeed {
   /// Every message stored in the chat from now on. Account sync brings the
   /// same messages where it runs, and nobody listens then.
   Stream<OutboxStoredMessage> get deliveries;
@@ -269,15 +273,17 @@ abstract interface class OpenChatRemote {
   bool isDeleted(int serverId);
 
   /// The outbox took a message with media: the chat's peers may be told that
-  /// it is on its way.
+  /// it is on its way. Nothing waits for it, and one that did not arrive is
+  /// not told again.
   void sendStarted(ClientMessageId clientMessageId);
 
   /// The user's media items of the message [serverId] as the server keeps
   /// them; empty for a message with none, or not known.
   Map<MediaItemId, OutgoingMediaItem> mediaOf(int serverId);
 
-  /// Takes [item] out of the stored message [serverId].
-  void removeItem(int serverId, MediaItemId item);
+  /// Takes [item] out of the stored message [serverId]; false when the server
+  /// was not reached or refused, and the item is still there.
+  Future<bool> removeItem(int serverId, MediaItemId item);
 
   /// The messages with reactions, by server id.
   Iterable<int> get reacted;
@@ -325,7 +331,8 @@ abstract interface class AccountChats {
   /// list: how many members it has, its slow mode, the documents its messages
   /// name, and the user's rights in it where the server tells them here (one
   /// that tells them with the chat's summary may leave them out). A chat the
-  /// server does not have is answered with what holds in every chat.
+  /// server does not have is answered with what holds in every chat, and one
+  /// the user is no longer in with [ChatRights.removed].
   ///
   /// Asked as a chat opens. Facts may change when account sync tells the
   /// chat's summary again.

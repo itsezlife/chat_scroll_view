@@ -17,6 +17,7 @@ import 'package:attach_model/testing.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -379,9 +380,9 @@ void main() {
         contains('x.jpg'),
         reason: 'its cells read it',
       );
-      expect(await named(), {'a.jpg', 'b.jpg', 'c.jpg', 'x.jpg'});
 
       cut.value = false;
+      expect(await named(), {'a.jpg', 'b.jpg', 'c.jpg', 'x.jpg'});
       await uploaded();
       expect(again.binding.isEditPendingAt(_history), isFalse);
       expect(storedFiles(again), ['a.jpg', 'x.jpg', 'c.jpg']);
@@ -498,6 +499,30 @@ void main() {
       ]);
       if (isApplied) await outbox.dispose();
     }
+  });
+
+  test('an item the server did not take out is back where it was; one it did '
+      'stays out', () async {
+    final bound = await album();
+    final shown = [for (final item in row().media) item.id];
+
+    cut.value = true;
+    bound.removeItem(_history, shown[1]);
+    expect(row().media.map((item) => item.id), [shown[0], shown[2]]);
+    await pumpEventQueue();
+    expect(row().media.map((item) => item.id), shown);
+
+    cut.value = false;
+    server.requests.refusals[ChatServerRequest.removeItem] = 'no';
+    bound.removeItem(_history, shown[1]);
+    await pumpEventQueue();
+    expect(row().media.map((item) => item.id), shown);
+
+    server.requests.refusals.clear();
+    bound.removeItem(_history, shown[1]);
+    await pumpEventQueue();
+    expect(row().media.map((item) => item.id), [shown[0], shown[2]]);
+    expect(storedFiles(bound), ['a.jpg', 'c.jpg']);
   });
 
   test('deleting the item an edit brings cancels the edit first', () async {

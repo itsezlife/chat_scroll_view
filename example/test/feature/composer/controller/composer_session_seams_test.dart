@@ -6,6 +6,8 @@ library;
 
 import 'package:chat_composer/chat_composer.dart' show ComposerQueryKind;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/backend/library_sources.dart'
+    show LibraryPage;
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
@@ -34,13 +36,24 @@ final class _Ann implements MentionDirectory {
     ComposerQueryKind(id: 'people', trigger: '@'),
   ];
 
-  @override
-  List<MentionSuggestion> suggestionsOf(String kindId, String prefix) => [
-    MentionSuggestion.user(id: 'ann', text: '@ann'),
-  ];
+  static final MentionSuggestion ann = MentionSuggestion.user(
+    id: 'ann',
+    name: 'Ann',
+    username: 'ann',
+  );
 
   @override
-  bool knowsUser(String id) => id == 'ann';
+  Future<LibraryPage<MentionSuggestion>> suggestions(
+    ChatId chat,
+    String kindId,
+    String prefix, {
+    required int limit,
+    PageToken? after,
+  }) async => LibraryPage([ann]);
+
+  @override
+  Future<Set<String>> mentionable(ChatId chat, Set<String> ids) async =>
+      ids.intersection({'ann'});
 }
 
 /// Notes what is sent and edited.
@@ -115,8 +128,7 @@ void main() {
       tester,
       saved: const ComposerDraft(markdown: 'hi '),
     );
-    final suggestion = session.mentions.suggestionsOf('people', 'a').single;
-    final RichText(:plain, :entities) = suggestion.replacement;
+    final RichText(:plain, :entities) = _Ann.ann.replacement;
     session.composer.restore(
       RichText('hi $plain', [
         for (final Entity(:offset, :length, :kind) in entities)

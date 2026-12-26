@@ -12,8 +12,8 @@ import 'package:chat_outbox/chat_outbox.dart' show ChatAction, EditTarget;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_commands.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_commands_supabase.dart';
@@ -59,7 +59,6 @@ Future<_Rig> _fake() async {
   );
   final log = await SyncSource$Fake.load(
     server: server,
-    latency: Duration.zero,
     describe: BundledPacks.describe,
   );
   addTearDown(() {
@@ -67,14 +66,9 @@ Future<_Rig> _fake() async {
     server.dispose();
   });
   var up = true;
+  server.requests.isCut = () => !up;
   return (
-    commands: AccountCommands$Fake(
-      log,
-      cut: () => !up,
-      stateLatency: Duration.zero,
-      filterLatency: Duration.zero,
-      contactLatency: Duration.zero,
-    ),
+    commands: AccountCommands$Fake(server, log),
     source: log,
     group: const ChatId('team'),
     other: const ChatId('club'),
@@ -122,6 +116,7 @@ void main() {
       await rig.commands.draft(rig.group, const RichText.plain('Hi')),
       _done,
     );
+    rig.reach(reachable: true);
     final [group] = await rig.source.chatsById([rig.group]);
     expect(group.draft?.text.plain, 'Hi');
   });
