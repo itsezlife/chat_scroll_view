@@ -54,7 +54,10 @@ final class AccountCommands$Fake implements AccountCommands {
         () => log.setPinnedOrder(folder, [for (final id in chats) ChatId(id)]),
       _ => null,
     };
-    return apply == null ? null : _answer(ChatServerRequest.chatCommand, apply);
+    return switch (apply) {
+      final apply? => _answer(ChatServerRequest.chatCommand, apply),
+      null => null,
+    };
   }
 
   @override

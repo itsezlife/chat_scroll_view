@@ -117,17 +117,18 @@ final class _LibraryTransport extends http.BaseClient {
     };
     final LibraryFilePart? part;
     try {
-      part = key == null
-          ? null
-          : await _ask(
-              key,
-              start: start,
-              // The last byte's place, in a header; one past it, in the seam.
-              end: switch (wanted?[2]) {
-                null || '' => null,
-                final last => int.parse(last) + 1,
-              },
-            );
+      part = switch (key) {
+        final key? => await _ask(
+          key,
+          start: start,
+          // The last byte's place, in a header; one past it, in the seam.
+          end: switch (wanted?[2]) {
+            null || '' => null,
+            final last => int.parse(last) + 1,
+          },
+        ),
+        null => null,
+      };
     } on AccountLibraryUnreachable catch (error) {
       // What a transport says of a server it did not reach.
       throw http.ClientException('$error', request.url);

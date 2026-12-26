@@ -77,7 +77,7 @@ abstract interface class AccountBackend {
   /// turning true is when what it was not reached about is asked again.
   ValueListenable<bool> get reachable;
 
-  /// The chats the app opens and ships with.
+  /// What the server says of each chat beside its messages.
   AccountChats get chats;
 
   /// Who and what a message written in one of the chats may name.

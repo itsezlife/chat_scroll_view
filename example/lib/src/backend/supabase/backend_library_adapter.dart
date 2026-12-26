@@ -84,8 +84,10 @@ abstract final class BackendLibraryAdapter {
           if (key != null) Reaction.ofKey(key),
       ]);
 
-  static PageToken? _tokenOf(String? cursor) =>
-      cursor == null ? null : PageToken(cursor);
+  static PageToken? _tokenOf(String? cursor) => switch (cursor) {
+    final cursor? => PageToken(cursor),
+    null => null,
+  };
 
   static ContentSize? _sizeOf(int? width, int? height) =>
       switch ((width, height)) {
@@ -109,8 +111,10 @@ abstract final class BackendLibraryAdapter {
         :final width,
         :final height,
       ):
-        final box = _sizeOf(width, height);
-        return box == null ? null : ContentPreview.outline(outline, box);
+        return switch (_sizeOf(width, height)) {
+          final box? => ContentPreview.outline(outline, box),
+          null => null,
+        };
       case _:
         return null;
     }

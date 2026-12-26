@@ -9,6 +9,10 @@ import 'package:flutter/foundation.dart';
 import 'package:l/l.dart';
 
 /// How far the account's packs are from the server.
+///
+/// No screen watches it: `InstalledPacksSource` reads it to say what stands in
+/// for a pack that is not here yet, so it is a repository's, not a
+/// controller's.
 @immutable
 sealed class AccountPacksState {
   const AccountPacksState();
@@ -107,8 +111,11 @@ final class AccountPacks {
   Future<Pack?> _fetch(PackId id) async {
     if (_corpus.packOf(id) case final pack?) return pack;
     // A pack found already is asked about for a newer form of it.
-    if (source.peek(id) is! PackLookup$Found) {
-      if (_held.record.value.packs[id] case final pack?) return pack;
+    switch (source.peek(id)) {
+      case PackLookup$Found():
+        break;
+      case _:
+        if (_held.record.value.packs[id] case final pack?) return pack;
     }
     switch (await _server.packs.lookup(id, refresh: true)) {
       case PackLookup$Found(:final pack):

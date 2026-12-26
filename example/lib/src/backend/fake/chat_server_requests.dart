@@ -191,8 +191,9 @@ final class ChatServerRequests {
   ///
   /// Throws [ChatServerUnreachable] when the server is not reached as the
   /// request goes out or while it is under way, and when it is gone before a
-  /// [handler] that takes its own time is done (what was asked may then be done); [ChatServerRefused] for
-  /// a refusal, which a [handler] may throw too.
+  /// [handler] that takes its own time is done (what was asked may then be
+  /// done); [ChatServerRefused] for a refusal, which a [handler] may throw
+  /// too.
   Future<T> answer<T>(
     ChatServerRequest request,
     FutureOr<T> Function() handler,
@@ -205,11 +206,14 @@ final class ChatServerRequests {
       if (isCut()) throw const ChatServerUnreachable();
     }
     if (refusals[request] case final code?) throw ChatServerRefused(code);
-    final answer = handler();
-    if (answer is! Future<T>) return answer;
-    final late = await answer;
-    if (isCut()) throw const ChatServerUnreachable();
-    return late;
+    switch (handler()) {
+      case final Future<T> answer:
+        final late = await answer;
+        if (isCut()) throw const ChatServerUnreachable();
+        return late;
+      case final answer:
+        return answer;
+    }
   }
 }
 

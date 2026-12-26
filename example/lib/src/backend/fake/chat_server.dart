@@ -172,7 +172,7 @@ final class ChatServer$Fake {
       return [
         if (jsonDecode(kept.value) case final List<Object?> chats)
           for (final chat in chats)
-            if (chat is String) ChatId(chat),
+            if (chat case final String chat) ChatId(chat),
       ];
     } on FormatException catch (error) {
       l.w('The chats the user is out of were not read: ${error.message}');

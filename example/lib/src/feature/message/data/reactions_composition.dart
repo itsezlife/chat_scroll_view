@@ -13,9 +13,9 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 /// The account's reactions.
 abstract final class ReactionsComposition {
   /// The reactions of [server]: its last answer, [kept] on the device, and the
-  /// next one as it comes. The server is asked here, behind the first frame;
-  /// [reachable] says when to ask again after it was not reached. [animated]
-  /// is the content that animates an emoji.
+  /// next one as it comes. The server is asked here, and no frame waits for
+  /// its answer; [reachable] says when to ask again after it was not reached.
+  /// [animated] is the content that animates an emoji.
   static AppReactionSet open({
     required TeardownStack teardowns,
     required StartWork start,

@@ -100,7 +100,7 @@ final class KnownContent implements ContentResolver {
     for (final key in keys) {
       if (describe(key) case final descriptor?) {
         found[key] = descriptor;
-      } else if (key is ContentKey$Document) {
+      } else if (key case ContentKey$Document()) {
         wanted.add(key);
       }
     }

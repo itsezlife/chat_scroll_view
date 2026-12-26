@@ -326,7 +326,11 @@ final class ChatHistory extends ChatDataSource
               ...ids,
               ?oldestKnownId,
             ].fold<int?>(null, (least, id) => math.min(least ?? id, id))
-          : range.oldestId ?? (arrived == null ? null : oldestKnownId),
+          : range.oldestId ??
+                switch (arrived) {
+                  _? => oldestKnownId,
+                  null => null,
+                },
       newestKnownId: range.hasNewer
           ? [
               ...ids,
