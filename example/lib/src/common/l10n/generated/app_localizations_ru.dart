@@ -4311,6 +4311,12 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get onceVoiceGone => 'Голосовое сообщение больше недоступно';
+
+  @override
+  String get onceRoundGone => 'Видеосообщение больше недоступно';
+
+  @override
   String get soundRefusedCall => 'Во время звонка воспроизведение недоступно.';
 
   @override

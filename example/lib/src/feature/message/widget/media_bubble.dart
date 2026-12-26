@@ -1,17 +1,21 @@
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/composer_record_slot.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/widget/once_opening.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/chat_received_link_preview.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_sounds.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/delivery_mark_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/failed_badge.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
-import 'package:chat_ui/chat_ui.dart' show ReactionChips, ReactionChipsGeometry;
+import 'package:chat_ui/chat_ui.dart'
+    show ReactionChips, ReactionChipsGeometry, ViewOnceAnchor, ViewOnceRow;
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeWidthClass;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/markdown.dart' show RichTextMarkdown;
@@ -229,9 +233,9 @@ class _MediaBubbleState extends State<MediaBubble> {
 
   // The caption's laid-out width in the bubble's style, wrapped at
   // [maxWidth], with its padding.
-  double? _captionWidthOf(double maxWidth) {
-    if (widget.caption == null) return null;
-    final text = RichTextMarkdown.decode(widget.body).plain;
+  double? _captionWidthOf(double maxWidth, {String? gone}) {
+    if (gone == null && widget.caption == null) return null;
+    final text = gone ?? RichTextMarkdown.decode(widget.body).plain;
     if (text.isEmpty) return null;
     final painter = TextPainter(
       text: TextSpan(text: text, style: widget.textStyle),
@@ -287,8 +291,96 @@ class _MediaBubbleState extends State<MediaBubble> {
   // The message's items, with what is known here of the user's recordings.
   late List<MediaItem> _items = _readItems();
 
-  List<MediaItem> _readItems() =>
-      widget.host.sounds?.described(widget.items) ?? widget.items;
+  List<MediaItem> _readItems() => _isGone
+      ? const []
+      : widget.host.sounds?.described(widget.items) ?? widget.items;
+
+  // Played once and over: the message says so in place of its content.
+  bool get _isGone => widget.host.sounds?.isSpent(widget.messageId) ?? false;
+
+  String _goneWords(AppLocalizations l10n) =>
+      widget.items.any((item) => item.kind == MediaItemKind.round)
+      ? l10n.onceRoundGone
+      : l10n.onceVoiceGone;
+
+  final GlobalKey _bubbleKey = GlobalKey();
+
+  void _openOnce(BuildContext context, MessageSounds sounds, MediaItem item) =>
+      OnceOpening.open(
+        context,
+        sounds: sounds,
+        item: item,
+        policy: widget.host.policy,
+        anchor: _onceAnchor,
+        bubble: _onceBubble,
+      );
+
+  // Where the message is now: the voice's bubble, the round video's circle.
+  ViewOnceAnchor? _onceAnchor() {
+    final context = _bubbleKey.currentContext;
+    if (context == null) return null;
+    RenderObject? chat;
+    context.visitAncestorElements((element) {
+      if (element.widget is! ChatScrollView) return true;
+      chat = element.findRenderObject();
+      return false;
+    });
+    final at = ViewOnceAnchor.between(context.findRenderObject(), chat);
+    final circle = _layout?.blocks
+        .whereType<MediaBlock$Round>()
+        .firstOrNull
+        ?.circle;
+    return at == null || circle == null
+        ? at
+        : ViewOnceAnchor(
+            rect: circle.shift(at.rect.topLeft),
+            viewport: at.viewport,
+          );
+  }
+
+  Widget _onceBubble(BuildContext context, MessageMediaPolicy policy) {
+    final input = _input!;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: widget.color,
+        borderRadius: widget.borderRadius,
+      ),
+      child: Stack(
+        children: [
+          MessageMediaView(
+            layout: policy.layout(input),
+            items: _items,
+            policy: policy,
+            isOutgoing: widget.isOutgoing,
+            contentOpened: _isOpened,
+            fileRowColors: _fileRowColors,
+          ),
+          PositionedDirectional(
+            end: 10,
+            bottom: 8,
+            child: DeliveryMeta(
+              createdAt: widget.createdAt,
+              color: widget.metaColor,
+              delivery: widget.delivery,
+              edited: widget.edited,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // On the accent bubble the disc takes the text's colour and its icon the
+  // bubble's; an incoming row keeps the accent disc.
+  MediaFileRowColors? get _fileRowColors =>
+      switch ((widget.isOutgoing, widget.textStyle.color)) {
+        (true, final text?) => MediaFileRowColors(
+          disc: text,
+          discIcon: widget.color,
+          back: text.withValues(alpha: 0.15),
+        ),
+        _ => null,
+      };
 
   bool _readOpened() =>
       widget.isOutgoing ||
@@ -323,6 +415,11 @@ class _MediaBubbleState extends State<MediaBubble> {
   ) => LayoutBuilder(
     builder: (context, constraints) {
       final tokens = MessageTokensScope.of(context);
+      final gone = _isGone ? _goneWords(AppLocalizations.of(context)) : null;
+      final shownCaption = switch (gone) {
+        final words? => Text(words, style: widget.textStyle),
+        null => widget.caption,
+      };
       final direction = Directionality.of(context);
       final screen = MediaQuery.sizeOf(context);
       final rowWidth = constraints.hasBoundedWidth
@@ -331,7 +428,7 @@ class _MediaBubbleState extends State<MediaBubble> {
       final invertMedia = LinkPreviewWire.readInvertMedia(widget.payload);
       final chipPolicy = ReactionChipsGeometry.policyOf(context);
       // A link preview's card is under a text; media without words is alone.
-      final kind = switch ((_items.isEmpty, widget.caption)) {
+      final kind = switch ((_items.isEmpty, shownCaption)) {
         (true, _) => ReactionMessageKind.text,
         (false, _?) => ReactionMessageKind.caption,
         (false, null) => ReactionMessageKind.media,
@@ -340,7 +437,7 @@ class _MediaBubbleState extends State<MediaBubble> {
       final reactionsInside = inBubble && widget._hasReactions;
       final composition = MediaBubbleComposition(
         invertMedia: invertMedia,
-        hasCaption: widget.caption != null,
+        hasCaption: shownCaption != null,
         hasHeader: widget.header != null,
         reactionsBelow: reactionsInside,
       );
@@ -384,7 +481,7 @@ class _MediaBubbleState extends State<MediaBubble> {
           displaySize: screen,
           widthClass: ChromeWidthClass.of(context),
           maxContentWidth: maxWidth,
-          captionWidth: _captionWidthOf(maxWidth),
+          captionWidth: _captionWidthOf(maxWidth, gone: gone),
           linkPreview: card,
           isOutgoing: widget.isOutgoing,
           playing: playing,
@@ -441,7 +538,7 @@ class _MediaBubbleState extends State<MediaBubble> {
         badge: badge,
         badgeSize: errorBadge.size,
       );
-      final caption = switch ((widget.caption, placement)) {
+      final caption = switch ((shownCaption, placement)) {
         (final caption?, MediaBubbleTime.inText) => Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -474,7 +571,7 @@ class _MediaBubbleState extends State<MediaBubble> {
         policy: RecordLandings.over(widget.host.policy),
         composition: composition,
         caption: caption,
-        captionRevision: widget.body,
+        captionRevision: gone ?? widget.body,
         header: widget.header,
         time: switch (placement) {
           // The pill is over the media: it goes with the cells' overlays
@@ -509,7 +606,14 @@ class _MediaBubbleState extends State<MediaBubble> {
         },
         chromeHitAt: failedBadge == null ? null : _badgeHits.inlineHitAt,
         onOpenViewer: switch (widget.host.taps) {
-          final taps? => (request) => taps.openViewer(context, request, _items),
+          final taps? => (request) => switch ((
+            widget.host.sounds,
+            _items.where((item) => item.id == request.item).firstOrNull,
+          )) {
+            (final sounds?, final item?) when OnceOpening.takes(item) =>
+              _openOnce(context, sounds, item),
+            _ => taps.openViewer(context, request, _items),
+          },
           null => null,
         },
         onItemMenu: switch (widget.host.taps) {
@@ -537,18 +641,10 @@ class _MediaBubbleState extends State<MediaBubble> {
           text: widget.textStyle.color,
           outgoing: widget.isOutgoing,
         ),
-        // On the accent bubble the disc takes the text's colour and its icon
-        // the bubble's; an incoming row keeps the accent disc.
-        fileRowColors: switch ((widget.isOutgoing, widget.textStyle.color)) {
-          (true, final text?) => MediaFileRowColors(
-            disc: text,
-            discIcon: widget.color,
-            back: text.withValues(alpha: 0.15),
-          ),
-          _ => null,
-        },
+        fileRowColors: _fileRowColors,
       );
       final bubble = DecoratedBox(
+        key: _bubbleKey,
         decoration: BoxDecoration(
           color: widget.color,
           borderRadius: widget.borderRadius,
@@ -600,14 +696,22 @@ class _MediaBubbleState extends State<MediaBubble> {
           ],
         ),
       );
+      final placed = switch (widget.host.sounds?.once) {
+        final once? when _items.any(OnceOpening.takes) => ViewOnceRow(
+          once: once,
+          itemId: _items.first.id,
+          child: bubble,
+        ),
+        _ => bubble,
+      };
       final marked = switch (widget.selection) {
         final controller? => ChatMessageSurfaceBounds(
           controller: controller,
           messageId: widget.messageId,
           shape: RoundedRectangleBorder(borderRadius: widget.borderRadius),
-          child: bubble,
+          child: placed,
         ),
-        null => bubble,
+        null => placed,
       };
       final surface = widget.quickReaction?.call(marked) ?? marked;
       final below = switch (widget.reactions) {

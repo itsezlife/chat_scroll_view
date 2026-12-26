@@ -1069,6 +1069,8 @@
   "viewOnceScreenRecorded": "You can't play this message while the screen is being recorded.",
   "viewOnceVoiceElsewhere": "{name} sent you a voice message that plays once. Please open it on your phone.",
   "viewOnceRoundElsewhere": "{name} sent you a video message that plays once. Please open it on your phone.",
+  "onceVoiceGone": "Voice message expired",
+  "onceRoundGone": "Video message expired",
   "soundRefusedCall": "You can't play this during a call.",
   "soundRefusedMicrophone": "You can't play this while recording.",
   "soundRefusedFailed": "Couldn't start playback. Try again.",

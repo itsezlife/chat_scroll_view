@@ -10,6 +10,7 @@ import 'package:collection/collection.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:message_media/message_media.dart' show MediaPlaybackRefusal;
+import 'package:mpx_core/mpx_core.dart' show SoundPlatform;
 import 'package:mpx_player/mpx_player.dart';
 
 /// What an open chat gives the app's player: its voices, round videos and
@@ -48,6 +49,11 @@ final class ChatPlayback implements MessageSounds {
   /// Says why a press did not play; null while the chat has no notices.
   ValueChanged<MediaPlaybackRefusal>? onRefused;
 
+  /// Says why an item played once did not play; null while the chat has no
+  /// notices.
+  void Function(ViewOnceRequest request, ViewOnceRefusal refusal)?
+  onOnceRefused;
+
   /// Whether the chat may be left, or what plays be closed: asked before the
   /// bar does either. Null lets it.
   FutureOr<bool> Function()? mayLeave;
@@ -80,7 +86,40 @@ final class ChatPlayback implements MessageSounds {
   late final Listenable openedChanges = Listenable.merge([
     _app.openedContent,
     _app.sent,
+    _app.spent,
   ]);
+
+  @override
+  bool isSpent(int messageId) => _app.spent.has(chat, messageId);
+
+  @override
+  SoundPlatform get platform => _app.platform;
+
+  @override
+  ViewOnceController? get once => _app.once;
+
+  /// What the surface of an item played once says of the chat; the chat sets
+  /// it as it opens.
+  ({String name, bool isPersonal, bool isOwn}) peer = (
+    name: '',
+    isPersonal: true,
+    isOwn: false,
+  );
+
+  @override
+  ViewOnceRequest? onceOf(MediaItemId item) => switch (_entryOf(item)) {
+    final entry? => ViewOnceRequest(
+      entry: entry,
+      peerName: peer.name,
+      isPersonal: peer.isPersonal,
+      isOwnChat: peer.isOwn,
+    ),
+    null => null,
+  };
+
+  @override
+  void onceRefused(ViewOnceRequest request, ViewOnceRefusal refusal) =>
+      onOnceRefused?.call(request, refusal);
 
   @override
   void refused(MediaItemId item, MediaPlaybackRefusal refusal) =>
@@ -125,6 +164,7 @@ final class ChatPlayback implements MessageSounds {
     reveal = null;
     mayLeave = null;
     onRefused = null;
+    onOnceRefused = null;
     items.dispose();
   }
 }

@@ -60,6 +60,7 @@ abstract final class PlaybackComposition {
       (playback) => playback.dispose(),
     );
     unawaited(start('the playback memory', () => memory.load(storage)));
+    unawaited(start('the spent content', () => playback.spent.load(storage)));
     unawaited(start('the floating places', () => places.load(storage)));
     return playback;
   }

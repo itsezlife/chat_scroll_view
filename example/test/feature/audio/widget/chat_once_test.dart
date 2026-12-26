@@ -1,0 +1,76 @@
+/// A voice played once: a press opens it on a surface of its own, and once
+/// it is closed its message says that it is over.
+///
+/// **Seam:** `ChatScreen` over the composed dependencies with fake engines.
+library;
+
+import 'package:chat_ui/chat_ui.dart';
+import 'package:chrome_foundation/testing.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/sound_screen_rig.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  const gone = 'Voice message expired';
+
+  testWidgets('it opens on its surface, not in the bar, and is over once it '
+      'is closed', (tester) async {
+    final rig = await SoundScreenRig.pump(tester, playsOnce: true);
+    expect(find.text(gone), findsNothing);
+
+    await rig.press(59);
+    expect(find.byKey(ViewOnceSurface.closeKey), findsOneWidget);
+    expect(find.byType(PlayerBarRow), findsNothing);
+    expect(rig.engines.live, hasLength(1));
+    expectChromeText(
+      tester,
+      within: find.ancestor(
+        of: find.byKey(ViewOnceSurface.closeKey),
+        matching: find.byType(ViewOnceScope),
+      ),
+    );
+
+    await tester.tap(find.byKey(ViewOnceSurface.closeKey));
+    await rig.settle(40);
+    expect(find.byKey(ViewOnceSurface.closeKey), findsNothing);
+    expect(rig.engines.live, isEmpty);
+    expect(find.text(gone), findsOneWidget);
+    // The other voice is as it was.
+    expect(rig.row(58), findsOneWidget);
+    expect(
+      rig.dependencies.playback.spent.has(SoundScreenRig.chat, 59),
+      isTrue,
+    );
+    await rig.leave();
+  });
+
+  testWidgets('a burst of presses opens it once', (tester) async {
+    final rig = await SoundScreenRig.pump(tester, playsOnce: true);
+    final rect = tester.getRect(rig.row(59));
+    final control = rect.topLeft + Offset(34, rect.height / 2 - 4);
+    for (var i = 0; i < 4; i++) {
+      await tester.tapAt(control);
+    }
+    await rig.settle();
+    expect(find.byKey(ViewOnceSurface.closeKey), findsOneWidget);
+    expect(rig.engines.live, hasLength(1));
+    await tester.tap(find.byKey(ViewOnceSurface.closeKey));
+    await rig.settle(40);
+    await rig.leave();
+  });
+
+  testWidgets('without an engine it says so and stays', (tester) async {
+    final rig = await SoundScreenRig.pump(
+      tester,
+      playsOnce: true,
+      canPlay: false,
+    );
+    await rig.press(59);
+    expect(find.byKey(ViewOnceSurface.closeKey), findsNothing);
+    expect(find.text("This file can't be played."), findsOneWidget);
+    expect(find.text(gone), findsNothing);
+    await rig.leave();
+  });
+}

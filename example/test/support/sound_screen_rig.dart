@@ -36,11 +36,13 @@ final class SoundScreenRig {
   static const ChatId chat = ChatId('chat');
 
   /// Pumps the screen. Without [canPlay] no engine plays anything; without
-  /// [records] the device has no recorder.
+  /// [records] the device has no recorder. With [playsOnce] the last voice is
+  /// one that is played once.
   static Future<SoundScreenRig> pump(
     WidgetTester tester, {
     bool canPlay = true,
     bool records = true,
+    bool playsOnce = false,
     SoundPlatform platform = SoundPlatform.android,
   }) async {
     final engines = FakePlayerBackend();
@@ -107,6 +109,9 @@ final class SoundScreenRig {
               descriptor: sound.descriptor,
               kind: sound.kind,
               audio: sound.audio,
+              lifetime: playsOnce && index == 1
+                  ? MediaLifetime.once
+                  : MediaLifetime.none,
             ),
           ],
         ),

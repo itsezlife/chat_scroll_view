@@ -6512,6 +6512,18 @@ abstract class AppLocalizations {
   /// **'Одноразовое видеосообщение. Отправитель: {name}. Откройте его на телефоне.'**
   String viewOnceRoundElsewhere(String name);
 
+  /// No description provided for @onceVoiceGone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Голосовое сообщение больше недоступно'**
+  String get onceVoiceGone;
+
+  /// No description provided for @onceRoundGone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Видеосообщение больше недоступно'**
+  String get onceRoundGone;
+
   /// No description provided for @soundRefusedCall.
   ///
   /// In ru, this message translates to:

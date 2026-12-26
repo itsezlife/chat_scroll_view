@@ -176,6 +176,7 @@ const _asked = {
   ],
   'Compose the playback': [
     'start the playback memory',
+    'start the spent content',
     'start the floating places',
     'start the sent recordings',
     'start the record hints',

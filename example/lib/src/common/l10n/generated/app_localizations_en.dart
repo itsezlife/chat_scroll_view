@@ -4336,6 +4336,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get onceVoiceGone => 'Voice message expired';
+
+  @override
+  String get onceRoundGone => 'Video message expired';
+
+  @override
   String get soundRefusedCall => 'You can\'t play this during a call.';
 
   @override

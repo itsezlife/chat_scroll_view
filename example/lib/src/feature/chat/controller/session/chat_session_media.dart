@@ -63,6 +63,7 @@ final class ChatSession$Media implements MessageMediaTaps {
     TeardownStack teardowns, {
     required OpenedChat chat,
     required ChatDeliveryKind kind,
+    required String title,
     required DeviceLibrary library,
     required AppPlayback playback,
     required MediaItemRect sendOrigin,
@@ -102,8 +103,15 @@ final class ChatSession$Media implements MessageMediaTaps {
             playback.open(chat.chatId, chat.source),
             (sounds) => sounds.close(),
           )
-          ..onRefused = (refusal) =>
-              feedback.showNotice(refusal.text(feedback.l10n));
+          ..onRefused = ((refusal) =>
+              feedback.showNotice(refusal.text(feedback.l10n)))
+          ..onOnceRefused = ((request, refusal) =>
+              feedback.showNotice(refusal.text(feedback.l10n, request)))
+          ..peer = (
+            name: title,
+            isPersonal: kind == ChatDeliveryKind.privateChat,
+            isOwn: kind == ChatDeliveryKind.savedMessages,
+          );
     host = teardowns.own(
       MessageMediaBinding(
         chatId: chat.chatId,

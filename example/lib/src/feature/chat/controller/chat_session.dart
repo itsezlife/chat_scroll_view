@@ -272,6 +272,7 @@ final class ChatSession {
           teardowns,
           chat: chat,
           kind: kind,
+          title: title,
           library: dependencies.attach.library,
           playback: dependencies.playback,
           sendOrigin: account.outbox.outbox.takeSendOrigin,

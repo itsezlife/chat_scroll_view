@@ -1,5 +1,23 @@
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_ui/chat_ui.dart' show ViewOnceRefusal, ViewOnceRequest;
 import 'package:message_media/message_media.dart' show MediaPlaybackRefusal;
+
+/// Why what is played once did not play, in words.
+extension OnceRefusals on ViewOnceRefusal {
+  /// The words in [l10n] of [request].
+  String text(AppLocalizations l10n, ViewOnceRequest request) => switch (this) {
+    ViewOnceRefusal.elsewhereOnly =>
+      request.isRound
+          ? l10n.viewOnceRoundElsewhere(request.peerName)
+          : l10n.viewOnceVoiceElsewhere(request.peerName),
+    ViewOnceRefusal.soundOff => l10n.viewOnceSoundOff,
+    ViewOnceRefusal.screenRecorded => l10n.viewOnceScreenRecorded,
+    ViewOnceRefusal.callActive => l10n.soundRefusedCall,
+    ViewOnceRefusal.microphoneTaken => l10n.soundRefusedMicrophone,
+    ViewOnceRefusal.activationFailed => l10n.soundRefusedFailed,
+    ViewOnceRefusal.unplayable => l10n.soundRefusedUnplayable,
+  };
+}
 
 /// Why a press on a voice, a round video or music did not play, in words.
 extension SoundRefusals on MediaPlaybackRefusal {

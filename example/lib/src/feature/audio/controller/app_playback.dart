@@ -6,8 +6,10 @@ import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/chat_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/opened_content.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/floating_places.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/once_player.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/playback_memory.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sent_recordings.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/spent_content.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show PlayerStrings;
 import 'package:content_model/content_model.dart';
@@ -50,6 +52,7 @@ final class AppPlayback {
     required NowPlayingSurface? Function() surface,
     required PlayerStrings Function() words,
     this.sent,
+    ViewOnceDevice device = const ViewOnceDevice$None(),
     TrackedTransfers? transfers,
   }) : _hasTouch = hasTouch,
        _arbiter = arbiter,
@@ -58,6 +61,7 @@ final class AppPlayback {
        _mark = mark,
        _surface = surface,
        _words = words,
+       _device = device,
        _transfers = transfers;
 
   final bool _hasTouch;
@@ -68,6 +72,7 @@ final class AppPlayback {
   final NowPlayingSurface? Function() _surface;
   final PlayerStrings Function() _words;
   final TrackedTransfers? _transfers;
+  final ViewOnceDevice _device;
 
   // Made with the first screen that reads any of it, not by the app's start.
   _Players? _$players;
@@ -77,6 +82,19 @@ final class AppPlayback {
   }
 
   _Players _make() {
+    final opened = ContentOpened(
+      policy: switch (platform) {
+        SoundPlatform.android => ContentOpenedPolicy.android,
+        SoundPlatform.ios => ContentOpenedPolicy.ios,
+        SoundPlatform.desktop => ContentOpenedPolicy.desktop,
+        SoundPlatform.web => ContentOpenedPolicy.web,
+      },
+      mark: (chat, ids) {
+        openedContent.add(chat, ids);
+        return _mark(chat, ids);
+      },
+      report: openedContent,
+    );
     final player = PolicySharedPlayer(
       backends: backends,
       arbiter: _arbiter,
@@ -84,21 +102,7 @@ final class AppPlayback {
       routes: SoundPolicies.of(platform).routes,
       transfers: _transfers,
       store: memory,
-      listened: ChatListenedSink(
-        ContentOpened(
-          policy: switch (platform) {
-            SoundPlatform.android => ContentOpenedPolicy.android,
-            SoundPlatform.ios => ContentOpenedPolicy.ios,
-            SoundPlatform.desktop => ContentOpenedPolicy.desktop,
-            SoundPlatform.web => ContentOpenedPolicy.web,
-          },
-          mark: (chat, ids) {
-            openedContent.add(chat, ids);
-            return _mark(chat, ids);
-          },
-          report: openedContent,
-        ),
-      ),
+      listened: ChatListenedSink(opened),
     );
     return (
       player: player,
@@ -120,6 +124,18 @@ final class AppPlayback {
         places: _places,
         recording: recordingRound,
       )..addRevealListener((item) => _go(PlayerBarDestination.item(item))),
+      once: switch (OncePlayer.over(backends)) {
+        final backend? => ViewOnceController(
+          backend: backend,
+          arbiter: _arbiter,
+          policy: ViewOncePolicy.of(platform),
+          opened: opened,
+          onSpent: (request) =>
+              spent.add(request.entry.chat, request.entry.messageId),
+          device: _device,
+        ),
+        null => null,
+      },
       system: switch (_surface()) {
         final surface? => NowPlayingPublisher(
           player: player,
@@ -147,6 +163,9 @@ final class AppPlayback {
   /// What was opened in this run.
   final OpenedContent openedContent = OpenedContent();
 
+  /// What was played once and is gone.
+  final SpentContent spent = SpentContent();
+
   /// Which rows of the chats can show the playing round video.
   final MediaRowPictures rows = MediaRowPictures();
 
@@ -164,6 +183,9 @@ final class AppPlayback {
 
   /// The round video over the app.
   FloatingMediaController get float => _players.float;
+
+  /// Plays what is played once; null where nothing here plays it.
+  ViewOnceController? get once => _players.once;
 
   /// Goes where no open chat can: to a message of another chat, to the full
   /// player. The app's navigator sets it.
@@ -196,7 +218,9 @@ final class AppPlayback {
 
   /// What [message] of [chat] has to play.
   List<ChatPlaybackEntry> entriesOf(ChatId chat, IChatMessage message) {
-    if (message is! ChatMessage$User) return const [];
+    if (message is! ChatMessage$User || spent.has(chat, message.id)) {
+      return const [];
+    }
     final isOwn = message.isFrom(_self());
     return [
       for (final item in sent?.described(message.media) ?? message.media)
@@ -321,10 +345,12 @@ final class AppPlayback {
               :final bar,
               :final full,
               :final float,
+              :final once,
               :final system,
             )?) {
       // The system's controls first: they would show a player that is gone.
       system?.dispose();
+      once?.dispose();
       float.dispose();
       full.dispose();
       bar.dispose();
@@ -333,6 +359,7 @@ final class AppPlayback {
     rows.dispose();
     recordingRound.dispose();
     openedContent.dispose();
+    spent.dispose();
   }
 }
 
@@ -341,5 +368,6 @@ typedef _Players = ({
   PlayerBarController bar,
   FullPlayerController full,
   FloatingMediaController float,
+  ViewOnceController? once,
   NowPlayingPublisher? system,
 });
