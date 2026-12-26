@@ -39,6 +39,7 @@ import 'package:chat_scroll_view_example/src/feature/composer/model/composer_cha
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_link_previews.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_panel_tokens.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/mention_token.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -203,7 +204,7 @@ final class ComposerSession implements AttachUnderlay {
           text: text,
           clipboard: dependencies.clipboard,
           onPastedMedia: (media) => set._onPastedMedia(media),
-          queryKinds: dependencies.mentions.queryKinds,
+          queryKinds: MentionToken.queriesOf(dependencies.mentions.kinds),
           onPaste: (paste) => set._onPaste(paste),
           capabilityFeedback: chat.feedback,
           chatId: chat.id,

@@ -1710,7 +1710,7 @@ return until the real one exists.
 | 3 | `chats`: `AccountChats` | `facts`: the member count, the slow mode, the documents its messages name, and the user's rights where the chat's summary has none. Asked as a chat opens, at most once a minute | an empty `ChatFacts` |
 | 4 | `history`: `ChatHistoryRemote` | reading a chat, from the device's cache first | `changes` null: a cached chat then does not catch up by itself after a log too long to list |
 | 5 | `messages`: `AccountMessages` | sending, editing, deleting, read marks | `openChat` null when account sync brings the chat's changes |
-| 6 | `sync`: `SyncSource`, with `feed` | the chat list, unread counts, live changes, notifications | `feed` null when it drops together with `link` |
+| 6 | `sync`: `SyncSource`, with `feed` | the chat list, unread counts, live changes, notifications | `feed` null when it drops together with `reachable` |
 | 7 | `commands`: `AccountCommands` | the chat list's commands, folders, contacts | answer `refused` |
 | 8 | `uploads`: an mpx `UploadTransport` | sending media | deny media in the message sender, so that the chat says so |
 | 9 | `presence`: `PresenceRemote` | typing, online, last seen | no: the bundle always has one, and the app starts it with sync |

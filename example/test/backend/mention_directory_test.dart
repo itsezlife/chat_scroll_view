@@ -13,6 +13,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/mention_directory.dart
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/mention_token.dart';
 import 'package:content_model/content_model.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -68,23 +69,32 @@ void main() {
     // What the Supabase backend answers: it lists nobody.
     (r'MentionDirectory$None', MentionDirectory.none),
   ]) {
-    test('$name: a kind it does not offer and a prefix nobody has are an '
-        'empty page, and an id nobody has is nobody', () async {
+    test('$name: a prefix nobody has is an empty '
+        'page, and an id nobody has is nobody', () async {
       final directory = make();
-      for (final (kind, prefix) in [
-        ('no-kind', ''),
-        for (final kind in directory.queryKinds) (kind.id, 'zzz'),
-      ]) {
-        final page = await directory.suggestions(_team, kind, prefix, limit: 5);
+      for (final kind in MentionKind.values) {
+        final page = await directory.suggestions(_team, kind, 'zzz', limit: 5);
         expect(page.items, isEmpty);
         expect(page.next, isNull);
       }
-      expect(await directory.mentionable(_team, {'nobody'}), isEmpty);
+      expect(await directory.mentionable(_team, {const UserId(99)}), isEmpty);
     });
   }
 
-  test('a server that lists nobody offers no token', () {
-    expect(const MentionDirectory.none().queryKinds, isEmpty);
+  test('a token is looked for where the server lists what it names', () {
+    expect(
+      MentionToken.queriesOf(const MentionDirectory.none().kinds),
+      isEmpty,
+    );
+    expect(
+      [
+        for (final query in MentionToken.queriesOf(
+          MentionDirectory$Fake(_server()).kinds,
+        ))
+          query.trigger,
+      ],
+      ['@', '#'],
+    );
   });
 
   group(r'MentionDirectory$Fake:', () {
@@ -97,7 +107,7 @@ void main() {
 
     Future<List<String>> labels(
       ChatId chat,
-      String kind,
+      MentionKind kind,
       String prefix,
     ) async => [
       for (final item in (await directory.suggestions(
@@ -111,43 +121,46 @@ void main() {
 
     test('a group\'s members come first, then the others the server '
         'knows', () async {
-      expect(await labels(_team, 'username', 'b'), [
+      expect(await labels(_team, MentionKind.user, 'b'), [
         'Boris Orlov',
         'Bella Kay',
         '@bo',
       ]);
-      expect(await labels(_club, 'username', 'B'), [
+      expect(await labels(_club, MentionKind.user, 'B'), [
         'Bella Kay',
         'Boris Orlov',
         '@bo',
       ]);
-      expect(await directory.mentionable(_team, {'20', '21', '22', '99'}), {
-        '20',
-        '21',
-        '22',
-      });
+      expect(
+        await directory.mentionable(_team, {
+          for (final id in [20, 21, 22, 99]) UserId(id),
+        }),
+        {20, 21, 22},
+      );
     });
 
     test('a direct chat offers its two and nobody else', () async {
-      expect(await labels(_direct, 'username', ''), ['@bo', 'Hixie']);
-      expect(await directory.mentionable(_direct, {'1', '20', '22'}), {
-        '1',
-        '22',
-      });
+      expect(await labels(_direct, MentionKind.user, ''), ['@bo', 'Hixie']);
+      expect(
+        await directory.mentionable(_direct, {
+          for (final id in [1, 20, 22]) UserId(id),
+        }),
+        {1, 22},
+      );
     });
 
     test('a page has as many as asked, and says where the next one '
         'starts', () async {
       final first = await directory.suggestions(
         _team,
-        'username',
+        MentionKind.user,
         '',
         limit: 1,
       );
       expect(first.items.single.label, 'Boris Orlov');
       final second = await directory.suggestions(
         _team,
-        'username',
+        MentionKind.user,
         '',
         limit: 1,
         after: first.next,
@@ -167,12 +180,12 @@ void main() {
           body: 'See [#people](hashtag:people) and #party, not a#b',
         ),
       );
-      expect(await labels(_team, 'hashtag', 'p'), [
+      expect(await labels(_team, MentionKind.hashtag, 'p'), [
         '#people',
         '#party',
         '#plans',
       ]);
-      expect(await labels(_club, 'hashtag', 'p'), isEmpty);
+      expect(await labels(_club, MentionKind.hashtag, 'p'), isEmpty);
     });
 
     test('a slow server is waited for; one cut off and one that refuses are '
@@ -183,7 +196,7 @@ void main() {
         void ask() {
           outcome = null;
           directory
-              .suggestions(_team, 'username', '', limit: 1)
+              .suggestions(_team, MentionKind.user, '', limit: 1)
               .then<void>(
                 (page) => outcome = page.items.length,
                 onError: (Object error) => outcome = error,

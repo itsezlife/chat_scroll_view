@@ -17,9 +17,12 @@ import '../../../support/mention_directory_fake.dart';
 
 const _chat = ChatId('chat');
 
+const _ann = UserId(7);
+const _bob = UserId(8);
+
 final _text = RichText('@ann @bob', const [
-  Entity(0, 4, EntityKind.mention('ann')),
-  Entity(5, 4, EntityKind.mention('bob')),
+  Entity(0, 4, EntityKind.mention('7')),
+  Entity(5, 4, EntityKind.mention('8')),
 ]);
 
 void main() {
@@ -49,12 +52,12 @@ void main() {
       time.flushMicrotasks();
       final (:chat, :ids) = directory.checked.single;
       expect(chat, _chat);
-      expect(ids, {'ann', 'bob'});
+      expect(ids, {_ann, _bob});
       expect(trusted, isEmpty);
 
-      directory.verdicts.single.complete({'ann'});
+      directory.verdicts.single.complete({_ann});
       time.flushMicrotasks();
-      expect(trusted, ['ann']);
+      expect(trusted, ['7']);
     });
   });
 
@@ -64,7 +67,20 @@ void main() {
         ..check(_text, const TextRange(start: 5, end: 9))
         ..check(const RichText.plain('hi'), const TextRange(start: 0, end: 2));
       time.flushMicrotasks();
-      expect(directory.checked.single.ids, {'bob'});
+      expect(directory.checked.single.ids, {_bob});
+    });
+  });
+
+  test('an id that is no user\'s is asked about by nobody, and not '
+      'trusted', () {
+    run((time, pasted) {
+      pasted.check(
+        RichText('@ann', const [Entity(0, 4, EntityKind.mention('ann'))]),
+        const TextRange(start: 0, end: 4),
+      );
+      time.flushMicrotasks();
+      expect(directory.checked, isEmpty);
+      expect(trusted, isEmpty);
     });
   });
 
@@ -79,9 +95,9 @@ void main() {
 
       reachable.value = true;
       time.flushMicrotasks();
-      directory.verdicts[1].complete({'ann'});
+      directory.verdicts[1].complete({_ann});
       time.flushMicrotasks();
-      expect(trusted, ['ann']);
+      expect(trusted, ['7']);
     });
   });
 
@@ -105,7 +121,7 @@ void main() {
       pasted
         ..check(_text, const TextRange(start: 0, end: 4))
         ..dispose();
-      directory.verdicts[0].complete({'ann'});
+      directory.verdicts[0].complete({_ann});
       time.flushMicrotasks();
       expect(trusted, isEmpty);
     });

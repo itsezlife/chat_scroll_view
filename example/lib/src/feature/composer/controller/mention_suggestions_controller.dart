@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/util/server_return_watch.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/mention_suggestions_state.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/mention_token.dart';
 import 'package:content_model/content_model.dart' show PageToken;
 import 'package:control/control.dart';
 import 'package:flutter/foundation.dart';
@@ -157,13 +158,16 @@ final class MentionSuggestionsController
   Future<LibraryPage<MentionSuggestion>> _pageOf(
     ComposerInputQuery query, {
     PageToken? after,
-  }) => _directory.suggestions(
-    _chat,
-    query.kind.id,
-    query.text,
-    limit: pageSize,
-    after: after,
-  );
+  }) async => switch (MentionToken.of(query.kind)) {
+    MentionToken(:final kind) => await _directory.suggestions(
+      _chat,
+      kind,
+      query.text,
+      limit: pageSize,
+      after: after,
+    ),
+    null => const LibraryPage([]),
+  };
 
   Future<void> _ask(ComposerInputQuery query) {
     final turn = _$turn;

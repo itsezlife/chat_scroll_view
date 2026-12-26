@@ -102,17 +102,19 @@ Future<bool> _reached(
     ChatServerRequest.changeNotifySettings => backend.notifySettings.reset(),
     ChatServerRequest.members => backend.mentions.suggestions(
       _ada,
-      'username',
+      MentionKind.user,
       '',
       limit: 1,
     ),
     ChatServerRequest.hashtags => backend.mentions.suggestions(
       _ada,
-      'hashtag',
+      MentionKind.hashtag,
       '',
       limit: 1,
     ),
-    ChatServerRequest.mentionable => backend.mentions.mentionable(_ada, {'7'}),
+    ChatServerRequest.mentionable => backend.mentions.mentionable(_ada, {
+      const UserId(7),
+    }),
     ChatServerRequest.chatFacts => backend.chats.facts(_ada),
     ChatServerRequest.availableReactions => backend.reactions.available(),
     ChatServerRequest.installedPacks => server.library.installed(limit: 1),

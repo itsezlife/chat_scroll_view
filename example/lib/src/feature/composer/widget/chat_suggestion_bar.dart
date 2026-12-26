@@ -3,6 +3,7 @@ import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/mention_suggestions_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/mention_suggestions_state.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/mention_token.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart' hide RichText;

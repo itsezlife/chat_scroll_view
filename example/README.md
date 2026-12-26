@@ -203,7 +203,7 @@ server's; `test/backend/fake/chat_server_requests_test.dart` has a case for
 each kind, uploads among them. What the app holds itself is asked of nobody:
 who is signed in, the device's copy of an open chat (`AccountMessages.openChat`
 and its `OpenChatFeed`), and what the client knows of the server's API
-(`takesMedia`, `keepsReadMarks`, `numbering`, `queryKinds`). One change of the
+(`takesMedia`, `keepsReadMarks`, `numbering`, `MentionDirectory.kinds`). One change of the
 user's is no request either: a chat's draft (`AccountCommands.draft`) is on the
 device first, and its row shows it with the server cut off too.
 

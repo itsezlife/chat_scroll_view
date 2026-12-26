@@ -1,4 +1,3 @@
-import 'package:chat_composer/chat_composer.dart' show ComposerQueryKind;
 import 'package:chat_scroll_view_example/src/backend/library_sources.dart'
     show LibraryPage;
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -19,16 +18,16 @@ abstract interface class MentionDirectory {
   /// mention is sent as its text.
   const factory MentionDirectory.none() = MentionDirectory$None;
 
-  /// The tokens that open a panel (`@`, `#`): what this app offers over the
-  /// server, known without asking it.
-  List<ComposerQueryKind> get queryKinds;
+  /// What the server lists at all, which the client knows of its API: a kind
+  /// that is not here is not worth asking for.
+  Set<MentionKind> get kinds;
 
-  /// [limit] of what [prefix], typed in [chat] after the trigger of the kind
-  /// [kindId], may become, best first, after the cursor [after]; an empty page
-  /// where nothing matches or the kind is unknown.
+  /// [limit] of what [prefix] may begin the name of in [chat], of one [kind],
+  /// best first, after the cursor [after]; an empty page where nothing matches
+  /// or the server does not list the kind.
   Future<LibraryPage<MentionSuggestion>> suggestions(
     ChatId chat,
-    String kindId,
+    MentionKind kind,
     String prefix, {
     required int limit,
     PageToken? after,
@@ -39,7 +38,7 @@ abstract interface class MentionDirectory {
   /// Asked for the mentions a paste brought in: the clipboard's claim about an
   /// id is never the answer (ADR 034). The server checks each mention again as
   /// it takes the message.
-  Future<Set<String>> mentionable(ChatId chat, Set<String> ids);
+  Future<Set<UserId>> mentionable(ChatId chat, Set<UserId> ids);
 }
 
 /// The [MentionDirectory] of a server that lists nobody.
@@ -48,19 +47,19 @@ final class MentionDirectory$None implements MentionDirectory {
   const MentionDirectory$None();
 
   @override
-  List<ComposerQueryKind> get queryKinds => const [];
+  Set<MentionKind> get kinds => const {};
 
   @override
   Future<LibraryPage<MentionSuggestion>> suggestions(
     ChatId chat,
-    String kindId,
+    MentionKind kind,
     String prefix, {
     required int limit,
     PageToken? after,
   }) async => const LibraryPage<MentionSuggestion>([]);
 
   @override
-  Future<Set<String>> mentionable(ChatId chat, Set<String> ids) async =>
+  Future<Set<UserId>> mentionable(ChatId chat, Set<UserId> ids) async =>
       const {};
 }
 
@@ -80,55 +79,71 @@ final class MentionsUnreachable implements Exception {
   };
 }
 
-/// One thing a suggestion panel offers in place of the typed token.
-@immutable
-final class MentionSuggestion {
-  /// A suggestion called [label], found by each of [terms], that puts
-  /// [replacement] in the text.
-  const MentionSuggestion({
-    required this.label,
-    required this.terms,
-    required this.replacement,
-  });
+/// What a message may name.
+enum MentionKind {
+  /// A user.
+  user,
 
-  /// A mention of the user [id], reading the [username] where there is one,
-  /// else the [name], and a space after it.
-  factory MentionSuggestion.user({
-    required String id,
+  /// A hashtag.
+  hashtag,
+}
+
+/// One thing a message may name, as the server answers it.
+@immutable
+sealed class MentionSuggestion {
+  const MentionSuggestion();
+
+  /// The user [id].
+  const factory MentionSuggestion.user({
+    required UserId id,
     required String name,
     String? username,
-  }) {
-    final text = username == null ? name : '@$username';
-    return MentionSuggestion(
-      label: text,
-      terms: [?username, name],
-      replacement: RichText('$text ', [
-        Entity(0, text.length, EntityKind.mention(id)),
-      ]),
-    );
-  }
+  }) = MentionSuggestion$User;
 
-  /// The hashtag [tag] and a space after it.
-  factory MentionSuggestion.hashtag(String tag) => MentionSuggestion(
-    label: '#$tag',
-    terms: [tag],
-    replacement: RichText('#$tag ', [
-      Entity(0, tag.length + 1, EntityKind.hashtag(tag)),
-    ]),
-  );
-
-  /// What the panel shows.
-  final String label;
+  /// The hashtag [tag], without its `#`.
+  const factory MentionSuggestion.hashtag(String tag) =
+      MentionSuggestion$Hashtag;
 
   /// What a prefix finds it by.
-  final List<String> terms;
-
-  /// What replaces the token when it is picked.
-  final RichText replacement;
+  List<String> get terms;
 
   /// Whether [prefix] finds it, as the server would say.
   bool matches(String prefix) {
     final wanted = prefix.toLowerCase();
     return terms.any((term) => term.toLowerCase().startsWith(wanted));
   }
+}
+
+/// See [MentionSuggestion.user].
+final class MentionSuggestion$User extends MentionSuggestion {
+  /// See [MentionSuggestion.user].
+  const MentionSuggestion$User({
+    required this.id,
+    required this.name,
+    this.username,
+  });
+
+  /// Who it is.
+  final UserId id;
+
+  /// Their name.
+  final String name;
+
+  /// Their username, without its `@`; null for one who has none.
+  final String? username;
+
+  @override
+  List<String> get terms => [?username, name];
+}
+
+/// See [MentionSuggestion.hashtag].
+final class MentionSuggestion$Hashtag extends MentionSuggestion {
+  /// See [MentionSuggestion.hashtag].
+  const MentionSuggestion$Hashtag(this.tag);
+
+  /// The tag, without its `#`.
+  final String tag;
+
+  @override
+  List<String> get terms => [tag];
 }

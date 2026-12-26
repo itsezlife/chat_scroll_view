@@ -63,7 +63,7 @@ extension type const ChatServerPerson(SeedPerson _person) {
 
 /// Someone a message may mention, as the server answers them: the [id] the
 /// message names them with, and what they are found by.
-typedef ChatServerMember = ({String id, String name, String? username});
+typedef ChatServerMember = ({UserId id, String name, String? username});
 
 /// Whom and what a message of a chat may name, and the server's handlers over
 /// them. Each request goes the way of every other one ([ChatServerRequests]).
@@ -123,7 +123,7 @@ final class ChatServerPeople {
   });
 
   /// Which of [ids] are of someone a message of [chatId] may mention.
-  Future<Set<String>> mentionable(ChatId chatId, Set<String> ids) =>
+  Future<Set<UserId>> mentionable(ChatId chatId, Set<UserId> ids) =>
       _server.requests.answer(
         ChatServerRequest.mentionable,
         () => {
@@ -151,7 +151,7 @@ final class ChatServerPeople {
     };
     return [
       for (final SeedPerson(:id, :name, :username) in people)
-        (id: '${id.value}', name: name, username: username),
+        (id: id, name: name, username: username),
     ];
   }
 }

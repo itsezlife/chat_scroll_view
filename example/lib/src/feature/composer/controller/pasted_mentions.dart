@@ -16,7 +16,7 @@ import 'package:l/l.dart';
 /// not reached is asked again as it is back.
 final class PastedMentions {
   /// The check of [chat]'s pastes with [directory]; [trust] hears each user
-  /// it confirms.
+  /// it confirms, by the id a text names them with.
   PastedMentions({
     required ChatId chat,
     required MentionDirectory directory,
@@ -34,23 +34,24 @@ final class PastedMentions {
   late final ServerReturnWatch _returns;
 
   // The users the server was not reached about.
-  final Set<String> _$owed = {};
+  final Set<UserId> _$owed = {};
   bool _$disposed = false;
 
   /// Asks about the mentions a paste put into [text] at [range].
   void check(RichText text, TextRange range) {
+    // An id that is no number is nobody's: there is no one to ask about.
     final ids = {
       for (final Entity(:offset, :length, :kind) in text.entities)
         if (kind case EntityKind$Mention(
           :final id,
         ) when offset < range.end && offset + length > range.start)
-          id,
+          if (int.tryParse(id) case final value?) UserId(value),
     };
     if (ids.isNotEmpty) unawaited(_ask(ids));
   }
 
-  Future<void> _ask(Set<String> ids) async {
-    final Set<String> known;
+  Future<void> _ask(Set<UserId> ids) async {
+    final Set<UserId> known;
     try {
       known = await _directory.mentionable(_chat, ids);
     } on MentionsUnreachable catch (error) {
@@ -62,7 +63,9 @@ final class PastedMentions {
       return;
     }
     if (_$disposed) return;
-    ids.where(known.contains).forEach(_trust);
+    for (final id in ids) {
+      if (known.contains(id)) _trust('${id.value}');
+    }
   }
 
   void _askAgain() {
