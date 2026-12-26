@@ -130,11 +130,19 @@ Recorded from the code review of the draft-options-overlay branch. They reshape 
 In the *Mode model* row an `ActionDescriptor` now carries either a tap handler
 or a raw pointer handler. The three slots stay as they are.
 
+### Settled with the action
+
+| Point | Settled as |
+| ----- | ---------- |
+| Press feedback | Shown as for any action (the platform's ink, a primary one's bounce), so an action that turns from send to record does not go dead under the finger. `showsPress: false` leaves it to a host whose control draws the press |
+| `wrap` | Around the rendered button as for any action. The raw handler is on the button, inside the wrapper, and a wrapper's own listeners hear the same events. The action does not claim the pointer; a host whose slide must not share it with a drag around the composer (a swipe back) claims it with a recognizer in the wrapper |
+| One press | One at a time per action. It is followed by the action's id, not by the button's place in the tree, so a rebuild around the button does not break it; the newest handler gets what comes next |
+| Stops reacting under the finger | Disabled, denied, held, hidden, gone, or given a tap: one cancel, nothing after. The lift of that press is not a tap on what stands there now |
+| Gates | The same as a tap's: `enabled`, `visible`, busy, slow mode, the budget, a denied capability (whose press reports the denial) |
+| Keyboard and assistive technology | The composer gives a raw action no tap and no keyboard stop: it cannot know what one would mean. The host gives an equivalent in `wrap` |
+
 ### Open
 
-- Whether a raw pointer action still shows the composer's press feedback,
-  and how it meets the `wrap` builder. Settled by the issue that builds the
-  action.
 - Whether the composer's own haptic calls move to the cue door in this
   amendment or with [ADR 063](063-audio-in-the-chat.md)'s sweep (the sweep
   covers every chat package). Taken with the sweep.

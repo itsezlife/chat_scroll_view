@@ -13,9 +13,9 @@ import 'package:attach_sheet/src/panel/attach_send_origins.dart';
 import 'package:attach_sheet/src/policy/attach_panel_style.dart';
 import 'package:attach_sheet/src/policy/attach_sheet_policy.dart';
 import 'package:chat_composer/chat_composer.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' hide RichText;
 
 /// The state behind the **attach panel**: the caption, the send options, the
@@ -502,9 +502,9 @@ final class AttachSendController {
       case AttachHaptic.none:
         return;
       case AttachHaptic.keyboardTap:
-        unawaited(HapticFeedback.selectionClick());
+        ChromeCues.play(ChromeMoment.limitNudged);
       case AttachHaptic.error:
-        unawaited(HapticFeedback.heavyImpact());
+        ChromeCues.play(ChromeMoment.limitRefused);
     }
   }
 

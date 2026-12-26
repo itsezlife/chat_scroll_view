@@ -16,6 +16,7 @@ import 'package:chat_composer/src/spec/composer_header.dart';
 import 'package:chat_composer/src/spec/composer_panel.dart';
 import 'package:chat_composer/src/spec/composer_spec.dart';
 import 'package:chat_composer/src/view/composer_access_panel.dart';
+import 'package:chat_composer/src/view/composer_action_presses.dart';
 import 'package:chat_composer/src/view/composer_button.dart';
 import 'package:chat_composer/src/view/composer_field.dart';
 import 'package:chat_composer/src/view/composer_header_strip.dart';
@@ -450,6 +451,7 @@ class _ComposerViewState extends State<ComposerView>
 
   @override
   void dispose() {
+    _presses.dispose();
     _controller.slowMode.removeListener(_onSlowModeState);
     _controller.capabilities.removeListener(_onCapabilities);
     unawaited(_slowModeEdges?.cancel());
@@ -532,12 +534,42 @@ class _ComposerViewState extends State<ComposerView>
 
   bool _usable(ActionDescriptor action) =>
       _spec.enabled &&
-      action.isTappable &&
+      (action.isTappable || action.takesPointer) &&
       !(action.primary && (_spec.busy || _controller.isSendDisabledBySlowMode));
 
   bool get _overBudget {
     final limit = _messageLengthLimit;
     return limit != null && widget.controller.length > limit;
+  }
+
+  void _activate(ActionDescriptor action) {
+    if (_presses.isHeld(action.id) || _refuses(action)) return;
+    action.onTap?.call();
+  }
+
+  // The presses under way on the actions that take the raw pointer.
+  final ComposerActionPresses _presses = ComposerActionPresses();
+
+  void _press(ActionDescriptor action, PointerDownEvent event) {
+    final handler = action.onPointer;
+    if (handler == null || _refuses(action)) return;
+    _presses.start(action.id, event, handler);
+  }
+
+  // The raw handlers of the actions that react now, by id.
+  Map<String, ValueChanged<PointerEvent>> _pointerHandlers() => {
+    for (final placement in ActionPlacement.values)
+      for (final action in _rowActions(placement))
+        action.id: ?_pointerHandler(action),
+  };
+
+  ValueChanged<PointerEvent>? _pointerHandler(ActionDescriptor action) {
+    if (!_usable(action) || _controller.isHeldBySlowMode(action)) return null;
+    return switch (action.capability) {
+      final capability? when _controller.actionDenial(capability) != null =>
+        null,
+      _ => action.onPointer,
+    };
   }
 
   // The primary action is the send: over the budget it is refused, with the
@@ -546,9 +578,10 @@ class _ComposerViewState extends State<ComposerView>
   //
   // In slow mode a send during the wait is refused first: the text stays
   // and the controller reports the attempt.
-  void _activate(ActionDescriptor action) {
-    if (action.primary && _controller.refuseEarlySend()) return;
-    if (action.primary && _overBudget) {
+  bool _refuses(ActionDescriptor action) {
+    if (!action.primary) return false;
+    if (_controller.refuseEarlySend()) return true;
+    if (_overBudget) {
       final duration = ChromeMotionScope.of(
         context,
       ).durationOf(MotionRole.release);
@@ -557,9 +590,9 @@ class _ComposerViewState extends State<ComposerView>
           ..duration = duration
           ..forward(from: 0);
       }
-      return;
+      return true;
     }
-    action.onTap?.call();
+    return false;
   }
 
   Widget _button(ActionDescriptor action) {
@@ -602,9 +635,16 @@ class _ComposerViewState extends State<ComposerView>
     text: text,
     semanticLabel: semanticLabel ?? action.semanticLabel,
     semanticHint: semanticHint,
-    onTap: action.primary && action.onTap != null
-        ? () => _activate(action)
-        : action.onTap,
+    onTap: switch (action.onTap) {
+      null => null,
+      _ when action.primary => () => _activate(action),
+      _ when _presses.isHeld(action.id) => () => _activate(action),
+      final onTap => onTap,
+    },
+    onPointerDown: action.onPointer == null
+        ? null
+        : (event) => _press(action, event),
+    showsPress: action.showsPress,
     enabled: enabled,
     primary: action.primary,
     primaryStyle: widget.primaryStyle,
@@ -802,6 +842,8 @@ class _ComposerViewState extends State<ComposerView>
     final safeBottom =
         widget.safeAreaBottom ?? MediaQuery.viewPaddingOf(context).bottom;
 
+    _presses.keep(_pointerHandlers());
+
     // Built outside the animation builder so animation ticks do not remount
     // the field and lose focus or the input connection.
     final row = Row(
@@ -912,7 +954,9 @@ class _SubmitAction extends Action<SubmitComposerIntent> {
     // No send while a write-access panel replaces the row.
     if (!_state._capabilities.offersActions) return null;
     final primary = _state._spec.primaryAction;
-    if (primary == null || !_state._usable(primary)) return null;
+    if (primary == null || !primary.isTappable || !_state._usable(primary)) {
+      return null;
+    }
     return primary;
   }
 

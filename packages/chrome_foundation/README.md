@@ -24,9 +24,11 @@ under a host quality policy
 | `ChromeContrast` | WCAG contrast ratio and the AA thresholds, for palette tests. |
 | `MotionRole`, `MotionSpec`, `ChromeMotion` | The **motion role** table: one duration and curve per named thing chrome animates (list transition 250 ms on the Android cubic, panel slide, search, header reveal, press, release, fade, popup show / hide, presentation switch, theme switch, the 400 ms `selectionSlide` of a selection marker, the 900 ms `loop` of an indeterminate ring, which stands still under an instant speed, the three `menu*` roles of the selection menu (`menuEnter` 150 ms ease out, `menuLeave` 220 ms ease in, `menuPage` 300 ms on the CSS ease cubic for a page turn) the 300 ms `spoilerReveal`, and `bulletinShow` 255 ms ease-out quad / `bulletinHide` 175 ms ease-in quad for a bulletin's timed transitions). Immutable, overridable with `copyWith`. |
 | `SpoilerParticleMotion` | Motion that is not a role: the spoiler particles' speed (4-10 dp/s), life (1-3 s) and 30 fps tick (`tickAt(speed)` is null under an instant speed: static particles). |
+| `ChromeCues`, `ChromeMoment`, `ChromeCueTable`, `ChromeCue`, `ChromeHapticKind`, `ChromeSoundSlot`, `ChromeCueSink` | The **cue door**: code names a **moment** (`ChromeCues.play(ChromeMoment.rowHeld)`), a pure table gives the moment's haptic kind and sound slot on the platform, either of which may be none, and the result goes to the sink. Presets `android`, `iOS`, `desktop`, and `forPlatform` with a browser's rows. The door holds the guards on a sound (the least gap between two of one moment, none while recording) and no switch. The default sink plays the system's haptics and no samples. |
 | `ChromeMotionSpeed`, `ChromeMotionScope`, `ChromeMotionData` | The speed scale (`normal`, `times(n)`, `instant`) and the nestable scope that supplies roles and speed. Components call `ChromeMotionScope.of(context).specOf(role)`. |
 | `ScalePressable`, `OvershootCurve` | Press-scale hit target driven by the `press` / `release` roles, and the overshoot easing (Android's `OvershootInterpolator`). |
 | `ChromeIconButton`, `ChromePillButton`, `ChromeBarButton`, `ChromeBadgeButton`, `ChromeButtonInks` | Chrome buttons pressed with `ChromeInk`: a round icon button (40), a small pill (28, filled or plain, can stand disabled in place to trade places with another), the full-width button along a sheet's bottom (a filled pill inset in its bar, or a flat destructive bar) and a rounded button whose words carry a count badge. Geometry is a const metrics value per button (`ChromeBarButtonMetrics`, `ChromeBadgeButtonMetrics`, or a size parameter), overridable per use; the press and hover colours derive from the palette (`ChromeButtonInks`). |
+| `HeaderPanelController`, `HeaderPanelStack`, `HeaderPanelRow`, `HeaderPanelKind`, `HeaderPanelPolicy`, `HeaderPanelMotion`, `HeaderPanelStyle` | The **header panel stack** ([ADR 064](../../docs/adr/064-header-panel-stack-and-floating-media-host.md)): ordered rows under a screen's header on one card over its list. The screen gives the rows it has something for (`update`) and insets its list by `height`. The policy holds the order, the places several kinds share (only the strongest shows) and the motion, with presets per platform; a host changes any of them, names kinds of its own, and draws the card itself with `cardBuilder` or everything from the controller's `slots`. Rows given at construction open with no motion. |
 | `ChromeSpinner`, `ChromeCrossPainter`, `ChromeDotsPainter` | A busy arc in the accent that turns once a second and stands still under an instant speed; the close and more-options glyphs as painters in a given colour. |
 | `ChromeStrokeGlyph` | A **stroke glyph**: an icon of strokes on a square grid, from compact path data (`pathData`: absolute `M`, `L`, `C`, `Z`) or connected polylines (`polylines`). `paint` strokes it as one path with round joins and caps, its weight in grid units (2 on 24), so the stroke scales with the size; `lerp` morphs two glyphs (point by point when they have one shape, through resampled outlines otherwise); `strokePaint` is the paint for drawing its `path` under a transform of one's own. Every hand-drawn stroke glyph uses it: separate segments meeting at a corner leave a bump there. A polyline that ends where it starts is closed (a ring joins, it gets no caps). |
 | `ChromeMorphGlyph`, `ChromeMorphGlyphController`, `ChromeMorphGlyphPose`, `ChromeMorphGlyphPainter`, `AnimatedChromeGlyph`, `ChromeGlyphTiming` | A **morph glyph**: a stroke glyph with a closed set of states that morphs between them, some of which spin. The families: `ChromeBackGlyph` (back arrow ↔ close X, turning 135° and on round 225° back), `ChromeMenuGlyph` (three bars ↔ back arrow), `ChromeSearchGlyph` (magnifier ↔ back chevron ↔ busy arc; busy after 65 ms, leaving it once the arc comes round), `ChromeCloseGlyph` (an X that winds into a turning ring while busy and comes back at a cycle's end; `field()` is a search field's thinner X), `ChromeChevronGlyph` (up ↔ down) and `ChromePlayPauseGlyph` (the play triangle leaning back, then turning a quarter as its halves flatten into the pause bars). Each family is a const value whose fields are its look (stroke weight, measures, `motion`); the defaults are the stock look and `ChromeGlyphTiming` holds the default timing. The controller is the headless state machine (`go`, `jump`, `advance`, `isActive`): a request mid-morph moves on from the frame on screen, and under an instant speed a change lands at once and a spinner stands still. `AnimatedChromeGlyph` is its widget, ticking only while something moves and the glyph is visible; `ChromeMorphGlyphPainter` paints a pose a host drives itself. Every pose of a family has one shape, so any frame morphs into any other point by point; a stroke shorter than half its width is not drawn (`isDot`), so no morph leaves a dot. It paints and takes no input. |
@@ -94,6 +96,31 @@ final composer = ChromeThemeScope.composerOf(context);
   interpolated.
 - `ChromePalette.fromColorScheme` builds a palette from a Material
   `ColorScheme`; nothing else here reads `ThemeData`.
+
+### Haptics and short sounds
+
+```dart
+// Once, before the first frame. The sink is the host's: its haptic and sample
+// player, a file per sound slot, and its switches in front of both.
+ChromeCues.bind(
+  ChromeCues(
+    sink: hostSink,
+    table: ChromeCueTable.forPlatform(defaultTargetPlatform).withRow(
+      ChromeMoment.playbackEnded,
+      const ChromeCue(sound: ChromeSoundSlot('chime')),
+    ),
+    isRecording: () => recorder.isRecording,
+  ),
+);
+```
+
+Without it the door plays the system's haptics by the platform's preset. A
+slot with no file is silent, and the moment's haptic still plays. A host's own
+moments and slots are any other names.
+
+Every package of the chat plays through it. The chat viewport sees no chrome,
+so a host joins its cues to the door once, beside the bind:
+`ChatUiCues.bindViewport()` (`chat_ui`).
 
 ### Motion, strings and icons
 

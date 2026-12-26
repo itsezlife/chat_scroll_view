@@ -6,6 +6,11 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (haptics through the cue door)
+
+- A refused send and the grid's fast scrollbar name `ChromeMoment`s to
+  `ChromeCues`; what plays by default is the same.
+
 ### Added (the floating Gallery header on iOS)
 
 - `AttachFloatingHeader` over the iOS Gallery: close (back from the

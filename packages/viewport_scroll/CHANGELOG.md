@@ -6,6 +6,11 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a player for the scrollbar's cues)
+
+- `FastScrollbar.cues`: what plays a grab and a label change
+  (`FastScrollbarCue`), the system's haptics by default.
+
 ### Changed (thumb drag slop)
 
 - `FastScrollbarPolicy.dragSlop`: how far a press on the thumb moves

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The chat list, its swipe and tabs, and the reaction chips name `ChromeMoment`s to `ChromeCues`; what plays by default is the same. `ChatUiCues.bindViewport` joins the chat viewport's cues to the same door; a host calls it once as it starts.
+
 - A row that leaves the list under a held finger ends its preview after the frame: it used to throw in debug builds.
 
 - `ChatListView` lights the row files are dragged over (`ChatListController.dropTarget`, colour `ChatListTokens.dropTarget`); `ChatListRowCell` and `ChatListCell` take `dropTarget`.

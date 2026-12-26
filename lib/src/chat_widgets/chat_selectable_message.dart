@@ -4,8 +4,8 @@ import 'package:chat_scroll_view/src/chat_widgets/chat_scroll_theme.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_selection_chrome.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_selection_metrics.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_selection_theme.dart';
+import 'package:chat_scroll_view/src/chat_widgets/chat_viewport_cue.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 /// Headless selection host: mode/select animations and freeze-on-exit.
 ///
@@ -209,7 +209,7 @@ class _SelectableMessageState extends State<SelectableMessage>
     // Already selected: long-press on an already-selected message is a no-op
     // for the controller, so don't buzz either.
     if (c.isSelected(widget.id)) return;
-    HapticFeedback.vibrate();
+    ChatViewportCues.play(ChatViewportCue.messageHeld);
     c.startSelection(widget.id);
   }
 

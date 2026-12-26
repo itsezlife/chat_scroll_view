@@ -12,6 +12,7 @@ import 'package:chat_composer/src/menu/composer_spell_checker.dart';
 import 'package:chat_composer/src/menu/selection_menu_items.dart';
 import 'package:chat_composer/src/shortcuts/composer_intents.dart';
 import 'package:chat_composer/src/spec/composer_spec.dart';
+import 'package:chat_composer/src/view/composer_field_cues.dart';
 import 'package:chat_composer/src/view/composer_island_style.dart';
 import 'package:chat_composer/src/view/composer_metrics.dart';
 import 'package:chat_composer/src/view/list_gutter_painter.dart';
@@ -197,6 +198,7 @@ class _ComposerFieldState extends State<ComposerField> {
   @override
   void initState() {
     super.initState();
+    ComposerFieldCues.bind();
     widget.controller.text.addListener(_scheduleAnchor);
     widget.controller.text.addListener(_onGutterText);
     widget.controller.keyboardRequests.addListener(_onKeyboardRequest);

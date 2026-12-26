@@ -12,6 +12,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:composer_editable/src/widget/editable_text.dart';
+import 'package:composer_editable/src/widget/field_cue.dart';
 import 'package:composer_editable/src/widget/finger_tracked_handle.dart';
 import 'package:composer_editable/src/widget/render_editable.dart';
 import 'package:composer_editable/src/widget/secondary_click.dart';
@@ -2490,7 +2491,7 @@ class ExtendedSelectionOverlay {
       if (_isDraggingEndHandle || _isDraggingStartHandle) {
         switch (defaultTargetPlatform) {
           case TargetPlatform.android:
-            HapticFeedback.selectionClick();
+            ExtendedFieldCues.play(context, ExtendedFieldCue.handleMoved);
           case TargetPlatform.fuchsia:
           case TargetPlatform.iOS:
           case TargetPlatform.linux:
@@ -3934,7 +3935,7 @@ class ExtendedTextSelectionGestureDetectorBuilder {
     if (_usesTouchUniversalGestures && !_longPressMovesCaret) {
       renderEditable.selectWord(cause: SelectionChangedCause.longPress);
       if (editableText.context.mounted) {
-        Feedback.forLongPress(editableText.context);
+        ExtendedFieldCues.play(editableText.context, ExtendedFieldCue.held);
       }
       _beginOneTouchSelectionIfNeeded();
     } else {
@@ -3955,7 +3956,7 @@ class ExtendedTextSelectionGestureDetectorBuilder {
       case TargetPlatform.windows:
         renderEditable.selectWord(cause: SelectionChangedCause.longPress);
         if (editableText.context.mounted) {
-          Feedback.forLongPress(editableText.context);
+          ExtendedFieldCues.play(editableText.context, ExtendedFieldCue.held);
         }
       case TargetPlatform.android:
       case TargetPlatform.fuchsia:
@@ -3972,7 +3973,7 @@ class ExtendedTextSelectionGestureDetectorBuilder {
     if (renderEditable.readOnly) {
       renderEditable.selectWord(cause: SelectionChangedCause.longPress);
       if (editableText.context.mounted) {
-        Feedback.forLongPress(editableText.context);
+        ExtendedFieldCues.play(editableText.context, ExtendedFieldCue.held);
       }
       return;
     }

@@ -51,6 +51,8 @@ import 'chat_scroll_activity_clock_test.dart'
     as chat_scroll_activity_clock_test;
 import 'chat_scroll_chunk_test.dart' as chat_scroll_chunk_test;
 import 'chat_sender_run_layout_test.dart' as chat_sender_run_layout_test;
+import 'cue/chat_viewport_cue_test.dart' as chat_viewport_cue_test;
+import 'cue/no_direct_haptics_test.dart' as no_direct_haptics_test;
 import 'emoji/chat_emoji_body_test.dart' as chat_emoji_body_test;
 import 'emoji/chat_emoji_body_viewport_test.dart'
     as chat_emoji_body_viewport_test;
@@ -312,6 +314,8 @@ void main() {
   );
   group('chat_scroll_chunk_test.dart', chat_scroll_chunk_test.main);
   group('chat_sender_run_layout_test.dart', chat_sender_run_layout_test.main);
+  group('cue/chat_viewport_cue_test.dart', chat_viewport_cue_test.main);
+  group('cue/no_direct_haptics_test.dart', no_direct_haptics_test.main);
   group('emoji/chat_emoji_body_test.dart', chat_emoji_body_test.main);
   group(
     'emoji/chat_emoji_body_viewport_test.dart',

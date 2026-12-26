@@ -117,7 +117,7 @@ One of a closed set of eleven figures: selection, light, medium, heavy, soft, ri
 _Avoid_: Vibration pattern, impact style
 
 **Cue sink**:
-The replaceable target of the **cue door**. The default plays the system haptic and no sound; a host binds it to its sample and haptic player and gates it with its own switches.
+The replaceable target of the **cue door**. The default plays the system haptic and no sample; a host binds it to its sample and haptic player and gates it with its own switches.
 _Avoid_: Haptics sink (it carries sound too), feedback delegate
 
 **Header panel stack**:
