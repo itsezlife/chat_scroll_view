@@ -62,8 +62,8 @@ void main() {
 
   for (final (name, sound) in [
     ('a voice', BundledSounds.hello),
-    ('music', BundledSounds.sunrise),
-    ('a round video', BundledSounds.morning),
+    ('music', BundledSounds.morning),
+    ('a round video', BundledSounds.sunrise),
   ]) {
     testWidgets('$name plays and its time moves', (tester) async {
       await start(tester);

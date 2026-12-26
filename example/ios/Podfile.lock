@@ -140,7 +140,7 @@ SPEC CHECKSUMS:
   mpx_core: 06759f063b32c810792f0ff2b0820d1f40d9d11c
   mpx_cues: a044cf9aa18db631359f681b3caff2a47c2e31d6
   mpx_library: d6b1109c3e147aa0656bc9b1e40f3b016a287935
-  mpx_player: bb392ebd2d528d339531684a4127e27cd87e8975
+  mpx_player: 0da82d1a8a07481a9657ab72635ffa11d1dbb208
   mpx_segmentation: 8b3b296b93f61e81686de30ffee2627daed2c763
   mpx_transfer: 2ef9a79af836e4ec0d3fb183a818ccf94bc670b5
   rich_clipboard: 10fd92d1fb5ab01016d3734358d484d86df1c401

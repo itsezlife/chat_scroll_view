@@ -168,6 +168,9 @@ import 'feature/audio/data/player_backend_on_demand_test.dart'
     as player_backend_on_demand_test;
 import 'feature/audio/data/record_takes_test.dart' as record_takes_test;
 import 'feature/audio/data/sent_recordings_test.dart' as sent_recordings_test;
+import 'feature/audio/data/spent_content_test.dart' as spent_content_test;
+import 'feature/audio/model/chat_moments_test.dart' as chat_moments_test;
+import 'feature/audio/widget/chat_once_test.dart' as chat_once_test;
 import 'feature/audio/widget/chat_recording_test.dart' as chat_recording_test;
 import 'feature/audio/widget/chat_sounds_test.dart' as chat_sounds_test;
 import 'feature/audio/widget/cue_settings_section_test.dart'
@@ -2009,4 +2012,7 @@ void main() {
     'feature/audio/widget/chat_recording_test.dart',
     chat_recording_test.main,
   );
+  group('feature/audio/data/spent_content_test.dart', spent_content_test.main);
+  group('feature/audio/model/chat_moments_test.dart', chat_moments_test.main);
+  group('feature/audio/widget/chat_once_test.dart', chat_once_test.main);
 }
