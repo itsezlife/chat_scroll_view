@@ -177,7 +177,8 @@ void main() {
 
       test('comes when the server answers, and not when it is cut off '
           'meanwhile or refuses', () async {
-        final rig = open()..latency = const Duration(milliseconds: 5);
+        // Longer than the turns below take on a busy machine.
+        final rig = open()..latency = const Duration(milliseconds: 100);
         final unreachable = throwsA(isA<AccountLibraryUnreachable>());
         var came = false;
         final slow = rig.library
