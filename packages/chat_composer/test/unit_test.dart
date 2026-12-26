@@ -122,6 +122,7 @@ import 'view/composer_list_gutter_golden_test.dart'
     as composer_list_gutter_golden_test;
 import 'view/composer_lists_field_test.dart' as composer_lists_field_test;
 import 'view/composer_menu_labels_test.dart' as composer_menu_labels_test;
+import 'view/composer_pointer_action_test.dart' as composer_pointer_action_test;
 import 'view/composer_pointer_menu_golden_test.dart'
     as composer_pointer_menu_golden_test;
 import 'view/composer_pointer_menu_test.dart' as composer_pointer_menu_test;
@@ -330,6 +331,10 @@ void main() {
   );
   group('text/content_span_builder_test.dart', content_span_builder_test.main);
   group('view/composer_actions_test.dart', composer_actions_test.main);
+  group(
+    'view/composer_pointer_action_test.dart',
+    composer_pointer_action_test.main,
+  );
   group('view/composer_bottom_fade_test.dart', composer_bottom_fade_test.main);
   group(
     'view/composer_capabilities_test.dart',

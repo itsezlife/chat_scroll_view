@@ -41,6 +41,8 @@ class ComposerButton extends StatefulWidget {
     this.width = ComposerMetrics.actionSize,
     this.height = ComposerMetrics.actionSize,
     this.text,
+    this.onPointerDown,
+    this.showsPress = true,
     super.key,
   });
 
@@ -61,6 +63,14 @@ class ComposerButton extends StatefulWidget {
   /// Called on tap, click or keyboard activation; ignored when not
   /// [enabled].
   final VoidCallback? onTap;
+
+  /// Told of a pointer's down on the button, for one that takes the raw
+  /// pointer in place of [onTap]; ignored when not [enabled]. Whoever hears
+  /// it follows the pointer from there.
+  final ValueChanged<PointerDownEvent>? onPointerDown;
+
+  /// Whether a button with [onPointerDown] shows the press.
+  final bool showsPress;
 
   /// Whether the button reacts; a disabled one is dimmed.
   final bool enabled;
@@ -131,13 +141,17 @@ class _ComposerButtonState extends State<ComposerButton>
     end: 1,
   ).chain(CurveTween(curve: Curves.easeInOut)).animate(_glyph);
 
-  bool get _active => widget.enabled && widget.onTap != null;
+  bool get _active => _tappable || _takesPointer;
+  bool get _tappable => widget.enabled && widget.onTap != null;
+  bool get _takesPointer => widget.enabled && widget.onPointerDown != null;
 
   @override
   void dispose() {
     _glyph.dispose();
     super.dispose();
   }
+
+  static void _noTap() {}
 
   void _onHighlight(bool shown) {
     final instant =
@@ -217,7 +231,9 @@ class _ComposerButtonState extends State<ComposerButton>
         ),
       ],
     );
-    final tap = _active ? widget.onTap : null;
+    final tap = _tappable ? widget.onTap : null;
+    // A raw press is shown as a tap's is, and taps nothing.
+    final pressOnly = !_tappable && _takesPointer && widget.showsPress;
     final box = SizedBox(
       width: widget.width,
       height: widget.height,
@@ -240,24 +256,32 @@ class _ComposerButtonState extends State<ComposerButton>
             ).text.withAlpha(ComposerButton.inkAlpha),
       circleRadius: highlight ? null : ComposerButton.inkRadius,
       onTap: bounces ? null : tap,
+      yieldsTap: pressOnly && !bounces,
       onHighlightChanged: highlight ? _onHighlight : null,
-      child: ScalePressable(onPressed: bounces ? tap : null, child: box),
+      child: ScalePressable(
+        onPressed: switch (bounces) {
+          true when pressOnly => _noTap,
+          true => tap,
+          false => null,
+        },
+        child: box,
+      ),
     );
     return Semantics(
       container: true,
       button: true,
-      focusable: _active,
+      focusable: _tappable,
       enabled: _active,
       // Null, not false: an inactive button is not a selectable one.
       selected: widget.active ? true : null,
       label: widget.semanticLabel,
       hint: widget.semanticHint,
-      onTap: _active ? widget.onTap : null,
+      onTap: tap,
       excludeSemantics: true,
       // Inside the semantics, so the button's own node stays its root.
       child: TextFieldTapRegion(
         child: FocusableActionDetector(
-          enabled: _active,
+          enabled: _tappable,
           mouseCursor: _active ? SystemMouseCursors.click : MouseCursor.defer,
           shortcuts: _activate,
           actions: {
@@ -277,7 +301,12 @@ class _ComposerButtonState extends State<ComposerButton>
           child: MouseRegion(
             onEnter: (_) => setState(() => _hovered = true),
             onExit: (_) => setState(() => _hovered = false),
-            child: pressable,
+            // Always there, so an action that turns from a tap to a raw one
+            // keeps its glyph, which then morphs.
+            child: Listener(
+              onPointerDown: _takesPointer ? widget.onPointerDown : null,
+              child: pressable,
+            ),
           ),
         ),
       ),

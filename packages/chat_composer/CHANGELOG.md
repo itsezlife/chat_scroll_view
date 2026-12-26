@@ -6,6 +6,14 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a raw pointer action)
+
+- `ActionDescriptor.onPointer`: an action may take the raw events of a press
+  (its down, every move, one up or cancel) in place of a tap, for a control
+  that holds and slides. It is dimmed, denied and held as a tapped one is;
+  one that stops reacting under the finger gets a cancel. `showsPress` turns
+  the composer's press feedback off for a host that draws its own.
+
 ### Added (an island by the host's measures)
 
 - `ComposerIslandStyle` (`ComposerView.island`): the island's height, radius,
