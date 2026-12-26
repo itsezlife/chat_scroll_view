@@ -540,8 +540,7 @@ _dependencySteps = <String, _InitializationStep>{
               showcaseFiles: dependencies.lab.bundledItems,
               readDelay: context.environment.peerReadDelay,
             )
-            ..requests.latency = context.environment.serverLatency
-            ..requests.refusals.addAll(context.environment.serverRefusals),
+            ..requests.latency = context.environment.serverLatency,
           (server) => server.dispose(),
         ),
         // Without account sync nothing reads the log: it lists no chat

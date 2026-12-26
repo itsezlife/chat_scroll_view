@@ -112,17 +112,30 @@ InitializationEnvironment testEnvironment({
   AccountSeed? seed,
 }) => InitializationEnvironment(
   config: config,
-  startChatServer: switch (seed) {
-    final seed? =>
+  startChatServer:
       (
         store, {
         required messages,
         required showcaseClips,
         required showcaseFiles,
         required readDelay,
-      }) => ChatServer$Fake.load(store, seed: seed, readDelay: readDelay),
-    null => BundledAccount.serve,
-  },
+      }) async {
+        final server = await switch (seed) {
+          final seed? => ChatServer$Fake.load(
+            store,
+            seed: seed,
+            readDelay: readDelay,
+          ),
+          null => BundledAccount.serve(
+            store,
+            messages: messages,
+            showcaseClips: showcaseClips,
+            showcaseFiles: showcaseFiles,
+            readDelay: readDelay,
+          ),
+        };
+        return server..requests.refusals.addAll(serverRefusals);
+      },
   openSupabase: ({required url, required publishableKey}) async =>
       supabase ??
       (throw StateError('This test gave no Supabase project to open')),
@@ -134,7 +147,6 @@ InitializationEnvironment testEnvironment({
   // unless a test holds it.
   firstFrame: firstFrame,
   serverLatency: serverLatency,
-  serverRefusals: serverRefusals,
   ownsProcess: false,
   cacheDirectory: cacheDirectory,
   databaseDirectory: databaseDirectory,

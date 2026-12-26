@@ -1,6 +1,5 @@
 import 'package:chat_outbox/chat_outbox.dart' show OutboxTransfers;
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
-import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
@@ -65,7 +64,6 @@ final class InitializationEnvironment {
     this.peerReadDelay = ChatServer$Fake.peerReadDelay,
     this.serverLatency = const Duration(milliseconds: 150),
     this.startChatServer = BundledAccount.serve,
-    this.serverRefusals = const {},
     this.openSupabase = SupabaseProject.open,
     this.accountSync = true,
     this.presence = true,
@@ -186,10 +184,6 @@ final class InitializationEnvironment {
     required Duration? readDelay,
   })
   startChatServer;
-
-  /// The requests the in-process server refuses, each with its code; none
-  /// unless a test says so.
-  final Map<ChatServerRequest, String> serverRefusals;
 
   /// Opens the Supabase project where [config] names that backend; a test
   /// answers one over an in-memory server.
