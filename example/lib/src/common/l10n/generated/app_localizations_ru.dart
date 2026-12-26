@@ -4190,4 +4190,123 @@ class AppLocalizationsRu extends AppLocalizations {
   String playerSentOnDate(String day, String month, String year, String time) {
     return '$day $month $year в $time';
   }
+
+  @override
+  String get fullPlayerTitle => 'Музыка';
+
+  @override
+  String get fullPlayerBack => 'Назад';
+
+  @override
+  String get fullPlayerSearch => 'Поиск';
+
+  @override
+  String get fullPlayerSearchHint => 'Поиск';
+
+  @override
+  String get fullPlayerClearSearch => 'Очистить';
+
+  @override
+  String get fullPlayerNothingFound => 'Музыка не найдена';
+
+  @override
+  String get fullPlayerListFailed => 'Не удалось загрузить ещё';
+
+  @override
+  String get fullPlayerRetryList => 'Повторить';
+
+  @override
+  String get fullPlayerMore => 'Ещё';
+
+  @override
+  String get fullPlayerForward => 'Переслать';
+
+  @override
+  String get fullPlayerShare => 'Поделиться';
+
+  @override
+  String get fullPlayerSave => 'Сохранить в музыку';
+
+  @override
+  String get fullPlayerShowInChat => 'Показать в чате';
+
+  @override
+  String get fullPlayerCast => 'Воспроизвести на другом устройстве';
+
+  @override
+  String get fullPlayerShowCover => 'Показать обложку';
+
+  @override
+  String get fullPlayerCloseCover => 'Закрыть обложку';
+
+  @override
+  String fullPlayerNothingFoundFor(String query) {
+    return 'Нет музыки по запросу «$query».';
+  }
+
+  @override
+  String fullPlayerCastingTo(String device) {
+    return 'Играет на $device';
+  }
+
+  @override
+  String get viewOnceVoiceHint =>
+      'Это голосовое сообщение можно прослушать только один раз.';
+
+  @override
+  String get viewOnceRoundHint =>
+      'Это видеосообщение можно посмотреть только один раз.';
+
+  @override
+  String viewOnceSentVoiceHint(String name) {
+    return 'Сообщение исчезнет, как только $name его прослушает.';
+  }
+
+  @override
+  String viewOnceSentRoundHint(String name) {
+    return 'Видеосообщение исчезнет, как только $name его посмотрит.';
+  }
+
+  @override
+  String get viewOnceClose => 'Закрыть';
+
+  @override
+  String get viewOnceCloseAndDelete => 'Удалить и закрыть';
+
+  @override
+  String get viewOnceCloseVoiceTitle => 'Закрыть голосовое сообщение';
+
+  @override
+  String get viewOnceCloseVoiceText =>
+      'Прекратить прослушивание и удалить сообщение?';
+
+  @override
+  String get viewOnceCloseRoundTitle => 'Закрыть видеосообщение';
+
+  @override
+  String get viewOnceCloseRoundText =>
+      'Прекратить просмотр и удалить видеосообщение?';
+
+  @override
+  String get viewOnceGoOn => 'Продолжить';
+
+  @override
+  String get viewOnceDelete => 'Удалить';
+
+  @override
+  String get viewOnceSoundOff => 'Сначала включите звук.';
+
+  @override
+  String get viewOnceScreenRecorded =>
+      'Это сообщение нельзя воспроизвести во время записи экрана.';
+
+  @override
+  String viewOnceVoiceElsewhere(String name) {
+    return 'Одноразовое голосовое сообщение. Отправитель: $name. Откройте его на телефоне.';
+  }
+
+  @override
+  String viewOnceRoundElsewhere(String name) {
+    return 'Одноразовое видеосообщение. Отправитель: $name. Откройте его на телефоне.';
+  }
 }

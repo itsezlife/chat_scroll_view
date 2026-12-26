@@ -6307,6 +6307,210 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'{day} {month} {year} в {time}'**
   String playerSentOnDate(String day, String month, String year, String time);
+
+  /// No description provided for @fullPlayerTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Музыка'**
+  String get fullPlayerTitle;
+
+  /// No description provided for @fullPlayerBack.
+  ///
+  /// In ru, this message translates to:
+  /// **'Назад'**
+  String get fullPlayerBack;
+
+  /// No description provided for @fullPlayerSearch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиск'**
+  String get fullPlayerSearch;
+
+  /// No description provided for @fullPlayerSearchHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиск'**
+  String get fullPlayerSearchHint;
+
+  /// No description provided for @fullPlayerClearSearch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Очистить'**
+  String get fullPlayerClearSearch;
+
+  /// No description provided for @fullPlayerNothingFound.
+  ///
+  /// In ru, this message translates to:
+  /// **'Музыка не найдена'**
+  String get fullPlayerNothingFound;
+
+  /// No description provided for @fullPlayerListFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось загрузить ещё'**
+  String get fullPlayerListFailed;
+
+  /// No description provided for @fullPlayerRetryList.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повторить'**
+  String get fullPlayerRetryList;
+
+  /// No description provided for @fullPlayerMore.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ещё'**
+  String get fullPlayerMore;
+
+  /// No description provided for @fullPlayerForward.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переслать'**
+  String get fullPlayerForward;
+
+  /// No description provided for @fullPlayerShare.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поделиться'**
+  String get fullPlayerShare;
+
+  /// No description provided for @fullPlayerSave.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить в музыку'**
+  String get fullPlayerSave;
+
+  /// No description provided for @fullPlayerShowInChat.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать в чате'**
+  String get fullPlayerShowInChat;
+
+  /// No description provided for @fullPlayerCast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Воспроизвести на другом устройстве'**
+  String get fullPlayerCast;
+
+  /// No description provided for @fullPlayerShowCover.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать обложку'**
+  String get fullPlayerShowCover;
+
+  /// No description provided for @fullPlayerCloseCover.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрыть обложку'**
+  String get fullPlayerCloseCover;
+
+  /// What was searched for.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет музыки по запросу «{query}».'**
+  String fullPlayerNothingFoundFor(String query);
+
+  /// The device by name.
+  ///
+  /// In ru, this message translates to:
+  /// **'Играет на {device}'**
+  String fullPlayerCastingTo(String device);
+
+  /// No description provided for @viewOnceVoiceHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это голосовое сообщение можно прослушать только один раз.'**
+  String get viewOnceVoiceHint;
+
+  /// No description provided for @viewOnceRoundHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это видеосообщение можно посмотреть только один раз.'**
+  String get viewOnceRoundHint;
+
+  /// A person by name.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сообщение исчезнет, как только {name} его прослушает.'**
+  String viewOnceSentVoiceHint(String name);
+
+  /// A person by name.
+  ///
+  /// In ru, this message translates to:
+  /// **'Видеосообщение исчезнет, как только {name} его посмотрит.'**
+  String viewOnceSentRoundHint(String name);
+
+  /// No description provided for @viewOnceClose.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрыть'**
+  String get viewOnceClose;
+
+  /// No description provided for @viewOnceCloseAndDelete.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить и закрыть'**
+  String get viewOnceCloseAndDelete;
+
+  /// No description provided for @viewOnceCloseVoiceTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрыть голосовое сообщение'**
+  String get viewOnceCloseVoiceTitle;
+
+  /// No description provided for @viewOnceCloseVoiceText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Прекратить прослушивание и удалить сообщение?'**
+  String get viewOnceCloseVoiceText;
+
+  /// No description provided for @viewOnceCloseRoundTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрыть видеосообщение'**
+  String get viewOnceCloseRoundTitle;
+
+  /// No description provided for @viewOnceCloseRoundText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Прекратить просмотр и удалить видеосообщение?'**
+  String get viewOnceCloseRoundText;
+
+  /// No description provided for @viewOnceGoOn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продолжить'**
+  String get viewOnceGoOn;
+
+  /// No description provided for @viewOnceDelete.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить'**
+  String get viewOnceDelete;
+
+  /// No description provided for @viewOnceSoundOff.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сначала включите звук.'**
+  String get viewOnceSoundOff;
+
+  /// No description provided for @viewOnceScreenRecorded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это сообщение нельзя воспроизвести во время записи экрана.'**
+  String get viewOnceScreenRecorded;
+
+  /// A person by name.
+  ///
+  /// In ru, this message translates to:
+  /// **'Одноразовое голосовое сообщение. Отправитель: {name}. Откройте его на телефоне.'**
+  String viewOnceVoiceElsewhere(String name);
+
+  /// A person by name.
+  ///
+  /// In ru, this message translates to:
+  /// **'Одноразовое видеосообщение. Отправитель: {name}. Откройте его на телефоне.'**
+  String viewOnceRoundElsewhere(String name);
 }
 
 class _AppLocalizationsDelegate

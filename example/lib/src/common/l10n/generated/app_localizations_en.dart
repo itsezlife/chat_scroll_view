@@ -4217,4 +4217,121 @@ class AppLocalizationsEn extends AppLocalizations {
   String playerSentOnDate(String day, String month, String year, String time) {
     return '$day $month $year at $time';
   }
+
+  @override
+  String get fullPlayerTitle => 'Music';
+
+  @override
+  String get fullPlayerBack => 'Back';
+
+  @override
+  String get fullPlayerSearch => 'Search';
+
+  @override
+  String get fullPlayerSearchHint => 'Search';
+
+  @override
+  String get fullPlayerClearSearch => 'Clear';
+
+  @override
+  String get fullPlayerNothingFound => 'No music found';
+
+  @override
+  String get fullPlayerListFailed => 'Couldn\'t load more';
+
+  @override
+  String get fullPlayerRetryList => 'Try again';
+
+  @override
+  String get fullPlayerMore => 'More options';
+
+  @override
+  String get fullPlayerForward => 'Forward';
+
+  @override
+  String get fullPlayerShare => 'Share';
+
+  @override
+  String get fullPlayerSave => 'Save to music';
+
+  @override
+  String get fullPlayerShowInChat => 'Show in chat';
+
+  @override
+  String get fullPlayerCast => 'Play on another device';
+
+  @override
+  String get fullPlayerShowCover => 'Show cover';
+
+  @override
+  String get fullPlayerCloseCover => 'Close cover';
+
+  @override
+  String fullPlayerNothingFoundFor(String query) {
+    return 'There is no music that matches “$query”.';
+  }
+
+  @override
+  String fullPlayerCastingTo(String device) {
+    return 'Playing on $device';
+  }
+
+  @override
+  String get viewOnceVoiceHint => 'This voice message can only be played once.';
+
+  @override
+  String get viewOnceRoundHint => 'This video message can only be played once.';
+
+  @override
+  String viewOnceSentVoiceHint(String name) {
+    return 'This message will disappear once $name plays it once.';
+  }
+
+  @override
+  String viewOnceSentRoundHint(String name) {
+    return 'This video message will disappear once $name plays it once.';
+  }
+
+  @override
+  String get viewOnceClose => 'Close';
+
+  @override
+  String get viewOnceCloseAndDelete => 'Delete and Close';
+
+  @override
+  String get viewOnceCloseVoiceTitle => 'Close Voice Message';
+
+  @override
+  String get viewOnceCloseVoiceText =>
+      'Are you sure you want to stop listening and delete voice message?';
+
+  @override
+  String get viewOnceCloseRoundTitle => 'Close Video Message';
+
+  @override
+  String get viewOnceCloseRoundText =>
+      'Are you sure you want to stop watching and delete video message?';
+
+  @override
+  String get viewOnceGoOn => 'Continue';
+
+  @override
+  String get viewOnceDelete => 'Delete';
+
+  @override
+  String get viewOnceSoundOff => 'Please turn on the sound first.';
+
+  @override
+  String get viewOnceScreenRecorded =>
+      'You can\'t play this message while the screen is being recorded.';
+
+  @override
+  String viewOnceVoiceElsewhere(String name) {
+    return '$name sent you a voice message that plays once. Please open it on your phone.';
+  }
+
+  @override
+  String viewOnceRoundElsewhere(String name) {
+    return '$name sent you a video message that plays once. Please open it on your phone.';
+  }
 }

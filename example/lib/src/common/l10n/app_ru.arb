@@ -2443,5 +2443,87 @@
         "type": "String"
       }
     }
+  },
+  "fullPlayerTitle": "Музыка",
+  "fullPlayerBack": "Назад",
+  "fullPlayerSearch": "Поиск",
+  "fullPlayerSearchHint": "Поиск",
+  "fullPlayerClearSearch": "Очистить",
+  "fullPlayerNothingFound": "Музыка не найдена",
+  "fullPlayerListFailed": "Не удалось загрузить ещё",
+  "fullPlayerRetryList": "Повторить",
+  "fullPlayerMore": "Ещё",
+  "fullPlayerForward": "Переслать",
+  "fullPlayerShare": "Поделиться",
+  "fullPlayerSave": "Сохранить в музыку",
+  "fullPlayerShowInChat": "Показать в чате",
+  "fullPlayerCast": "Воспроизвести на другом устройстве",
+  "fullPlayerShowCover": "Показать обложку",
+  "fullPlayerCloseCover": "Закрыть обложку",
+  "fullPlayerNothingFoundFor": "Нет музыки по запросу «{query}».",
+  "@fullPlayerNothingFoundFor": {
+    "description": "What was searched for.",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "fullPlayerCastingTo": "Играет на {device}",
+  "@fullPlayerCastingTo": {
+    "description": "The device by name.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "viewOnceVoiceHint": "Это голосовое сообщение можно прослушать только один раз.",
+  "viewOnceRoundHint": "Это видеосообщение можно посмотреть только один раз.",
+  "viewOnceSentVoiceHint": "Сообщение исчезнет, как только {name} его прослушает.",
+  "@viewOnceSentVoiceHint": {
+    "description": "A person by name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "viewOnceSentRoundHint": "Видеосообщение исчезнет, как только {name} его посмотрит.",
+  "@viewOnceSentRoundHint": {
+    "description": "A person by name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "viewOnceClose": "Закрыть",
+  "viewOnceCloseAndDelete": "Удалить и закрыть",
+  "viewOnceCloseVoiceTitle": "Закрыть голосовое сообщение",
+  "viewOnceCloseVoiceText": "Прекратить прослушивание и удалить сообщение?",
+  "viewOnceCloseRoundTitle": "Закрыть видеосообщение",
+  "viewOnceCloseRoundText": "Прекратить просмотр и удалить видеосообщение?",
+  "viewOnceGoOn": "Продолжить",
+  "viewOnceDelete": "Удалить",
+  "viewOnceSoundOff": "Сначала включите звук.",
+  "viewOnceScreenRecorded": "Это сообщение нельзя воспроизвести во время записи экрана.",
+  "viewOnceVoiceElsewhere": "Одноразовое голосовое сообщение. Отправитель: {name}. Откройте его на телефоне.",
+  "@viewOnceVoiceElsewhere": {
+    "description": "A person by name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "viewOnceRoundElsewhere": "Одноразовое видеосообщение. Отправитель: {name}. Откройте его на телефоне.",
+  "@viewOnceRoundElsewhere": {
+    "description": "A person by name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }
