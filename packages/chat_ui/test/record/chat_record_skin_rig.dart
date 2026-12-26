@@ -35,6 +35,9 @@ final class SkinRig {
     ChatRecordPartBuilder? hintBuilder,
     ChatRecordPartBuilder? rowCancelBuilder,
     ChatRecordPartBuilder? dropBuilder,
+    ChatRecordPartBuilder? flightBuilder,
+    Widget Function(ChatRecordSkin skin)? chat,
+    Future<bool> Function(ChatRecordSkin skin)? onTake,
     ChatRecordPartBuilder? onceBuilder,
     ChatRecordPartBuilder? sideHintBuilder,
     ChatRecordPartBuilder? deleteBuilder,
@@ -53,10 +56,11 @@ final class SkinRig {
     addTearDown(tester.view.reset);
     final start = tester.binding.clock.now();
     final sent = <Object>[];
+    late final ChatRecordSkin skin;
     final desk = ChatRecordDesk(
       onTake: (ownerKey, take) async {
         sent.add(ownerKey);
-        return true;
+        return await onTake?.call(skin) ?? true;
       },
       host: RecordRules(offersViewOnce: (ownerKey, kind) => offersViewOnce),
     );
@@ -77,7 +81,7 @@ final class SkinRig {
       confirm: confirm ?? (question) async => true,
       clock: () => tester.binding.clock.now().difference(start),
     );
-    final skin = ChatRecordSkin(
+    skin = ChatRecordSkin(
       record: record,
       vsync: const TestVSync(),
       style: style,
@@ -106,62 +110,71 @@ final class SkinRig {
                 child: ChromeTextRoot(
                   child: ColoredBox(
                     color: data.palette.surface,
-                    child: Align(
-                      alignment: Alignment.bottomCenter,
-                      child: Padding(
-                        padding: const EdgeInsets.all(7),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: ValueListenableBuilder(
-                                valueListenable: skin.panel,
-                                builder: (context, panel, _) => switch (panel) {
-                                  ChatRecordPanel.recording => ChatRecordRow(
-                                    skin: skin,
-                                    dotBuilder: dotBuilder,
-                                    timeBuilder: timeBuilder,
-                                    hintBuilder: hintBuilder,
-                                    cancelBuilder: rowCancelBuilder,
+                    child: Stack(
+                      children: [
+                        if (chat != null) Positioned.fill(child: chat(skin)),
+                        Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Padding(
+                            padding: const EdgeInsets.all(7),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: ValueListenableBuilder(
+                                    valueListenable: skin.panel,
+                                    builder: (context, panel, _) =>
+                                        switch (panel) {
+                                          ChatRecordPanel.recording =>
+                                            ChatRecordRow(
+                                              skin: skin,
+                                              dotBuilder: dotBuilder,
+                                              timeBuilder: timeBuilder,
+                                              hintBuilder: hintBuilder,
+                                              cancelBuilder: rowCancelBuilder,
+                                            ),
+                                          ChatRecordPanel.preview =>
+                                            ChatRecordPreview(
+                                              skin: skin,
+                                              deleteBuilder: deleteBuilder,
+                                              stripBuilder: stripBuilder,
+                                            ),
+                                          _ => Row(
+                                            children: [
+                                              ChatRecordLeading(
+                                                skin: skin,
+                                                child: const SizedBox.square(
+                                                  key: leading,
+                                                  dimension: 44,
+                                                ),
+                                              ),
+                                              ChatRecordField(
+                                                skin: skin,
+                                                child: const Text(
+                                                  'Message',
+                                                  key: field,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        },
                                   ),
-                                  ChatRecordPanel.preview => ChatRecordPreview(
-                                    skin: skin,
-                                    deleteBuilder: deleteBuilder,
-                                    stripBuilder: stripBuilder,
-                                  ),
-                                  _ => Row(
-                                    children: [
-                                      ChatRecordLeading(
-                                        skin: skin,
-                                        child: const SizedBox.square(
-                                          key: leading,
-                                          dimension: 44,
-                                        ),
-                                      ),
-                                      ChatRecordField(
-                                        skin: skin,
-                                        child: const Text(
-                                          'Message',
-                                          key: field,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                },
-                              ),
+                                ),
+                                ChatRecordButton(
+                                  skin: skin,
+                                  circleBuilder: circleBuilder,
+                                  lockBuilder: lockBuilder,
+                                  leaveBuilder: leaveBuilder,
+                                  dropBuilder: dropBuilder,
+                                  flightBuilder: flightBuilder,
+                                  onceBuilder: onceBuilder,
+                                  sideHintBuilder: sideHintBuilder,
+                                  child: RigButton(record: record),
+                                ),
+                              ],
                             ),
-                            ChatRecordButton(
-                              skin: skin,
-                              circleBuilder: circleBuilder,
-                              lockBuilder: lockBuilder,
-                              leaveBuilder: leaveBuilder,
-                              dropBuilder: dropBuilder,
-                              onceBuilder: onceBuilder,
-                              sideHintBuilder: sideHintBuilder,
-                              child: RigButton(record: record),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ),

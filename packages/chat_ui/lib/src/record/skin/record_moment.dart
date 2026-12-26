@@ -34,6 +34,7 @@ final class RecordMoment {
     this.isOutside = false,
     this.paused = 0,
     this.isResumed = false,
+    this.isFlying = false,
     this.rowWidth = double.infinity,
     this.clock = Duration.zero,
     this.leaving,
@@ -76,6 +77,10 @@ final class RecordMoment {
   /// Whether the recording went on from its preview: the pill over the button
   /// is there already.
   final bool isResumed;
+
+  /// Whether the circle of a sent recording goes into its row: it is drawn by
+  /// the flight then, and the rest leaves faster.
+  final bool isFlying;
 
   /// How wide the row is that the button slides over.
   final double rowWidth;

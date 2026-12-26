@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A sent voice message's circle flies onto the control of its row, as a round video's picture does onto its own. Both skins are a `RecordFlyer` (`startFlight`, `land`), and `ChatRecordLanding` around a row's control or picture does the row's part by its send origin. `ChatRecordStyle.flight` (`RecordFlightSpec`) has a preset per platform, or none; `ChatRecordButton.flightBuilder` draws it.
+- `RecordRoundMotion.flight` is a `MediaSendFlightPolicy`, which has `flightAside` in it.
 - A recorded voice message waits in `ChatRecordPreview`: a trim line with its waveform that plays, seeks and cuts, a bin, and over the button the pause that goes on with the recording and the switch that lets it be opened only once. The circle flows out into the line as it is paused, and a line that is thrown away crumbles into the bin. `ChatRecordStyle.preview` (`RecordPreviewSpec`) has a preset per platform; each part has a builder.
 - `ChatRecordController` drives that take: `trim`, `playPreview`, `pausePreview`, `togglePreview`, `seekPreview`. It counts the hints now: `hintsShown` and `onHintShown` moved to it from `ChatRecordSkin`. Going on with a take that was cut asks `ChatRecordQuestion.trim`.
 - Hints beside the lock, the pause and the switch (`ChatRecordSideHint`), and `ChatRecordAlert`, the control's questions in the chrome's alert.

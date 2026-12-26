@@ -1,10 +1,12 @@
 import 'dart:math' as math;
 
+import 'package:chat_ui/src/record/skin/record_flight.dart';
 import 'package:chat_ui/src/record/skin/record_preview_style.dart';
 import 'package:chat_ui/src/record/skin/record_round_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/widgets.dart';
+import 'package:message_media/message_media.dart' show MediaSendFlightPolicy;
 import 'package:mpx_core/mpx_core.dart' show RecordKind, SoundPlatform;
 
 /// The button of a recording under way: the circle that grows out of the
@@ -1099,6 +1101,7 @@ final class ChatRecordStyle extends Equatable {
     this.round = const RecordRoundSpec(),
     this.hint = const RecordHintSpec(),
     this.preview = RecordPreviewSpec.android,
+    this.flight = RecordFlightSpec.android,
   });
 
   /// The preset of [platform].
@@ -1285,14 +1288,15 @@ final class ChatRecordStyle extends Equatable {
         sheen: Duration(milliseconds: 1000),
         sheenRest: Duration.zero,
         flip: null,
-        flight: MotionSpec(
-          Duration(milliseconds: 300),
-          Cubic(0.23, 1, 0.32, 1),
+        flight: MediaSendFlightPolicy(
+          duration: Duration(milliseconds: 300),
+          horizontalCurve: Cubic(0.199, 0.011, 0.279, 0.91),
+          verticalCurve: Cubic(0.23, 1, 0.32, 1),
         ),
-        flightAside: Cubic(0.199, 0.011, 0.279, 0.91),
       ),
     ),
     preview: RecordPreviewSpec.ios,
+    flight: RecordFlightSpec.ios,
   );
 
   /// The desktop: a small circle that turns red outside the bar, a round lock
@@ -1432,6 +1436,7 @@ final class ChatRecordStyle extends Equatable {
       ),
     ),
     preview: RecordPreviewSpec.desktop,
+    flight: null,
   );
 
   /// The web: no circle and no lock; a bar with a bin, the time and a pause.
@@ -1505,14 +1510,15 @@ final class ChatRecordStyle extends Equatable {
         leaveAside: null,
         uncover: MotionSpec(Duration.zero, Curves.linear),
         flip: null,
-        flight: MotionSpec(
-          Duration(milliseconds: 300),
-          Cubic(0.199, 0.011, 0.279, 0.91),
+        flight: MediaSendFlightPolicy(
+          duration: Duration(milliseconds: 300),
+          horizontalCurve: Cubic(0.23, 1, 0.32, 1),
+          verticalCurve: Cubic(0.199, 0.011, 0.279, 0.91),
         ),
-        flightAside: Cubic(0.23, 1, 0.32, 1),
       ),
     ),
     preview: RecordPreviewSpec.web,
+    flight: null,
   );
 
   /// A spring that passes its rest once and comes back.
@@ -1546,6 +1552,10 @@ final class ChatRecordStyle extends Equatable {
   /// A recorded voice message that waits to be sent.
   final RecordPreviewSpec preview;
 
+  /// The circle of a sent voice message flies into its row; null for one that
+  /// grows and fades where it is. A round video's is `RecordRoundMotion.flight`.
+  final RecordFlightSpec? flight;
+
   /// Whether a circle grows out of the composer's button.
   bool get hasCircle => circle.radius > 0 || circle.levelGrowth > 0;
 
@@ -1560,6 +1570,8 @@ final class ChatRecordStyle extends Equatable {
     RecordRoundSpec? round,
     RecordHintSpec? hint,
     RecordPreviewSpec? preview,
+    RecordFlightSpec? flight,
+    bool withoutFlight = false,
   }) => ChatRecordStyle(
     circle: circle ?? this.circle,
     waves: waves ?? this.waves,
@@ -1569,6 +1581,7 @@ final class ChatRecordStyle extends Equatable {
     round: round ?? this.round,
     hint: hint ?? this.hint,
     preview: preview ?? this.preview,
+    flight: withoutFlight ? null : flight ?? this.flight,
   );
 
   @override
@@ -1581,5 +1594,6 @@ final class ChatRecordStyle extends Equatable {
     round,
     hint,
     preview,
+    flight,
   ];
 }

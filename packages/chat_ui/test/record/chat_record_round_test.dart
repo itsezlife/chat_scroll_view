@@ -9,9 +9,11 @@ import 'dart:ui' as ui;
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
+import 'package:content_model/content_model.dart' show MediaItemId;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart';
 
 import 'chat_record_round_rig.dart';
@@ -218,6 +220,81 @@ void main() {
         RecordFlight.landed,
         RecordFlight.none,
       ]);
+    });
+
+    testWidgets('by the same landing place in the row as a voice', (
+      tester,
+    ) async {
+      const id = MediaItemId('r');
+      const row = Rect.fromLTWH(156, 380, 220, 220);
+      final isThere = ValueNotifier(false);
+      addTearDown(isThere.dispose);
+      Rect? origin;
+      final state = MessageMediaState(
+        sendOrigin: (_) {
+          final given = origin;
+          origin = null;
+          return given;
+        },
+      );
+      final rig = await RoundRig.pump(
+        tester,
+        chatRows: (round) => MessageMediaStateScope(
+          state: state,
+          child: ValueListenableBuilder(
+            valueListenable: isThere,
+            builder: (context, isThere, _) => Stack(
+              children: [
+                if (isThere)
+                  Positioned.fromRect(
+                    rect: row,
+                    child: ChatRecordLanding(
+                      flyer: round,
+                      itemId: id,
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await rig.lock();
+      origin = rig.round.startFlight();
+      expect(origin, rig.frame.picture);
+      rig.session.send();
+      isThere.value = true;
+      await tester.pump();
+      expect(origin, isNull);
+      bool isShown() => tester
+          .widget<Visibility>(
+            find.descendant(
+              of: find.byType(ChatRecordLanding),
+              matching: find.byType(Visibility),
+            ),
+          )
+          .visible;
+      expect(isShown(), isFalse);
+      expect(rig.round.flight.value, RecordFlight.flying);
+      expect(rig.round.arriving, isNull);
+      // To the very frame the flown picture is over the row: no jump, and no
+      // frame without either of the two.
+      RecordRoundFrame? last;
+      for (var at = 0; at < 400; at += 2) {
+        await tester.pump(const Duration(milliseconds: 2));
+        if (rig.round.flight.value != RecordFlight.flying) break;
+        last = rig.frame;
+        expect(isShown(), isFalse);
+      }
+      expect(rig.round.flight.value, RecordFlight.landed);
+      expect(isShown(), isTrue);
+      expect(last!.picture.width, closeTo(220, 0.05));
+      expect((last.picture.topLeft - row.topLeft).distance, lessThan(0.05));
+      expect(last.arrival, 1);
+      expect(rig.frame.picture.width, closeTo(220, 0.01));
+      expect(rig.frame.alpha, closeTo(1, 0.05));
+      await rig.run(600);
+      expect(rig.round.moment.isShown, isFalse);
     });
 
     testWidgets('after the row as it moves, and lets go of one that is gone', (

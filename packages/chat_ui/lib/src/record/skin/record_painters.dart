@@ -75,8 +75,13 @@ final class RecordCirclePainter extends RecordPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final moment = skin.moment;
-    // Paused, the drop has the circle.
-    if (!moment.isShown || !skin.style.hasCircle || skin.drop != null) return;
+    // Paused, the drop has the circle; sent, the flight.
+    if (!moment.isShown ||
+        !skin.style.hasCircle ||
+        moment.isFlying ||
+        skin.drop != null) {
+      return;
+    }
     canvas
       ..save()
       ..translate(size.width / 2, size.height / 2);
@@ -133,6 +138,58 @@ final class RecordCirclePainter extends RecordPainter {
       color: glyph(frame.toSend),
       scale: frame.toSend * frame.sendScale * fits,
     );
+  }
+}
+
+/// Draws the circle of a sent recording on its way into its row.
+final class RecordFlightPainter extends RecordPainter {
+  /// A painter of [skin]'s flight.
+  RecordFlightPainter({
+    required super.skin,
+    required super.tokens,
+    required super.icons,
+    required super.isMirrored,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final frame = skin.flightFrame;
+    final from = skin.flightFrom;
+    if (frame == null || from == null) return;
+    final color = Color.lerp(
+      tokens.button,
+      skin.landingColor ?? tokens.button,
+      frame.arrived,
+    )!;
+    canvas
+      ..save()
+      ..translate(size.width / 2, size.height / 2);
+    if (frame.waves > 0) {
+      for (final wave in skin.waves) {
+        canvas
+          ..save()
+          ..translate(frame.centre.dx, frame.centre.dy)
+          ..scale(frame.waves * from.waveScale * wave.scale)
+          ..drawPath(
+            wave.path(),
+            Paint()..color = color.withValues(alpha: color.a * wave.spec.alpha),
+          )
+          ..restore();
+      }
+    }
+    canvas.drawCircle(frame.centre, frame.radius, Paint()..color = color);
+    // The glyph stays where the button is.
+    final spec = skin.style.circle;
+    final isSend = from.toSend >= 0.5;
+    drawIcon(
+      canvas,
+      isSend ? spec.sendIcon : spec.iconOf(skin.moment.kind),
+      Offset(along(from.centre.dx), from.centre.dy),
+      size: spec.iconSize,
+      color: tokens.onButton.withValues(alpha: tokens.onButton.a * frame.glyph),
+      scale: isSend ? from.sendScale : 1,
+    );
+    canvas.restore();
   }
 }
 

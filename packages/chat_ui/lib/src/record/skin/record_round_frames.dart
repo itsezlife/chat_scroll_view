@@ -230,15 +230,12 @@ final class RecordRoundFrame {
       case RecordLeaving.sent when fly != null:
         if (landing != null && target != null) {
           final share = RecordMoment.shareOf(fly.duration, landing);
-          flight = RecordMoment.progressOf(fly, landing);
-          final aside = share >= 1 ? 1.0 : motion.flightAside.transform(share);
+          flight = fly.verticalCurve.transform(share);
           final from = _scaled(rest, scale).shift(shift);
-          flown = Rect.fromLTWH(
-            _mix(from.left, target.left, aside),
-            _mix(from.top, target.top, flight),
-            _mix(from.width, target.width, flight),
-            _mix(from.height, target.height, flight),
-          );
+          // The size goes with the way up: with two curves the box is no
+          // square on its way.
+          final way = fly.rectAt(from, target, share);
+          flown = Rect.fromLTWH(way.left, way.top, way.height, way.height);
           alpha = _mix(alpha, 1, flight);
           ring = 1 - flight;
           buttons *= 1 - flight;

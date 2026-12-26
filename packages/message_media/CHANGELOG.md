@@ -8,6 +8,9 @@ this package is pre-1.0.
 
 ### Added (rows that play)
 
+- `MediaVoiceRowSlots.control`: the whole control of a voice row. A voice
+  message and a round video leave their send origin to it and to
+  `MediaRoundRowSlots.picture`; `MediaSendFlightPolicy` flies pictures only.
 - `MediaItemPlayback`: how rows read and drive the playback of their items,
   by media item id, with `MediaItemPlaybackScope` to provide it. The host
   binds it to its player. `testing.dart` has a fake and the contract.

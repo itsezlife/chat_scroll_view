@@ -4,6 +4,7 @@ import 'package:chat_ui/src/record/chat_record_controller.dart';
 import 'package:chat_ui/src/record/chat_round_camera.dart';
 import 'package:chat_ui/src/record/skin/chat_record_skin.dart';
 import 'package:chat_ui/src/record/skin/chat_record_style.dart';
+import 'package:chat_ui/src/record/skin/record_flight.dart';
 import 'package:chat_ui/src/record/skin/record_moment.dart';
 import 'package:chat_ui/src/record/skin/record_round_frames.dart';
 import 'package:chat_ui/src/record/skin/record_round_style.dart';
@@ -12,24 +13,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mpx_core/mpx_core.dart';
-
-/// Where a sent round video is on its way into its row.
-enum RecordFlight {
-  /// Nothing is on its way: every row shows itself.
-  none,
-
-  /// The recording was sent and its row is waited for. The host leaves the
-  /// picture of that row out, and calls [ChatRecordRoundSkin.land] once the
-  /// row has its place.
-  waiting,
-
-  /// The picture flies; the row still leaves its own out.
-  flying,
-
-  /// The picture is over the row, which shows itself now; the flown one fades
-  /// off it.
-  landed,
-}
 
 /// What the picture of a round video runs on: it turns the states of a
 /// `ChatRecordController` into one [RecordRoundMoment] a frame.
@@ -43,10 +26,10 @@ enum RecordFlight {
 ///
 /// ```dart
 /// final round = ChatRecordRoundSkin(skin: skin, vsync: this, camera: camera);
-/// // The row of a message being sent, once it is laid out:
-/// if (round.flight.value == RecordFlight.waiting) round.land(rectOfPicture);
+/// // Around the picture of a row:
+/// ChatRecordLanding(flyer: round, itemId: item.id, child: picture);
 /// ```
-final class ChatRecordRoundSkin extends ChangeNotifier {
+final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
   /// The picture beside [skin]. [camera] answers its buttons; without one it
   /// has none.
   ChatRecordRoundSkin({
@@ -120,7 +103,8 @@ final class ChatRecordRoundSkin extends ChangeNotifier {
   bool get wasRecorded => _wasRecorded;
   bool _wasRecorded = false;
 
-  /// Where a sent round video is on its way into its row.
+  /// The picture waits for its row whether [startFlight] was asked or not.
+  @override
   ValueListenable<RecordFlight> get flight => _flight;
   final ValueNotifier<RecordFlight> _flight = ValueNotifier(RecordFlight.none);
 
@@ -148,31 +132,36 @@ final class ChatRecordRoundSkin extends ChangeNotifier {
   Size _box = Size.zero;
   double _covered = 0;
 
-  /// The row of the round video that was sent is there: [target] tells where
-  /// its picture is, in the window, as often as it is asked. The first row
-  /// counts; without one that waits nothing happens.
-  void land(Rect? Function() target) {
-    if (_$disposed || _flight.value != RecordFlight.waiting) return;
-    _target = target;
-    _landingAt = _now;
-    _readTarget();
-    if (_targetRect == null) {
-      _target = null;
-      _landingAt = null;
+  @override
+  Rect? startFlight() {
+    if (_$disposed ||
+        spec.motion.flight == null ||
+        _speed.isInstant ||
+        !_moment.isShown ||
+        _moment.leaving == RecordLeaving.cancelled ||
+        _landingAt != null) {
+      return null;
+    }
+    return frame.picture.shift(_origin?.call() ?? Offset.zero);
+  }
+
+  /// See [RecordFlyer.land]. A picture flies to its row from however far.
+  @override
+  void land(Rect? Function() target, {double away = 0, Color? color}) {
+    if (_$disposed ||
+        _flight.value != RecordFlight.waiting ||
+        !_row.take(target)) {
       return;
     }
+    _landingAt = _now;
     _refresh();
   }
 
-  void _readTarget() {
-    // A row that is gone leaves the picture where it was last.
-    final rect = _target?.call();
-    if (rect == null) return;
-    _targetRect = rect.shift(-(_origin?.call() ?? Offset.zero));
-  }
+  /// The row has its picture come over the landed one.
+  @override
+  ({Rect rect, double shown})? get arriving => null;
 
-  Rect? Function()? _target;
-  Rect? _targetRect;
+  final RecordRowTarget _row = RecordRowTarget();
 
   // --- The camera ------------------------------------------------------------
 
@@ -310,7 +299,7 @@ final class ChatRecordRoundSkin extends ChangeNotifier {
         ? passed
         : passed *
               (second.inMicroseconds / _speed.scale(second).inMicroseconds);
-    _readTarget();
+    _row.follow();
     _refresh();
   }
 
@@ -329,7 +318,7 @@ final class ChatRecordRoundSkin extends ChangeNotifier {
         leftFor: _sinceOr(_leftAt) ?? Duration.zero,
         waitedFor: _sinceOr(_waitsAt) ?? Duration.zero,
         landingFor: _sinceOr(_landingAt),
-        target: _targetRect,
+        target: _row.rect?.shift(-(_origin?.call() ?? Offset.zero)),
         isMirrored: record.isMirrored,
       ),
     };
@@ -364,8 +353,7 @@ final class ChatRecordRoundSkin extends ChangeNotifier {
     _waitsAt = null;
     _landingAt = null;
     _leaving = null;
-    _target = null;
-    _targetRect = null;
+    _row.clear();
     _isFinished = false;
     _wasRecorded = false;
     _coversPicture = false;

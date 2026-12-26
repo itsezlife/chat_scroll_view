@@ -10,7 +10,7 @@ this package is pre-1.0.
 
 - `ChatOutbox.sendTake` and `OutboxChatBinding.sendTake`: a recorded voice
   message or round video (`OutgoingTake`) as one job and one row. The host's
-  payload is built around the take's `MediaItem`.
+  payload is built around the take's `MediaItem`. `origin` is its send origin.
 - `OutgoingTakeFile.growing`: a file still being written goes to the sender in
   `OutgoingSendRequest.growing`. `RecordingOutgoingSender` reads one in tests.
 

@@ -5,6 +5,7 @@ import 'package:chat_ui/src/record/chat_record_controller.dart';
 import 'package:chat_ui/src/record/chat_record_state.dart';
 import 'package:chat_ui/src/record/skin/chat_record_style.dart';
 import 'package:chat_ui/src/record/skin/record_dust.dart';
+import 'package:chat_ui/src/record/skin/record_flight.dart';
 import 'package:chat_ui/src/record/skin/record_frames.dart';
 import 'package:chat_ui/src/record/skin/record_moment.dart';
 import 'package:chat_ui/src/record/skin/record_preview_frames.dart';
@@ -53,7 +54,7 @@ typedef RecordStripLook = ({
 /// // The composer: its panel is the record row while
 /// // skin.panel.value == ChatRecordPanel.recording.
 /// ```
-final class ChatRecordSkin extends ChangeNotifier {
+final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
   /// A skin of [record] in [style], [ChatRecordStyle.android] by default.
   /// The same [random] gives the same waves and grains.
   ChatRecordSkin({
@@ -165,6 +166,149 @@ final class ChatRecordSkin extends ChangeNotifier {
   final ValueNotifier<ChatRecordPanel> _panel = ValueNotifier(
     ChatRecordPanel.none,
   );
+
+  // --- The flight ------------------------------------------------------------
+
+  @override
+  ValueListenable<RecordFlight> get flight => _flight;
+  final ValueNotifier<RecordFlight> _flight = ValueNotifier(RecordFlight.none);
+  final RecordRowTarget _row = RecordRowTarget();
+  Duration? _awaitsAt;
+  Duration? _landsAt;
+  bool _isSending = false;
+
+  /// The circle as it was let go; null while none flies.
+  RecordCircleFrame? get flightFrom => _landsAt == null ? null : _flightFrom;
+  RecordCircleFrame? _flightFrom;
+
+  /// What it turns into; null for the colour it has.
+  Color? get landingColor => _landingColor;
+  Color? _landingColor;
+
+  /// The circle on its way into its row, from the middle of the button on the
+  /// screen, never mirrored; null without one.
+  RecordFlightFrame? get flightFrame {
+    final spec = _style.flight;
+    final landsAt = _landsAt;
+    final from = _flightFrom;
+    final to = _row.rect;
+    final button = _buttonRect?.call();
+    if (spec == null ||
+        landsAt == null ||
+        from == null ||
+        to == null ||
+        button == null) {
+      return null;
+    }
+    final frame = RecordFlightFrame.at(
+      _since(landsAt),
+      spec,
+      from: _onScreen(from),
+      to: to.shift(-button.center),
+    );
+    return frame.isOver ? null : frame;
+  }
+
+  @override
+  ({Rect rect, double shown})? get arriving => switch (flightFrame) {
+    final frame? => (
+      rect: frame.rect.shift(_buttonRect!()!.center),
+      shown: frame.arrived,
+    ),
+    null => null,
+  };
+
+  Rect _onScreen(RecordCircleFrame circle) => Rect.fromCircle(
+    center: Offset(
+      record.isMirrored ? -circle.centre.dx : circle.centre.dx,
+      circle.centre.dy,
+    ),
+    radius: circle.radius,
+  );
+
+  /// See [RecordFlyer.startFlight]. The control stays as it is until its row
+  /// is there, for `RecordFlightSpec.wait` at most.
+  @override
+  Rect? startFlight() {
+    final spec = _style.flight;
+    final button = _buttonRect?.call();
+    if (_$disposed ||
+        spec == null ||
+        !spec.path.flies ||
+        button == null ||
+        _speed.isInstant ||
+        !_style.hasCircle ||
+        _shownAt == null ||
+        _waitsAt != null ||
+        _awaitsAt != null ||
+        _kind != RecordKind.voice) {
+      return null;
+    }
+    switch (_leaving) {
+      case null:
+        break;
+      case RecordLeaving.sent when _landsAt == null && _leftFor < spec.wait:
+        // It was let go a moment ago: it stays for its row.
+        _leaving = null;
+        _leftAt = null;
+        _isSending = true;
+      case _:
+        return null;
+    }
+    _awaitsAt = _now;
+    _refresh();
+    return _onScreen(
+      RecordCircleFrame.at(_moment, _style),
+    ).shift(button.center);
+  }
+
+  @override
+  void land(Rect? Function() target, {double away = 0, Color? color}) {
+    final spec = _style.flight;
+    if (_$disposed ||
+        spec == null ||
+        _flight.value != RecordFlight.waiting ||
+        !_row.take(target)) {
+      return;
+    }
+    _awaitsAt = null;
+    final from = RecordCircleFrame.at(_moment, _style);
+    if (away < spec.reach) {
+      _landsAt = _now;
+      _flightFrom = from;
+      _landingColor = color;
+    } else {
+      _row.clear();
+    }
+    _leave(RecordLeaving.sent);
+    _settle();
+    _refresh();
+  }
+
+  void _clearFlight() {
+    _awaitsAt = null;
+    _landsAt = null;
+    _isSending = false;
+    _flightFrom = null;
+    _landingColor = null;
+    _row.clear();
+  }
+
+  /// Without a row in time the control goes by itself.
+  void _awaitRow() {
+    _row.follow();
+    final awaitsAt = _awaitsAt;
+    if (awaitsAt == null) return;
+    if (_since(awaitsAt) < (_style.flight?.wait ?? Duration.zero)) return;
+    _awaitsAt = null;
+    if (_isSending) _leave(RecordLeaving.sent);
+  }
+
+  void _tellFlight() => _flight.value = _awaitsAt != null
+      ? RecordFlight.waiting
+      : flightFrame != null
+      ? RecordFlight.flying
+      : RecordFlight.none;
 
   // --- The take that waits ---------------------------------------------------
 
@@ -438,7 +582,10 @@ final class ChatRecordSkin extends ChangeNotifier {
   }
 
   bool get _mayTap =>
-      !_$disposed && _moment.isLocked && _moment.leaving == null;
+      !_$disposed &&
+      _moment.isLocked &&
+      _moment.leaving == null &&
+      _awaitsAt == null;
 
   // --- Time ------------------------------------------------------------------
 
@@ -525,6 +672,7 @@ final class ChatRecordSkin extends ChangeNotifier {
     for (final wave in _waves) {
       wave.advance(seconds, level);
     }
+    _awaitRow();
     _settle();
     _refresh();
   }
@@ -616,6 +764,7 @@ final class ChatRecordSkin extends ChangeNotifier {
     _cancelledCircle = null;
     _dropFrom = null;
     _isResumed = false;
+    _clearFlight();
     _level = 0;
     _circleLevel.reset();
   }
@@ -631,6 +780,7 @@ final class ChatRecordSkin extends ChangeNotifier {
           all: last([
             row,
             motion.leave,
+            if (_landsAt != null) _style.flight?.path.duration ?? Duration.zero,
             motion.buttonBackDelay + motion.buttonBack.duration,
             motion.fieldBackDelay + motion.fieldBack.duration,
           ]),
@@ -679,6 +829,7 @@ final class ChatRecordSkin extends ChangeNotifier {
         isOutside: _isOutside,
         paused: _paused,
         isResumed: _isResumed,
+        isFlying: _landsAt != null,
         rowWidth: _rowWidth,
         clock: _speed.isInstant ? _style.motion.sway ~/ 4 : _now,
         leaving: _leaving,
@@ -701,6 +852,7 @@ final class ChatRecordSkin extends ChangeNotifier {
     };
     _hint();
     _run();
+    _tellFlight();
     notifyListeners();
   }
 
@@ -742,15 +894,23 @@ final class ChatRecordSkin extends ChangeNotifier {
       case RecordPhase$Paused(:final recording):
         _show(state, recording, isLocked: true, isPaused: true);
       case RecordPhase$Finishing():
-        _waitsAt == null
-            ? _leave(RecordLeaving.sent)
-            : _leavePreview(RecordLeaving.sent);
+        if (_waitsAt != null) {
+          _leavePreview(RecordLeaving.sent);
+        } else if (_awaitsAt != null) {
+          _isSending = true;
+          _level = 0;
+        } else {
+          _leave(RecordLeaving.sent);
+        }
       case final RecordPhase$Preview phase:
         _wait(phase);
       case RecordPhase$DictatingHeld() ||
           RecordPhase$DictatingLocked() ||
           RecordPhase$DictationPaused():
         _leave(RecordLeaving.kept);
+      case RecordPhase$Idle() when _awaitsAt != null && _isSending:
+        // Handed over; its row is on the way.
+        break;
       case RecordPhase$Idle():
         _leave(RecordLeaving.cancelled);
         _leavePreview(RecordLeaving.cancelled);
@@ -766,6 +926,7 @@ final class ChatRecordSkin extends ChangeNotifier {
   void _wait(RecordPhase$Preview phase) {
     final isNew = _waitsAt == null || _waitLeaving != null;
     if (isNew) {
+      _clearFlight();
       _wasRecorded = _shownAt != null && _leaving == null;
       _dust = null;
       _waitsAt = _now;
@@ -830,7 +991,8 @@ final class ChatRecordSkin extends ChangeNotifier {
     required bool isLocked,
     bool isPaused = false,
   }) {
-    if (_shownAt == null || _leaving != null) {
+    if (_shownAt == null || _leaving != null || _isSending) {
+      _clearFlight();
       _isResumed =
           _waitsAt != null && _waitLeaving == null && isLocked && !isPaused;
       if (_waitsAt != null) _forgetTake();
@@ -979,6 +1141,7 @@ final class ChatRecordSkin extends ChangeNotifier {
     _sideHint.dispose();
     _ticker.dispose();
     _panel.dispose();
+    _flight.dispose();
     super.dispose();
   }
 }

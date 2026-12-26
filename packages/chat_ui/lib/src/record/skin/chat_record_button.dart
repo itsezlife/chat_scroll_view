@@ -44,6 +44,7 @@ class ChatRecordButton extends StatefulWidget {
     this.lockBuilder,
     this.leaveBuilder,
     this.dropBuilder,
+    this.flightBuilder,
     this.onceBuilder,
     this.sideHintBuilder,
     this.kindHintBuilder,
@@ -71,6 +72,10 @@ class ChatRecordButton extends StatefulWidget {
   /// The circle of a paused recording on its way into the send button and the
   /// trim line, drawn by `skin.drop`; null for the stock one.
   final ChatRecordPartBuilder? dropBuilder;
+
+  /// The circle of a sent recording on its way into its row, drawn by
+  /// `skin.flightFrame`; null for the stock one.
+  final ChatRecordPartBuilder? flightBuilder;
 
   /// The button over the pause that lets the recording be opened only once,
   /// there while `skin.offersOnce`; null for the stock one. A tap on it is this
@@ -194,6 +199,8 @@ class _ChatRecordButtonState extends State<ChatRecordButton> {
               if (_style.preview.drop != null)
                 _part(widget.dropBuilder, _stockDrop),
               _part(widget.leaveBuilder, _stockLeave),
+              if (_style.flight != null)
+                _part(widget.flightBuilder, _stockFlight),
               if (_style.preview.once != null && _style.lock != null)
                 _part(null, _once),
               if (_style.lock != null)
@@ -248,6 +255,16 @@ class _ChatRecordButtonState extends State<ChatRecordButton> {
         ),
         _ => const SizedBox.shrink(),
       };
+
+  static Widget _stockFlight(BuildContext context, ChatRecordSkin skin) =>
+      CustomPaint(
+        painter: RecordFlightPainter(
+          skin: skin,
+          tokens: ChromeThemeScope.recordOf(context),
+          icons: ChromeIconScope.of(context),
+          isMirrored: Directionality.of(context) == TextDirection.rtl,
+        ),
+      );
 
   static Widget _stockDrop(BuildContext context, ChatRecordSkin skin) =>
       CustomPaint(

@@ -1,6 +1,7 @@
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/widgets.dart';
+import 'package:message_media/message_media.dart' show MediaSendFlightPolicy;
 
 /// When each part of a round video's picture moves, and on what curve.
 @immutable
@@ -40,11 +41,11 @@ final class RecordRoundMotion extends Equatable {
       Duration(milliseconds: 580),
       Cubic(0.23, 1, 0.32, 1),
     ),
-    this.flight = const MotionSpec(
-      Duration(milliseconds: 300),
-      Cubic(0.23, 1, 0.32, 1),
+    this.flight = const MediaSendFlightPolicy(
+      duration: Duration(milliseconds: 300),
+      horizontalCurve: Cubic(0.25, 0.1, 0.25, 1),
+      verticalCurve: Cubic(0.23, 1, 0.32, 1),
     ),
-    this.flightAside = const Cubic(0.25, 0.1, 0.25, 1),
     this.arrival = const Duration(milliseconds: 250),
     this.landed = const MotionSpec(
       Duration(milliseconds: 100),
@@ -112,12 +113,9 @@ final class RecordRoundMotion extends Equatable {
   /// The picture turns around as the camera changes; null for no turn.
   final MotionSpec? flip;
 
-  /// The picture flies into its row as it is sent, up and down and in size;
+  /// The picture flies into its row as it is sent, its size with the way up;
   /// null for no flight.
-  final MotionSpec? flight;
-
-  /// How it flies along the row in the same time.
-  final Curve flightAside;
+  final MediaSendFlightPolicy? flight;
 
   /// The row's own picture comes over the flying one.
   final Duration arrival;
@@ -162,9 +160,8 @@ final class RecordRoundMotion extends Equatable {
     Duration? sheenRest,
     MotionSpec? flip,
     bool withoutFlip = false,
-    MotionSpec? flight,
+    MediaSendFlightPolicy? flight,
     bool withoutFlight = false,
-    Curve? flightAside,
     Duration? arrival,
     MotionSpec? landed,
     Duration? rowWait,
@@ -189,7 +186,6 @@ final class RecordRoundMotion extends Equatable {
     sheenRest: sheenRest ?? this.sheenRest,
     flip: withoutFlip ? null : flip ?? this.flip,
     flight: withoutFlight ? null : flight ?? this.flight,
-    flightAside: flightAside ?? this.flightAside,
     arrival: arrival ?? this.arrival,
     landed: landed ?? this.landed,
     rowWait: rowWait ?? this.rowWait,
@@ -217,7 +213,6 @@ final class RecordRoundMotion extends Equatable {
     sheenRest,
     flip,
     flight,
-    flightAside,
     arrival,
     landed,
     rowWait,

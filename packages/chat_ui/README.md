@@ -405,16 +405,38 @@ round.take == null
 ```
 
 `camera` is a `ChatRoundCamera` over the host's recorder: it changes the camera
-and turns the light on. Without one there are no buttons. While
-`round.flight` is `waiting` or `flying`, the row of the sent message leaves its
-picture out and calls `round.land(...)` once it has its place; a host that
-never calls it sees the picture fade after a few seconds.
+and turns the light on. Without one there are no buttons.
+
+A sent recording flies into its message's row: the circle of a voice message
+onto the row's control, the picture of a round video onto the row's. Both skins
+are a `RecordFlyer`. Give the outbox its origin as the take is handed on, and
+put a `ChatRecordLanding` around the control and the picture of every row:
+
+```dart
+// ChatRecordDesk.onTake; flyer is skin, or round for a round video:
+outbox.sendTake(chatId, take, payload: ..., origin: flyer.startFlight());
+
+// MediaVoiceRowSlots.control; MediaRoundRowSlots.picture is the same with round:
+control: (context, data, stock) => ChatRecordLanding(
+  flyer: skin,
+  itemId: data.item.id,
+  color: data.fileRowColors.disc,
+  child: stock,
+),
+```
+
+The chat's `MessageMediaState` needs `sendOrigin: outbox.takeSendOrigin`. A row
+that is off the screen, or still `away` by more than `RecordFlightSpec.reach`
+of its heights, shows itself, and the control goes on its own. Without
+`startFlight` a circle grows and fades where it is, and a round picture fades
+after a few seconds.
 
 | To change | Use |
 | --- | --- |
 | a colour | `RecordTokens.round` |
 | the hint's and the buttons' words | `RecordStrings` |
 | a size, the ring, the time of a motion, no turn, no flight, no buttons | `RecordRoundSpec`, `RecordCameraSpec`, `RecordTrimSpec`, `RecordRoundMotion` in `ChatRecordStyle.round` |
+| the voice message's flight, or none | `ChatRecordStyle.flight` (`RecordFlightSpec`), `copyWith(withoutFlight: true)`; its picture is `ChatRecordButton.flightBuilder` |
 | the hint's box and how long it stays | `ChatRecordStyle.hint` |
 | how often a hint is shown | the session's `RecordSkinPolicy`; keep the counts with `hintsShown` and `onHintShown` of `ChatRecordController` |
 | one part | a builder of `ChatRecordRound`, `ChatRecordRoundPreview` or `ChatRecordButton` |

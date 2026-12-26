@@ -54,6 +54,7 @@ final class RoundRig {
     ChatRecordTrimFrameBuilder? frameBuilder,
     WidgetBuilder? deleteBuilder,
     bool canTrim = true,
+    Widget Function(ChatRecordRoundSkin round)? chatRows,
     int Function(RecordHint hint)? hintsShown,
     void Function(RecordHint hint, int times)? onHintShown,
   }) async {
@@ -128,6 +129,7 @@ final class RoundRig {
                           onTap: () => taps.add('chat'),
                           child: ColoredBox(color: data.palette.surface),
                         ),
+                        if (chatRows != null) chatRows(round),
                         ChatRecordRound(
                           skin: round,
                           covered: 58,
