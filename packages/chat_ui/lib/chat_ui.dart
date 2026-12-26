@@ -52,6 +52,10 @@
 /// The full player for music, with no widget: `FullPlayerController`, its list
 /// and search, by a `FullPlayerPolicy` that also chooses its form.
 ///
+/// The sound of a chat's notices: choosing it (`SoundPickerController`, on the
+/// surface `SoundPickerPresenter` opens), playing it (`ChatCues.tones`) and
+/// making a tone of a message's audio (`ToneSaver`).
+///
 /// A chat's picture is one widget wherever a chat shows (`ChatAvatar`): the
 /// row, the header, the preview, a question about it. Which chat is the
 /// user's saved one, and how pictures are drawn, the host says once

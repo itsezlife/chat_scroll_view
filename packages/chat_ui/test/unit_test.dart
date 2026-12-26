@@ -262,6 +262,7 @@ import 'sound_picker/skin/sound_picker_volume_test.dart'
     as sound_picker_skin_sound_picker_volume_test;
 import 'sound_picker/sound_picker_actions_test.dart'
     as sound_picker_sound_picker_actions_test;
+import 'sound_picker/tone_saver_test.dart' as sound_picker_tone_saver_test;
 import 'sound_picker/sound_picker_controller_test.dart'
     as sound_picker_controller_test;
 import 'sound_picker/sound_picker_policy_test.dart' as sound_picker_policy_test;
@@ -745,6 +746,7 @@ void main() {
     'sound_picker_sound_picker_actions_test',
     sound_picker_sound_picker_actions_test.main,
   );
+  group('sound_picker_tone_saver_test', sound_picker_tone_saver_test.main);
   group('sound_picker_controller_test', sound_picker_controller_test.main);
   group('sound_picker_policy_test', sound_picker_policy_test.main);
   group('sound_picker_scope_test', sound_picker_scope_test.main);

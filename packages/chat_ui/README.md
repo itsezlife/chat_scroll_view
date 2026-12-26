@@ -295,6 +295,54 @@ catalogue's `ToneRules`; one that is refused adds nothing, and the notice
 names the reason and the rules. A deleted tone that was chosen gives way to
 the default.
 
+Its surface is opened by a presenter, which disposes the picker as it is left:
+
+```dart
+final sounds = SoundPickerPresenter(
+  style: SoundPickerStyle.of(platform),
+  pickFile: files.pickTone,           // null: nothing can be added
+  onNotice: (context, notice, words) => // the context is on the picker
+      bulletins.of(context).show(words),
+);
+sounds.open(context, create: () => SoundPickerController(...));
+```
+
+| | Android | iOS | Desktop | Web |
+| --- | --- | --- | --- | --- |
+| Opens on | a page | a sheet | a box | a box; a sheet in a narrow window |
+| The mark of the choice | a radio | a check | a radio | a radio |
+| Deleting an own tone | hold, select | swipe | secondary click | — |
+
+Sizes, motions and the order of the sections are values of
+`SoundPickerStyle`; the header, titles, notes, rows, marks and the footer are
+`SoundPickerSlots`. The words are `ChromeStrings.soundPicker`.
+
+### Who plays a chosen sound
+
+```dart
+ChatCues(
+  policy: ChatCuePolicy.forPlatform(defaultTargetPlatform),
+  tones: tones,                              // the host's ToneCatalog
+  vibration: () => settings.vibration,       // a NoticeVibration, or null
+  isRingerSilent: () => device.ringer.isSilent,
+);
+```
+
+The tone reaches the door's sink as `ChromeCue.sample`, in the `notice` slot,
+so the guards, the switches and the ringer hold for it. A tone whose file is
+not on the device plays the default sound and is asked for; the next notice
+plays it. The host's sink reads the file, and plays the slot's own when it
+cannot. `ChromeCue.pattern` is for a sink whose device takes one; another
+plays the haptic kind.
+
+### Save for notifications
+
+`ToneSaver.offers(MessageTone(...))` is `MessageMenuSubject.canSaveTone`:
+true when the file passes the catalogue's `ToneRules`, it is no tone yet, it is
+neither view-once nor protected, and the host's `isAllowed` says so. `save`
+gives a `ToneSaving`: the tone, or the notice to show in the words of
+`SoundPickerWords`.
+
 ## The message menu
 
 The viewport (`chat_scroll_view`) reports a menu gesture as a

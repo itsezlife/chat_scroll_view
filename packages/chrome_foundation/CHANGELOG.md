@@ -6,6 +6,17 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the sound of notices)
+
+- `SoundPickerStrings` in `ChromeStrings.soundPicker`: optional, so a host
+  without a sound picker gives none; `ChromeStringsScope.soundPickerOf` asserts
+  them.
+- Icon `add`, one stroked path.
+- `ChromeCues.raise` takes a `sample`, a file played in place of the slot's, at
+  a `volume` of the row's, and a `pattern`, the vibration felt in place of the
+  kind's (`ChromeCue.sample`, `ChromeCue.pattern`, `ChromeHapticPattern`). A
+  sink that knows neither plays the slot and the kind.
+
 ### Added (the full player)
 
 - `FullPlayerTokens` in the theme (`ChromeThemeScope.fullPlayerOf`): the colours

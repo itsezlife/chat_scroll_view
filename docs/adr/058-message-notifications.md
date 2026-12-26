@@ -417,7 +417,8 @@ the reach of two of them, `openChat` and `soundSettingAlways` above.
 | ---- | -------- |
 | The alert | The sink's in-app alert goes to the host's cue binding. A tone by id is looked up in the tone catalog and played by the sample player from a file, under the "in-app notification sound" claim (mpx ADR 0018). The arbiter answers per platform: over anything, ducking playback on the desktop. |
 | In-chat ticks | Moments of the cue door ([ADR 063](063-audio-in-the-chat.md)). `NoticeAlert.inChat` stays the model's output; the host's sink maps it to the "received in the open chat" moment. "Sent" is a moment raised by the outbox's confirmation, never an alert. `inChatSound` gates both at the host's binding. |
-| Vibration | A haptic kind from the same binding, its pattern by policy. |
+| The alert, as built | `ChatCues.tones` looks the tone up (`PlayableNoticeSound.of`) and raises the notice's moment with the file as `ChromeCue.sample`: the door's guards, the host's switches and the notice slot's use (the claim) hold for it. The vibration is felt at once and waits for no file. A longer tone takes the same path: the sample player has no limit of length, so no second player is used. |
+| Vibration | The haptic kind `notification`, with a `NoticeVibration` by policy: a pattern of waits and pulses or the device's own, and whether it is felt only while the ringer is silent. The modes: the device's own, short (100, 100 ms), long (1 s), only when silent; none is `null`. Presets: the device's own on Android, iOS and the desktop (whose table has no haptic for a notice), 200 / 100 / 200 ms on the web. The host gives the user's mode and the ringer's state as it plays; an unknown ringer counts as not silent. A sink whose device takes no pattern plays the kind. |
 | Push | Handing a tone to the system's notification channel stays the host's. |
 
 **The tone catalog** is a host seam in `content_model`:
@@ -461,6 +462,26 @@ The controller as built is `SoundPickerController` with a `SoundPickerPolicy`:
 **"Save for notifications"** is a message menu action offered when the
 catalog's check passes for that item and the chat allows it (not view once,
 not protected), gated by capabilities.
+
+As built: `ToneSaver` answers `MessageMenuSubject.canSaveTone` and saves; the
+entry is `MessageMenuEntry.saveTone`. It asks the same `ToneRules.check` as the
+picker's upload, where the references offer it by looser limits and refuse at
+the tap (N-11). It comes first in Android's menu and in iOS's (after a
+sticker's favourite), before the item's rows on the desktop; a browser has
+none. Protection denies it as it denies saving. The host feeds `isAllowed`
+(R17), and `NoticeToneId` of a tone that is saved already where it can tell.
+
+**The picker's surface.** One `SoundPickerSurface` over the controller, a
+`SoundPickerStyle` per platform and a presenter for the form. No recording of
+the references exists: the values are read from their sources, unchecked
+(`.scratch/audio/sound-picker-line-map.md`).
+
+| | Android | iOS | Desktop | Web |
+| --- | --- | --- | --- | --- |
+| Form | page | sheet | box | box, a sheet in a narrow window |
+| Mark | radio | check | radio | radio |
+| Delete | hold to select, asked | swipe | menu of a secondary click | — |
+| Feedback | on the picker's own host, on every platform | | | |
 
 ### What it changes above
 

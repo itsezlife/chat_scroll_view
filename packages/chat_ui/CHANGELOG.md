@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- The look of the sound picker: `SoundPickerPresenter` opens `SoundPickerSurface` over a `SoundPickerController`, on a page, a sheet or a box. Tones with a radio or a check, the upload row, the volume, deleting by a hold, a swipe or a menu. `SoundPickerStyle` has a preset per platform, `SoundPickerSlots` a builder for each part; `SoundPickerActions` holds what the surface does beside choosing.
+- A notice plays the tone the user chose, from the host's `ToneCatalog` (`ChatCues.tones`): the default sound while its file is not on the device, and the choice's volume. `NoticeVibration` is how a notice vibrates: the device's own, short, long, a browser's, or only while the ringer is silent (`ChatCuePolicy.vibration`, `ChatCues` `vibration` and `isRingerSilent`).
+- `ToneSaver`, "Save for notifications" of a message's audio, by the check an upload goes through; `MessageMenuEntry.saveTone` is its place in the menu (`MessageMenuSubject.canSaveTone`).
 - The record control comes as soon as a recording starts, before the microphone or the camera answers, and locks then too (`ChatRecordStyle.comesAtStart`, on for Android; `ChatRecordState.isLocked`).
 - A recording let go before it was long enough, or cancelled while the control still came in, goes the way it came, with no bin (`RecordLeaving.takenBack`, `RecordMotion.takesBack`, `takesBackWithin`, `takeBack`, on for Android; `ChatRecordState.wasTooShort`). With hardly anything recorded the hint to hold is shown (`ChatRecordPolicy.hintsUnder`).
 - The picture of a cancelled round video turns back from where it is, and goes to the bin only when more than `RecordRoundMotion.asideAfter` was recorded.
