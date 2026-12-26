@@ -17,6 +17,7 @@ import 'package:chrome_foundation/src/strings/presence_strings.dart';
 import 'package:chrome_foundation/src/strings/reaction_strings.dart';
 import 'package:chrome_foundation/src/strings/record_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
+import 'package:chrome_foundation/src/strings/view_once_strings.dart';
 import 'package:flutter/widgets.dart';
 
 /// The **chrome strings scope**: supplies [ChromeStrings] to the subtree.
@@ -155,6 +156,18 @@ class ChromeStringsScope extends InheritedWidget {
       'The full player needs its words: supply ChromeStrings.fullPlayer.',
     );
     return fullPlayer!;
+  }
+
+  /// The strings of a message that plays once at [context]; see [of]. A host
+  /// that opens them supplies `ChromeStrings.viewOnce`.
+  static ViewOnceStrings viewOnceOf(BuildContext context) {
+    final viewOnce = of(context).viewOnce;
+    assert(
+      viewOnce != null,
+      'A message that plays once needs its words: supply '
+      'ChromeStrings.viewOnce.',
+    );
+    return viewOnce!;
   }
 
   /// The semantics strings at [context]; see [of].

@@ -392,6 +392,49 @@ controller only.
 | the menu's look, digits or dials for icons, the slider's name | `PlayerBarMenuSpec` |
 | where the bar stands in an app | `PlayerBarShell.builder` |
 
+### The floating round video
+
+A round video goes on over the app while its row cannot show it: scrolled away,
+under another screen, or with its chat left. The controller is made once for the
+app and the host goes once over the navigator, never into a screen. It follows
+playback and never owns it.
+
+```dart
+final float = FloatingMediaController(
+  player: player, // the app's one
+  rows: rowPictures, // the MediaRowPictures the chats have in scope
+  policy: FloatingMediaPolicy.of(platform),
+  places: await FloatingMediaPlacesStore.load(storage, namespace: 'float'),
+  recording: isRecordingRound, // hides it; the item plays on
+)..addRevealListener((item) => router.reveal(item.key)); // a double tap
+
+MaterialApp(
+  builder: (context, child) => FloatingMediaHost(
+    floats: [
+      FloatingRound(
+        controller: float,
+        style: FloatingRoundStyle.of(platform),
+        areas: areas, // desktop: what each FloatingMediaAreaBox reports
+      ),
+    ],
+    child: child!,
+  ),
+);
+```
+
+With several windows each has a host whose `FloatingRound.window` names it; call
+`attach`, `activate` and `detach` as they come, are used and go.
+
+| To change | Give |
+| --- | --- |
+| whether there is one, its size, how long its place is kept | `FloatingMediaPolicy` |
+| where it rests, what letting go does | a `FloatingMediaRest`, a `FloatingMediaRelease` of your own |
+| how it comes and goes, a flight out of the row | `FloatingMediaMotion.passage` (`FloatingMediaPassage$Flight`) |
+| the drag's fade, the spring, the throw | the rest of `FloatingMediaMotion` |
+| the ring, the shadow, the disc | `FloatingRoundStyle` |
+| a part, or all of its look | `FloatingRoundParts` |
+| something else that floats | another widget in `FloatingMediaHost.floats` |
+
 ### The full player
 
 `FullPlayerController` stands under a sheet and a panel alike, over the music
@@ -432,7 +475,7 @@ final presenter = FullPlayerPresenter(
   style: FullPlayerStyle.of(platform),
 );
 
-await presenter.open(context, anchor: barRect);
+presenter.open(context, anchor: barRect);
 ```
 
 | To change | Give |
@@ -487,6 +530,54 @@ MediaItemPlaybackScope(playback: playback, child: chat);
 | what counts as listened to | the `ContentOpenedPolicy` of `ContentOpened`, `ChatListenedSink.kinds` |
 | what plays, and as what | the entries you read from a message |
 | how loud an item is, its transcript | `level`, `onTranscript` |
+
+### What plays once
+
+A voice message or a round video of `MediaLifetime.once` never plays in its
+row. A tap opens it on a surface of its own, with a small player that the
+shared one, its queues and the player bar never hear of. Where a platform
+does not play it the tap is refused, and the row says to open it elsewhere.
+
+```dart
+final once = ViewOnceController(
+  backend: backend, // the app's
+  arbiter: arbiter, // the app's
+  policy: ViewOncePolicy.of(platform),
+  opened: contentOpened,
+  onSpent: (request) => chat.dropContent(request.entry), // map it again
+  device: device, // volume, screenshots, screen recording: the host's
+);
+
+// The row leaves its place while its item is away.
+ViewOnceRow(once: once, itemId: item.id, child: bubble);
+
+// The media view's onOpenViewer, for such an item:
+ViewOnceSurface.open(
+  context,
+  once: once,
+  request: ViewOnceRequest(entry: entry, peerName: firstName),
+  style: ViewOnceStyle.of(platform),
+  anchor: () => ViewOnceAnchor.between(rowBox(), chatBox()),
+  message: (context, surface) => VoiceBubble(
+    message,
+    policy: ViewOnceMedia.over(chatPolicy, surface.style),
+  ), // for a round video: its still picture
+  onRefused: denials.show,
+);
+```
+
+It needs `ChromeStrings.viewOnce`, and a `BackdropSnapshotSource` around the
+app's navigator for the blurred chat; without one the chat is dimmed.
+
+| To change | Give |
+| --- | --- |
+| when it opens, closes, asks and is spent | `ViewOncePolicy` |
+| whether screenshots and recordings are blocked | `ViewOncePolicy.hidesFromScreenshots` (on for Android and the desktop); it needs a `ViewOnceDevice`, whose `guard` says what each platform can do |
+| which other sounds make room | `ViewOncePolicy.voiceSound`, `roundSound` |
+| a size, a colour, a curve, the sparks, the flame, the dust | `ViewOnceStyle` |
+| one part | `ViewOnceSlots`: backdrop, round, ring, waveform, control, hint, close |
+| the bubble | `message`; it is the host's |
+| all of it | your own widgets over `ViewOnceController`; call `left` once they have gone |
 
 ### Recording
 

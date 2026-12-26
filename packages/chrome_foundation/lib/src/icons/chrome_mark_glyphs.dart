@@ -166,4 +166,13 @@ abstract final class ChromeViewOnceGlyph {
     'M17.11 20.13 C16.5 20.51 15.85 20.82 15.17 21.06 '
     'M10.5 9.3 L12.7 7.9 L12.7 16.1',
   );
+
+  /// A flame on a 24 grid, one closed line.
+  static const ChromeStrokeGlyph flame = ChromeStrokeGlyph.pathData(
+    'M8.5 14.5 C9.881 14.5 11 13.381 11 12 C11 10.62 10.5 10 10 9 '
+    'C8.928 6.857 9.776 4.946 12 3 C12.5 5.5 14 7.9 16 9.5 '
+    'C18 11.1 19 13 19 15 C19 18.866 15.866 22 12 22 '
+    'C8.134 22 5 18.866 5 15 C5 13.847 5.433 12.706 6 12 '
+    'C6 13.381 7.119 14.5 8.5 14.5 Z',
+  );
 }

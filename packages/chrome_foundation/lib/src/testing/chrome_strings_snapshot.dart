@@ -27,6 +27,7 @@ abstract final class ChromeStringsSnapshot {
     final player = strings.player;
     final controls = strings.playerControls;
     final fullPlayer = strings.fullPlayer;
+    final once = strings.viewOnce;
     return {
       for (final id in _knownPageIds) 'panel.tabLabel[$id]': panel.tabLabel(id),
       for (final id in _knownCategoryIds)
@@ -533,6 +534,24 @@ abstract final class ChromeStringsSnapshot {
         'fullPlayer.closeCover': fullPlayer.closeCover,
         'fullPlayer.nothingFoundFor[x]': fullPlayer.nothingFoundFor('x'),
         'fullPlayer.castingTo[x]': fullPlayer.castingTo('x'),
+      },
+      if (once != null) ...{
+        'viewOnce.voiceHint': once.voiceHint,
+        'viewOnce.roundHint': once.roundHint,
+        'viewOnce.sentVoiceHint[Ada]': once.sentVoiceHint('Ada'),
+        'viewOnce.sentRoundHint[Ada]': once.sentRoundHint('Ada'),
+        'viewOnce.close': once.close,
+        'viewOnce.closeAndDelete': once.closeAndDelete,
+        'viewOnce.closeVoiceTitle': once.closeVoiceTitle,
+        'viewOnce.closeVoiceText': once.closeVoiceText,
+        'viewOnce.closeRoundTitle': once.closeRoundTitle,
+        'viewOnce.closeRoundText': once.closeRoundText,
+        'viewOnce.goOn': once.goOn,
+        'viewOnce.delete': once.delete,
+        'viewOnce.soundOff': once.soundOff,
+        'viewOnce.screenRecorded': once.screenRecorded,
+        'viewOnce.voiceElsewhere[Ada]': once.voiceElsewhere('Ada'),
+        'viewOnce.roundElsewhere[Ada]': once.roundElsewhere('Ada'),
       },
       if (record != null) ...{
         'record.slideToCancel': record.slideToCancel,

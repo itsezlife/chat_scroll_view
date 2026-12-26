@@ -8,6 +8,8 @@ this package is pre-1.0.
 
 ### Added (rows that play)
 
+- `MediaVoiceStatusGlyph`: the glyph on a voice row's control by the row's look,
+  for a surface that draws the control itself.
 - `MediaVoiceRowSlots.control`: the whole control of a voice row. A voice
   message and a round video leave their send origin to it and to
   `MediaRoundRowSlots.picture`; `MediaSendFlightPolicy` flies pictures only.
@@ -59,7 +61,7 @@ this package is pre-1.0.
   `MediaRoundRowPolicy`, and its motions as values (`MediaRoundGeometry`,
   `MediaRoundMotion`, `MediaRoundWait`, `MediaRoundScanSession`).
 - `MediaRowPictures` with its scope, and `MediaPictureView`: one picture, two
-  surfaces.
+  surfaces. `MediaRowPictures.rectOf` tells where a row has it, or had it last.
 - `MediaVolumeStart` and `MessageMediaState.startCandidates`: which item a
   volume key starts.
 - `MediaItemPlayback.scan`, `playingRound` and `playsPictures`, which an

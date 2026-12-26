@@ -2,7 +2,6 @@
 library;
 
 import 'package:chat_ui/chat_ui.dart';
-import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

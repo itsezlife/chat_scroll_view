@@ -258,6 +258,9 @@ extension type const ChromeIconId._(String value) {
   /// Opened only once: a one in a ring that is half broken.
   static const ChromeIconId viewOnce = ChromeIconId('viewOnce');
 
+  /// Burning down: something that plays once, as it plays.
+  static const ChromeIconId flame = ChromeIconId('flame');
+
   /// To the previous track.
   static const ChromeIconId skipPrevious = ChromeIconId('skipPrevious');
 
@@ -366,6 +369,7 @@ extension type const ChromeIconId._(String value) {
     flash,
     flashOff,
     viewOnce,
+    flame,
     skipPrevious,
     skipNext,
     repeat,
@@ -389,6 +393,7 @@ extension type const ChromeIconId._(String value) {
     flash,
     flashOff,
     viewOnce,
+    flame,
     skipPrevious,
     skipNext,
     repeat,
