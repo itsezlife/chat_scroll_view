@@ -5,6 +5,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_sounds.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_time.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:collection/collection.dart';
 import 'package:content_model/content_model.dart';
@@ -113,6 +114,10 @@ final class ChatPlayback implements MessageSounds {
       peerName: peer.name,
       isPersonal: peer.isPersonal,
       isOwnChat: peer.isOwn,
+      timeLabel: switch (_source.getMessage(entry.messageId)) {
+        ChatMessage$User(:final createdAt) => MessageTime.clock(createdAt),
+        _ => '',
+      },
     ),
     null => null,
   };

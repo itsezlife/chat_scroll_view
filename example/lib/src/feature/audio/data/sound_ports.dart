@@ -78,10 +78,19 @@ final class SoundPorts {
         arbiter: arbiter,
         layer: desktop?.layer,
       ),
-      systemControls: () =>
+      systemControls: (name) =>
           WebNowPlayingSurface.inBrowser() ??
           AndroidNowPlayingSurface.open() ??
-          AppleNowPlayingSurface.open(),
+          AppleNowPlayingSurface.open() ??
+          WindowsNowPlayingSurface.open() ??
+          LinuxNowPlayingSurface.open(
+            LinuxNowPlayingApp(
+              identity: name,
+              desktopEntry: 'dev.itsezlife.chat',
+              // Nothing here brings the window to the front.
+              canRaise: false,
+            ),
+          ),
       layer: desktop?.layer,
       recordKinds: recorder.kinds,
       recorderOf: recorder.session,
@@ -107,8 +116,9 @@ final class SoundPorts {
   /// where nothing plays.
   final PlayerEnginesOf? enginesOf;
 
-  /// The system's own controls of what plays, null where there are none.
-  final NowPlayingSurface? Function()? systemControls;
+  /// The system's own controls of what the app, by its name, plays; null where
+  /// there are none.
+  final NowPlayingSurface? Function(String name)? systemControls;
 
   /// The app's one sound device layer (Windows, Linux); null where the
   /// platform mixes.

@@ -22,6 +22,7 @@ void main() {
 
     await rig.press(59);
     expect(find.byKey(ViewOnceSurface.closeKey), findsOneWidget);
+    expect(rig.dependencies.playback.once!.value.request?.timeLabel, '10:00');
     expect(find.byType(PlayerBarRow), findsNothing);
     expect(rig.engines.live, hasLength(1));
     expectChromeText(

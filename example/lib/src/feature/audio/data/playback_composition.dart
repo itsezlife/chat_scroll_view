@@ -52,7 +52,7 @@ abstract final class PlaybackComposition {
         places: places,
         self: self,
         mark: mark,
-        surface: () => ports.systemControls?.call(),
+        surface: () => ports.systemControls?.call(l10n().appTitle),
         words: () => ChromeStringsL10n.of(l10n()).player!,
         sent: sent,
         transfers: transfers,
