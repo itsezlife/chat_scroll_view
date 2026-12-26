@@ -24,7 +24,7 @@ under a host quality policy
 | `ChromeContrast` | WCAG contrast ratio and the AA thresholds, for palette tests. |
 | `MotionRole`, `MotionSpec`, `ChromeMotion` | The **motion role** table: one duration and curve per named thing chrome animates (list transition 250 ms on the Android cubic, panel slide, search, header reveal, press, release, fade, popup show / hide, presentation switch, theme switch, the 400 ms `selectionSlide` of a selection marker, the 900 ms `loop` of an indeterminate ring, which stands still under an instant speed, the three `menu*` roles of the selection menu (`menuEnter` 150 ms ease out, `menuLeave` 220 ms ease in, `menuPage` 300 ms on the CSS ease cubic for a page turn) the 300 ms `spoilerReveal`, and `bulletinShow` 255 ms ease-out quad / `bulletinHide` 175 ms ease-in quad for a bulletin's timed transitions). Immutable, overridable with `copyWith`. |
 | `SpoilerParticleMotion` | Motion that is not a role: the spoiler particles' speed (4-10 dp/s), life (1-3 s) and 30 fps tick (`tickAt(speed)` is null under an instant speed: static particles). |
-| `ChromeCues`, `ChromeMoment`, `ChromeCueTable`, `ChromeCue`, `ChromeHapticKind`, `ChromeSoundSlot`, `ChromeCueSink` | The **cue door**: code names a **moment** (`ChromeCues.play(ChromeMoment.rowHeld)`), a pure table gives the moment's haptic kind and sound slot on the platform, either of which may be none, and the result goes to the sink. Presets `android`, `iOS`, `desktop`, and `forPlatform` with a browser's rows. The door holds the guards on a sound (the least gap between two of one moment, none while recording) and no switch. The default sink plays the system's haptics and no samples. |
+| `ChromeCues`, `ChromeMoment`, `ChromeCueTable`, `ChromeCue`, `ChromeHapticKind`, `ChromeSoundSlot`, `ChromeCueSink`, `ChromeCueGate` | The **cue door**: code names a **moment** (`ChromeCues.play(ChromeMoment.rowHeld)`), a pure table gives the moment's haptic kind and sound slot on the platform, either of which may be none, and the result goes to the sink. Presets `android`, `iOS`, `desktop`, and `forPlatform` with a browser's rows. The door holds the guards on a sound (the least gap between two of one moment, none while recording) and no switch. The default sink plays the system's haptics and no samples. |
 | `ChromeMotionSpeed`, `ChromeMotionScope`, `ChromeMotionData` | The speed scale (`normal`, `times(n)`, `instant`) and the nestable scope that supplies roles and speed. Components call `ChromeMotionScope.of(context).specOf(role)`. |
 | `ScalePressable`, `OvershootCurve` | Press-scale hit target driven by the `press` / `release` roles, and the overshoot easing (Android's `OvershootInterpolator`). |
 | `ChromeIconButton`, `ChromePillButton`, `ChromeBarButton`, `ChromeBadgeButton`, `ChromeButtonInks` | Chrome buttons pressed with `ChromeInk`: a round icon button (40), a small pill (28, filled or plain, can stand disabled in place to trade places with another), the full-width button along a sheet's bottom (a filled pill inset in its bar, or a flat destructive bar) and a rounded button whose words carry a count badge. Geometry is a const metrics value per button (`ChromeBarButtonMetrics`, `ChromeBadgeButtonMetrics`, or a size parameter), overridable per use; the press and hover colours derive from the palette (`ChromeButtonInks`). |
@@ -114,9 +114,22 @@ ChromeCues.bind(
 );
 ```
 
-Without it the door plays the system's haptics by the platform's preset. A
-slot with no file is silent, and the moment's haptic still plays. A host's own
-moments and slots are any other names.
+Its switches go in front as a `ChromeCueGate`, so that each is a condition and
+not a part of the player:
+
+```dart
+sink: ChromeCueGate(
+  hostSink,
+  sounds: (moment) => settings.sounds,
+  haptics: (moment) => settings.haptics,
+),
+```
+
+`ChromeSoundSlot.notice` is a notification's sound, not a tick: play it as one.
+
+Without a bound door the chat plays the system's haptics by the platform's
+preset. A slot with no file is silent, and the moment's haptic still plays. A
+host's own moments and slots are any other names.
 
 Every package of the chat plays through it. The chat viewport sees no chrome,
 so a host joins its cues to the door once, beside the bind:

@@ -20,6 +20,7 @@ export 'src/button/chrome_pill_button.dart';
 export 'src/counter/chrome_counter_badge.dart';
 export 'src/counter/chrome_counter_roll.dart';
 export 'src/cue/chrome_cue.dart';
+export 'src/cue/chrome_cue_gate.dart';
 export 'src/cue/chrome_cue_sink.dart';
 export 'src/cue/chrome_cue_table.dart';
 export 'src/cue/chrome_cues.dart';

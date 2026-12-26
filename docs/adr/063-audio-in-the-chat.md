@@ -145,7 +145,7 @@ amendment's; the waveform's drag is the
 | Sink | Replaceable. The default plays Flutter's system haptic and no sample; a host binds the sink to its cue layer (mpx ADR 0018). |
 | One path | Every direct `HapticFeedback` and `Feedback.forLongPress` call in the chat packages moves to the door, so one host switch reaches all of them. |
 | Guards | The door holds the reference's: the minimum gap between two "sent" sounds, no tick while recording where the platform says so. |
-| Ticks | "Sent" is a moment raised by the outbox's confirmation, never an alert. `NoticeAlert.inChat` stays the notification model's output; the host's sink maps it to the door's "received in the open chat" moment. |
+| Ticks | "Sent" is a moment raised by the outbox's confirmation, never an alert. `NoticeAlert.inChat` stays the notification model's output; the host's sink maps it to the door's "received in the open chat" moment, and an in-app alert to "notice arrived", whose sound and haptic each follow their own setting. The mapping is `chat_ui`'s (`ChatCues`, `ChatNoticeCueSink`), its rules a preset per platform (`ChatCuePolicy`): "sent" is heard only in the open chat and not for a silent message, except in a browser. A posted notification's sound is the system's, except in a browser. The switches stand in front of the sink (`ChatUiCues.gate`). Whether a recording silences a notice is the notification policy's rule, not the door's. |
 | Samples | The host's. The door names sound slots; the host registers a file per slot when it binds the sink. An empty slot is silent and the moment's haptic still plays. No chat package carries audio assets or depends on the cue player's package. The example ships its own set, rendered by a script; no reference file is copied. |
 | Switches | The host's: it gates the sink ("Sounds", "Haptics", the in-chat sound of [ADR 058](058-message-notifications.md)). |
 
@@ -158,7 +158,8 @@ feature table):
 | Moment | Rows | Android | iOS | Desktop | Web |
 | ------ | ---- | ------- | --- | ------- | --- |
 | `messageSent` | S-01, A-23, V-45 | sound "sent", gap 100 ms, not while recording | sound "sent" | none | sound "sent", at 0.2, gap 300 ms |
-| `messageReceived` | S-02, A-23, V-45 | sound "received", gap 500 ms, not while recording | none | none | none |
+| `messageReceived` | S-02, A-23, V-45 | sound "received", gap 500 ms, not while recording | sound "notice": no tick of its own there (N-02) | none | none |
+| `noticeArrived` | N-01, N-07, V-48 | sound "notice", notification | sound "notice", notification | sound "notice" | sound "notice" at 0.5, notification |
 | `recordStarted` | S-11 | medium | light | none | none |
 | `recordRaised` | S-05 | none | sound "record start" | none | none |
 | `recordSent` | S-12 | medium | selection | none | none |

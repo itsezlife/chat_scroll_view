@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `ChatCues`: a sent message, one that arrives in the open chat and a notice of another chat as moments of the cue door, by `ChatCuePolicy` (a preset per platform). `ChatNoticeCueSink` puts them around a host's notification sink, and `ChatUiCues.gate` is the in-chat sound, "Sounds" and "Haptics" switches in front of the samples and haptics.
 - In a browser a press on the chat beside a recording asks whether to throw it away: `ChatRecordOutside` around the page, `ChatRecordInside` around the composer, `ChatRecordPolicy.asksOnPressOutside` to turn it on or off on any platform.
 - The record control with a pointer. `ChatRecordForms` holds a look for each kind of window, and `ChatRecordSkin` picks one by the live width and input class; `skin.style` still sets one for all.
 - `ChatRecordKeys` and `ChatRecordKeyMap`: the record control's keys around the chat's page. While a question is open `ChatRecordController.key` does nothing.

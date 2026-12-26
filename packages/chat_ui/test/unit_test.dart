@@ -43,6 +43,7 @@ import 'chat_list/chat_list_swipe_cell_test.dart'
 import 'chat_list/chat_list_view_test.dart' as chat_list_chat_list_view_test;
 import 'connection/connection_status_line_test.dart'
     as connection_connection_status_line_test;
+import 'cue/chat_cues_test.dart' as cue_chat_cues_test;
 import 'cue/chat_ui_cues_test.dart' as cue_chat_ui_cues_test;
 import 'header/chat_header_controller_test.dart'
     as header_chat_header_controller_test;
@@ -311,6 +312,7 @@ void main() {
   );
   group('back_chat_back_ladder_test', back_chat_back_ladder_test.main);
   group('back_chat_back_policy_test', back_chat_back_policy_test.main);
+  group('cue/chat_cues_test.dart', cue_chat_cues_test.main);
   group('cue/chat_ui_cues_test.dart', cue_chat_ui_cues_test.main);
   group(
     'header_chat_header_controller_test',

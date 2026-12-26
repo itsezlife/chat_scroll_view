@@ -102,6 +102,63 @@ void main() {
     });
   });
 
+  test('a caller that wants only one half of a row gets that half, and a '
+      'sound left out does not hold the next one', () {
+    door(_both)
+      ..raise(ChromeMoment.messageSent, sound: false)
+      ..raise(ChromeMoment.messageSent, haptic: false)
+      ..raise(ChromeMoment.messageSent, sound: false, haptic: false);
+    expect(
+      [for (final (_, cue) in sink.played) (cue.haptic, cue.sound)],
+      [(ChromeHapticKind.light, null), (null, ChromeSoundSlot.sent)],
+    );
+  });
+
+  group("a host's switches in front of its sink", () {
+    var sounds = true;
+    var haptics = true;
+    setUp(() => sounds = haptics = true);
+
+    ChromeCues gated() => ChromeCues(
+      table: _both,
+      sink: ChromeCueGate(
+        sink,
+        sounds: (moment) => sounds,
+        haptics: (moment) => haptics,
+      ),
+      now: () => now += const Duration(seconds: 1),
+    );
+
+    test('one that is off holds its half back, and both hold all of it', () {
+      final cues = gated();
+      for (final (sound, haptic) in const [
+        (true, true),
+        (false, true),
+        (true, false),
+        (false, false),
+      ]) {
+        sounds = sound;
+        haptics = haptic;
+        sink.played.clear();
+        cues.raise(ChromeMoment.messageSent);
+        expect(sink.sounds, hasLength(sound ? 1 : 0), reason: '$sound');
+        expect(sink.haptics, hasLength(haptic ? 1 : 0), reason: '$haptic');
+        expect(sink.played, hasLength(sound || haptic ? 1 : 0));
+      }
+    });
+
+    test('is asked by the moment', () {
+      ChromeCueGate(
+          sink,
+          sounds: (moment) => moment != ChromeMoment.messageSent,
+        )
+        ..play(ChromeMoment.messageSent, _both[ChromeMoment.messageSent])
+        ..play(ChromeMoment.noticeArrived, _both[ChromeMoment.messageSent]);
+      expect(sink.sounds, [ChromeSoundSlot.sent]);
+      expect(sink.haptics, hasLength(2));
+    });
+  });
+
   test('a sink that throws is reported, and the gesture goes on', () {
     final reported = <Object>[];
     final before = FlutterError.onError;
@@ -197,6 +254,10 @@ void main() {
 
   ChromeCueSinkContract.run('the default sink', ChromeCueSink.system);
   ChromeCueSinkContract.run('the recording fake', RecordingChromeCueSink.new);
+  ChromeCueSinkContract.run(
+    'switches in front of a sink',
+    () => const ChromeCueGate(ChromeCueSink.system()),
+  );
 }
 
 final class _BrokenSink implements ChromeCueSink {

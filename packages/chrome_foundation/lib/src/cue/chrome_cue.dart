@@ -52,6 +52,11 @@ extension type const ChromeSoundSlot._(String name) {
   /// A message arrived in the open chat.
   static const ChromeSoundSlot received = ChromeSoundSlot('received');
 
+  /// A notice is shown inside the app. It is a notification's sound, not a
+  /// tick of the interface: a sink plays it as one, by the volume and the
+  /// ringer of notifications.
+  static const ChromeSoundSlot notice = ChromeSoundSlot('notice');
+
   /// The tone before a recording started by raising the phone.
   static const ChromeSoundSlot recordStart = ChromeSoundSlot('recordStart');
 

@@ -52,7 +52,12 @@ final class ChromeCues {
   static void unbind() => _$bound = ChromeCues();
 
   /// Plays [moment] through the app's door.
-  static void play(ChromeMoment moment) => _$bound.raise(moment);
+  /// See [raise].
+  static void play(
+    ChromeMoment moment, {
+    bool sound = true,
+    bool haptic = true,
+  }) => _$bound.raise(moment, sound: sound, haptic: haptic);
 
   /// Where what a moment plays goes.
   final ChromeCueSink sink;
@@ -68,9 +73,14 @@ final class ChromeCues {
 
   /// Plays [moment] through this door. A sink that throws is reported and
   /// goes no further: a missing sound never breaks a gesture.
-  void raise(ChromeMoment moment) {
-    final row = table[moment];
-    final cue = _sounds(moment, row) ? row : row.copyWith(sound: () => null);
+  ///
+  /// Without [sound] or [haptic] that half of the row is left out: for a
+  /// moment whose settings have already said which of the two is wanted, as a
+  /// notice's have.
+  void raise(ChromeMoment moment, {bool sound = true, bool haptic = true}) {
+    var cue = table[moment];
+    if (!haptic) cue = cue.copyWith(haptic: () => null);
+    if (!sound || !_sounds(moment, cue)) cue = cue.copyWith(sound: () => null);
     if (cue.isNone) return;
     try {
       sink.play(moment, cue);

@@ -20,6 +20,10 @@ extension type const ChromeMoment._(String name) {
   /// A message arrived in the chat that is open.
   static const ChromeMoment messageReceived = ChromeMoment('messageReceived');
 
+  /// A notice is shown inside the app: a message arrived in another chat, or
+  /// in the open one where the platform has no tick for it.
+  static const ChromeMoment noticeArrived = ChromeMoment('noticeArrived');
+
   // --- Recording ---
 
   /// A recording has really started: the microphone runs.
@@ -201,6 +205,7 @@ extension type const ChromeMoment._(String name) {
   static const List<ChromeMoment> values = [
     messageSent,
     messageReceived,
+    noticeArrived,
     recordStarted,
     recordRaised,
     recordSent,

@@ -46,16 +46,34 @@ const List<_Row> _audio = [
     ),
   ),
   (
-    'V-45 S-02 A-23',
+    'V-45 S-02 N-02 A-23',
     ChromeMoment.messageReceived,
     ChromeCue(
       sound: ChromeSoundSlot.received,
       soundGap: Duration(milliseconds: 500),
       soundsWhileRecording: false,
     ),
+    ChromeCue(sound: ChromeSoundSlot.notice),
     _none,
     _none,
-    _none,
+  ),
+  (
+    'V-48 N-01 N-07',
+    ChromeMoment.noticeArrived,
+    ChromeCue(
+      haptic: ChromeHapticKind.notification,
+      sound: ChromeSoundSlot.notice,
+    ),
+    ChromeCue(
+      haptic: ChromeHapticKind.notification,
+      sound: ChromeSoundSlot.notice,
+    ),
+    ChromeCue(sound: ChromeSoundSlot.notice),
+    ChromeCue(
+      haptic: ChromeHapticKind.notification,
+      sound: ChromeSoundSlot.notice,
+      volume: 0.5,
+    ),
   ),
   ('V-47 S-11', ChromeMoment.recordStarted, _medium, _light, _none, _none),
   (

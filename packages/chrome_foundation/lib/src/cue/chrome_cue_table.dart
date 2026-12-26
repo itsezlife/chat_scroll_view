@@ -14,8 +14,8 @@ final class ChromeCueTable {
   const ChromeCueTable(Map<ChromeMoment, ChromeCue> rows) : _rows = rows;
 
   /// The preset for [platform]. In a browser ([web]) the interface feels as
-  /// on the system the browser runs on, messages, recording and playback
-  /// have no haptics, and only a sent message sounds.
+  /// on the system the browser runs on, recording and playback have no
+  /// haptics, and only a sent message and a notice sound.
   factory ChromeCueTable.forPlatform(
     TargetPlatform platform, {
     bool web = kIsWeb,
@@ -41,6 +41,10 @@ final class ChromeCueTable {
       sound: ChromeSoundSlot.received,
       soundGap: ChromeCueTiming.receivedGap,
       soundsWhileRecording: false,
+    ),
+    ChromeMoment.noticeArrived: ChromeCue(
+      haptic: ChromeHapticKind.notification,
+      sound: ChromeSoundSlot.notice,
     ),
     ChromeMoment.recordStarted: _medium,
     ChromeMoment.recordRaised: _none,
@@ -94,12 +98,16 @@ final class ChromeCueTable {
   });
 
   /// iOS: a light impact as a recording starts, the error pattern when it is
-  /// refused or too short, the sent sound (an arriving message has the
-  /// notification's own).
+  /// refused or too short, the sent sound. A message that arrives in the open
+  /// chat has the notice's own.
   static const ChromeCueTable iOS = ChromeCueTable({
     // Messages, recording, playback.
     ChromeMoment.messageSent: ChromeCue(sound: ChromeSoundSlot.sent),
-    ChromeMoment.messageReceived: _none,
+    ChromeMoment.messageReceived: ChromeCue(sound: ChromeSoundSlot.notice),
+    ChromeMoment.noticeArrived: ChromeCue(
+      haptic: ChromeHapticKind.notification,
+      sound: ChromeSoundSlot.notice,
+    ),
     ChromeMoment.recordStarted: _light,
     ChromeMoment.recordRaised: ChromeCue(sound: ChromeSoundSlot.recordStart),
     ChromeMoment.recordSent: _selection,
@@ -160,6 +168,7 @@ final class ChromeCueTable {
     // Messages, recording, playback.
     ChromeMoment.messageSent: _none,
     ChromeMoment.messageReceived: _none,
+    ChromeMoment.noticeArrived: ChromeCue(sound: ChromeSoundSlot.notice),
     ChromeMoment.recordStarted: _none,
     ChromeMoment.recordRaised: _none,
     ChromeMoment.recordSent: _none,
@@ -223,6 +232,11 @@ final class ChromeCueTable {
       soundGap: ChromeCueTiming.sentGapWeb,
     ),
     ChromeMoment.messageReceived: _none,
+    ChromeMoment.noticeArrived: ChromeCue(
+      haptic: ChromeHapticKind.notification,
+      sound: ChromeSoundSlot.notice,
+      volume: 0.5,
+    ),
     ChromeMoment.recordStarted: _none,
     ChromeMoment.recordRaised: _none,
     ChromeMoment.recordSent: _none,

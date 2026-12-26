@@ -226,6 +226,41 @@ HeldOpenScope.ready(context);
 `HeldOpenPolicy` holds the table. A route mixing in `HeldOpenRoute` but
 pushed another way (a deep link, a restored route) opens at once.
 
+## Sounds and haptics of messages
+
+```dart
+final cues = ChatCues(policy: ChatCuePolicy.forPlatform(defaultTargetPlatform));
+
+// Once, before the first frame. The switches stand in front of the sink.
+ChromeCues.bind(ChromeCues(
+  sink: ChatUiCues.gate(
+    samplesAndHaptics,
+    settings: () => notificationSettings.value, // inChatSound: both ticks
+    sounds: () => app.sounds,
+    haptics: () => app.haptics,
+  ),
+));
+
+// ChatOutbox.onSent, an album as one:
+cues.sent(isOpen: sent.chatId == openChat, isSilent: isSilent(sent.payload));
+
+// Around the sink that draws the notifications and the banner:
+MessageNotifications(sink: ChatNoticeCueSink(drawing, cues: cues), ...);
+```
+
+| Moment | When | Its sound slot |
+| --- | --- | --- |
+| `messageSent` | the server confirmed a message | `sent` |
+| `messageReceived` | one arrived in the open chat | `received`; `notice` on iOS |
+| `noticeArrived` | one arrived in another chat, the app in front | `notice` |
+
+The host has a file for each slot and plays `notice` as a notification. What
+a moment plays is a row of `ChromeCueTable`; when it is one, and which, is
+`ChatCuePolicy`: a null moment is never raised. A notification the system
+posts has its channel's sound, unless `playsPostedNotices`. The model gives no
+alert for the open chat with `inChatSound` off, so `messageReceived` is then
+not felt either.
+
 ## The message menu
 
 The viewport (`chat_scroll_view`) reports a menu gesture as a

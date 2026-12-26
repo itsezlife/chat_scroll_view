@@ -6,6 +6,16 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the chat's moments)
+
+- `ChromeMoment.noticeArrived` and `ChromeSoundSlot.notice`: a notice shown
+  inside the app, with a row on every platform. On iOS a message that arrives
+  in the open chat (`messageReceived`) has that sound too: it was silent.
+- `ChromeCueGate`: a host's switches in front of its sink, for the sounds and
+  for the haptics, by moment.
+- `ChromeCues.play` and `raise` take `sound` and `haptic`: false leaves that
+  half of the row out.
+
 ### Added (voice messages)
 
 - `MediaStrings.voiceKind`, `speedAction` and `unlistened`, each optional:
