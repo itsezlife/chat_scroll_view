@@ -5,6 +5,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dar
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_reactions_adapter.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_request_adapter.dart';
+import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
 
@@ -15,6 +16,7 @@ import 'package:content_model/content_model.dart';
 /// | who reacted | `get_message_reactors` |
 /// | the oldest unread one | `get_oldest_unread_reaction` |
 /// | the user's rights | `get_reaction_rules` |
+/// | which there are | none: the schema holds each chat's rules and no list |
 ///
 /// A server not reached, or answering something else, is
 /// [ReactionsUnreachable]; a refusal goes up as [BackendFailure$Refused].
@@ -24,6 +26,11 @@ final class AccountReactions$Supabase
   const AccountReactions$Supabase(this._client);
 
   final BackendClient _client;
+
+  /// None: `reactions_list` is one chat's rule, told with its [rightsIn], and
+  /// the server takes any emoji where a chat allows all.
+  @override
+  Future<AvailableReactions> available() async => AvailableReactions.none;
 
   @override
   ReactorsSource get reactors => this;

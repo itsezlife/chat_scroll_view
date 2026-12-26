@@ -220,6 +220,7 @@ final class ChatSession {
           kind: kind,
           title: title,
           account: account,
+          set: dependencies.reactions,
           recents: panel.recents,
           scroll: viewport.scroll,
           reader: reader,

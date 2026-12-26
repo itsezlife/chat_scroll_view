@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_send.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/reaction_refusal.dart';
+import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -244,6 +245,13 @@ final class ChatServer$Fake {
   /// peer type meanwhile.
   void Function(ChatId chatId)? onPeerWillPost;
 
+  /// Answers which emoji a message may be answered with, the same for every
+  /// chat.
+  Future<AvailableReactions> availableReactions() => requests.answer(
+    ChatServerRequest.availableReactions,
+    () => seed.reactions,
+  );
+
   static const String _rejectedCode = 'demo.rejected';
 
   final DateTime Function() _now;
@@ -341,8 +349,10 @@ final class ChatServer$Fake {
   /// Answers what the server says of [chatId] beside its messages, through
   /// [requests]. One the account does not have is answered with the terms of
   /// every chat.
-  Future<ChatFacts> chatFacts(ChatId chatId) =>
-      requests.answer(() => _$facts[chatId] ?? _seededFactsOf(chatId));
+  Future<ChatFacts> chatFacts(ChatId chatId) => requests.answer(
+    ChatServerRequest.chatFacts,
+    () => _$facts[chatId] ?? _seededFactsOf(chatId),
+  );
 
   /// Changes what the server says of [chatId] beside its messages: told to
   /// the account's devices, and answered from then on ([chatFacts]).

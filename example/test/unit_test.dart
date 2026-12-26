@@ -11,11 +11,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'backend/account_chats_test.dart' as account_chats_test;
 import 'backend/account_commands_test.dart' as account_commands_test;
 import 'backend/account_messages_test.dart' as account_messages_test;
+import 'backend/account_reactions_test.dart' as account_reactions_test;
 import 'backend/backend_imports_test.dart' as backend_imports_test;
 import 'backend/backend_test.dart' as backend_test;
 import 'backend/chat_history_remote_test.dart' as chat_history_remote_test;
 import 'backend/fake/account_seed_test.dart' as account_seed_test;
 import 'backend/fake/chat_server_link_test.dart' as chat_server_link_test;
+import 'backend/fake/chat_server_requests_test.dart'
+    as chat_server_requests_test;
 import 'backend/fake/chat_server_test.dart' as chat_server_test;
 import 'backend/fake/fixtures/bundled_account_test.dart'
     as bundled_account_test;
@@ -440,8 +443,14 @@ import 'feature/media_viewer/data/chat_wide_viewer_test.dart'
     as chat_wide_viewer_test;
 import 'feature/media_viewer/data/viewer_open_time_test.dart'
     as viewer_open_time_test;
+import 'feature/message/controller/available_reactions_controller_test.dart'
+    as available_reactions_controller_test;
+import 'feature/message/data/available_reactions_setting_test.dart'
+    as available_reactions_setting_test;
 import 'feature/message/data/message_settings_test.dart'
     as message_settings_test;
+import 'feature/message/data/quick_reaction_setting_test.dart'
+    as quick_reaction_setting_test;
 import 'feature/message/data/spoiler_round_trip_test.dart'
     as spoiler_round_trip_test;
 import 'feature/message/model/chat_received_link_preview_test.dart'
@@ -496,6 +505,8 @@ import 'feature/message/widget/message_bubble_markdown_registration_test.dart'
 import 'feature/message/widget/message_bubble_test.dart' as message_bubble_test;
 import 'feature/message/widget/message_markdown_theme_test.dart'
     as markdown_theme_test;
+import 'feature/message/widget/message_reaction_answer_test.dart'
+    as message_reaction_answer_test;
 import 'feature/message/widget/message_reaction_chips_test.dart'
     as message_reaction_chips_test;
 import 'feature/message/widget/message_reaction_table_test.dart'
@@ -1051,6 +1062,10 @@ void main() {
     outgoing_row_appearance_test.main,
   );
   group('backend/fake/upload_transport_test.dart', upload_transport_test.main);
+  group(
+    'backend/fake/chat_server_requests_test.dart',
+    chat_server_requests_test.main,
+  );
   group('backend/fake/chat_server_test.dart', chat_server_test.main);
   group(
     'feature/account/controller/account_connection_test.dart',
@@ -1957,4 +1972,21 @@ void main() {
     quick_reaction_settings_test.main,
   );
   group('backend/fake/account_seed_test.dart', account_seed_test.main);
+  group('backend/account_reactions_test.dart', account_reactions_test.main);
+  group(
+    'feature/message/controller/available_reactions_controller_test.dart',
+    available_reactions_controller_test.main,
+  );
+  group(
+    'feature/message/data/available_reactions_setting_test.dart',
+    available_reactions_setting_test.main,
+  );
+  group(
+    'feature/message/data/quick_reaction_setting_test.dart',
+    quick_reaction_setting_test.main,
+  );
+  group(
+    'feature/message/widget/message_reaction_answer_test.dart',
+    message_reaction_answer_test.main,
+  );
 }

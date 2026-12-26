@@ -26,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart' show MediaItemAction;
 
 import '../../../support/chat_actions_fake.dart';
+import '../../../support/chat_reactions_host_fake.dart';
 import '../../../support/menu_surfaces.dart';
 import '../../../support/test_l10n.dart';
 
@@ -376,6 +377,7 @@ void main() {
         selection: selection,
         actions: ChatActions$Fake(),
         onOutcome: (_) {},
+        reactions: ChatReactionsHost$Fake.menu(),
         surfaces: MenuSurfaces(),
       );
       await tester.pumpWidget(
@@ -629,6 +631,7 @@ void main() {
         selection: selection,
         actions: ChatActions$Fake(),
         onOutcome: (_) {},
+        reactions: ChatReactionsHost$Fake.menu(),
         surfaces: MenuSurfaces(),
       );
       Future<void> openAt(ChatMessageMenuPointState pointState) async {

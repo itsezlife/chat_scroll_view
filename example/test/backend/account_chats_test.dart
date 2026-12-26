@@ -10,6 +10,7 @@ import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_chats.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/account_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/seed_rights.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/account_chats_supabase.dart';
@@ -144,10 +145,16 @@ void main() {
       server.requests.isCut = () => true;
       expect(failure(), isA<ChatsUnreachable>());
       server.requests.isCut = () => false;
-      const refusal = FormatException('no');
-      server.requests.refusal = refusal;
-      expect(failure(), same(refusal));
-      server.requests.refusal = null;
+      server.requests.refusals[ChatServerRequest.chatFacts] = 'no';
+      expect(
+        failure(),
+        isA<ChatServerRefused>().having(
+          (refusal) => refusal.code,
+          'code',
+          'no',
+        ),
+      );
+      server.requests.refusals.clear();
       expect(failure(), isNull);
     });
   });

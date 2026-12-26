@@ -47,7 +47,8 @@ final class AccountBackend$Fake implements AccountBackend {
   /// The server's link opens on [monitor], the app's connection status,
   /// whose network going cuts it off; without a log to catch up over, it acts
   /// the catch-up of a reconnect. [commandLatency] is how long a chat list command
-  /// takes, an edit, a delete and a read mark too.
+  /// takes, an edit, a delete and a read mark too; what goes through the server's
+  /// `requests` has its own.
   ///
   /// The user's own media is told to [media] as its messages are read, the
   /// newest of each chat at once: the chat list's thumbs draw before any chat
@@ -193,6 +194,7 @@ final class AccountBackend$Fake implements AccountBackend {
   void dispose() {
     if (_$disposed) return;
     _$disposed = true;
+    server.requests.isCut = () => true;
     _$presence?.dispose();
     log.dispose();
     serverLink.dispose();

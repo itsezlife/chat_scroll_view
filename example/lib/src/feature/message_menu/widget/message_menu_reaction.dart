@@ -3,7 +3,6 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatMessageMenuExpandSlot,
         ChatMessageMenuReactionBuilder,
         ChatMessageMenuStripLayout;
-import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_ui/chat_ui.dart'
     show
         ReactionFlight,
@@ -20,6 +19,7 @@ class MessageMenuReaction extends StatelessWidget {
   /// The slot of [reaction].
   const MessageMenuReaction({
     required this.reaction,
+    required this.set,
     required this.onSelect,
     required this.layout,
     this.picker,
@@ -27,15 +27,17 @@ class MessageMenuReaction extends StatelessWidget {
     super.key,
   });
 
-  /// The slot builder of a strip laid out by [layout], which opens into a
-  /// [picker], in a chat with [flight].
+  /// The slot builder of a strip laid out by [layout] and drawn with [set],
+  /// which opens into a [picker], in a chat with [flight].
   static ChatMessageMenuReactionBuilder slotsOf(
     ReactionFlight? flight, {
+    required ReactionSet set,
     required ChatMessageMenuStripLayout layout,
     ReactionPickerLayout? picker,
   }) =>
       (context, reaction, onSelect) => MessageMenuReaction(
         reaction: reaction,
+        set: set,
         onSelect: onSelect,
         flight: flight,
         layout: layout,
@@ -51,6 +53,9 @@ class MessageMenuReaction extends StatelessWidget {
   /// The reaction.
   final Reaction reaction;
 
+  /// What draws it.
+  final ReactionSet set;
+
   /// Chooses it.
   final VoidCallback onSelect;
 
@@ -59,7 +64,7 @@ class MessageMenuReaction extends StatelessWidget {
 
   Widget _picture(BuildContext context) => ReactionStripPicture(
     reaction: reaction,
-    set: const AppReactionSet(),
+    set: set,
     extent: layout.picture,
     decoded: picker?.pictureSideOn(MediaQuery.sizeOf(context)),
   );

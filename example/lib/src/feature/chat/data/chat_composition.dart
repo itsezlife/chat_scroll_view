@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_facts.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
@@ -93,6 +94,7 @@ abstract final class ChatComposition {
     required Account account,
     required NotificationsGroup notifications,
     required ChatStores stores,
+    required AppReactionSet reactions,
     required PanelContent panel,
     required EditorDependencies editor,
     required AppPictures pictures,
@@ -113,6 +115,7 @@ abstract final class ChatComposition {
     account: account,
     notifications: notifications,
     stores: stores,
+    reactions: reactions,
     composer: ComposerDependencies(
       panel: panel,
       mentions: account.backend.mentions,

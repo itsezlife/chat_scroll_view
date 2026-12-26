@@ -3,7 +3,6 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/away_posts.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/reaction_peers.dart';
-import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
@@ -157,16 +156,17 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
   ReactionPeers? _$peers;
 
   // The peers' reactions in this chat, made on first use; null without the
-  // in-process update log. Kept while the chat is open: they play on under
-  // the closed sheet.
+  // in-process update log, or before there is a reaction to choose. Kept
+  // while the chat is open: they play on under the closed sheet.
   ReactionPeers? get _peers => switch (lab.backend.log) {
-    final log? => _$peers ??= ReactionPeers(
-      log: log,
-      chatId: subject.chatId,
-      recent: subject.recent,
-      reactions: const AppReactionSet().order,
-    ),
-    null => null,
+    final log? when lab._app.reactions.order.isNotEmpty =>
+      _$peers ??= ReactionPeers(
+        log: log,
+        chatId: subject.chatId,
+        recent: subject.recent,
+        reactions: lab._app.reactions.order,
+      ),
+    _ => null,
   };
 
   PanelTrace? _$trace;
@@ -243,7 +243,7 @@ final class ChatDebugTools$Lab implements ChatDebugTools {
         open: (context) => ReactionDebugSheet.show(
           context,
           rights: subject.rights,
-          order: const AppReactionSet().order,
+          order: app.reactions.order,
           peers: _peers,
           onRefuseNext: switch (backend.server) {
             final server? => () => server.script(

@@ -26,7 +26,7 @@ final class MessageReactionsBinding {
   /// The reactions of a chat of [kind], drawn with [set].
   const MessageReactionsBinding({
     this.chat,
-    this.set = const AppReactionSet(),
+    this.set = const AppReactionSet.none(),
     this.kind = ChatKind.direct,
     this.flight,
     this.unread,
@@ -39,8 +39,8 @@ final class MessageReactionsBinding {
   /// The chat's reactions, the user's pending choices over the server's.
   final ChatReactions? chat;
 
-  /// What the reactions are drawn with.
-  final ReactionSet set;
+  /// The reactions there are, and what draws each.
+  final AppReactionSet set;
 
   /// The kind of the chat, which orders the chips.
   final ChatKind kind;

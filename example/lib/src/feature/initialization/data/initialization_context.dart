@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:attach_sheet/attach_sheet.dart' show AttachSentEdits;
 import 'package:chat_outbox/chat_outbox.dart' show OutboxTransfers;
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
+import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_connection.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
@@ -170,6 +171,9 @@ final class InitializationContext {
 
   /// The server the account is on.
   late final AccountBackend backend;
+
+  /// The reactions there are, and what draws each.
+  late final AppReactionSet reactions;
 
   /// The outgoing messages, made before the account they are of.
   late final AppOutbox outbox;
