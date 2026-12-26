@@ -78,28 +78,28 @@ dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/http_bytes_cache
-      ref: 9d9f21fdb874d0cbf8dea3c96230b17a2b2db4cb
+      ref: 52a8ae8896bab91ca180439c6f6299026b21fa03
   mpx:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx
-      ref: 9d9f21fdb874d0cbf8dea3c96230b17a2b2db4cb
+      ref: 52a8ae8896bab91ca180439c6f6299026b21fa03
   mpx_core:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_core
-      ref: 9d9f21fdb874d0cbf8dea3c96230b17a2b2db4cb
+      ref: 52a8ae8896bab91ca180439c6f6299026b21fa03
   mpx_capture:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_capture
-      ref: 9d9f21fdb874d0cbf8dea3c96230b17a2b2db4cb
+      ref: 52a8ae8896bab91ca180439c6f6299026b21fa03
   # The short sounds and haptics behind the chrome's cue door.
   mpx_cues:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_cues
-      ref: 9d9f21fdb874d0cbf8dea3c96230b17a2b2db4cb
+      ref: 52a8ae8896bab91ca180439c6f6299026b21fa03
   # Every page closes by a drag from any point of it; the swipe region yields
   # to a pager or a list under the finger that can still scroll the drag's way.
   dismissible_page:
@@ -111,56 +111,56 @@ dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_editor
-      ref: 9d9f21fdb874d0cbf8dea3c96230b17a2b2db4cb
+      ref: 52a8ae8896bab91ca180439c6f6299026b21fa03
   mpx_library:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_library
-      ref: 9d9f21fdb874d0cbf8dea3c96230b17a2b2db4cb
+      ref: 52a8ae8896bab91ca180439c6f6299026b21fa03
   mpx_lottie:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_lottie
-      ref: 9d9f21fdb874d0cbf8dea3c96230b17a2b2db4cb
+      ref: 52a8ae8896bab91ca180439c6f6299026b21fa03
   # Finds the objects of a photo for the sticker demo's cutout, with the
   # system's own models; where it has none the user cuts by hand.
   mpx_segmentation:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_segmentation
-      ref: 9d9f21fdb874d0cbf8dea3c96230b17a2b2db4cb
+      ref: 52a8ae8896bab91ca180439c6f6299026b21fa03
   # SVG as a media kind (vector images, and SVG handed as a plain image).
   mpx_svg:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_svg
-      ref: 9d9f21fdb874d0cbf8dea3c96230b17a2b2db4cb
+      ref: 52a8ae8896bab91ca180439c6f6299026b21fa03
   mpx_opus:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_opus
-      ref: 9d9f21fdb874d0cbf8dea3c96230b17a2b2db4cb
+      ref: 52a8ae8896bab91ca180439c6f6299026b21fa03
   mpx_player:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_player
-      ref: 9d9f21fdb874d0cbf8dea3c96230b17a2b2db4cb
+      ref: 52a8ae8896bab91ca180439c6f6299026b21fa03
   # The transfer engine the outbox's publish jobs run in.
   mpx_transfer:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_transfer
-      ref: 9d9f21fdb874d0cbf8dea3c96230b17a2b2db4cb
+      ref: 52a8ae8896bab91ca180439c6f6299026b21fa03
   mpx_ui:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_ui
-      ref: 9d9f21fdb874d0cbf8dea3c96230b17a2b2db4cb
+      ref: 52a8ae8896bab91ca180439c6f6299026b21fa03
   mpx_video_decoder:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_video_decoder
-      ref: 9d9f21fdb874d0cbf8dea3c96230b17a2b2db4cb
+      ref: 52a8ae8896bab91ca180439c6f6299026b21fa03
   panel_catalog:
     path: ../packages/panel_catalog
   panel_pages:
