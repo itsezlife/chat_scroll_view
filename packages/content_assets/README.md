@@ -20,6 +20,7 @@ mpx dependency.
 | `ContentEmbed`, `ContentEmbedResolver`, `InlineEmbed` | Content in message text: an embed attaches to the scope, paints its binding, composites a playing texture, and replays a sticker that plays once |
 | `ContentKeyMedia`, `MediaKeyContent` | The one-to-one `ContentKey` / `MediaKey` mapping: `document(id)` is `remote(id)`; external content and glyphs are `external(<encoded content key>)` |
 | `ContentDescriptorMedia` | A `ContentDescriptor` as the core reads it (`MediaDescriptor`); null for a glyph |
+| `MediaItemMedia` | A `MediaItem` as the core reads it: a voice message and an audio file are its audio kind, a round video its video kind, any other what its content is |
 | `ContentMediaResolver` | The core's `MediaResolver` over the chat's `ContentResolver` |
 | `ContentAssetPresets` | The chat's surfaces: a panel cell, content in a line of text, an emoji-only item, the single-emoji sticker |
 

@@ -51,9 +51,13 @@ extension ContentDescriptorMedia on ContentDescriptor {
   /// ([MediaDescriptor.silentLoop]), so its badge reads "GIF" and shows no
   /// duration. A preview carries its bytes or path as the data source
   /// expanded them; nothing here decodes a wire form.
-  MediaDescriptor? get mediaDescriptor {
+  MediaDescriptor? get mediaDescriptor => _describedAs(null);
+
+  /// This content as [sent], or as its form says when that is null.
+  MediaDescriptor? _describedAs(MediaKind? sent) {
     final kind = switch (mediaForm) {
       MediaForm.glyph => null,
+      _ when sent != null => sent,
       MediaForm.still => MediaKind.still,
       MediaForm.vectorAnimation => MediaKind.vectorAnimation,
       MediaForm.vectorImage => MediaKind.vectorImage,
@@ -90,6 +94,25 @@ extension ContentDescriptorMedia on ContentDescriptor {
       },
     );
   }
+}
+
+/// The [MediaDescriptor] the media core reads for a [MediaItem].
+extension MediaItemMedia on MediaItem {
+  /// What the media core needs to fetch and play this item: its content's
+  /// descriptor ([ContentDescriptorMedia.mediaDescriptor]), with the kind the
+  /// item was sent as where content alone cannot tell it.
+  ///
+  /// | Item | Media kind |
+  /// | --- | --- |
+  /// | `voice`, `audio` | [MediaKind.audio] |
+  /// | `round` | [MediaKind.video] |
+  /// | any other | its content's |
+  MediaDescriptor? get mediaDescriptor =>
+      descriptor._describedAs(switch (kind) {
+        MediaItemKind.voice || MediaItemKind.audio => MediaKind.audio,
+        MediaItemKind.round => MediaKind.video,
+        _ => null,
+      });
 }
 
 /// A [MediaResolver] over the chat's [ContentResolver]: bare media keys are

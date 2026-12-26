@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `MediaItemMedia.mediaDescriptor` maps a media item to the core: a voice
+  message and an audio file to its audio kind, a round video to video.
 - `ContentAssetPresets.keyboardCell` takes `loop`: false is the same decode,
   which ends the pass under way and rests on the first frame.
 
