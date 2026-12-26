@@ -619,7 +619,26 @@ _dependencySteps = <String, _InitializationStep>{
       ..outboxTransfers = outbox.outboxTransfers
       ..envelope = outbox.envelope
       ..sentFiles = outbox.sentFiles
-      ..trackedTransfers = outbox.tracked;
+      ..trackedTransfers = outbox.tracked
+      // The engine lends only what it cached. What the device holds outside
+      // its cache is read where it is: the user's outgoing items from the
+      // files they went out as (else their sources), the bundled content from
+      // the bundle.
+      ..localTransfers = switch (outbox.tracked) {
+        final engine? => ChatSaveWiring.withLocal(
+          engine,
+          sources: [
+            // What an own item went out as before what it was picked as.
+            outbox.sentFiles,
+            context.outgoingMedia,
+            ChatSaveWiring.bundled(
+              bundle: rootBundle,
+              pathOf: (key) => context.known.itemOf(key)?.assetPath,
+            ),
+          ],
+        ),
+        null => null,
+      };
   },
   // Beside the outbox, whose jobs may ask for the edits of what was sent.
   'Open the edits': (dependencies, context) {
@@ -754,7 +773,9 @@ _dependencySteps = <String, _InitializationStep>{
       arbiter: audio.arbiter,
       library: context.deviceLibrary,
       sent: sent,
-      transfers: context.trackedTransfers,
+      // A phone plays a voice once it is here whole, which the bundled and the
+      // user's own are: the engine alone knows of neither.
+      transfers: context.localTransfers,
       self: () => account.backend.session.user?.id,
       mark: switch (account) {
         Account$Synced(:final sync) => sync.engine.openedHere,
@@ -902,26 +923,9 @@ _dependencySteps = <String, _InitializationStep>{
     );
   },
   // What is not local downloads through the engine's tracked transfers
-  // before it is copied out. What the device holds outside the engine's
-  // cache is read where it is: the user's outgoing items from the files
-  // they went out as (else their sources), the bundled content from the
-  // bundle.
+  // before it is copied out.
   'Start the saver': (dependencies, context) {
-    final tracked = switch (context.trackedTransfers) {
-      final engine? => ChatSaveWiring.withLocal(
-        engine,
-        sources: [
-          // What an own item went out as before what it was picked as.
-          context.sentFiles,
-          context.outgoingMedia,
-          ChatSaveWiring.bundled(
-            bundle: rootBundle,
-            pathOf: (key) => context.known.itemOf(key)?.assetPath,
-          ),
-        ],
-      ),
-      null => null,
-    };
+    final tracked = context.localTransfers;
     final opener =
         context.environment.fileOpener ?? PlatformFileOpener.create();
     final saver = context.environment.startSaver(transfers: tracked);
