@@ -37,6 +37,46 @@ void main() {
     }, liveWait: const Duration(milliseconds: 200));
   });
 
+  test('the feed tells a message sent without sound, what was opened, and '
+      'that an edited message was', () async {
+    final server = await FeedServerRig.start();
+    final chat = FeedServerRig.id(0);
+    final told = <SyncUpdate>[];
+    addTearDown(
+      server.feed.follow(onEvent: told.add, onLink: ({required up}) {}),
+    );
+
+    server.log
+      ..postPeer(chat, body: 'hush', silent: true)
+      ..postPeer(chat, body: 'aloud');
+    server.server
+      ..openContent(chat, [0])
+      ..editMessage(chat, 0, body: 'edited');
+
+    expect(
+      [
+        for (final update in told)
+          switch (update) {
+            SyncUpdate$NewMessage(:final message, :final silent) => (
+              message.id,
+              silent: silent,
+            ),
+            SyncUpdate$EditMessage(:final message) => (
+              message.id,
+              opened: message.contentOpened,
+            ),
+            _ => update,
+          },
+      ],
+      [
+        (0, silent: true),
+        (1, silent: false),
+        SyncUpdate.contentOpened(chat, const [0]),
+        (0, opened: true),
+      ],
+    );
+  });
+
   group('not followed,', () {
     test('it cannot say that nothing changed, nor what did', () async {
       final server = await FeedServerRig.start();

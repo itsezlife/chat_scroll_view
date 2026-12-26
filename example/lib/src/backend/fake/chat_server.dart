@@ -13,6 +13,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_people.dar
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_reactions.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_send.dart';
@@ -306,7 +307,8 @@ final class ChatServer$Fake {
   /// How long after a send starts uploading an armed peer posts.
   final Duration peerDelay;
 
-  /// How long after the user's message is stored a peer reads it.
+  /// How long after the user's message is stored a peer reads it, and after
+  /// that hears its voice or sees its round video.
   final Duration? readDelay;
 
   /// The [readDelay] the app runs with: a peer reads a moment after the
@@ -948,10 +950,21 @@ final class ChatServer$Fake {
       Timer(delay, () {
         if (_$disposed) return;
         markRead(chatId, message.id);
+        if (!message.media.values.any(_isHeardOrSeen)) return;
+        Timer(delay, () {
+          if (!_$disposed) peerOpens(chatId, message.id);
+        });
       });
     }
     return message;
   }
+
+  // Whether [item], in its stored form, is a voice or a round video.
+  static bool _isHeardOrSeen(Map<String, Object?> item) =>
+      switch (ChatServerRows.storedItem(item)?.kind) {
+        MediaItemKind.voice || MediaItemKind.round => true,
+        _ => false,
+      };
 
   ChatServerMessage _store(
     _ChatLog chat, {

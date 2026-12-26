@@ -680,10 +680,7 @@ final class _ItemDecoder
           title: title,
           performer: performer,
           cover: switch (cover) {
-            final key? => _parsed(
-              () => ContentKey.parse(key),
-              _ItemKey.cover,
-            ),
+            final key? => _parsed(() => ContentKey.parse(key), _ItemKey.cover),
             null => null,
           },
         ),

@@ -7,10 +7,12 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dar
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_send.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/history_changes.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_core/mpx_core.dart' show MediaKey;
 
 import '../../support/test_account.dart';
 
@@ -244,6 +246,44 @@ void main() {
       async.elapse(const Duration(seconds: 2));
 
       expect(server.readUpTo(chat).value, 0);
+    });
+  });
+
+  test('a peer hears a voice the user sent a while after they read it, and '
+      'nothing else is opened', () {
+    fakeAsync((async) {
+      final server = ChatServer$Fake(
+        seed: TestAccount.seed,
+        readDelay: const Duration(seconds: 2),
+      )..open(chat, nextId: 0);
+      ChatServerSend media(String id, MediaItemKind kind) => ChatServerSend(
+        chatId: chat,
+        clientMessageId: id,
+        sender: 'me',
+        body: '',
+        media: {
+          'item:a': const OutgoingMediaItemCodec().encode(
+            OutgoingMediaItem(mediaKey: MediaKey.remote(id), kind: kind),
+          ),
+        },
+      );
+      for (final send in [
+        media('voice', MediaItemKind.voice),
+        media('photo', MediaItemKind.photo),
+        media('round', MediaItemKind.round),
+        sendOf('text'),
+      ]) {
+        unawaited(server.send(send));
+        async.flushMicrotasks();
+      }
+
+      async.elapse(const Duration(seconds: 2));
+      expect(server.readUpTo(chat).value, 3);
+      expect(server.openedIn(chat), isEmpty);
+
+      async.elapse(const Duration(seconds: 2));
+      expect(server.openedIn(chat), {0, 2});
+      server.dispose();
     });
   });
 
