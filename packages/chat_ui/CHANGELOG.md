@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `PlayerBarController`: the player bar over the app's shared player, without its widgets. It gives one sealed `PlayerBarState` (the item, its lines, its controls) and takes what the user does: play, neighbours, speed and its menu, repeat, seek, close, open. `PlayerBarPolicy` has a preset per platform; the host gives the facts of an item, a filter and a veto.
 - `ChatCues`: a sent message, one that arrives in the open chat and a notice of another chat as moments of the cue door, by `ChatCuePolicy` (a preset per platform). `ChatNoticeCueSink` puts them around a host's notification sink, and `ChatUiCues.gate` is the in-chat sound, "Sounds" and "Haptics" switches in front of the samples and haptics.
 - In a browser a press on the chat beside a recording asks whether to throw it away: `ChatRecordOutside` around the page, `ChatRecordInside` around the composer, `ChatRecordPolicy.asksOnPressOutside` to turn it on or off on any platform.
 - The record control with a pointer. `ChatRecordForms` holds a look for each kind of window, and `ChatRecordSkin` picks one by the live width and input class; `skin.style` still sets one for all.

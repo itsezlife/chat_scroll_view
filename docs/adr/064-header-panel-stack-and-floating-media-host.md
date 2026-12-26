@@ -13,7 +13,8 @@ Playback is owned above navigation: these surfaces observe and command, and
 none can stop it by closing.
 
 **Status**: Proposed (2026-12-26, audio; decided with the maintainer in the
-audio map, 2026-12-25; the stack is built, the rest is not)  
+audio map, 2026-12-25; the stack and the bar's controller are built, the rest
+is not)  
 **Date**: 2026-12-26  
 **Relates to**: [ADR 063](063-audio-in-the-chat.md) (audio in the chat),
 [ADR 020](020-package-topology.md) (amended: no new package),
@@ -89,6 +90,20 @@ with it until the reader scrolls (`ChatScrollView.topPadding`).
 | Skin | The row is the default skin; a host can draw its own from the controller. |
 | Close | What close does is a policy value per platform (stop everything; stop the voice and bring back the music paused; stop the voice only), executed by the shared player. |
 | No bar | A layout may have no bar while sound plays; the system's media controls are then the only control (rule 21). No design step assumes a visible bar. |
+
+Built 2026-12-26: `PlayerBarController` (headless), `PlayerBarPolicy`, the
+sealed `PlayerBarState`. The row's skin is not.
+
+| Point | Settled as |
+| ----- | ---------- |
+| Names | The player's item has none: the host gives `PlayerBarFacts` by the item's key, as a value that changes. A text rule per kind turns them into words, and the skin writes the words from its strings |
+| Close | Ends the shown slot, or both. What happens to music under a voice is the shared player's rule, not the bar's |
+| Filter | An item left out hides the bar, and does not uncover the music under it |
+| Veto | The policy says which actions the host is asked before: close and open, on iOS every action but the speed. One question at a time. iOS's source closes without asking; the decision above is followed |
+| Music's speed | From a length on, 10 or 20 minutes by platform; an unknown length has none |
+| Speed notices | A rule beside the tap's rule: Android and iOS tell the same change differently |
+| Seek | Only on the desktop (music) and the web. Silent while held; the item follows the pointer or only its release, by the policy |
+| Order | Not in the bar yet: the shared player has none |
 
 ### A tap is a navigation intent
 

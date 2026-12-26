@@ -306,6 +306,7 @@ seam: a skin draws the state and calls the methods.
 | `ChatBackLadder` | One back closes one layer of the chat, the innermost first, then leaves (`ChatBackPolicy`). | `ChatBackSurfaces` |
 | `ChatHeaderController` | The header's modes (chat, search, selection), the selection it still draws as it fades out, one action at a time (`HeaderTapGuard`). | — |
 | `ChatRecordController` | Recording in the chat: what a press, a slide, a key or a tap of the record button does, what the composer's panel shows, who may record, what is asked before leaving (`ChatRecordPolicy`). | the app's `RecordSession` and its `ChatRecordDesk` |
+| `PlayerBarController` | The player bar: which item shows, its lines and controls, the speed, close, seek, where its text leads (`PlayerBarPolicy`). | the app's `SharedPlayer` and `PlayerBarFactsOf` |
 | `EmojiInteractionBatcher` | Taps on a message's large emoji, sent to the other user in batches of a second at most. | `EmojiInteractionSink` |
 
 ```dart
@@ -325,6 +326,39 @@ ValueListenableBuilder(
   ),
 );
 ```
+
+### The player bar
+
+One item on every screen, the voice before the music. The host looks up what
+it knows of an item by its key and goes where the text leads. A notice is a
+bulletin, but for `PlayerBarNotice.holdForSpeeds`: a hint beside the button.
+
+```dart
+final bar = PlayerBarController(
+  player: player, // the app's one
+  policy: PlayerBarPolicy.of(platform, hasTouch: hasTouch),
+  factsOf: (item) => messages.playerFactsOf(item.key),
+  mayAct: (action, item) => chat.mayLeave(), // refuses a close or a jump
+)
+  ..addOpenListener((to) => switch (to) {
+    PlayerBarDestination$Item(:final item) => router.reveal(item.key),
+    PlayerBarDestination$Player(:final item) => router.openPlayer(item.key),
+  })
+  ..addNoticeListener(
+    (notice) => bulletins.show(notice.say(ChromeStringsScope.playerOf(context))),
+  );
+```
+
+| To change | Give |
+| --- | --- |
+| what a kind of item is called | `PlayerBarKindRule.text`, a `PlayerBarTextRule` of your own |
+| which controls it has, its line, where its text leads | the rest of `PlayerBarKindRule` |
+| the speeds, a press on the button, the menu, its hint | `PlayerBarSpeedRule` |
+| what a change of speed tells | `PlayerBarSpeedNotices` of your own |
+| what close ends, what the host is asked before | `PlayerBarPolicy.closes`, `asks` |
+| when loading shows | `PlayerBarPolicy.loadingAfter` |
+| which items a screen shows, when it has no bar | `filter`, `isSuppressed` |
+| the words | `ChromeStrings.player` |
 
 ### Recording
 

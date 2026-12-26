@@ -6,6 +6,11 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the player bar)
+
+- `PlayerStrings` in `ChromeStrings.player`: optional, so a host without a
+  player bar gives none; `ChromeStringsScope.playerOf` asserts them.
+
 ### Added (the chat's moments)
 
 - `ChromeMoment.noticeArrived` and `ChromeSoundSlot.notice`: a notice shown

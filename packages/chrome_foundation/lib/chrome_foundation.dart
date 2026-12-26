@@ -143,6 +143,7 @@ export 'src/strings/media_strings.dart';
 export 'src/strings/notification_strings.dart';
 export 'src/strings/pack_sheet_strings.dart';
 export 'src/strings/panel_strings.dart';
+export 'src/strings/player_strings.dart';
 export 'src/strings/presence_strings.dart';
 export 'src/strings/reaction_strings.dart';
 export 'src/strings/record_strings.dart';

@@ -10,6 +10,7 @@ import 'package:chrome_foundation/src/strings/media_strings.dart';
 import 'package:chrome_foundation/src/strings/notification_strings.dart';
 import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
 import 'package:chrome_foundation/src/strings/panel_strings.dart';
+import 'package:chrome_foundation/src/strings/player_strings.dart';
 import 'package:chrome_foundation/src/strings/presence_strings.dart';
 import 'package:chrome_foundation/src/strings/reaction_strings.dart';
 import 'package:chrome_foundation/src/strings/record_strings.dart';
@@ -118,6 +119,17 @@ class ChromeStringsScope extends InheritedWidget {
       'The record control needs its words: supply ChromeStrings.record.',
     );
     return record!;
+  }
+
+  /// The player bar's strings at [context]; see [of]. A host with the bar
+  /// supplies `ChromeStrings.player`.
+  static PlayerStrings playerOf(BuildContext context) {
+    final player = of(context).player;
+    assert(
+      player != null,
+      'The player bar needs its words: supply ChromeStrings.player.',
+    );
+    return player!;
   }
 
   /// The semantics strings at [context]; see [of].

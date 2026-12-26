@@ -81,6 +81,11 @@ import 'page_down/page_down_controller_test.dart'
     as page_down_page_down_controller_test;
 import 'page_down/page_down_read_policy_test.dart'
     as page_down_page_down_read_policy_test;
+import 'player/player_bar_notice_test.dart' as player_player_bar_notice_test;
+import 'player/player_bar_policy_test.dart' as player_player_bar_policy_test;
+import 'player/player_bar_speed_test.dart' as player_player_bar_speed_test;
+import 'player/player_bar_table_test.dart' as player_player_bar_table_test;
+import 'player/player_bar_text_test.dart' as player_player_bar_text_test;
 import 'presence/chat_status_subtitle_test.dart'
     as presence_chat_status_subtitle_test;
 import 'presence/presence_golden_test.dart' as presence_presence_golden_test;
@@ -467,4 +472,9 @@ void main() {
   );
   group('record_record_live_wave_test', record_record_live_wave_test.main);
   group('record_record_wave_test', record_record_wave_test.main);
+  group('player_player_bar_notice_test', player_player_bar_notice_test.main);
+  group('player_player_bar_policy_test', player_player_bar_policy_test.main);
+  group('player_player_bar_speed_test', player_player_bar_speed_test.main);
+  group('player_player_bar_table_test', player_player_bar_table_test.main);
+  group('player_player_bar_text_test', player_player_bar_text_test.main);
 }

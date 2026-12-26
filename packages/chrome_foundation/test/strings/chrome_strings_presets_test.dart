@@ -57,6 +57,7 @@ void main() {
         'attach': 'lib/src/strings/attach_strings.dart',
         'media': 'lib/src/strings/media_strings.dart',
         'presence': 'lib/src/strings/presence_strings.dart',
+        'player': 'lib/src/strings/player_strings.dart',
       };
       final field = RegExp(r'^  final .+ (\w+);$', multiLine: true);
       for (final group in groups.entries) {
@@ -349,6 +350,38 @@ void main() {
       final e = ChromeStringsPresets.english.notification;
       expect(e.senderInChat('Anna', 'Team'), 'Anna @ Team');
       expect(e.senderLine('Anna', 'hi'), 'Anna: hi');
+    });
+  });
+
+  group('the player bar', () {
+    final e = ChromeStringsPresets.english.player!;
+    final r = ChromeStringsPresets.russian.player!;
+
+    test('tells the speed', () {
+      expect(e.normalSpeed, 'Audio will play at normal speed.');
+      expect(e.speed('1.5'), 'Audio will play at 1.5x speed.');
+      expect(e.doubleSpeed, 'Audio will play two times faster.');
+      expect(r.normalSpeed, 'Звук будет проигрываться с обычной скоростью.');
+      expect(r.speed('1.5'), 'Звук будет проигрываться со скоростью 1.5x.');
+      expect(r.doubleSpeed, 'Звук будет проигрываться в два раза быстрее.');
+    });
+
+    test('says when a message was sent, by the day', () {
+      final now = DateTime(2026, 1, 1, 9);
+      String english(DateTime sentAt) =>
+          e.sentAt(sentAt, now: now, use24h: true);
+      expect(english(DateTime(2026, 1, 1, 0, 5)), 'at 00:05');
+      expect(english(DateTime(2025, 12, 31, 23)), 'yesterday at 23:00');
+      expect(english(DateTime(2025, 12, 26, 13, 32)), '26 Dec at 13:32');
+      expect(english(DateTime(2024, 12, 26, 13, 32)), '26 Dec 2024 at 13:32');
+      expect(
+        e.sentAt(DateTime(2026, 1, 1, 13, 32), now: now, use24h: false),
+        'at 1:32 PM',
+      );
+      expect(
+        r.sentAt(DateTime(2026, 1, 1, 13, 32), now: now, use24h: true),
+        'в 13:32',
+      );
     });
   });
 }

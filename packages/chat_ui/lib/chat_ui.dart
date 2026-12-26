@@ -37,6 +37,9 @@
 /// Recording in a chat, with no widget: `ChatRecordController` over the app's
 /// record session, which asks the `ChatRecordDesk`.
 ///
+/// The player bar, with no widget: `PlayerBarController` over the app's shared
+/// player, by a `PlayerBarPolicy`.
+///
 /// A chat's picture is one widget wherever a chat shows (`ChatAvatar`): the
 /// row, the header, the preview, a question about it. Which chat is the
 /// user's saved one, and how pictures are drawn, the host says once
@@ -146,6 +149,13 @@ export 'src/page_down/page_down_controller.dart';
 export 'src/page_down/page_down_read_policy.dart';
 export 'src/page_down/page_down_state.dart';
 export 'src/page_down/page_down_viewport.dart';
+export 'src/player/player_bar_controller.dart';
+export 'src/player/player_bar_facts.dart';
+export 'src/player/player_bar_notice.dart';
+export 'src/player/player_bar_policy.dart';
+export 'src/player/player_bar_speed.dart';
+export 'src/player/player_bar_state.dart';
+export 'src/player/player_bar_text.dart';
 export 'src/presence/chat_activity_text.dart';
 export 'src/presence/chat_status_subtitle.dart';
 export 'src/presence/presence_strings_wording.dart';

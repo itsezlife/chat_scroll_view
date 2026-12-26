@@ -14,6 +14,7 @@ import 'package:chrome_foundation/src/strings/media_strings.dart';
 import 'package:chrome_foundation/src/strings/notification_strings.dart';
 import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
 import 'package:chrome_foundation/src/strings/panel_strings.dart';
+import 'package:chrome_foundation/src/strings/player_strings.dart';
 import 'package:chrome_foundation/src/strings/presence_strings.dart';
 import 'package:chrome_foundation/src/strings/reaction_strings.dart';
 import 'package:chrome_foundation/src/strings/record_strings.dart';
@@ -714,6 +715,24 @@ abstract final class ChromeStringsPresets {
       trimText:
           'Audio outside that range will be discarded, and recording will start immediately.',
       trimConfirm: 'OK',
+    ),
+    player: PlayerStrings(
+      you: 'You',
+      voiceKind: 'Voice message',
+      roundKind: 'Video message',
+      unknownTitle: 'Unknown title',
+      unknownPerformer: 'Unknown artist',
+      sentAt: (sentAt, {required now, required use24h}) => _sentAt(
+        sentAt,
+        now: now,
+        time: 'at ${_clockTime(sentAt, use24h: use24h)}',
+        yesterday: 'yesterday',
+        months: _englishShortMonths,
+      ),
+      normalSpeed: 'Audio will play at normal speed.',
+      doubleSpeed: 'Audio will play two times faster.',
+      speed: (speed) => 'Audio will play at ${speed}x speed.',
+      holdForSpeeds: 'Long tap for more speed values.',
     ),
     semantics: SemanticsStrings(
       panelOpened: 'Panel opened',
@@ -1423,6 +1442,24 @@ abstract final class ChromeStringsPresets {
           'Звук за пределами фрагмента будет удалён, и запись сразу продолжится.',
       trimConfirm: 'ОК',
     ),
+    player: PlayerStrings(
+      you: 'Вы',
+      voiceKind: 'Голосовое сообщение',
+      roundKind: 'Видеосообщение',
+      unknownTitle: 'Неизвестный трек',
+      unknownPerformer: 'Неизвестный исполнитель',
+      sentAt: (sentAt, {required now, required use24h}) => _sentAt(
+        sentAt,
+        now: now,
+        time: 'в ${_clockTime(sentAt, use24h: use24h)}',
+        yesterday: 'вчера',
+        months: _russianShortMonths,
+      ),
+      normalSpeed: 'Звук будет проигрываться с обычной скоростью.',
+      doubleSpeed: 'Звук будет проигрываться в два раза быстрее.',
+      speed: (speed) => 'Звук будет проигрываться со скоростью ${speed}x.',
+      holdForSpeeds: 'Удерживайте для более точного выбора скорости.',
+    ),
     semantics: SemanticsStrings(
       panelOpened: 'Панель открыта',
       panelClosed: 'Панель закрыта',
@@ -1578,6 +1615,26 @@ String _clockTime(DateTime date, {required bool use24h}) {
   if (use24h) return '${_twoDigits(date.hour)}:$minutes';
   final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
   return '$hour:$minutes ${date.hour < 12 ? 'AM' : 'PM'}';
+}
+
+// [time] alone today, after the day otherwise; with the year once a year has
+// passed.
+String _sentAt(
+  DateTime sentAt, {
+  required DateTime now,
+  required String time,
+  required String yesterday,
+  required List<String> months,
+}) {
+  final days = DateTime.utc(
+    now.year,
+    now.month,
+    now.day,
+  ).difference(DateTime.utc(sentAt.year, sentAt.month, sentAt.day)).inDays;
+  if (days == 0) return time;
+  if (days == 1) return '$yesterday $time';
+  final date = '${sentAt.day} ${months[sentAt.month - 1]}';
+  return days < 365 ? '$date $time' : '$date ${sentAt.year} $time';
 }
 
 String _numericDate(DateTime date) =>

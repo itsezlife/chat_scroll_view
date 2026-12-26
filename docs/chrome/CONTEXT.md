@@ -311,7 +311,7 @@ Decisions: [ADR 063](../adr/063-audio-in-the-chat.md) and
 [ADR 064](../adr/064-header-panel-stack-and-floating-media-host.md) (proposed).
 
 **Player bar**:
-The **header panel row** that shows the app's player: one view state from a headless controller (which lane shows, the text lines, which controls exist, loading) and intents back (toggle, speed, close, next, previous, open). Its content never depends on the screen that hosts it.
+The **header panel row** that shows the app's player: one view state from a headless controller (which slot shows, the text lines, which controls exist, loading) and intents back (toggle, speed, close, next, previous, open). Its content never depends on the screen that hosts it.
 _Avoid_: Mini player, now-playing strip
 
 **Reveal intent**:

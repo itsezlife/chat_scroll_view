@@ -9,6 +9,7 @@ import 'package:chrome_foundation/src/strings/media_strings.dart';
 import 'package:chrome_foundation/src/strings/notification_strings.dart';
 import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
 import 'package:chrome_foundation/src/strings/panel_strings.dart';
+import 'package:chrome_foundation/src/strings/player_strings.dart';
 import 'package:chrome_foundation/src/strings/presence_strings.dart';
 import 'package:chrome_foundation/src/strings/reaction_strings.dart';
 import 'package:chrome_foundation/src/strings/record_strings.dart';
@@ -27,8 +28,8 @@ import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 ///
 /// The UI locale is independent of the search language set.
 final class ChromeStrings {
-  /// Strings made of the fourteen groups every host has, and [record] where
-  /// the host records.
+  /// Strings made of the fourteen groups every host has, [record] where the
+  /// host records, and [player] where it has a player bar.
   const ChromeStrings({
     required this.panel,
     required this.composer,
@@ -45,6 +46,7 @@ final class ChromeStrings {
     required this.reaction,
     required this.semantics,
     this.record,
+    this.player,
   });
 
   /// Panel copy.
@@ -90,6 +92,9 @@ final class ChromeStrings {
 
   /// The record control; null in a host that does not record.
   final RecordStrings? record;
+
+  /// The player bar; null in a host without one.
+  final PlayerStrings? player;
 
   /// Announcements and labels for assistive technology.
   final SemanticsStrings semantics;

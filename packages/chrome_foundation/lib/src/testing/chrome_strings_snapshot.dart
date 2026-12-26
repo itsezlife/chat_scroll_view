@@ -24,6 +24,7 @@ abstract final class ChromeStringsSnapshot {
     final presence = strings.presence;
     final reaction = strings.reaction;
     final record = strings.record;
+    final player = strings.player;
     return {
       for (final id in _knownPageIds) 'panel.tabLabel[$id]': panel.tabLabel(id),
       for (final id in _knownCategoryIds)
@@ -473,6 +474,22 @@ abstract final class ChromeStringsSnapshot {
       'semantics.variantsAction': semantics.variantsAction,
       'semantics.categoryStripLabel': semantics.categoryStripLabel,
       'semantics.stickerPackStripLabel': semantics.stickerPackStripLabel,
+      if (player != null) ...{
+        'player.you': player.you,
+        'player.voiceKind': player.voiceKind,
+        'player.roundKind': player.roundKind,
+        'player.unknownTitle': player.unknownTitle,
+        'player.unknownPerformer': player.unknownPerformer,
+        'player.sentAt[today]': player.sentAt(
+          DateTime(2026, 1, 9, 13, 32),
+          now: DateTime(2026, 1, 9, 20),
+          use24h: true,
+        ),
+        'player.normalSpeed': player.normalSpeed,
+        'player.doubleSpeed': player.doubleSpeed,
+        'player.speed[1.5]': player.speed('1.5'),
+        'player.holdForSpeeds': player.holdForSpeeds,
+      },
       if (record != null) ...{
         'record.slideToCancel': record.slideToCancel,
         'record.releaseToSend': record.releaseToSend,
