@@ -72,9 +72,30 @@ void main() {
 
     test('hands the server\'s answer to the cache, which then has the '
         'span', () async {
-      source.rememberSpan(0, 63, [_Message(1, 'a'), _Message(5, 'b')]);
+      await source.askSpan(
+        0,
+        63,
+        () async => [_Message(1, 'a'), _Message(5, 'b')],
+      );
       await _settle();
 
+      expect(_texts((await source.cachedSpan(0, 63))!), {1: 'a', 5: 'b'});
+    });
+
+    test('keeps a message that arrives while the server is asked', () async {
+      final gate = Completer<void>();
+      final asked = source.askSpan(0, 63, () async {
+        await gate.future;
+        return [_Message(1, 'a')];
+      });
+      await cache.put(chat, [const _MessageCodec().encode(_Message(5, 'b'))]);
+      source.applyUpdates(
+        SyncChatChanges(chat, upserted: const {5}, newestId: 5),
+      );
+      gate.complete();
+
+      expect(_texts(await asked), {1: 'a', 5: 'b'});
+      await _settle();
       expect(_texts((await source.cachedSpan(0, 63))!), {1: 'a', 5: 'b'});
     });
   });
@@ -130,6 +151,28 @@ void main() {
       await _settle();
       expect(_texts(refetched), {1: 'edited', 3: 'new'});
       expect(source.serverCalls, 1, reason: 'the refetch is the refresh');
+    });
+
+    test('a refresh that finds a row gone leaves an end the server moved '
+        'meanwhile, its row not loaded yet', () async {
+      await seedCache([_Message(1, 'a'), _Message(2, 'gone')]);
+      source
+        ..server[1] = _Message(1, 'a')
+        ..upsertMessages([_Message(1, 'a'), _Message(2, 'gone')])
+        ..seedBoundaries(
+          oldestKnownId: 1,
+          newestKnownId: 9,
+          reachedOldest: true,
+          reachedNewest: true,
+        );
+      // The chunk was loaded when the chat ended at 2.
+      source.chunkAt(0)!.markAbsentSlot(9);
+
+      await source.fetchRange(fromId: 0, toId: 63);
+      await _settle();
+
+      expect(source.getMessage(2), isNull);
+      expect(source.newestKnownId, 9);
     });
 
     test('an undecodable message is fetched from the server again', () async {
@@ -605,6 +648,143 @@ void main() {
     });
   });
 
+  group('a change while the server answers a span not cached', () {
+    // The server's answer for chunk 0, held until the change is made.
+    Future<Map<int, String>> answered(FutureOr<void> Function() change) async {
+      final gate = source.gate = Completer<void>();
+      final fetched = source.fetchRange(fromId: 0, toId: 63);
+      await _settle();
+      await change();
+      gate.complete();
+      final rows = _texts(await fetched);
+      await _settle();
+      return rows;
+    }
+
+    Future<Set<int>> cachedIds() async => {
+      for (final row in (await cache.read(chat, 0, 63)).messages) row.id,
+    };
+
+    setUp(() {
+      source
+        ..server.addAll({1: _Message(1, 'a'), 2: _Message(2, 'b')})
+        ..seedBoundaries(
+          oldestKnownId: 1,
+          newestKnownId: 2,
+          reachedOldest: true,
+          reachedNewest: true,
+        );
+    });
+
+    test('of a row the cache does not hold leaves the answer\'s', () async {
+      final rows = await answered(
+        () => source.applyUpdates(SyncChatChanges(chat, reacted: const {2})),
+      );
+
+      expect(rows, {1: 'a', 2: 'b'});
+      expect(await cachedIds(), {1, 2});
+    });
+
+    test('whose write to the cache fails leaves the answer\'s', () async {
+      final rows = await answered(() async {
+        cache.failure = Exception('disk');
+        source.rememberMessages([_Message(2, 'edited', edits: 1)]);
+        await _settle();
+        cache.failure = null;
+      });
+
+      expect(rows, {1: 'a', 2: 'b'});
+      expect(await cachedIds(), {1, 2});
+    });
+
+    test('that cannot be read back leaves the answer\'s, and the span is not '
+        'taken for whole', () async {
+      await cache.put(chat, [const _MessageCodec().encode(_Message(4, 'new'))]);
+      final rows = await answered(() {
+        source.applyUpdates(
+          SyncChatChanges(chat, upserted: const {2, 4}, newestId: 4),
+        );
+        cache.failure = Exception('disk');
+      });
+      cache.failure = null;
+
+      expect(rows, {1: 'a', 2: 'b'});
+      expect(await cachedIds(), {4});
+      expect(cache.completeSpansOf(chat), isEmpty);
+    });
+
+    test('that does not decode leaves the answer\'s, and keeps the row it '
+        'does not have', () async {
+      final rows = await answered(() async {
+        await cache.put(chat, [
+          for (final id in [2, 4])
+            CachedMessage(
+              id: id,
+              sender: 's',
+              createdAt: DateTime.utc(2026),
+              updatedAt: DateTime.utc(2026),
+              body: '{"v":99}',
+            ),
+        ]);
+        source.applyUpdates(
+          SyncChatChanges(chat, upserted: const {2, 4}, newestId: 4),
+        );
+      });
+
+      expect(rows, {1: 'a', 2: 'b'});
+      expect(await cachedIds(), {2, 4});
+      expect(cache.completeSpansOf(chat), isEmpty);
+    });
+
+    test('that deletes a row of the chat\'s own keeps it deleted', () async {
+      final rows = await answered(() => source.removeMessages([2]));
+
+      expect(rows, {1: 'a'});
+      expect(await cachedIds(), {1});
+    });
+
+    test('that deletes a loaded row keeps it deleted', () async {
+      source.upsertMessages([_Message(2, 'b')]);
+      final rows = await answered(() => source.removeMessages([2]));
+
+      expect(rows, {1: 'a'});
+      expect(await cachedIds(), {1});
+    });
+
+    test('and one more as the answer is written is found again', () async {
+      final slow = _SlowWrites(cache);
+      final late = _Source()
+        ..useMessageCache(slow, chat: chat, codec: const _MessageCodec())
+        ..server.addAll({1: _Message(1, 'a'), 2: _Message(2, 'b')})
+        ..seedBoundaries(
+          oldestKnownId: 1,
+          newestKnownId: 2,
+          reachedOldest: true,
+          reachedNewest: true,
+        );
+      addTearDown(late.dispose);
+      late.requestChunks(0, 0);
+      await _settle();
+      expect(slow.waiting, isNotNull, reason: 'the answer is being written');
+
+      // Committed after the rows were gathered and before they are written.
+      await cache.put(chat, [const _MessageCodec().encode(_Message(3, 'c'))]);
+      late.applyUpdates(
+        SyncChatChanges(chat, upserted: const {3}, newestId: 3),
+      );
+      late.server[3] = _Message(3, 'c');
+      slow.waiting!.complete();
+      for (var i = 0; i < 4; i++) {
+        await _settle();
+        slow.passes = true;
+        late.requestChunks(0, 0);
+      }
+
+      expect((late.getMessage(3) as _Message?)?.text, 'c');
+      expect(await cachedIds(), {1, 2, 3});
+    });
+  });
+
   group('bounds', () {
     test('are kept as they change and restored into another source', () async {
       source.seedBoundaries(
@@ -741,6 +921,37 @@ final class _Source extends ChatDataSource with CachedChatHistory {
       ..sort();
     return [for (final id in ids) server[id]!];
   }
+}
+
+/// A cache whose span writes wait for [waiting] until [passes].
+final class _SlowWrites implements MessageCache {
+  _SlowWrites(this._cache);
+
+  final MessageCache _cache;
+  Completer<void>? waiting;
+  bool passes = false;
+
+  @override
+  Future<void> write(
+    CachedChatId chat,
+    int fromId,
+    int toId,
+    List<CachedMessage> messages,
+  ) async {
+    if (!passes) await (waiting = Completer<void>()).future;
+    await _cache.write(chat, fromId, toId, messages);
+  }
+
+  @override
+  Future<CachedSpan> read(CachedChatId chat, int fromId, int toId) =>
+      _cache.read(chat, fromId, toId);
+
+  @override
+  Future<void> writeBounds(CachedChatId chat, CachedChatBounds bounds) =>
+      _cache.writeBounds(chat, bounds);
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// A server that answers every catch-up too far.

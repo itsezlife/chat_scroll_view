@@ -10,7 +10,13 @@
 - **FIXED**: a new message shows in a chat whose last chunk is loaded, and in
   an empty chat; only the chat's end moved.
 - **FIXED**: a message that arrives while a span is being read from the server
-  is no longer lost when the answer is written.
+  is no longer lost when the answer is written, and one deleted meanwhile does
+  not come back with it.
+- **FIXED**: a row changed while its span is being read no longer disappears
+  when the cache does not hold it, cannot be read or could not store it.
+- **CHANGED**: `CachedChatHistory.askSpan` takes the place of `rememberSpan`:
+  it is given the request, not its answer, so a change made while the server
+  is asked wins there too.
 - **FIXED**: a history too long to list refreshes every loaded span, those a
   change had just refetched too.
 
