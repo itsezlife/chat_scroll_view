@@ -57,7 +57,10 @@ final class MovingContent {
     MediaKind.vectorAnimation ||
     MediaKind.animatedImage ||
     MediaKind.video => true,
-    MediaKind.still || MediaKind.vectorImage || MediaKind.unknown => false,
+    MediaKind.still ||
+    MediaKind.vectorImage ||
+    MediaKind.audio ||
+    MediaKind.unknown => false,
   };
 
   /// The moving picture of [content]; null for content that stands still, that
@@ -126,7 +129,10 @@ final class MovingContent {
         return VideoFrames.open(engine, await _bytesOf(content));
       case MediaKind.animatedImage:
         return ImageFrames.open(await _bytesOf(content));
-      case MediaKind.still || MediaKind.vectorImage || MediaKind.unknown:
+      case MediaKind.still ||
+          MediaKind.vectorImage ||
+          MediaKind.audio ||
+          MediaKind.unknown:
         return null;
     }
   }
