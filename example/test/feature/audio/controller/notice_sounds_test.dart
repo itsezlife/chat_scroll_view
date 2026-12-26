@@ -35,6 +35,7 @@ void main() {
   late FakeHapticPlayer haptics;
   late Dependencies dependencies;
   late FakeNotificationSink sink;
+  late FakeQuietModes quiet;
 
   Future<void> settle() =>
       Future<void>.delayed(const Duration(milliseconds: 400));
@@ -63,6 +64,7 @@ void main() {
         samples: samples,
         hapticsOf: (_) => haptics,
         toneFiles: FakeToneFiles.new,
+        quietModes: quiet = FakeQuietModes(),
       ),
     );
     addTearDown(dependencies.dispose);
@@ -137,4 +139,54 @@ void main() {
     expect(heard(), isEmpty);
     expect(sink.posts.single.alert, const NoticeAlert.system(sound: chosen));
   });
+
+  group('a notice is kept from sounding', () {
+    test('while the microphone records', () async {
+      await start();
+      final recording = dependencies.audio.arbiter.file(
+        const SoundClaim(SoundKind.voiceRecording),
+      );
+      await settle();
+      expect(dependencies.audio.arbiter.microphoneRecords, isTrue);
+
+      await post();
+      expect(heard(), isEmpty);
+      expect(sink.posts, hasLength(1), reason: 'it is still shown');
+
+      recording.dispose();
+      await settle();
+      await post();
+      expect(heard(), ['notice.wav']);
+    });
+
+    test('in a quiet mode of the device', () async {
+      await start();
+      quiet.report({QuietMode.locked});
+
+      await post();
+      expect(heard(), isEmpty);
+
+      quiet.report({});
+      await post();
+      expect(heard(), ['notice.wav']);
+    });
+  });
+
+  test(
+    'on a desktop the open chat notifies unless it stands at its end',
+    () async {
+      await start();
+      dependencies.notices.notifications.foregroundChanged(foreground: true);
+      var isAtEnd = false;
+      dependencies.notices.visibleChat.shown(ada, isAtEnd: () => isAtEnd);
+
+      await post();
+      expect(heard(), ['notice.wav']);
+
+      isAtEnd = true;
+      await post();
+      expect(heard(), ['notice.wav']);
+      expect(sink.posts.last.alert, const NoticeAlert.none());
+    },
+  );
 }

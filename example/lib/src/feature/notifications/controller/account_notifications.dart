@@ -36,7 +36,8 @@ final class AccountNotifications {
   /// [chats] answers the chat list (titles, kinds, mutes, unread counts);
   /// [reply] and [read] are the chat's own send and read paths. What a notice
   /// inside the app sounds and feels like is [cues]', and with [playsPosted]
-  /// so does one the system draws.
+  /// so does one the system draws. [activity] is what the app's sound is busy
+  /// with, and [quietModes] what the device asks for.
   AccountNotifications({
     required this.platform,
     required this.policy,
@@ -47,6 +48,8 @@ final class AccountNotifications {
     required this.read,
     required ChatCues cues,
     bool playsPosted = false,
+    NoticeActivity Function()? activity,
+    QuietModes? quietModes,
     this.opens,
   }) : _chats = chats {
     banner = InAppNoticeController(
@@ -66,6 +69,9 @@ final class AccountNotifications {
       policy: policy,
       settings: settings.value,
       visibleChat: visibleChat.value,
+      readsOnArrival: visibleChat.readsOnArrival,
+      activity: activity,
+      quietModes: quietModes,
       chats: _chats,
       senderOf: _senderOf,
       onResponse: _onResponse,

@@ -827,6 +827,8 @@ _dependencySteps = <String, _InitializationStep>{
       ),
       cuesOf: dependencies.audio.noticeCues,
       playsPosted: context.sound.playsNotices,
+      activity: () => dependencies.audio.activity,
+      quietModes: context.sound.quietModes,
     );
     dependencies.audio.follow(dependencies.notifications);
   },

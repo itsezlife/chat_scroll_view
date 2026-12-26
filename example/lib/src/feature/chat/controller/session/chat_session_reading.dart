@@ -64,6 +64,7 @@ final class ChatSession$Reading {
           ? readMark
           : null,
       boundary: boundary,
+      isAtTail: scroll.isAtTail,
     );
     // The viewport has detached by the time this is freed; the keeper writes
     // where the reader was while it was attached.

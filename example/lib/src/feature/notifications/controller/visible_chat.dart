@@ -7,12 +7,21 @@ import 'package:listen/listen.dart' as listen;
 final class VisibleChat {
   final listen.ValueNotifier<CachedChatId?> _$chat = listen.ValueNotifier(null);
 
+  bool Function()? _$isAtEnd;
+
   /// The chat being read, or null.
   listen.ValueListenable<CachedChatId?> get value => _$chat;
 
-  /// [chat] is being read now.
-  // ignore: use_setters_to_change_properties, paired with [hidden].
-  void shown(CachedChatId chat) => _$chat.value = chat;
+  /// [chat] is being read now. [isAtEnd] tells whether it shows its newest
+  /// message, asked as one arrives; without it every one is seen.
+  void shown(CachedChatId chat, {bool Function()? isAtEnd}) {
+    _$isAtEnd = isAtEnd;
+    _$chat.value = chat;
+  }
+
+  /// Whether a message arriving in [chat] is read as it arrives.
+  bool readsOnArrival(CachedChatId chat) =>
+      _$chat.value == chat && (_$isAtEnd?.call() ?? true);
 
   /// [chat] is no longer read; another chat that took its place stays.
   void hidden(CachedChatId chat) {

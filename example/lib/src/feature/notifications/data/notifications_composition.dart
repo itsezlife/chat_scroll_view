@@ -35,7 +35,7 @@ abstract final class NotificationsComposition {
   /// account's outbox, a reply to a chat not opened yet once it is. A notice
   /// inside the app sounds through what [cuesOf] makes of the tones [tonesOf]
   /// gives the account; with [playsPosted] a notification the system draws
-  /// does too.
+  /// does too. It is quiet by [activity] and [quietModes].
   static Future<NotificationsGroup> show({
     required TeardownStack teardowns,
     required StartWork start,
@@ -46,6 +46,8 @@ abstract final class NotificationsComposition {
     required ToneCatalog$Device Function(AccountCacheOwner account) tonesOf,
     required ChatCues Function(ToneCatalog tones) cuesOf,
     required bool playsPosted,
+    required NoticeActivity Function() activity,
+    QuietModes? quietModes,
   }) async {
     final opens = ChatOpenRequests();
     final prompt = switch (platform.access) {
@@ -110,6 +112,8 @@ abstract final class NotificationsComposition {
         opens: opens,
         cues: cuesOf(tones),
         playsPosted: playsPosted,
+        activity: activity,
+        quietModes: quietModes,
         reply: (chat, text) => unawaited(replies.send(chat, text)),
         // The list shows the read at once (its counter drops before the
         // server answers), as a read in the open chat does.

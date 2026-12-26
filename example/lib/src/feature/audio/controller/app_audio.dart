@@ -5,7 +5,7 @@ import 'package:chat_scroll_view_example/src/feature/notifications/model/notific
 import 'package:chat_ui/chat_ui.dart' show ChatCuePolicy, ChatCues, ChatUiCues;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
-    show NotificationSettings, ToneCatalog;
+    show NoticeActivity, NotificationSettings, ToneCatalog;
 import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart' show SoundArbiter;
 
@@ -71,6 +71,10 @@ final class AppAudio {
 
   NotificationSettings get _noticeSettings =>
       _$notifications?.settings.value.value ?? const NotificationSettings();
+
+  /// What no notice may sound over. The app makes no calls.
+  NoticeActivity get activity =>
+      NoticeActivity(isRecording: arbiter.microphoneRecords);
 
   /// Reads the open chat and its settings from [notifications] from now on.
   ///

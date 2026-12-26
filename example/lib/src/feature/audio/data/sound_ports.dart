@@ -8,6 +8,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipe
     show DeviceLibrary;
 import 'package:chat_ui/chat_ui.dart'
     show ChatRecordDesk, ViewOnceDevice, ViewOnceDevice$None;
+import 'package:content_model/content_model.dart' show QuietModes;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart' show TargetPlatform;
 import 'package:mpx_core/mpx_core.dart';
@@ -57,6 +58,7 @@ final class SoundPorts {
     this.viewOnceDevice = const ViewOnceDevice$None(),
     this.systemTones = const SystemTones.none(),
     this.toneFiles = ToneFiles.none,
+    this.quietModes,
   });
 
   /// This device's. With [recordsSilence] it opens no microphone and a voice
@@ -168,4 +170,8 @@ final class SoundPorts {
 
   /// Opens the files of the tones the user added.
   final ToneFiles Function() toneFiles;
+
+  /// What the device asks apps to be quiet for; null where it does not
+  /// tell.
+  final QuietModes? quietModes;
 }
