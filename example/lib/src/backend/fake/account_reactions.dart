@@ -23,13 +23,8 @@ final class AccountReactions$Fake implements AccountReactions {
 
   /// The answer of [call], a server not reached told as the reactions' seams
   /// tell it.
-  static Future<T> _reach<T>(Future<T> call) async {
-    try {
-      return await call;
-    } on ChatServerUnreachable catch (error, stackTrace) {
-      Error.throwWithStackTrace(ReactionsUnreachable(error), stackTrace);
-    }
-  }
+  static Future<T> _reach<T>(Future<T> call) =>
+      ChatServerRequests.reach(() => call, ReactionsUnreachable.new);
 
   @override
   ReactorsSource get reactors => ReactorsSource$Fake(_server);

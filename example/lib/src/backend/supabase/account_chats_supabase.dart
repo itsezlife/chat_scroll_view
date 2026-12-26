@@ -15,7 +15,8 @@ final class AccountChats$Supabase implements AccountChats {
   // yet for a member's rights: who writes is the chat's kind's, every edit may
   // be tried on whoever's message, and the server refuses what it does not
   // take, which the outbox tells as a denial. It counts no members, and its
-  // messages carry their files as media, none by an id.
+  // messages carry their files as media, none by an id. That the user is in
+  // the chat is not said here but by the account's list.
   @override
   Future<ChatFacts> facts(ChatId chat) async => const ChatFacts(
     rights: ChatRights(fileSize: fileSizeLimit, editsEveryMessage: true),

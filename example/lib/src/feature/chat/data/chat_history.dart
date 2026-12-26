@@ -295,16 +295,18 @@ final class ChatHistory extends ChatDataSource
   /// where it has the span whole, else the server's, kept for the next scan.
   @override
   Future<List<IChatMessage>> messagesBetween(int fromId, int toId) async {
-    final cached = await cachedSpan(fromId, toId);
     final rows =
-        cached ??
-        (await _remote.span(
-          chat,
-          fromId: fromId,
-          toId: toId,
-          scan: true,
-        )).messages;
-    if (cached == null && !isDisposed) rememberSpan(fromId, toId, rows);
+        await cachedSpan(fromId, toId) ??
+        await askSpan(
+          fromId,
+          toId,
+          () async => (await _remote.span(
+            chat,
+            fromId: fromId,
+            toId: toId,
+            scan: true,
+          )).messages,
+        );
     return _withPlaced(rows, fromId, toId, preferHeld: true);
   }
 
@@ -324,7 +326,11 @@ final class ChatHistory extends ChatDataSource
               ...ids,
               ?oldestKnownId,
             ].fold<int?>(null, (least, id) => math.min(least ?? id, id))
-          : range.oldestId ?? (arrived == null ? null : oldestKnownId),
+          : range.oldestId ??
+                switch (arrived) {
+                  _? => oldestKnownId,
+                  null => null,
+                },
       newestKnownId: range.hasNewer
           ? [
               ...ids,

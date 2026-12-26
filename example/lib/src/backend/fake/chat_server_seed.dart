@@ -31,7 +31,6 @@ final class AccountSeed {
     this.packs = const [],
     this.content = const [],
     this.terms = const ChatServerTerms(),
-    this.handles = const [],
     this.hashtags = const {},
     this.reactions = AvailableReactions.none,
     this.legacySenders = const {},
@@ -44,7 +43,8 @@ final class AccountSeed {
   /// conversation under the same chat ids is another account.
   final String account;
 
-  /// The people of [chats] beside [self].
+  /// Everyone the server knows beside [self], in no chat of [chats] or in
+  /// some.
   final List<SeedPerson> people;
 
   /// The chats, newest first.
@@ -69,9 +69,6 @@ final class AccountSeed {
 
   /// The terms the server's rights are given on.
   final ChatServerTerms terms;
-
-  /// Whom a message may mention in any chat, beside the chat's own members.
-  final List<SeedHandle> handles;
 
   /// The tags the messages a chat starts with name, by chat.
   final Map<ChatId, List<String>> hashtags;
@@ -105,10 +102,13 @@ final class AccountSeed {
 @immutable
 final class SeedPerson {
   /// The user [id], shown as [name].
-  const SeedPerson(this.id, this.name);
+  const SeedPerson(this.id, this.name, {this.username});
 
   /// The signed-in user, as one of a conversation.
-  SeedPerson.self(SelfUser self) : id = self.id, name = self.name;
+  SeedPerson.self(SelfUser self)
+    : id = self.id,
+      name = self.name,
+      username = null;
 
   /// The first id of anyone but the signed-in user: past every id a backend
   /// gives the user, so the two never meet.
@@ -120,12 +120,13 @@ final class SeedPerson {
   /// The name their messages show.
   final String name;
 
+  /// What a mention of them reads, without the `@`; null for one who has
+  /// none, whose mention reads the [name].
+  final String? username;
+
   /// The name their send actions show.
   String get firstName => name.split(' ').first;
 }
-
-/// Someone a message may mention, by the [id] the message names them with.
-typedef SeedHandle = ({String id, String name, String? username});
 
 /// One chat of an [AccountSeed]: who it is with and what the user may do in
 /// it. What it holds is the seed's [AccountSeed.histories].

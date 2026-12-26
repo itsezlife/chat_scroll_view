@@ -163,8 +163,10 @@ final class _EmojiInteractionSink$NotBuilt implements EmojiInteractionSink {
   bool get canInteract => true;
 
   @override
-  int effectCountOf(ContentKey emoji) =>
-      _animatedOf(emoji) == null ? 0 : _effectCount;
+  int effectCountOf(ContentKey emoji) => switch (_animatedOf(emoji)) {
+    _? => _effectCount,
+    null => 0,
+  };
 
   @override
   void send(EmojiInteractionBatch batch) =>

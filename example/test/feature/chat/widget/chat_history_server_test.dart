@@ -54,6 +54,16 @@ void main() {
     }
   }
 
+  // The chat opens over the device's stores, which take real time: how many
+  // frames that is differs from run to run.
+  Future<void> until(WidgetTester tester, Finder shown) async {
+    const step = Duration(milliseconds: 50);
+    for (var left = 200; left > 0 && shown.evaluate().isEmpty; left--) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump(step);
+    }
+  }
+
   Future<void> leave(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
     await pass(tester, const Duration(seconds: 1));
@@ -113,7 +123,7 @@ void main() {
     await prepare(tester);
     requests.refusals[ChatServerRequest.history] = 'not_now';
     await show(tester);
-    await pass(tester, const Duration(seconds: 1));
+    await until(tester, find.byType(ChunkErrorTile));
     expect(find.byType(ChatOpenFailedPage), findsNothing);
     expect(find.byType(ChunkErrorTile), findsWidgets);
     expect(find.textContaining('not_now'), findsNothing);

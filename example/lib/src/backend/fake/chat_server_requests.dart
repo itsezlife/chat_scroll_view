@@ -126,6 +126,10 @@ enum ChatServerRequest {
 
   /// [ChatServerLibrary.file].
   file,
+
+  /// A call of `UploadTransport`: a file's upload opened, a part of it, its
+  /// end.
+  upload,
 }
 
 /// The one way of the app's requests to the in-process server: every one is
@@ -137,6 +141,13 @@ enum ChatServerRequest {
 /// | slow | [latency] | [latencies] |
 /// | not reached | [isCut]: the network gone, the server silent or closed | |
 /// | refused | | [refusals], until taken out |
+///
+/// Two calls are kept out of it, on purpose:
+///
+/// | Call | Why it is no request |
+/// | --- | --- |
+/// | `AccountMessages.openChat` | opening a chat reads the device's copy of it; the server is only told where the history that ships with the app ends, which a real one knows |
+/// | `AccountCommands.draft` | a draft is on the device first: the chat's row shows it as the chat is left, reached or not, and nothing would send it again |
 final class ChatServerRequests {
   /// Requests that take no time and are all answered, until told otherwise.
   ChatServerRequests();
@@ -163,12 +174,26 @@ final class ChatServerRequests {
 
   static bool _never() => false;
 
+  /// What [ask] answers, for a seam of the backend: a server not reached is
+  /// the seam's own exception ([unreachable]), and a refusal goes up as it is.
+  static Future<T> reach<T>(
+    Future<T> Function() ask,
+    Exception Function(Object cause) unreachable,
+  ) async {
+    try {
+      return await ask();
+    } on ChatServerUnreachable catch (error, stackTrace) {
+      Error.throwWithStackTrace(unreachable(error), stackTrace);
+    }
+  }
+
   /// The answer of [handler] to [request], run when it reaches the server.
   ///
   /// Throws [ChatServerUnreachable] when the server is not reached as the
   /// request goes out or while it is under way, and when it is gone before a
-  /// [handler] that takes its own time is done (what was asked may then be done); [ChatServerRefused] for
-  /// a refusal, which a [handler] may throw too.
+  /// [handler] that takes its own time is done (what was asked may then be
+  /// done); [ChatServerRefused] for a refusal, which a [handler] may throw
+  /// too.
   Future<T> answer<T>(
     ChatServerRequest request,
     FutureOr<T> Function() handler,
@@ -181,11 +206,14 @@ final class ChatServerRequests {
       if (isCut()) throw const ChatServerUnreachable();
     }
     if (refusals[request] case final code?) throw ChatServerRefused(code);
-    final answer = handler();
-    if (answer is! Future<T>) return answer;
-    final late = await answer;
-    if (isCut()) throw const ChatServerUnreachable();
-    return late;
+    switch (handler()) {
+      case final Future<T> answer:
+        final late = await answer;
+        if (isCut()) throw const ChatServerUnreachable();
+        return late;
+      case final answer:
+        return answer;
+    }
   }
 }
 

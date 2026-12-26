@@ -10,6 +10,7 @@ import 'package:chat_scroll_view_example/src/backend/supabase/account_backend_su
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/platform/database.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
+import 'package:chat_scroll_view_example/src/common/util/server_return_watch.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_facts.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_composition.dart';
@@ -528,7 +529,10 @@ _dependencySteps = <String, _InitializationStep>{
         ),
         monitor: context.connection.monitor,
         store: dependencies.keyValueStore,
-        uploads: UploadTransport$Fake(),
+        // In the process, cut off with the app's network.
+        uploads: UploadTransport$Fake.standIn(
+          isCut: () => !context.connection.monitor.network,
+        ),
         describe: context.known.describe,
       ),
       AppBackend.fake => await AccountBackend$Fake.open(
@@ -568,7 +572,7 @@ _dependencySteps = <String, _InitializationStep>{
     context.known.follow(
       backend.library,
       account: backend.session.account,
-      reachable: ValueListenableBridge(backend.link),
+      reachable: backend.reachable,
     );
     context.teardowns.add(context.known.dispose);
   },
@@ -672,13 +676,19 @@ _dependencySteps = <String, _InitializationStep>{
       AccountChatFacts(
         chats: backend.chats,
         storage: dependencies.keyValueStore,
-        connection: connection.monitor,
+        reachable: backend.reachable,
       ),
       (facts) => facts.dispose(),
     );
     if (followed?.sync.engine case final engine?) chatFacts.follow(engine);
     final chatRights = context.teardowns.own(
-      AccountChatRights(facts: chatFacts, chats: followed?.sync.chatList),
+      AccountChatRights(
+        facts: chatFacts,
+        chats: switch (followed) {
+          (:final sync, presence: _) => ValueListenableBridge(sync.chatList),
+          null => null,
+        },
+      ),
       (rights) => rights.dispose(),
     );
     final chats = ChatComposition.repository(
@@ -739,7 +749,7 @@ _dependencySteps = <String, _InitializationStep>{
       start: context.start,
       kept: context.stores.availableReactions,
       server: context.backend.reactions,
-      connection: context.connection.status,
+      reachable: context.backend.reachable,
       animated: context.known.animatedOf,
     );
   },
@@ -782,13 +792,13 @@ _dependencySteps = <String, _InitializationStep>{
     context.glyphFontsReady = opened.fontsReady;
     // A picture whose download was cut off is asked for again once the server
     // is reached.
-    final reachable = ValueListenableBridge(context.backend.link);
-    void again() {
-      if (reachable.value) opened.assets.media.connectivityRestored();
-    }
-
-    reachable.addListener(again);
-    context.teardowns.add(() => reachable.removeListener(again));
+    context.teardowns.own(
+      ServerReturnWatch(
+        context.backend.reachable,
+        opened.assets.media.connectivityRestored,
+      ),
+      (watch) => watch.dispose(),
+    );
   },
   // The pause policies (ADR 022): one object turns what the app and the
   // platform report into layers of the clock the chat and the panel
@@ -872,7 +882,7 @@ _dependencySteps = <String, _InitializationStep>{
     final sources = await PacksComposition.panel(
       teardowns: teardowns,
       server: context.backend.library,
-      reachable: ValueListenableBridge(context.backend.link),
+      reachable: context.backend.reachable,
       held: stores.heldContent,
       library: stores.library,
       seed: stores.packSeed,

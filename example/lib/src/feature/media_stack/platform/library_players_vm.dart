@@ -33,7 +33,10 @@ PlayerPool? $libraryPlayers(
   if (!NativeRangedReaders.isAvailable) return null;
   // With none given only library videos play: local sources, which the
   // platform player reads itself.
-  final own = ranged == null ? _OwnRanged() : null;
+  final own = switch (ranged) {
+    _? => null,
+    null => _OwnRanged(),
+  };
   final readers = NativeRangedReaders(ranged ?? own!.ranged);
   FutureOr<List<PlayerSource>> sourcesOf(MediaKey key) {
     if (library != null && LibraryFetcher.handles(key)) {

@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/app_transfers.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,7 +8,10 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 void main() {
   test('uploads go to the in-process transport unless a dev server is named, '
       'which then comes first over tus', () {
-    final transport = UploadTransport$Fake(latency: Duration.zero);
+    final transport = UploadTransport$Fake(
+      ChatServerRequests(),
+      latency: Duration.zero,
+    );
     final client = HttpBytesClient();
     addTearDown(client.close);
 

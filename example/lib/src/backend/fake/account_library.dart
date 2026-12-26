@@ -51,15 +51,8 @@ final class AccountLibrary$Fake implements AccountLibrary, ContentResolver {
   Future<LibraryFilePart?> file(ContentKey key, {int start = 0, int? end}) =>
       _reach(() => _server.library.file(key, start: start, end: end));
 
-  static Future<T> _reach<T>(Future<T> Function() ask) async {
-    try {
-      return await ask();
-    } on ChatServerUnreachable catch (error, stackTrace) {
-      Error.throwWithStackTrace(AccountLibraryUnreachable(error), stackTrace);
-    } on ChatServerRefused catch (error, stackTrace) {
-      Error.throwWithStackTrace(AccountLibraryUnreachable(error), stackTrace);
-    }
-  }
+  static Future<T> _reach<T>(Future<T> Function() ask) =>
+      ChatServerRequests.reach(ask, AccountLibraryUnreachable.new);
 
   @override
   void dispose() {

@@ -144,6 +144,7 @@ import 'common/theme/app_theme_test.dart' as app_theme_test;
 import 'common/theme/colour_literals_test.dart' as colour_literals_test;
 import 'common/util/mapped_value_listenable_test.dart'
     as mapped_value_listenable_test;
+import 'common/util/server_return_watch_test.dart' as server_return_watch_test;
 import 'common/util/soft_keyboard_extent_test.dart'
     as soft_keyboard_extent_test;
 import 'common/widget/app_text_button_test.dart' as app_text_button_test;
@@ -1999,6 +2000,10 @@ void main() {
   group(
     'common/content/app_reaction_set_test.dart',
     app_reaction_set_test.main,
+  );
+  group(
+    'common/util/server_return_watch_test.dart',
+    server_return_watch_test.main,
   );
   group(
     'common/util/soft_keyboard_extent_test.dart',

@@ -153,7 +153,11 @@ final class BackendTransport$Supabase implements BackendTransport {
     final file = client.storage.from(bucket);
     if (start > 0 || end != null) {
       // The header names the last byte, not the one after it.
-      file.setHeader('range', 'bytes=$start-${end == null ? '' : end - 1}');
+      final last = switch (end) {
+        final end? => '${end - 1}',
+        null => '',
+      };
+      file.setHeader('range', 'bytes=$start-$last');
     }
     try {
       return await _collected(file.downloadStream(path).timeout(timeout));

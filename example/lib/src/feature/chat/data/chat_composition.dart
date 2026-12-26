@@ -29,8 +29,6 @@ import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbo
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_files.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
-import 'package:chrome_foundation/chrome_foundation.dart'
-    show ValueListenableBridge;
 import 'package:content_assets/content_assets.dart' show ContentAssetScope;
 import 'package:content_model/content_model.dart'
     show KeyValueStore, MessageCache, MessageCatchUp, RichClipboard, SyncEngine;
@@ -127,7 +125,7 @@ abstract final class ChatComposition {
       panel: panel,
       mentions: account.backend.mentions,
       clipboard: clipboard,
-      reachable: ValueListenableBridge(account.backend.link),
+      reachable: account.backend.reachable,
     ),
     attach: AttachDependencies(
       library: deviceLibrary,

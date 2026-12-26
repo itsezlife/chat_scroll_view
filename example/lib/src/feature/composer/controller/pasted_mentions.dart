@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/util/server_return_watch.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/painting.dart' show TextRange;
@@ -15,7 +16,7 @@ import 'package:l/l.dart';
 /// not reached is asked again as it is back.
 final class PastedMentions {
   /// The check of [chat]'s pastes with [directory]; [trust] hears each user
-  /// it confirms.
+  /// it confirms, by the id a text names them with.
   PastedMentions({
     required ChatId chat,
     required MentionDirectory directory,
@@ -23,34 +24,34 @@ final class PastedMentions {
     ValueListenable<bool>? reachable,
   }) : _chat = chat,
        _directory = directory,
-       _trust = trust,
-       _reachable = reachable {
-    reachable?.addListener(_onReachable);
+       _trust = trust {
+    _returns = ServerReturnWatch(reachable, _askAgain);
   }
 
   final ChatId _chat;
   final MentionDirectory _directory;
   final void Function(String id) _trust;
-  final ValueListenable<bool>? _reachable;
+  late final ServerReturnWatch _returns;
 
   // The users the server was not reached about.
-  final Set<String> _$owed = {};
+  final Set<UserId> _$owed = {};
   bool _$disposed = false;
 
   /// Asks about the mentions a paste put into [text] at [range].
   void check(RichText text, TextRange range) {
+    // An id that is no number is nobody's: there is no one to ask about.
     final ids = {
       for (final Entity(:offset, :length, :kind) in text.entities)
         if (kind case EntityKind$Mention(
           :final id,
         ) when offset < range.end && offset + length > range.start)
-          id,
+          if (int.tryParse(id) case final value?) UserId(value),
     };
     if (ids.isNotEmpty) unawaited(_ask(ids));
   }
 
-  Future<void> _ask(Set<String> ids) async {
-    final Set<String> known;
+  Future<void> _ask(Set<UserId> ids) async {
+    final Set<UserId> known;
     try {
       known = await _directory.mentionable(_chat, ids);
     } on MentionsUnreachable catch (error) {
@@ -62,11 +63,13 @@ final class PastedMentions {
       return;
     }
     if (_$disposed) return;
-    ids.where(known.contains).forEach(_trust);
+    for (final id in ids) {
+      if (known.contains(id)) _trust('${id.value}');
+    }
   }
 
-  void _onReachable() {
-    if (!(_reachable?.value ?? false) || _$owed.isEmpty) return;
+  void _askAgain() {
+    if (_$owed.isEmpty) return;
     final ids = {..._$owed};
     _$owed.clear();
     unawaited(_ask(ids));
@@ -76,6 +79,6 @@ final class PastedMentions {
   void dispose() {
     if (_$disposed) return;
     _$disposed = true;
-    _reachable?.removeListener(_onReachable);
+    _returns.dispose();
   }
 }

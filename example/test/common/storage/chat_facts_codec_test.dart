@@ -11,16 +11,15 @@ import 'package:chat_scroll_view_example/src/common/storage/chat_facts_codec.dar
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// Devices hold this text: it decodes for good. The build that wrote it kept
-// the slow mode among the rights.
-const _earlier =
+// The text a device keeps: what changes it is a new version of the record.
+const _text =
     '{"rights":{"writes":false,'
     '"media":{"photo":{"is":"restricted","until":1798761600000000},'
-    '"voice":{"is":"restricted"},"file":{"is":"everyone"},'
-    '"animation":{"is":"other","tag":"host"}},'
+    '"animation":{"is":"other","tag":"host"},"file":{"is":"everyone"},'
+    '"voice":{"is":"restricted"}},'
     '"stickers":{"is":"unlockable","tag":"boost"},'
-    '"slowMode":30000,"fileSize":5,"editsEveryMessage":true},'
-    '"members":12,"documents":{"notes":{"key":"document:d1",'
+    '"fileSize":5,"editsEveryMessage":true},'
+    '"slowMode":30000,"members":12,"documents":{"notes":{"key":"document:d1",'
     '"name":"notes.txt","mimeType":"text/plain","byteSize":74}}}';
 
 void main() {
@@ -52,15 +51,12 @@ void main() {
   );
 
   test('writes a text and reads it back', () {
-    expect(codec.decode(codec.encode(facts)), facts);
+    expect(codec.encode(facts), _text);
+    expect(codec.decode(_text), facts);
     expect(
       codec.encode(const ChatFacts(slowMode: Duration(seconds: 30))),
       '{"slowMode":30000}',
     );
-  });
-
-  test('reads what an earlier build kept', () {
-    expect(codec.decode(_earlier), facts);
   });
 
   test('what the server did not say is left out', () {

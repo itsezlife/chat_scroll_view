@@ -89,15 +89,6 @@ final class AccountReactions$Supabase
         null => null,
       };
 
-  // A body that is not the function's is something else answering for it: not
-  // reached either.
-  static Future<T> _reach<T>(Future<T> Function() call) async {
-    try {
-      return await call();
-    } on BackendFailure$Unreachable catch (error, stackTrace) {
-      Error.throwWithStackTrace(ReactionsUnreachable(error), stackTrace);
-    } on BackendFailure$Malformed catch (error, stackTrace) {
-      Error.throwWithStackTrace(ReactionsUnreachable(error), stackTrace);
-    }
-  }
+  static Future<T> _reach<T>(Future<T> Function() call) =>
+      BackendFailure.reach(call, ReactionsUnreachable.new);
 }

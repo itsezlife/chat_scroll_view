@@ -11,6 +11,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/notify_settings_server.dart';
+import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/local_id_store.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
@@ -55,9 +56,10 @@ final class _Rig {
   Future<NotificationSettingsStore> launch() async =>
       await NotificationSettingsStore.load(
           storage,
+          account: AccountCacheOwner.demo,
           defaults: const NotificationSettings(),
         )
-        ..connect(settings, reachable: backend.link);
+        ..connect(settings, reachable: backend.reachable);
 
   void dispose() {
     backend.dispose();

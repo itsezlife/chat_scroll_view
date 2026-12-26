@@ -1,4 +1,3 @@
-import 'package:chat_composer/chat_composer.dart' show ComposerQueryKind;
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_people.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
@@ -16,24 +15,18 @@ final class MentionDirectory$Fake implements MentionDirectory {
 
   final ChatServer$Fake _server;
 
-  static const String _username = 'username';
-  static const String _hashtag = 'hashtag';
-
   @override
-  List<ComposerQueryKind> get queryKinds => const [
-    ComposerQueryKind(id: _username, trigger: '@'),
-    ComposerQueryKind(id: _hashtag, trigger: '#'),
-  ];
+  Set<MentionKind> get kinds => const {...MentionKind.values};
 
   @override
   Future<LibraryPage<MentionSuggestion>> suggestions(
     ChatId chat,
-    String kindId,
+    MentionKind kind,
     String prefix, {
     required int limit,
     PageToken? after,
-  }) => switch (kindId) {
-    _username => _reach(() async {
+  }) => switch (kind) {
+    MentionKind.user => _reach(() async {
       final page = await _server.people.members(
         chat,
         query: prefix,
@@ -45,7 +38,7 @@ final class MentionDirectory$Fake implements MentionDirectory {
           MentionSuggestion.user(id: id, name: name, username: username),
       ], next: page.next);
     }),
-    _hashtag => _reach(() async {
+    MentionKind.hashtag => _reach(() async {
       final page = await _server.people.hashtags(
         chat,
         prefix: prefix,
@@ -56,18 +49,12 @@ final class MentionDirectory$Fake implements MentionDirectory {
         for (final tag in page.items) MentionSuggestion.hashtag(tag),
       ], next: page.next);
     }),
-    _ => Future.value(const LibraryPage<MentionSuggestion>([])),
   };
 
   @override
-  Future<Set<String>> mentionable(ChatId chat, Set<String> ids) =>
+  Future<Set<UserId>> mentionable(ChatId chat, Set<UserId> ids) =>
       _reach(() => _server.people.mentionable(chat, ids));
 
-  static Future<T> _reach<T>(Future<T> Function() ask) async {
-    try {
-      return await ask();
-    } on ChatServerUnreachable catch (error, stackTrace) {
-      Error.throwWithStackTrace(MentionsUnreachable(error), stackTrace);
-    }
-  }
+  static Future<T> _reach<T>(Future<T> Function() ask) =>
+      ChatServerRequests.reach(ask, MentionsUnreachable.new);
 }

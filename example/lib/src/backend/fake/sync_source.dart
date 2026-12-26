@@ -1062,13 +1062,11 @@ final class SyncSource$Fake implements SyncSource {
     };
   }
 
-  Future<T> _asked<T>(ChatServerRequest request, T Function() answer) async {
-    try {
-      return await _server.requests.answer(request, answer);
-    } on ChatServerUnreachable catch (error, stackTrace) {
-      Error.throwWithStackTrace(SyncUnreachable(error), stackTrace);
-    }
-  }
+  Future<T> _asked<T>(ChatServerRequest request, T Function() answer) =>
+      ChatServerRequests.reach(
+        () => _server.requests.answer(request, answer),
+        SyncUnreachable.new,
+      );
 
   /// Stops hearing the server and drops the listeners. Idempotent.
   void dispose() {

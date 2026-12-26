@@ -21,11 +21,11 @@ import 'package:content_model/content_model.dart';
 /// | what a key is | `describe_content` |
 /// | a file | `get_content_file`, then its object in Storage by range |
 ///
-/// Every failure is [AccountLibraryUnreachable] with the [BackendFailure] as
-/// its cause: a server not reached, busy, refusing, or answering what is not
-/// the function's. So is a project without the library's migration, whose
-/// functions are not found: it has not said there are no packs, and is asked
-/// again like any server that could not answer.
+/// A server not reached, busy, or answering what is not the function's is
+/// [AccountLibraryUnreachable] with the [BackendFailure] as its cause. So is a
+/// project without the library's migration, whose functions are not found: it
+/// has not said there are no packs, and is asked again like any server that
+/// could not answer. A refusal goes up as [BackendFailure$Refused].
 final class AccountLibrary$Supabase implements AccountLibrary, ContentResolver {
   /// The library [client] answers to [session]'s user, lists read [pageSize]
   /// at a time.
@@ -170,14 +170,11 @@ final class AccountLibrary$Supabase implements AccountLibrary, ContentResolver {
   }
 
   // [ask]ed as the session's user, which a first launch joins as here.
-  Future<T> _reach<T>(Future<T> Function() ask) async {
-    try {
-      await _session.userId();
-      return await ask();
-    } on BackendFailure catch (error, stackTrace) {
-      Error.throwWithStackTrace(AccountLibraryUnreachable(error), stackTrace);
-    }
-  }
+  Future<T> _reach<T>(Future<T> Function() ask) =>
+      BackendFailure.reach(() async {
+        await _session.userId();
+        return await ask();
+      }, AccountLibraryUnreachable.new);
 
   @override
   void dispose() {

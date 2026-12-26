@@ -2,7 +2,6 @@ import 'package:chat_scroll_view_example/src/backend/supabase/backend_adapter.da
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_client.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_failure.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/backend_request_adapter.dart';
-import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_message_dto.dart';
 import 'package:content_model/content_model.dart';
 
 /// The backend's side of a catch-up: `changes_since` read as
@@ -21,14 +20,11 @@ final class MessageChangesSource$Supabase implements MessageChangesSource {
   @override
   Future<MessageChanges> changesSince(CachedChatId chat, String? cursor) async {
     final chatId = BackendRequestAdapter.chatIdOf(chat);
-    final BackendChangesDto changes;
-    try {
-      changes = await _client.changesSince(chatId, cursor);
-    } on BackendFailure$Unreachable catch (error) {
-      throw MessageChangesUnreachable(error);
-    } on BackendFailure$Malformed catch (error) {
-      throw MessageChangesUnreachable(error);
-    }
-    return BackendAdapter.changesOf(changes);
+    return BackendAdapter.changesOf(
+      await BackendFailure.reach(
+        () => _client.changesSince(chatId, cursor),
+        MessageChangesUnreachable.new,
+      ),
+    );
   }
 }

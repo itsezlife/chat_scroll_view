@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:chat_scroll_view_example/src/backend/notify_settings_server.dart';
+import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A server that keeps the settings and counts its calls.
@@ -9,10 +13,24 @@ final class _Server implements NotifySettingsServer {
   AccountNotifySettings settings = AccountNotifySettings.standard;
   final List<String> calls = [];
 
+  /// Where a test holds the answers back: each call's, by what [calls] names
+  /// it, answered as it was when the server handled it.
+  final Map<String, Completer<void>> held = {};
+
+  /// What a call named so fails with.
+  final Map<String, Exception> failures = {};
+
+  Future<AccountNotifySettings> _answer(String call) async {
+    final answer = settings;
+    if (failures[call] case final failure?) throw failure;
+    await held[call]?.future;
+    return answer;
+  }
+
   @override
   Future<AccountNotifySettings> get() async {
     calls.add('get');
-    return settings;
+    return _answer('get');
   }
 
   @override
@@ -21,7 +39,8 @@ final class _Server implements NotifySettingsServer {
     KindNotifySettings value,
   ) async {
     calls.add('set ${kind.name}');
-    return settings = settings.withKind(kind, value);
+    settings = settings.withKind(kind, value);
+    return _answer('set ${kind.name}');
   }
 
   @override
@@ -30,6 +49,8 @@ final class _Server implements NotifySettingsServer {
     return settings = AccountNotifySettings.standard;
   }
 }
+
+const _quiet = KindNotifySettings(preview: false);
 
 void main() {
   late FakeKeyValueStore storage;
@@ -43,8 +64,13 @@ void main() {
     server = _Server();
   });
 
-  Future<NotificationSettingsStore> load() =>
-      NotificationSettingsStore.load(storage, defaults: defaults);
+  Future<NotificationSettingsStore> load([
+    AccountCacheOwner account = AccountCacheOwner.demo,
+  ]) => NotificationSettingsStore.load(
+    storage,
+    account: account,
+    defaults: defaults,
+  );
 
   test('what is kept on devices is read, and written the same', () async {
     const account =
@@ -125,6 +151,126 @@ void main() {
 
     expect(server.calls, ['get', 'set channel']);
     expect(server.settings.channel.mute, ChatMute.forever);
+  });
+
+  test(
+    'answers out of order: an older one never undoes a newer change',
+    () async {
+      final store = await load();
+      addTearDown(store.dispose);
+      store.connect(server);
+      await pumpEventQueue();
+
+      // Each answer carries every kind, as the server had them then.
+      server.held['set group'] = Completer();
+      final group = store.setKind(ChatKind.group, _quiet);
+      await pumpEventQueue();
+      final channel = store.setKind(ChatKind.channel, _quiet);
+      await pumpEventQueue();
+      server.held.remove('set group')!.complete();
+      await [group, channel].wait;
+      await pumpEventQueue();
+
+      expect(server.settings.channel, _quiet);
+      expect(store.value.value.account, server.settings);
+    },
+  );
+
+  test('a read answered after a change is older than it', () async {
+    server.held['get'] = Completer();
+    final store = await load();
+    addTearDown(store.dispose);
+    store.connect(server);
+    await pumpEventQueue();
+
+    final set = store.setKind(ChatKind.group, _quiet);
+    await pumpEventQueue();
+    server.held.remove('get')!.complete();
+    await set;
+    await pumpEventQueue();
+
+    expect(store.value.value.account.group, _quiet);
+    expect(store.value.value.account, server.settings);
+  });
+
+  test('a read the server was not reached for is asked again as the link is '
+      'back; a refused one is not', () async {
+    final link = ValueNotifier(true);
+    addTearDown(link.dispose);
+    final store = await load();
+    addTearDown(store.dispose);
+    server
+      ..settings = server.settings.withKind(ChatKind.group, _quiet)
+      ..failures['get'] = const NotifySettingsUnreachable();
+    store.connect(server, reachable: link);
+    await pumpEventQueue();
+    expect(server.calls, ['get']);
+
+    server.failures['get'] = const FormatException('refused');
+    link
+      ..value = false
+      ..value = true;
+    await pumpEventQueue();
+    expect(server.calls, ['get', 'get']);
+
+    server.failures.clear();
+    link
+      ..value = false
+      ..value = true;
+    await pumpEventQueue();
+    expect(server.calls, ['get', 'get']);
+  });
+
+  group('an account whose changes did not reach its server', () {
+    // One launch on [account], its server not reached.
+    Future<void> changeOffline(AccountCacheOwner account) async {
+      final store = await load(account);
+      server.failures['set group'] = const NotifySettingsUnreachable();
+      server.failures['get'] = const NotifySettingsUnreachable();
+      store.connect(server);
+      await store.setKind(ChatKind.group, _quiet);
+      await pumpEventQueue();
+      store.dispose();
+      server
+        ..failures.clear()
+        ..calls.clear();
+    }
+
+    const ada = AccountCacheOwner('backend:a', user: 1);
+
+    for (final (what, next, sent) in [
+      ('the same account', ada, true),
+      ('its user not known yet', const AccountCacheOwner('backend:a'), true),
+      ('another user', const AccountCacheOwner('backend:a', user: 2), false),
+      ('another server', AccountCacheOwner.demo, false),
+    ]) {
+      test('$what: ${sent ? 'sent' : 'neither sent nor shown'}', () async {
+        await changeOffline(ada);
+
+        final store = await load(next);
+        addTearDown(store.dispose);
+        expect(
+          store.value.value.account.group,
+          sent ? _quiet : KindNotifySettings.standard,
+        );
+        store.connect(server);
+        await pumpEventQueue();
+        expect(server.calls, [if (sent) 'set group', 'get']);
+      });
+    }
+
+    test('kept by a build that did not say whose they are: not sent', () async {
+      await storage.write(
+        NotificationSettingsStore.namespace,
+        'unsent',
+        const StoredValue('group', version: 1),
+      );
+      final store = await load();
+      addTearDown(store.dispose);
+      store.connect(server);
+      await pumpEventQueue();
+      expect(server.calls, ['get']);
+    });
   });
 
   test('reset puts the device and the account back', () async {

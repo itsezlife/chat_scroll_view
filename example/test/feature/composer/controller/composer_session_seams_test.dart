@@ -4,7 +4,6 @@
 /// **Seam:** `ComposerSession`, `DraftStore` and `MentionDirectory`.
 library;
 
-import 'package:chat_composer/chat_composer.dart' show ComposerQueryKind;
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/library_sources.dart'
     show LibraryPage;
@@ -17,6 +16,7 @@ import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.d
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/mention_token.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -32,12 +32,10 @@ final class _Ann implements MentionDirectory {
   const _Ann();
 
   @override
-  List<ComposerQueryKind> get queryKinds => const [
-    ComposerQueryKind(id: 'people', trigger: '@'),
-  ];
+  Set<MentionKind> get kinds => const {MentionKind.user};
 
-  static final MentionSuggestion ann = MentionSuggestion.user(
-    id: 'ann',
+  static const MentionSuggestion ann = MentionSuggestion.user(
+    id: UserId(7),
     name: 'Ann',
     username: 'ann',
   );
@@ -45,15 +43,15 @@ final class _Ann implements MentionDirectory {
   @override
   Future<LibraryPage<MentionSuggestion>> suggestions(
     ChatId chat,
-    String kindId,
+    MentionKind kind,
     String prefix, {
     required int limit,
     PageToken? after,
-  }) async => LibraryPage([ann]);
+  }) async => const LibraryPage([ann]);
 
   @override
-  Future<Set<String>> mentionable(ChatId chat, Set<String> ids) async =>
-      ids.intersection({'ann'});
+  Future<Set<UserId>> mentionable(ChatId chat, Set<UserId> ids) async =>
+      ids.intersection({const UserId(7)});
 }
 
 /// Notes what is sent and edited.
@@ -138,7 +136,7 @@ void main() {
 
     await session.submit();
 
-    expect(sent, ['hi [@ann](mention:ann)']);
+    expect(sent, ['hi [@ann](mention:7)']);
     expect(session.composer.text.text, isEmpty);
     expect(drafts.drafts, isEmpty);
     session.dispose();

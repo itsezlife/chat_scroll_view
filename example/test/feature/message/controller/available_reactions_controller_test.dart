@@ -35,13 +35,13 @@ void main() {
 
   late FakeKeyValueStore storage;
   late _SlowServer server;
-  late ValueNotifier<ConnectionStatus> connection;
+  late ValueNotifier<bool> reachable;
 
   setUp(() {
     storage = FakeKeyValueStore();
     server = _SlowServer();
-    connection = ValueNotifier(ConnectionStatus.online);
-    addTearDown(connection.dispose);
+    reachable = ValueNotifier(true);
+    addTearDown(reachable.dispose);
   });
 
   Future<AvailableReactionsController> open() async {
@@ -50,7 +50,7 @@ void main() {
     final controller = AvailableReactionsController(
       kept: kept,
       server: server,
-      connection: connection,
+      reachable: reachable,
     );
     addTearDown(() {
       if (!controller.isDisposed) controller.dispose();
@@ -117,22 +117,21 @@ void main() {
     unawaited(controller.refresh());
     await answer(hearts);
 
-    connection.value = ConnectionStatus.connecting;
+    reachable.value = false;
     unawaited(controller.refresh());
     await fail(const ReactionsUnreachable('cut'));
     expect(controller.state, isA<AvailableReactionsState$Failed>());
     expect(controller.available.value, hearts);
-    connection.value = ConnectionStatus.updating;
     expect(server.asked, hasLength(2));
 
-    connection.value = ConnectionStatus.online;
+    reachable.value = true;
     expect(server.asked, hasLength(3));
     await answer(thumbs);
     expect(controller.available.value, thumbs);
 
-    connection
-      ..value = ConnectionStatus.connecting
-      ..value = ConnectionStatus.online;
+    reachable
+      ..value = false
+      ..value = true;
     expect(server.asked, hasLength(3));
   });
 
@@ -144,9 +143,9 @@ void main() {
     expect(controller.state.error, isStateError);
     expect(controller.available.value, AvailableReactions.none);
 
-    connection
-      ..value = ConnectionStatus.connecting
-      ..value = ConnectionStatus.online;
+    reachable
+      ..value = false
+      ..value = true;
     expect(server.asked, hasLength(1));
   });
 

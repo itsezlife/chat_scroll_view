@@ -23,8 +23,9 @@ import 'package:content_model/content_model.dart'
 import 'package:flutter/foundation.dart' show ValueListenable;
 
 /// The user's messages, edits, deletes and read marks on the in-process
-/// server, each a request like any other ([ChatServerRequests]): while the
-/// server is cut off, at the call or by its end, the answer is unreachable.
+/// server, each a request like any other ([ChatServerRequests]) but for
+/// [openChat]: while the server is cut off, at the call or by its end, the
+/// answer is unreachable.
 ///
 /// The rows are numbered by the device ([OutboxNumbering.local]), and
 /// [openChat] tells a chat what the server does in it.
@@ -93,8 +94,9 @@ final class AccountMessages$Fake implements AccountMessages {
     ],
   );
 
-  /// The server's counter starts after the history [source] holds, and that
-  /// history counts as read by the chat's peers.
+  /// No request ([ChatServerRequests] says why): the server's counter starts
+  /// after the history [source] holds, and that history counts as read by the
+  /// chat's peers.
   @override
   OpenChatFeed openChat(ChatId chatId, ChatDataSource source) {
     _server.open(chatId, nextId: source.nextInsertId);

@@ -107,13 +107,8 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
   @override
   MessageChangesSource get changes => MessageChangesSource$Fake(_server, _rows);
 
-  static Future<T> _reach<T>(Future<T> call) async {
-    try {
-      return await call;
-    } on ChatServerUnreachable catch (error, stackTrace) {
-      Error.throwWithStackTrace(ChatHistoryUnreachable(error), stackTrace);
-    }
-  }
+  static Future<T> _reach<T>(Future<T> call) =>
+      ChatServerRequests.reach(() => call, ChatHistoryUnreachable.new);
 }
 
 /// What was sent into the chats, for rows the device numbers itself: the

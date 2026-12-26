@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_page.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/library_sources.dart'
@@ -62,7 +63,7 @@ extension type const ChatServerPerson(SeedPerson _person) {
 
 /// Someone a message may mention, as the server answers them: the [id] the
 /// message names them with, and what they are found by.
-typedef ChatServerMember = ({String id, String name, String? username});
+typedef ChatServerMember = ({UserId id, String name, String? username});
 
 /// Whom and what a message of a chat may name, and the server's handlers over
 /// them. Each request goes the way of every other one ([ChatServerRequests]).
@@ -74,8 +75,9 @@ final class ChatServerPeople {
   final AccountSeed _seed;
 
   /// [limit] of those who may be mentioned in [chatId] and whose name or
-  /// username begins with [query], after the cursor [after]: the chat's
-  /// members first, then everyone else the server knows.
+  /// username begins with [query], after the cursor [after]: the two of a
+  /// direct chat; of any other its members first, then everyone else the
+  /// server knows.
   Future<LibraryPage<ChatServerMember>> members(
     ChatId chatId, {
     required String query,
@@ -83,7 +85,7 @@ final class ChatServerPeople {
     PageToken? after,
   }) => _server.requests.answer(ChatServerRequest.members, () {
     final wanted = query.toLowerCase();
-    return _page(
+    return ChatServerPage.of(
       [
         for (final member in _mentionableIn(chatId))
           if ((member.username ?? '').toLowerCase().startsWith(wanted) ||
@@ -110,7 +112,7 @@ final class ChatServerPeople {
         for (final match in _tag.allMatches(message.body)) match[1]!,
       ...?_seed.hashtags[chatId],
     };
-    return _page(
+    return ChatServerPage.of(
       [
         for (final tag in used)
           if (tag.toLowerCase().startsWith(wanted)) tag,
@@ -121,7 +123,7 @@ final class ChatServerPeople {
   });
 
   /// Which of [ids] are of someone a message of [chatId] may mention.
-  Future<Set<String>> mentionable(ChatId chatId, Set<String> ids) =>
+  Future<Set<UserId>> mentionable(ChatId chatId, Set<UserId> ids) =>
       _server.requests.answer(
         ChatServerRequest.mentionable,
         () => {
@@ -137,22 +139,19 @@ final class ChatServerPeople {
     unicode: true,
   );
 
-  Iterable<ChatServerMember> _mentionableIn(ChatId chatId) => [
-    for (final person in _seed.actorsIn(chatId))
-      (id: '${person.id.value}', name: person.name, username: null),
-    ..._seed.handles,
-  ];
-
-  // A cursor is how many came before.
-  static LibraryPage<T> _page<T>(List<T> all, int limit, PageToken? after) {
-    final start = switch (after) {
-      final after? => int.parse(after.value),
-      null => 0,
+  Iterable<ChatServerMember> _mentionableIn(ChatId chatId) {
+    final members = _seed.actorsIn(chatId);
+    final people = switch (_seed.chat(chatId)?.kind) {
+      // The saved chat is with the user alone.
+      ChatDeliveryKind.privateChat || ChatDeliveryKind.savedMessages => [
+        ...members,
+        SeedPerson.self(_seed.self),
+      ],
+      _ => {...members, ..._seed.people},
     };
-    final end = start + limit;
-    return LibraryPage(
-      all.skip(start).take(limit).toList(),
-      next: end < all.length ? PageToken('$end') : null,
-    );
+    return [
+      for (final SeedPerson(:id, :name, :username) in people)
+        (id: id, name: name, username: username),
+    ];
   }
 }

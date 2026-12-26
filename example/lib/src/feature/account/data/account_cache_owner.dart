@@ -47,27 +47,32 @@ final class AccountCacheOwner {
     AccountCacheOwner owner,
   ) async {
     final previous = switch (await keys.read(_namespace, _key)) {
-      StoredValue(version: _version, :final value) => _decode(value),
+      StoredValue(version: _version, :final value) => tryParse(value),
       _ => null,
     };
     final dropped = previous != null && !previous.sameLogAs(owner);
     if (dropped) await store.reset();
-    final kept = switch ((owner.user, previous)) {
-      (null, final previous?) when !dropped => previous,
-      _ => owner,
-    };
     await keys.write(
       _namespace,
       _key,
-      StoredValue(_encode(kept), version: _version),
+      StoredValue(owner.withUserOf(previous).text, version: _version),
     );
     return dropped;
   }
 
-  static String _encode(AccountCacheOwner owner) =>
-      '${owner.user ?? ''}|${owner.source}';
+  /// This owner, as the user [previous] says where it is the same log and the
+  /// user is not known here.
+  AccountCacheOwner withUserOf(AccountCacheOwner? previous) =>
+      switch (previous) {
+        final previous? when user == null && sameLogAs(previous) => previous,
+        _ => this,
+      };
 
-  static AccountCacheOwner? _decode(String value) {
+  /// The owner as a record keeps it; [tryParse] reads it back.
+  String get text => '${user ?? ''}|$source';
+
+  /// The owner [value] says ([text]); null for text that says none.
+  static AccountCacheOwner? tryParse(String value) {
     final bar = value.indexOf('|');
     if (bar < 0) return null;
     return AccountCacheOwner(

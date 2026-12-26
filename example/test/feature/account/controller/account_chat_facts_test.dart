@@ -21,7 +21,7 @@ import 'package:chat_scroll_view_example/src/feature/account/model/chat_facts_st
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:fake_async/fake_async.dart';
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/test_account.dart';
@@ -40,7 +40,7 @@ final class _Rig {
     facts = AccountChatFacts(
       chats: AccountChats$Fake(server),
       storage: store,
-      connection: connection,
+      reachable: reachable,
       now: time.getClock(DateTime.utc(2026, 12, 26)).now,
     );
     server.requests.isCut = () {
@@ -58,7 +58,7 @@ final class _Rig {
 
   final FakeAsync time;
   final FakeKeyValueStore store = FakeKeyValueStore();
-  final ConnectionMonitor connection = ConnectionMonitor(network: true);
+  final ValueNotifier<bool> reachable = ValueNotifier(true);
   final ChatServer$Fake server = ChatServer$Fake(
     seed: const AccountSeed(
       self: TestAccount.me,
@@ -125,7 +125,7 @@ void main() {
     final next = AccountChatFacts(
       chats: AccountChats$Fake(rig.server),
       storage: rig.store,
-      connection: rig.connection,
+      reachable: rig.reachable,
     );
     ValueListenable<ChatFactsState>? opened;
     unawaited(next.open(_team).then((facts) => opened = facts));
@@ -134,21 +134,28 @@ void main() {
   });
 
   _test('a server not reached, or refusing, leaves what the device kept; it '
-      'is asked again once the connection is back', (time) {
+      'is asked again once it is back', (time) {
     final rig = _Rig(time, kept: true);
-    final link = rig.connection.openLink(reachable: true);
-    rig.server.requests.isCut = () => !link.reachable;
-    link.reachable = false;
+    rig.server.requests.isCut = () => !rig.reachable.value;
+    rig.reachable.value = false;
 
     final state = rig.open();
     rig.answer();
     expect(state.value, const ChatFactsState.failed(_kept));
 
-    link.reachable = true;
+    rig.reachable.value = true;
     expect(state.value, const ChatFactsState.loading(_kept));
     rig.server.requests.refusals[ChatServerRequest.chatFacts] = 'no';
     rig.answer();
     expect(state.value, const ChatFactsState.failed(_kept));
+    rig.reachable
+      ..value = false
+      ..value = true;
+    expect(
+      state.value,
+      const ChatFactsState.failed(_kept),
+      reason: 'refused is not asked again as the link comes back',
+    );
 
     rig.server.requests.refusals.clear();
     rig.open();

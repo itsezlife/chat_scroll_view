@@ -20,6 +20,8 @@ import 'package:chat_scroll_view_example/src/feature/account/controller/account_
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
+import 'package:chrome_foundation/chrome_foundation.dart'
+    show ValueListenableBridge;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/widgets.dart';
@@ -130,13 +132,16 @@ final class FeedAppRig {
     final facts = AccountChatFacts(
       chats: AccountChats$Fake(server.server),
       storage: FakeKeyValueStore(),
-      connection: ConnectionMonitor(network: true),
+      reachable: server.reachable,
     );
     final app = FeedAppRig._(
       server,
       store,
       sync,
-      AccountChatRights(facts: facts, chats: sync.chatList),
+      AccountChatRights(
+        facts: facts,
+        chats: ValueListenableBridge(sync.chatList),
+      ),
     );
     var closed = false;
     app._$close = () async {

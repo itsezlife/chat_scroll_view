@@ -74,6 +74,34 @@ void main() {
     expect(record.describe(_wave.key), _wave);
   });
 
+  test('a store too large to decode in place is read the same', () async {
+    final many = [
+      for (var i = 0; i < HeldContent.maxPacks; i++)
+        Pack(
+          id: PackId('pack $i'),
+          kind: PackKind.stickers,
+          title: 'Pack $i',
+          items: [
+            for (var item = 0; item < 40; item++)
+              ContentDescriptor(
+                key: ContentKey.document('$i of $item'),
+                semanticKind: SemanticKind.sticker,
+                pack: PackId('pack $i'),
+              ),
+          ],
+        ),
+    ];
+    final held = await launch();
+    many.forEach(held.keepPack);
+    await pumpEventQueue();
+    expect(
+      (await store.read(HeldContent.namespace, HeldContent.key))!.value.length,
+      greaterThan(HeldContent.decodedInPlace),
+    );
+
+    expect((await launch()).record.value, held.record.value);
+  });
+
   test('another account\'s content is dropped before it is shown', () async {
     (await launch()).keepPack(_pack);
     await pumpEventQueue();

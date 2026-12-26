@@ -325,14 +325,23 @@ final class ChatSummary {
     readInboxMaxId: readInboxMaxId ?? this.readInboxMaxId,
     readOutboxMaxId: readOutboxMaxId ?? this.readOutboxMaxId,
     markedUnread: markedUnread ?? this.markedUnread,
-    pinnedRank: pinnedRank == null ? this.pinnedRank : pinnedRank(),
+    pinnedRank: switch (pinnedRank) {
+      final pinnedRank? => pinnedRank(),
+      null => this.pinnedRank,
+    },
     folder: folder ?? this.folder,
-    draft: draft == null ? this.draft : draft(),
+    draft: switch (draft) {
+      final draft? => draft(),
+      null => this.draft,
+    },
     muted: muted ?? this.muted,
     contact: contact ?? this.contact,
     bot: bot ?? this.bot,
     saved: saved ?? this.saved,
-    rights: rights == null ? this.rights : rights(),
+    rights: switch (rights) {
+      final rights? => rights(),
+      null => this.rights,
+    },
   );
 
   static DateTime? _latest(DateTime? a, DateTime? b) => switch ((a, b)) {

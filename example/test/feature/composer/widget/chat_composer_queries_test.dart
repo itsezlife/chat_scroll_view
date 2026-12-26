@@ -19,6 +19,10 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../support/input_harness.dart';
 import '../../../support/test_composer.dart';
 
+// Alice Smith and Dana Lee of the bundled people.
+const _alice = '1000600';
+const _dana = '1000602';
+
 Future<InputRig> _pumpRig(
   WidgetTester tester, {
   ChatId chat = const ChatId('rig-chat'),
@@ -48,7 +52,9 @@ void main() {
 
       expect(
         rig.set.composer.richText,
-        RichText('hi @alice ', const [Entity(3, 6, EntityKind.mention('u1'))]),
+        RichText('hi @alice ', const [
+          Entity(3, 6, EntityKind.mention(_alice)),
+        ]),
       );
       expect(find.text('@alice'), findsNothing);
     });
@@ -64,7 +70,7 @@ void main() {
 
       await rig.set.submit();
 
-      expect(rig.sent, ['[@alice](mention:u1)']);
+      expect(rig.sent, ['[@alice](mention:$_alice)']);
     });
 
     testWidgets('a user with no username is mentioned by name', (tester) async {
@@ -77,7 +83,7 @@ void main() {
 
       expect(
         rig.set.composer.richText,
-        RichText('Dana Lee ', const [Entity(0, 8, EntityKind.mention('u3'))]),
+        RichText('Dana Lee ', const [Entity(0, 8, EntityKind.mention(_dana))]),
       );
     });
 
@@ -198,8 +204,8 @@ void main() {
       final clipboard = dependencies.clipboard;
       await clipboard.write(
         RichText('@alice @ghost', const [
-          Entity(0, 6, EntityKind.mention('u1')),
-          Entity(7, 6, EntityKind.mention('u99')),
+          Entity(0, 6, EntityKind.mention(_alice)),
+          Entity(7, 6, EntityKind.mention('99')),
         ]),
       );
       rig.set.composer.requestFocus();
@@ -211,7 +217,7 @@ void main() {
       expect(
         rig.set.composer.sendableText,
         RichText('@alice @ghost', const [
-          Entity(0, 6, EntityKind.mention('u1')),
+          Entity(0, 6, EntityKind.mention(_alice)),
           Entity(7, 6, EntityKind.username('ghost')),
         ]),
       );
@@ -226,7 +232,7 @@ void main() {
       addTearDown(dependencies.dispose);
       final rig = await InputRig.pump(tester, dependencies: dependencies);
       await dependencies.clipboard.write(
-        RichText('@alice', const [Entity(0, 6, EntityKind.mention('u1'))]),
+        RichText('@alice', const [Entity(0, 6, EntityKind.mention(_alice))]),
       );
       requests.latency = const Duration(seconds: 1);
       rig.set.composer.requestFocus();
@@ -241,7 +247,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(
         rig.set.composer.sendableText.entities.single.kind,
-        const EntityKind.mention('u1'),
+        const EntityKind.mention(_alice),
       );
     });
   });

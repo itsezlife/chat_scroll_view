@@ -35,6 +35,36 @@ abstract final class BundledPeople {
     SeedPerson(UserId(SeedPerson.firstId + 502), 'Clara'),
   ];
 
+  /// Known to the server and in none of the chats: whom a message of a group
+  /// may mention beside its members.
+  static const List<SeedPerson> others = [
+    alice,
+    SeedPerson(
+      UserId(SeedPerson.firstId + 601),
+      'Alan Turing',
+      username: 'alan',
+    ),
+    dana,
+    SeedPerson(
+      UserId(SeedPerson.firstId + 603),
+      'Boris Ivanov',
+      username: 'boris',
+    ),
+  ];
+
+  /// Of [others], one with a username.
+  static const SeedPerson alice = SeedPerson(
+    UserId(SeedPerson.firstId + 600),
+    'Alice Smith',
+    username: 'alice',
+  );
+
+  /// Of [others], one with none.
+  static const SeedPerson dana = SeedPerson(
+    UserId(SeedPerson.firstId + 602),
+    'Dana Lee',
+  );
+
   /// Everyone.
   static const List<SeedPerson> all = [
     ada,
@@ -42,5 +72,6 @@ abstract final class BundledPeople {
     helperBot,
     linus,
     ...members,
+    ...others,
   ];
 }

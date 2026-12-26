@@ -187,13 +187,13 @@ void main() {
       final dependencies = await start(_supabase, server: server);
       final backend = dependencies.account.backend;
       await backend.session.signIn();
-      expect(backend.link.value, isTrue);
+      expect(backend.reachable.value, isTrue);
       server.reachable = false;
       await backend.commands.draft(
         const ChatId('backend.1'),
         const RichText.plain('Hi'),
       );
-      expect(backend.link.value, isFalse);
+      expect(backend.reachable.value, isFalse);
     },
   );
 

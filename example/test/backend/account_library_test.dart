@@ -55,6 +55,8 @@ Future<void> _listAll(AccountPackList packs) async {
   while (await packs.loadPacks()) {}
 }
 
+final Matcher _refused = throwsA(isNot(isA<AccountLibraryUnreachable>()));
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -158,7 +160,7 @@ void main() {
         );
 
         test('comes when the server answers, and not when it is cut off '
-            'meanwhile or refuses', () async {
+            'meanwhile; a refusal is one', () async {
           final rig = stickers()..latency = const Duration(milliseconds: 100);
           final unreachable = throwsA(isA<AccountLibraryUnreachable>());
           var came = false;
@@ -177,7 +179,7 @@ void main() {
           rig
             ..cut = false
             ..failing = true;
-          await expectLater(rig.library.file(sticker.key), unreachable);
+          await expectLater(rig.library.file(sticker.key), _refused);
         });
       });
 
@@ -277,6 +279,23 @@ void main() {
         },
       );
 
+      test('a refusal is no server not reached: asked again it says the '
+          'same', () async {
+        final rig = open()..failing = true;
+        final AccountLibrary(:packs, :installed, :contents) = rig.library;
+
+        await expectLater(installed.loadPacks(), _refused);
+        await expectLater(contents.resolve([_loose.key]), _refused);
+        expect(
+          await packs.lookup(const PackId('dogs')),
+          isA<PackLookup$Failed>().having(
+            (failed) => failed.error,
+            'error',
+            isNot(isA<AccountLibraryUnreachable>()),
+          ),
+        );
+      });
+
       test('a network cut off while the answer is out loses it', () {
         fakeAsync((async) {
           final rig = open()..latency = const Duration(seconds: 1);
@@ -346,11 +365,7 @@ void main() {
     await expectLater(
       library.installed.loadPacks(),
       throwsA(
-        isA<AccountLibraryUnreachable>().having(
-          (unreachable) => unreachable.cause,
-          'cause',
-          isA<ChatServerRefused>().having((e) => e.code, 'code', 'not_now'),
-        ),
+        isA<ChatServerRefused>().having((e) => e.code, 'code', 'not_now'),
       ),
     );
     expect(await library.packs.lookup(_pack.id), isA<PackLookup$Found>());
@@ -368,7 +383,7 @@ void main() {
       server.project,
       monitor: monitor,
       store: FakeKeyValueStore(),
-      uploads: UploadTransport$Fake(),
+      uploads: UploadTransport$Fake(ChatServerRequests()),
       describe: (_) => null,
     );
     addTearDown(() {

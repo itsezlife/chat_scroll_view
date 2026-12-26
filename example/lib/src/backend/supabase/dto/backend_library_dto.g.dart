@@ -37,7 +37,11 @@ BackendPackDto _$BackendPackDtoFromJson(Map<String, dynamic> json) =>
         id: $checkedConvert('id', (v) => v as String),
         kind: $checkedConvert(
           'kind',
-          (v) => $enumDecode(_$BackendPackKindEnumMap, v),
+          (v) => $enumDecode(
+            _$BackendPackKindEnumMap,
+            v,
+            unknownValue: BackendPackKind.unknown,
+          ),
         ),
         title: $checkedConvert('title', (v) => v as String),
         official: $checkedConvert('official', (v) => v as bool),
@@ -59,6 +63,7 @@ const _$BackendPackKindEnumMap = {
   BackendPackKind.stickers: 'stickers',
   BackendPackKind.masks: 'masks',
   BackendPackKind.emoji: 'emoji',
+  BackendPackKind.unknown: 'unknown',
 };
 
 BackendContentPageDto _$BackendContentPageDtoFromJson(

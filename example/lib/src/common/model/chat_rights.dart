@@ -55,7 +55,9 @@ final class ChatRights {
   /// sends.
   ///
   /// A group or a channel the user is no longer in is neither written in nor
-  /// edited.   /// Where the server does not say whether the user writes, a channel is
+  /// edited.
+  ///
+  /// Where the server does not say whether the user writes, a channel is
   /// read and every other chat written in. A restriction until a date that
   /// has come denies nothing. Captions and albums keep the packages' limits.
   ChatCapabilities resolve(

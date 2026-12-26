@@ -147,8 +147,8 @@ void main() {
         expect(await fetch, await _bundled(_sticker));
       });
 
-      test('a server cut off, or one that refuses, fails it for now: asked '
-          'again it comes', () async {
+      test('a server cut off fails it for now, one that refuses for good; '
+          'asked again it comes', () async {
         Future<FetchedContent> fetch() =>
             files.fetcher.fetch(_request(_sticker.descriptor));
 
@@ -157,7 +157,7 @@ void main() {
         server
           ..cut = false
           ..failing = true;
-        await expectLater(fetch(), _failsFor(AssetFailureKind.transient));
+        await expectLater(fetch(), _failsFor(AssetFailureKind.permanent));
         expect(files.fetcher.needsDownload(_sticker.key.mediaKey), isTrue);
 
         server.failing = false;

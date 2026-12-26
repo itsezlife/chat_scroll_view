@@ -29,6 +29,14 @@ final class ChatFacts {
   /// The documents its messages name, by the id they name them with.
   final Map<String, ChatDocument> documents;
 
+  /// These facts with [rights] in place of what they say of them.
+  ChatFacts withRights(ChatRights rights) => ChatFacts(
+    rights: rights,
+    slowMode: slowMode,
+    memberCount: memberCount,
+    documents: documents,
+  );
+
   static const MapEquality<String, ChatDocument> _documentsEquality =
       MapEquality();
 

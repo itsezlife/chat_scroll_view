@@ -140,4 +140,17 @@ void main() {
       throwsA(isA<PresenceUnreachable>()),
     );
   });
+
+  test('nor is one whose answer something else gave', () async {
+    final (source, _) = await _source({
+      'update_status': const BackendFailure.malformed(
+        'update_status',
+        FormatException('a page'),
+      ),
+    });
+    await expectLater(
+      source.setOnline(online: true),
+      throwsA(isA<PresenceUnreachable>()),
+    );
+  });
 }

@@ -20,16 +20,14 @@ final class MessageChangesSource$Fake implements MessageChangesSource {
   static const ChatMessageCacheCodec _codec = ChatMessageCacheCodec();
 
   @override
-  Future<MessageChanges> changesSince(CachedChatId chat, String? cursor) async {
-    try {
-      return await _server.requests.answer(
-        ChatServerRequest.messageChanges,
-        () => _since(ChatId.ofAccount(chat), cursor),
+  Future<MessageChanges> changesSince(CachedChatId chat, String? cursor) =>
+      ChatServerRequests.reach(
+        () => _server.requests.answer(
+          ChatServerRequest.messageChanges,
+          () => _since(ChatId.ofAccount(chat), cursor),
+        ),
+        MessageChangesUnreachable.new,
       );
-    } on ChatServerUnreachable catch (error, stackTrace) {
-      Error.throwWithStackTrace(MessageChangesUnreachable(error), stackTrace);
-    }
-  }
 
   Future<MessageChanges> _since(ChatId chatId, String? cursor) async {
     final head = _server.changesCursor;

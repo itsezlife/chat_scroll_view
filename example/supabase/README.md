@@ -636,7 +636,7 @@ subscribes to the private channel `user:<id>` (`config: { private: true
 
 pgTAP: `tests/database/presence.test.sql`; `tests/local/stub.sql` stubs
 `realtime.messages`, `realtime.send` and `realtime.topic()` for the local
-run. Not applied to any hosted project by the change that added it.
+run. A hosted project gets it with `supabase db push`, as every migration.
 
 ## Notifications
 

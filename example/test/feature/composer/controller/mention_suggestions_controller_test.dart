@@ -9,6 +9,7 @@ import 'package:chat_composer/chat_composer.dart' show ComposerInputQuery;
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/mention_suggestions_controller.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/mention_token.dart';
 import 'package:content_model/content_model.dart' show PageToken;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
@@ -44,7 +45,7 @@ void main() {
   });
 
   void type(String prefix) => query.value = ComposerInputQuery(
-    kind: MentionDirectory$Scripted.people,
+    kind: MentionToken.username.query,
     text: prefix,
     range: TextRange(start: 0, end: prefix.length + 1),
   );

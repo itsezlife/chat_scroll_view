@@ -4,12 +4,14 @@ import 'package:chat_scroll_view_example/src/backend/library_sources.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/dto/backend_library_dto.dart';
 import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:content_model/content_model.dart';
+import 'package:l/l.dart';
 
 /// The backend's packs and content as the domain's.
 ///
 /// What a newer server says and this build does not know costs that part
-/// alone: content of a key of another form is left out, a kind or a media form
-/// reads as unknown, a preview of another form is none.
+/// alone: content of a key of another form is left out, its kind or media form
+/// reads as unknown, a preview of another form is none, and a pack of another
+/// kind is one of what it holds: of custom emoji, else of stickers.
 abstract final class BackendLibraryAdapter {
   /// A page of the user's packs.
   static LibraryPage<PackHeader> installedOf(BackendInstalledPacksDto dto) =>
@@ -18,18 +20,25 @@ abstract final class BackendLibraryAdapter {
       ], next: _tokenOf(dto.nextCursor));
 
   /// A pack.
-  static Pack packOf(BackendPackDto dto) => Pack(
-    id: PackId(dto.id),
-    kind: switch (dto.kind) {
-      BackendPackKind.stickers => PackKind.stickers,
-      BackendPackKind.masks => PackKind.masks,
-      BackendPackKind.emoji => PackKind.emoji,
-    },
-    title: dto.title,
-    cover: ContentKey.tryParse(dto.cover),
-    official: dto.official,
-    items: contentOf(dto.items),
-  );
+  static Pack packOf(BackendPackDto dto) {
+    final items = contentOf(dto.items);
+    return Pack(
+      id: PackId(dto.id),
+      kind: switch (dto.kind) {
+        BackendPackKind.stickers => PackKind.stickers,
+        BackendPackKind.masks => PackKind.masks,
+        BackendPackKind.emoji => PackKind.emoji,
+        BackendPackKind.unknown => switch (items.firstOrNull?.semanticKind) {
+          SemanticKind.customEmoji => PackKind.emoji,
+          _ => PackKind.stickers,
+        },
+      },
+      title: dto.title,
+      cover: ContentKey.tryParse(dto.cover),
+      official: dto.official,
+      items: items,
+    );
+  }
 
   /// A page of content.
   static LibraryPage<ContentDescriptor> pageOf(BackendContentPageDto dto) =>
@@ -75,8 +84,10 @@ abstract final class BackendLibraryAdapter {
           if (key != null) Reaction.ofKey(key),
       ]);
 
-  static PageToken? _tokenOf(String? cursor) =>
-      cursor == null ? null : PageToken(cursor);
+  static PageToken? _tokenOf(String? cursor) => switch (cursor) {
+    final cursor? => PageToken(cursor),
+    null => null,
+  };
 
   static ContentSize? _sizeOf(int? width, int? height) =>
       switch ((width, height)) {
@@ -90,8 +101,9 @@ abstract final class BackendLibraryAdapter {
       case BackendContentPreviewDto(:final raster?):
         try {
           return ContentPreview.raster(base64Decode(raster));
-        } on FormatException {
+        } on FormatException catch (error, stackTrace) {
           // A stand-in alone: the content is drawn without it.
+          l.w('A preview was no image: $error', stackTrace);
           return null;
         }
       case BackendContentPreviewDto(
@@ -99,8 +111,10 @@ abstract final class BackendLibraryAdapter {
         :final width,
         :final height,
       ):
-        final box = _sizeOf(width, height);
-        return box == null ? null : ContentPreview.outline(outline, box);
+        return switch (_sizeOf(width, height)) {
+          final box? => ContentPreview.outline(outline, box),
+          null => null,
+        };
       case _:
         return null;
     }

@@ -3,10 +3,10 @@ import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
 import 'package:chat_scroll_view_example/src/common/storage/chat_rights_codec.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_facts.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/chat_facts_state.dart';
-import 'package:content_model/content_model.dart';
-import 'package:flutter/foundation.dart' as foundation;
+import 'package:content_model/content_model.dart'
+    show ChatKind, ChatSummary, EncodedChatRights;
+import 'package:flutter/foundation.dart';
 import 'package:l/l.dart';
-import 'package:listen/listen.dart' as listen;
 
 /// What the user may do in each of the account's chats, as the server says it:
 /// one value a chat, whichever way the server tells it.
@@ -22,13 +22,14 @@ import 'package:listen/listen.dart' as listen;
 ///
 /// A summary is pushed, so a change of the rights in it is here at once. A
 /// group or channel gone from the list is kept as left, so the next launch,
-/// whose list never had it, opens it so too, with or without the server.
+/// whose list never had it, opens it so too, with or without the server; it is
+/// the user's again once a list has it.
 final class AccountChatRights {
   /// The rights the summaries of [chats] and the [facts] say. [chats] is null
   /// for an account nothing keeps current: its rights are the facts' alone.
   AccountChatRights({
     required AccountChatFacts facts,
-    required listen.ValueListenable<List<ChatSummary>>? chats,
+    required ValueListenable<List<ChatSummary>>? chats,
   }) : _facts = facts,
        _chats = chats {
     chats?.addListener(_onChats);
@@ -36,8 +37,8 @@ final class AccountChatRights {
   }
 
   final AccountChatFacts _facts;
-  final listen.ValueListenable<List<ChatSummary>>? _chats;
-  final foundation.ValueNotifier<int> _$changes = foundation.ValueNotifier(0);
+  final ValueListenable<List<ChatSummary>>? _chats;
+  final ValueNotifier<int> _$changes = ValueNotifier(0);
 
   // The listed chats, whose summaries may carry the rights in them.
   Map<ChatId, ChatSummary> _$listed = const {};
@@ -64,8 +65,7 @@ final class AccountChatRights {
 
   /// The rights in [chat] as they are and as they change, for a chat on the
   /// screen: heard for as long as someone listens.
-  foundation.ValueListenable<ChatRights> of(ChatId chat) =>
-      _$RightsIn(this, chat);
+  ValueListenable<ChatRights> of(ChatId chat) => _$RightsIn(this, chat);
 
   ChatRights? _readOf(ChatId chat, EncodedChatRights text) {
     if (_$read[chat] case (final read, final rights) when read == text) {
@@ -98,6 +98,10 @@ final class AccountChatRights {
       _$removed.remove(chat);
       if (listed[chat]?.kind != ChatKind.direct) _facts.rejoin(chat);
     }
+    _facts.listed([
+      for (final MapEntry(key: chat, value: summary) in listed.entries)
+        if (summary.kind != ChatKind.direct) chat,
+    ]);
     _$listed = listed;
     _$changes.value++;
   }
@@ -113,15 +117,15 @@ final class AccountChatRights {
 
 /// [AccountChatRights.of]: over its sources only while it is listened to, so
 /// there is nothing of it to free.
-final class _$RightsIn extends foundation.ChangeNotifier
-    implements foundation.ValueListenable<ChatRights> {
+final class _$RightsIn extends ChangeNotifier
+    implements ValueListenable<ChatRights> {
   _$RightsIn(this._rights, this._chat);
 
   final AccountChatRights _rights;
   final ChatId _chat;
 
   // Both null while nobody listens.
-  foundation.ValueListenable<ChatFactsState>? _$facts;
+  ValueListenable<ChatFactsState>? _$facts;
   ChatRights? _$told;
 
   @override

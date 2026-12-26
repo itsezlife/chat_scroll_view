@@ -200,9 +200,12 @@ of a server. The start-up step "Connect the backend" builds one from
 Everything asked of the in-process server goes through its
 `ChatServerRequests`, so any request can be slow, cut off or refused as a real
 server's; `test/backend/fake/chat_server_requests_test.dart` has a case for
-each kind. What the app holds itself is asked of nobody: who is signed in, the
-device's copy of an open chat (`OpenChatFeed`), and what the client knows of
-the server's API (`takesMedia`, `keepsReadMarks`, `numbering`, `queryKinds`).
+each kind, uploads among them. What the app holds itself is asked of nobody:
+who is signed in, the device's copy of an open chat (`AccountMessages.openChat`
+and its `OpenChatFeed`), and what the client knows of the server's API
+(`takesMedia`, `keepsReadMarks`, `numbering`, `MentionDirectory.kinds`). One change of the
+user's is no request either: a chat's draft (`AccountCommands.draft`) is on the
+device first, and its row shows it with the server cut off too.
 
 To add one, write the class, give `AppBackend` a value for it and add its case
 to "Connect the backend" in
@@ -225,7 +228,7 @@ in `test/backend/` run over both servers here; add your class to them:
 | Media in a message | sent and stored | denied: it takes text alone, and the chat says so |
 | Uploads | kept in the process | the same in-process stand-in |
 | Recently sent files on the attach sheet's Files page | the chat's sent documents | none: its messages carry no media; the device's own files are listed |
-| `@` and `#` suggestions | the chat's members, the other users the server knows, the tags used in the chat | none: neither token opens a panel, and a pasted mention is sent as the name it shows |
+| `@` and `#` suggestions | the two of a direct chat; of any other its members, then the other users the server knows; the tags used in the chat | none: neither token opens a panel, and a pasted mention is sent as the name it shows |
 | Packs of stickers and custom emoji, and their files | the bundled demo packs, asked for like a real server's | the same packs once the project has the [content library](supabase/README.md#content-library): its migration, its seed and its files. Until then the panel lists what the device holds, the emoji, the local corpus and Giphy |
 | The user's rights in a chat | set per chat, told with its summary | not in a summary; told for reactions alone (`get_reaction_rules`): a channel is read-only, everything else is allowed, files up to 2000 MB |
 | Which reactions there are | a list in the server's order | the same list, with the [content library](supabase/README.md#content-library). Until then the last answer stays, and before any the message menu has no emoji strip where the chat allows all, the settings no quick reaction to choose, and a chip shows the emoji's glyph; a chat with a list of its own (`reactions_list`) offers that list |
@@ -321,7 +324,8 @@ the account's list and for each pack behind the start, and `HeldContent` keeps
 the answers on the device (namespace `held_content`): the next launch shows
 them before the first frame, whatever the server does. On a first launch the
 stickers page shows a loading section until the server answers. A request that
-failed is made again when the server is reached and as the panel opens. A key
+failed is made again when the server is reached and as the panel opens; one
+the server refused, as the panel opens alone. A key
 of no pack held, a clip in a message for one, is asked for once and kept
 (`KnownContent`).
 
@@ -334,8 +338,8 @@ is its storage.
 | The server | A sticker, a clip, a photo | A file row, a save |
 | --- | --- | --- |
 | is slow | its preview or outline until it comes | the ring |
-| is not reached, or refuses | keeps the preview; asked again once the server is reached | the download button again |
-| has no such file | keeps the preview | the download button again |
+| is not reached | keeps the preview; asked again once the server is reached | the download button again |
+| refuses, or has no such file | keeps the preview | the download button again |
 
 A clip plays from the store while the rest of it is still downloaded.
 

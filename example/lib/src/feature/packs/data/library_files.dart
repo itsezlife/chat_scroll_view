@@ -4,6 +4,7 @@ import 'package:content_assets/content_assets.dart'
 import 'package:content_model/content_model.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
+import 'package:l/l.dart';
 import 'package:mpx/mpx.dart' show BytesCacheFetcher, MediaLocation;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_player/mpx_player.dart' show PlayerSource;
@@ -24,8 +25,8 @@ typedef AskLibraryFile =
 /// | The server | The [fetcher] |
 /// | --- | --- |
 /// | is slow | waits, as long as the client's timeout |
-/// | is not reached, or refuses | fails for now: asked again |
-/// | has no such file | fails for good |
+/// | is not reached | fails for now: asked again |
+/// | refuses, or has no such file | fails for good: asked again when the user asks |
 final class LibraryFiles {
   /// Files kept in [store], asked for through [ask].
   factory LibraryFiles({
@@ -116,20 +117,24 @@ final class _LibraryTransport extends http.BaseClient {
     };
     final LibraryFilePart? part;
     try {
-      part = key == null
-          ? null
-          : await _ask(
-              key,
-              start: start,
-              // The last byte's place, in a header; one past it, in the seam.
-              end: switch (wanted?[2]) {
-                null || '' => null,
-                final last => int.parse(last) + 1,
-              },
-            );
+      part = switch (key) {
+        final key? => await _ask(
+          key,
+          start: start,
+          // The last byte's place, in a header; one past it, in the seam.
+          end: switch (wanted?[2]) {
+            null || '' => null,
+            final last => int.parse(last) + 1,
+          },
+        ),
+        null => null,
+      };
     } on AccountLibraryUnreachable catch (error) {
       // What a transport says of a server it did not reach.
       throw http.ClientException('$error', request.url);
+    } on Exception catch (error, stackTrace) {
+      l.w('The file ${request.url} was refused: $error', stackTrace);
+      return _answer(request, 403);
     }
     return switch (part) {
       null => _answer(request, 404),
