@@ -203,6 +203,8 @@ import 'feature/audio/data/player_backend_on_demand_test.dart'
     as player_backend_on_demand_test;
 import 'feature/audio/data/record_takes_test.dart' as record_takes_test;
 import 'feature/audio/data/sent_recordings_test.dart' as sent_recordings_test;
+import 'feature/audio/data/speech_recogniser_deepgram_test.dart'
+    as speech_recogniser_deepgram_test;
 import 'feature/audio/data/spent_content_test.dart' as spent_content_test;
 import 'feature/audio/data/tone_catalog_device_test.dart'
     as tone_catalog_device_test;
@@ -2262,5 +2264,9 @@ void main() {
   group(
     'feature/message_menu/controller/message_menu_save_tone_test.dart',
     message_menu_save_tone_test.main,
+  );
+  group(
+    'feature/audio/data/speech_recogniser_deepgram_test.dart',
+    speech_recogniser_deepgram_test.main,
   );
 }
