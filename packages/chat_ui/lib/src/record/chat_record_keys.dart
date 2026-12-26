@@ -1,4 +1,5 @@
 import 'package:chat_ui/src/record/chat_record_controller.dart';
+import 'package:chat_ui/src/record/chat_record_focus_policy.dart';
 import 'package:chat_ui/src/record/chat_record_state.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -72,9 +73,10 @@ final class ChatRecordKeyMap {
 /// the chat's page.
 ///
 /// A recording takes the focus, so that its keys do not go into the text
-/// under it; a take that waits keeps it. The focus is not given back: the
-/// host puts it where it wants it, as after any send. Where the platform's
-/// policy has no keys nothing happens at all.
+/// under it; a take that waits keeps it. A policy whose text field keeps the
+/// focus (`ChatRecordFocusHold.keeps`) leaves it there, and with it the keys
+/// that are text. Where it goes afterwards is `ChatRecordFocus`'s. Where the
+/// platform's policy has no keys nothing happens at all.
 ///
 /// A field that is typed in meanwhile keeps the keys it types with. A key the
 /// control has no use for goes on to the page; one it used is its own until
@@ -144,6 +146,8 @@ class _ChatRecordKeysState extends State<ChatRecordKeys> {
     if (!(ModalRoute.isCurrentOf(context) ?? true)) return;
     // The button that was pressed with the keyboard keeps it.
     if (_node.hasFocus && !_isTyping) return;
+    final hold = controller.focusRules.hold;
+    if (hold == ChatRecordFocusHold.keeps && _isTyping) return;
     _node.requestFocus();
   }
 

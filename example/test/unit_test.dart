@@ -219,6 +219,8 @@ import 'feature/audio/platform/system_tones_android_test.dart'
     as system_tones_android_test;
 import 'feature/audio/platform/tone_files_vm_test.dart' as tone_files_vm_test;
 import 'feature/audio/widget/chat_once_test.dart' as chat_once_test;
+import 'feature/audio/widget/chat_record_keyboard_test.dart'
+    as chat_record_keyboard_test;
 import 'feature/audio/widget/chat_recording_test.dart' as chat_recording_test;
 import 'feature/audio/widget/chat_sounds_test.dart' as chat_sounds_test;
 import 'feature/audio/widget/cue_settings_section_test.dart'
@@ -2268,5 +2270,9 @@ void main() {
   group(
     'feature/audio/data/speech_recogniser_deepgram_test.dart',
     speech_recogniser_deepgram_test.main,
+  );
+  group(
+    'feature/audio/widget/chat_record_keyboard_test.dart',
+    chat_record_keyboard_test.main,
   );
 }

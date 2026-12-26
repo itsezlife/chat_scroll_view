@@ -246,3 +246,74 @@ class RenderHeightReporter extends RenderProxyBox {
     });
   }
 }
+
+/// Keeps a child laid out and out of the way: while [covered] it takes no
+/// height, and is neither drawn, pressed nor spoken.
+///
+/// Unlike a child taken out of the tree it keeps its state, its focus and its
+/// input connection. The child is as wide as the box and lays out at its own
+/// height either way.
+class CoveredBox extends SingleChildRenderObjectWidget {
+  /// A box around [child].
+  const CoveredBox({
+    required this.covered,
+    required Widget super.child,
+    super.key,
+  });
+
+  /// Whether another widget has the child's place.
+  final bool covered;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      RenderCoveredBox(covered: covered);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant RenderCoveredBox renderObject,
+  ) => renderObject.covered = covered;
+}
+
+/// Render object of [CoveredBox].
+class RenderCoveredBox extends RenderProxyBox {
+  /// Creates the render object.
+  RenderCoveredBox({required bool covered}) : _covered = covered;
+
+  bool _covered;
+  set covered(bool value) {
+    if (_covered == value) return;
+    _covered = value;
+    markNeedsLayout();
+    markNeedsSemanticsUpdate();
+  }
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    if (_covered) size = constraints.constrain(Size(size.width, 0));
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final dry = super.computeDryLayout(constraints);
+    return _covered ? constraints.constrain(Size(dry.width, 0)) : dry;
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (!_covered) super.paint(context, offset);
+  }
+
+  @override
+  bool paintsChild(RenderBox child) => !_covered;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      !_covered && super.hitTest(result, position: position);
+
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) {
+    if (!_covered) super.visitChildrenForSemantics(visitor);
+  }
+}

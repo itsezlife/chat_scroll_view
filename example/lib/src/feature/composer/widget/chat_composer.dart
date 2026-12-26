@@ -358,6 +358,7 @@ class _ChatComposerState extends State<ChatComposer> {
               controller: composer,
               spec: spec,
               panelResolver: record?.panelOf,
+              wrapField: record?.wrapField,
               islandKey: widget.islandKey,
               onFieldTap: _input.onFieldTap,
               onFieldPointerDown: _input.onFieldPointerDown,

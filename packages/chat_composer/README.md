@@ -248,7 +248,13 @@ The view imports no inset type.
   `suppressed` the field declares `TextInputType.none`, so focus, caret,
   selection and hardware keys work and the platform keeps its keyboard down.
   No platform channel is involved; the hand-off with a panel is the host's
-  presentation's job.
+  presentation's job. `requestFocus(raisesKeyboard: false)` gives the caret
+  alone.
+- **A panel for a moment** (a recording) may leave the field under it:
+  `ComposerSpec.keepsField`. The field is neither drawn, pressed nor spoken,
+  and keeps its text, focus, caret and keyboard; the row is as tall as the
+  panel. `ComposerController.holdsInput` drops what is typed meanwhile.
+  `ComposerView.wrapField` puts a widget of the host's around the field.
 - **Submit** (desktop policy: Enter; Shift+Enter is a newline) invokes the
   `primary` action, and does nothing while the input method composes, the spec
   is busy or disabled, or no primary action can be tapped, so it never eats

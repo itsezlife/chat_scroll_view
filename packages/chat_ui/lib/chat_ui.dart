@@ -280,6 +280,8 @@ export 'src/reactions/unread_reactions_sight.dart';
 export 'src/reactions/unread_reactions_state.dart';
 export 'src/record/chat_record_controller.dart';
 export 'src/record/chat_record_desk.dart';
+export 'src/record/chat_record_focus.dart';
+export 'src/record/chat_record_focus_policy.dart';
 export 'src/record/chat_record_keys.dart';
 export 'src/record/chat_record_outside.dart';
 export 'src/record/chat_record_policy.dart';

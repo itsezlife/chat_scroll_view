@@ -42,7 +42,7 @@ void main() {
 
     final press = await hold(rig);
     expect(find.byType(ChatRecordRow), findsOneWidget);
-    expect(field, findsNothing);
+    expect(field.hitTestable(), findsNothing);
     expectChromeText(tester, within: find.byType(ChatRecordRow));
     rig.session.record(const Duration(seconds: 3));
     await rig.settle(10);
@@ -50,7 +50,7 @@ void main() {
     await rig.settle(30);
 
     expect(find.byType(ChatRecordRow), findsNothing);
-    expect(field, findsOneWidget);
+    expect(field.hitTestable(), findsOneWidget);
     final [sent] = rig.own;
     final [item] = sent.items;
     expect(item.kind, MediaItemKind.voice);
@@ -64,8 +64,8 @@ void main() {
     await rig.leave();
   });
 
-  testWidgets('with a keyboard the text has the focus again after a recording, '
-      'as before it', (tester) async {
+  testWidgets('with a keyboard the text has the focus after a recording, had '
+      'it before or not', (tester) async {
     final rig = await SoundScreenRig.pump(
       tester,
       platform: SoundPlatform.desktop,
@@ -85,7 +85,7 @@ void main() {
     await rig.settle();
     expect(types(), isTrue);
     final press = await hold(rig);
-    expect(field, findsNothing);
+    expect(field.hitTestable(), findsNothing);
     rig.session.record(const Duration(seconds: 3));
     await press.up();
     await rig.settle(30);
@@ -99,7 +99,7 @@ void main() {
     await second.up();
     await rig.settle(30);
     expect(rig.own, hasLength(2));
-    expect(types(), isFalse);
+    expect(types(), isTrue);
   });
 
   testWidgets('a round video takes the camera, hides the floating one, and '
