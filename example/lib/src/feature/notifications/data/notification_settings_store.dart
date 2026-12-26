@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:chat_scroll_view_example/src/backend/notify_settings_server.dart';
 import 'package:chat_scroll_view_example/src/common/storage/notify_settings_codec.dart';
+import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ValueListenableBridge;
 import 'package:content_model/content_model.dart';
@@ -27,7 +28,10 @@ import 'package:listen/listen.dart' as listen;
 /// | is not reached | stays so, is kept as unsent and is sent again when the server is reached and at the next launch |
 /// | refuses | goes back to what the server says |
 ///
-/// A read that fails leaves the copy the device keeps.
+/// A read that fails leaves the copy the device keeps, and is made again once
+/// the server is reached, unless it was refused. The calls go one after
+/// another, so an older answer never comes over a newer change. The account's
+/// part and what was not sent of it are kept for one account ([load]).
 final class NotificationSettingsStore {
   NotificationSettingsStore._(
     this._storage,
@@ -42,6 +46,7 @@ final class NotificationSettingsStore {
   static const String _deviceKey = 'device';
   static const String _accountKey = 'account';
   static const String _unsentKey = 'unsent';
+  static const String _ownerKey = 'owner';
   static const int _version = 1;
   static final Codec<AccountNotifySettings, String> _accountCodec =
       const NotifySettingsCodec().fuse(json);
@@ -56,8 +61,14 @@ final class NotificationSettingsStore {
   /// answer and no update of the server changes them.
   final Set<ChatKind> _unsent;
 
-  /// The kinds with a call out.
-  final Set<ChatKind> _$sending = {};
+  /// The calls to the server under way, one after another.
+  Future<void>? _$asking;
+
+  /// Whether the server's settings are wanted and not answered yet.
+  bool _$unread = false;
+
+  /// Whether the unsent kinds are the user's reset, one call for all.
+  bool _$resetting = false;
   bool _$disposed = false;
   void Function()? _$stopFollowing;
 
@@ -70,29 +81,39 @@ final class NotificationSettingsStore {
 
   /// The settings [storage] keeps, the gaps filled from [defaults] (the
   /// platform's preset); a record that does not read is the defaults'.
+  ///
+  /// The account's part is [account]'s alone: another one's is dropped, with
+  /// what was not sent of it. So is what was not sent by a build that did not
+  /// say whose it was.
   static Future<NotificationSettingsStore> load(
     KeyValueStore storage, {
+    required AccountCacheOwner account,
     required NotificationSettings defaults,
   }) async {
     var settings = defaults;
     final unsent = <ChatKind>{};
+    AccountCacheOwner? previous;
     try {
-      if (await storage.read(namespace, _deviceKey) case StoredValue(
-        version: _version,
-        :final value,
-      )) {
+      Future<String?> read(String key) async =>
+          switch (await storage.read(namespace, key)) {
+            StoredValue(version: _version, :final value) => value,
+            _ => null,
+          };
+      final (device, kept, waiting, owner) = await (
+        read(_deviceKey),
+        read(_accountKey),
+        read(_unsentKey),
+        read(_ownerKey),
+      ).wait;
+      if (owner != null) previous = AccountCacheOwner.tryParse(owner);
+      final another = previous != null && !previous.sameLogAs(account);
+      if (device case final value?) {
         settings = DeviceNotifySettingsCodec(defaults).decode(value);
       }
-      if (await storage.read(namespace, _accountKey) case StoredValue(
-        version: _version,
-        :final value,
-      )) {
+      if (kept case final value? when !another) {
         settings = settings.withAccount(_accountCodec.decode(value));
       }
-      if (await storage.read(namespace, _unsentKey) case StoredValue(
-        version: _version,
-        :final value,
-      )) {
+      if (waiting case final value? when previous != null && !another) {
         final kinds = value.split(',');
         unsent.addAll(
           ChatKind.values.where(
@@ -103,7 +124,15 @@ final class NotificationSettingsStore {
     } on Object catch (error, stackTrace) {
       l.w('The notification settings did not read: $error', stackTrace);
     }
-    return NotificationSettingsStore._(storage, defaults, settings, unsent);
+    final store = NotificationSettingsStore._(
+      storage,
+      defaults,
+      settings,
+      unsent,
+    );
+    final owner = account.withUserOf(previous);
+    if (owner != previous) unawaited(store._own(owner));
+    return store;
   }
 
   /// Reads and writes the account's part through [server] from now on: sends
@@ -119,11 +148,12 @@ final class NotificationSettingsStore {
     _$server = server;
     _$reachable?.removeListener(_onReachable);
     _$reachable = reachable?..addListener(_onReachable);
-    unawaited(_sendUnsent().then((_) => _read()));
+    _$unread = true;
+    unawaited(_ask());
   }
 
   void _onReachable() {
-    if (_$reachable?.value ?? false) unawaited(_sendUnsent());
+    if (_$reachable?.value ?? false) unawaited(_ask());
   }
 
   /// Takes every `notify_settings` update [engine] commits as the account's
@@ -146,7 +176,7 @@ final class NotificationSettingsStore {
   Future<void> setKind(ChatKind kind, KindNotifySettings settings) async {
     _setAccount(_$value.value.account.withKind(kind, settings));
     if (_unsent.add(kind)) unawaited(_writeUnsent());
-    await _send(kind);
+    await _ask();
   }
 
   // --- The device's part ----------------------------------------------------------
@@ -169,74 +199,98 @@ final class NotificationSettingsStore {
     _$value.value = _defaults;
     // Each kind is the user's until the server has the reset.
     _unsent.addAll(ChatKind.values);
+    _$resetting = _$server != null;
     await Future.wait([
       _storage.remove(namespace, _deviceKey),
       _writeAccount(_defaults.account),
       _writeUnsent(),
-      if (_$server case final server?) _reset(server),
+      _ask(),
     ]);
   }
 
   // --- The server's part ----------------------------------------------------------
 
-  // Asks the server for the settings; a failure leaves the device's copy.
-  Future<void> _read() async {
-    final server = _$server;
-    if (server == null || _$disposed) return;
+  // Asks the server for what is wanted of it, one call at a time: an answer
+  // carries every kind, so answers out of order would undo a newer change.
+  Future<void> _ask() => _$asking ??= Future.microtask(_askAll);
+
+  // The user's changes before a read: a read is only as new as its answer.
+  // What the server was not reached for stays wanted.
+  Future<void> _askAll() async {
     try {
-      _takeServers(await server.get());
-    } on Object catch (error, stackTrace) {
-      l.w('The notification settings read failed: $error', stackTrace);
+      while (true) {
+        final server = _$server;
+        if (server == null || _$disposed) return;
+        if (_$resetting) {
+          await _reset(server);
+        } else if (_unsent.firstOrNull case final kind?) {
+          await _send(server, kind);
+        } else if (_$unread) {
+          await _read(server);
+        } else {
+          return;
+        }
+      }
+    } on NotifySettingsUnreachable catch (error, stackTrace) {
+      l.w('The notification settings wait for the server: $error', stackTrace);
+    } finally {
+      _$asking = null;
+      _$resetting = false;
     }
   }
 
-  Future<void> _sendUnsent() => Future.wait([..._unsent.map(_send)]);
-
-  // Sends [kind]'s setting until the server has the last one the user made:
-  // one call at a time, so a burst of taps ends at the last tap.
-  Future<void> _send(ChatKind kind) async {
-    final server = _$server;
-    if (server == null || !_$sending.add(kind)) return;
+  Future<void> _read(NotifySettingsServer server) async {
     try {
-      while (_unsent.contains(kind) && !_$disposed) {
-        final sent = _$value.value.forKind(kind);
-        try {
-          final answer = await server.set(kind, sent);
-          if (_$disposed) return;
-          if (_$value.value.forKind(kind) == sent) _settled({kind});
-          _takeServers(answer);
-        } on NotifySettingsUnreachable catch (error, stackTrace) {
-          l.w('The notification settings wait to be sent: $error', stackTrace);
-          return;
-        } on Object catch (error, stackTrace) {
-          l.w('The notification settings were refused: $error', stackTrace);
-          if (_$disposed || _$value.value.forKind(kind) != sent) continue;
-          _settled({kind});
-          await _read();
-        }
-      }
-    } finally {
-      _$sending.remove(kind);
+      final answer = await server.get();
+      _$unread = false;
+      _takeServers(answer);
+    } on NotifySettingsUnreachable {
+      rethrow;
+    } on Object catch (error, stackTrace) {
+      l.w('The notification settings were not told: $error', stackTrace);
+      _$unread = false;
+    }
+  }
+
+  // One the user changed meanwhile stays unsent, so a burst of taps ends at
+  // the last one.
+  Future<void> _send(NotifySettingsServer server, ChatKind kind) async {
+    final sent = _$value.value.forKind(kind);
+    Set<ChatKind> settled() => {
+      if (!_$disposed && _$value.value.forKind(kind) == sent) kind,
+    };
+    try {
+      final answer = await server.set(kind, sent);
+      _settled(settled());
+      _takeServers(answer);
+    } on NotifySettingsUnreachable {
+      rethrow;
+    } on Object catch (error, stackTrace) {
+      l.w('The notification settings were refused: $error', stackTrace);
+      _settled(settled());
+      _$unread = true;
     }
   }
 
   Future<void> _reset(NotifySettingsServer server) async {
-    try {
-      final answer = await server.reset();
-      if (_$disposed) return;
-      // What was changed since is on its way of its own.
-      _settled({
+    // What was changed since is on its way of its own.
+    Set<ChatKind> settled() => {
+      if (!_$disposed)
         for (final kind in ChatKind.values)
           if (_$value.value.forKind(kind) == _defaults.forKind(kind)) kind,
-      });
+    };
+    try {
+      final answer = await server.reset();
+      _settled(settled());
       _takeServers(answer);
-    } on NotifySettingsUnreachable catch (error, stackTrace) {
-      l.w('The reset of the settings waits to be sent: $error', stackTrace);
+    } on NotifySettingsUnreachable {
+      rethrow;
     } on Object catch (error, stackTrace) {
       l.w('The reset of the settings was refused: $error', stackTrace);
-      if (_$disposed) return;
-      _settled(ChatKind.values.toSet());
-      await _read();
+      _settled(settled());
+      _$unread = true;
+    } finally {
+      _$resetting = false;
     }
   }
 
@@ -252,11 +306,20 @@ final class NotificationSettingsStore {
 
   // The server has answered for the last change of [kinds].
   void _settled(Set<ChatKind> kinds) {
+    if (kinds.isEmpty) return;
     _unsent.removeAll(kinds);
     unawaited(_writeUnsent());
   }
 
   // --- Writing --------------------------------------------------------------------
+
+  // The records are [owner]'s from now on: what they hold is what was taken of
+  // them, and the owner's name goes in last.
+  Future<void> _own(AccountCacheOwner owner) async {
+    await _writeUnsent();
+    await _writeAccount(_$value.value.account);
+    await _write(_ownerKey, owner.text);
+  }
 
   void _setAccount(AccountNotifySettings account) {
     if (account == _$value.value.account) return;
