@@ -646,8 +646,7 @@ The samples in [`assets/cues/`](assets/cues/README.md) are **placeholders**,
 four plain tones, one per sound slot. Replace the files, keep the names.
 
 The app's own moments (an emoji picked, a link held) are `ChatMoments`, rows
-beside the packages' own. One haptic goes past the door and its switch: the
-selection's cap, a vibration of a length the door's player does not have.
+beside the packages' own. No haptic goes past the door and its switch.
 
 ## Voices, round videos and music
 
@@ -656,24 +655,32 @@ and outlives the chat's screen: the bar under the headers, the full player, the
 floating round video and the system's own controls all show it. A row plays
 through its chat (`ChatPlayback`), which queues what comes next in it.
 
+A message's file is the account's server's. `MessageSoundFiles` finds it by
+what the message says it is: streamed on a device, read whole on the web. By
+the rules of a phone and of a browser a voice plays once it is here whole; the
+player asks for it where the device keeps its own content first, then the
+transfer engine, which downloads it.
+
 Holding the composer's button records (`AppRecording`), a tap on it switches
 between a voice and a round video. A recording that waits is kept over a
 restart where files are kept, not in a browser. What an outgoing message cannot
 say yet of a recording, how loud it was and that it plays once, is kept on this
 device by `SentRecordings`; what was played once is kept by `SpentContent`. A
-server would do both.
+server would do both. Another chat (a notice, the bar) opens over a recording
+only once the user lets it go.
 
 A message played once opens on its own surface. Nothing keeps the app's window
-out of screenshots meanwhile: `AppPlayback` takes a `ViewOnceDevice`, and the
-app has none.
+out of screenshots meanwhile: `SoundPorts.viewOnceDevice` is where a platform's
+goes, and none is given.
 
-The bundled voices, music and round videos are computed tones and shapes
+The demo server's voices, music and round videos are computed tones and shapes
 ([`assets/sounds/`](assets/sounds/README.md)).
 
 Not built: transcripts and dictation (no recogniser; their buttons do not
 show), playing on in the background on a phone (the declarations are missing).
 
-`integration_test/chat_audio_test.dart` plays one of each on a device, muted.
+`integration_test/chat_audio_test.dart` plays one of each on a device, muted,
+and records a voice of silence, so that nobody is asked for the microphone.
 On a phone it takes the installed app's place, and its data with it.
 
 ## Account sync on the demo chats

@@ -54,12 +54,16 @@ final class SoundPorts {
     this.viewOnceDevice = const ViewOnceDevice$None(),
   });
 
-  /// This device's.
-  factory SoundPorts.device() {
+  /// This device's. With [recordsSilence] it opens no microphone and a voice
+  /// is silence: for a check whose user is not to be asked.
+  factory SoundPorts.device({bool recordsSilence = false}) {
     // One output layer for everything where the app has one (Windows, Linux):
     // a second would open the device twice.
     final desktop = DesktopSoundHands.open();
-    final recorder = DeviceRecorder(layer: desktop?.layer);
+    final recorder = DeviceRecorder(
+      layer: desktop?.layer,
+      isSilent: recordsSilence,
+    );
     return SoundPorts(
       platform: switch (defaultTargetPlatform) {
         _ when kIsWeb => SoundPlatform.web,
