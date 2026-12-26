@@ -49,6 +49,16 @@ import 'full_player/full_player_policy_test.dart'
     as full_player_full_player_policy_test;
 import 'full_player/full_player_table_test.dart'
     as full_player_full_player_table_test;
+import 'full_player/skin/full_player_controls_test.dart'
+    as full_player_skin_full_player_controls_test;
+import 'full_player/skin/full_player_frames_test.dart'
+    as full_player_skin_full_player_frames_test;
+import 'full_player/skin/full_player_looks_test.dart'
+    as full_player_skin_full_player_looks_test;
+import 'full_player/skin/full_player_panel_test.dart'
+    as full_player_skin_full_player_panel_test;
+import 'full_player/skin/full_player_sheet_test.dart'
+    as full_player_skin_full_player_sheet_test;
 import 'header/chat_header_controller_test.dart'
     as header_chat_header_controller_test;
 import 'header/header_panel_inset_test.dart' as header_header_panel_inset_test;
@@ -364,6 +374,26 @@ void main() {
   group(
     'full_player_full_player_table_test',
     full_player_full_player_table_test.main,
+  );
+  group(
+    'full_player_skin_full_player_controls_test',
+    full_player_skin_full_player_controls_test.main,
+  );
+  group(
+    'full_player_skin_full_player_frames_test',
+    full_player_skin_full_player_frames_test.main,
+  );
+  group(
+    'full_player_skin_full_player_looks_test',
+    full_player_skin_full_player_looks_test.main,
+  );
+  group(
+    'full_player_skin_full_player_panel_test',
+    full_player_skin_full_player_panel_test.main,
+  );
+  group(
+    'full_player_skin_full_player_sheet_test',
+    full_player_skin_full_player_sheet_test.main,
   );
   group(
     'header_chat_header_controller_test',

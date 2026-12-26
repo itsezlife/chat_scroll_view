@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- The look of the full player: `FullPlayerPresenter` opens `FullPlayerSheet` or `FullPlayerPanel` over a `FullPlayerController`, by the form its policy gives the window. The list with its search, the block of controls, the cover shown large, menus of repeat, order, speed and the actions. `FullPlayerStyle` has a preset per platform, `FullPlayerSlots` a builder for each part.
+- The player bar's clock, speed button, menus and seek area work over any `PlayerControls`; the bar and the full player share them.
+- The speed menu of Android stands on two cards, the slider and the steps, with the digits of a step for its icon (`PlayerBarMenuSpec.stepIcon`, `hasSliderLabel`).
+- A title that gives way to the next is wiped off by its own width; a short one began to go too late.
 - The player bar has an order button on the desktop: a menu of the reversed and the shuffled order at a press or under a pointer (`PlayerBarKindRule.orders`, `PlayerBarController.chooseOrder`, `PlayerBarPart.order`, `PlayerBarStyle.orderMenu`, `PlayerBarSlots.orderEntries`).
 - A chat's voices, round videos and music in the app's shared player. `ChatItemPlayback` is the rows' `MediaItemPlayback` over it; `ChatHistoryQueueSource` gives a tapped item the queue beside it in the chat's history and outlives the chat's screen, `ChatListQueueSource` does so over a host's list (shared media, search results); `ChatListenedSink` tells the "content opened" flag what was played; `ChatPlaybackStore` keeps speeds and places in a `KeyValueStore`. `ChatPlaybackEntry` is what they know of an item.
 - `FullPlayerController`: the full player for music, without its widgets. One sealed `FullPlayerState` for a sheet and a panel: the track, order, repeat, speed, the line with what is buffered, the queue's list with paging and search, and the actions a host's gates leave open. `FullPlayerPolicy` has a preset per platform and chooses the form by the window; the web has none. `PlayerCast` is the seam to other devices.

@@ -389,7 +389,7 @@ controller only.
 | the colours | `PlayerBarTokens` in the theme |
 | a part, the text, the line, the hint, the menus' rows | `PlayerBarSlots` |
 | the orders in the menu of the order button | `PlayerBarKindRule.orders` |
-| the menu's look | `PlayerBarMenuSpec.look` |
+| the menu's look, digits or dials for icons, the slider's name | `PlayerBarMenuSpec` |
 | where the bar stands in an app | `PlayerBarShell.builder` |
 
 ### The full player
@@ -421,6 +421,32 @@ are in view, and the queue loads on near an end.
 | what a search finds | `FullPlayerMatch` |
 | the list of a queue of your own | `windowOf` with a `FullPlayerWindow` |
 | other devices | `PlayerCast` |
+
+The stock look opens over it, as a sheet or as a panel at the bar, by the
+policy's form for the window. Opening it puts the keyboard away; closing it does
+not bring it back.
+
+```dart
+final presenter = FullPlayerPresenter(
+  full: full,
+  style: FullPlayerStyle.of(platform),
+);
+
+await presenter.open(context, anchor: barRect);
+```
+
+| To change | Give |
+| --- | --- |
+| a size, a motion, the order of the buttons | `FullPlayerStyle` (`copyWith`) |
+| how high the sheet rests | a `FullPlayerRestRule` in `FullPlayerSheetSpec.rest` |
+| the colours | `FullPlayerTokens` in the theme |
+| the words | `ChromeStrings.fullPlayer`, `ChromeStrings.playerControls` |
+| a part, a row, a picture, the header | `FullPlayerSlots` |
+| a wide button under the controls | `FullPlayerSlots.below` |
+| more rows in a menu | `FullPlayerSlots.actionEntries`, `modeEntries`, `speedEntries` |
+
+`FullPlayerSheet`, `FullPlayerPanel` and `FullPlayerControls` can each be
+mounted on their own.
 
 ### Playing a chat's items
 

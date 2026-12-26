@@ -12,6 +12,11 @@ package is pre-1.0.
   of the full player's sheet and panel, its line, controls and rows.
 - `FullPlayerStrings` in `ChromeStrings.fullPlayer`, optional: a host without a
   full player gives none; `ChromeStringsScope.fullPlayerOf` asserts them.
+- Icon `cast`.
+- `ChromeMenuStyle.cards` (`ChromeMenuCards`): the groups of a classic popup on
+  cards of their own, the screen between them.
+- `ChromeMenuPlacement.inset`: how far inside its anchor's edge a menu stands.
+- `ChromeMenuSpeedSlider.writesLabel`: false for the speed alone, at the start.
 
 ### Added (the player bar)
 
