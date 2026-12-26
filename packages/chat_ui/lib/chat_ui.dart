@@ -277,6 +277,7 @@ export 'src/view_once/skin/view_once_button.dart';
 export 'src/view_once/skin/view_once_control.dart';
 export 'src/view_once/skin/view_once_dust.dart';
 export 'src/view_once/skin/view_once_dust_view.dart';
+export 'src/view_once/skin/view_once_flame.dart';
 export 'src/view_once/skin/view_once_frame.dart';
 export 'src/view_once/skin/view_once_hint.dart';
 export 'src/view_once/skin/view_once_media.dart';

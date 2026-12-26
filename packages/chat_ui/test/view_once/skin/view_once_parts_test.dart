@@ -9,7 +9,8 @@ import 'dart:math' as math;
 
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:flutter/rendering.dart' show RenderClipRect;
+import 'package:flutter/rendering.dart'
+    show RenderClipRect, RenderBox, RenderObject;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
@@ -18,9 +19,14 @@ import 'package:mpx_core/mpx_core.dart' show SoundPlatform, SoundVerdict;
 import 'view_once_skin_rig.dart';
 
 void main() {
-  Finder flame() => find.byWidgetPredicate(
-    (widget) => widget is ChromeIcon && widget.id == ChromeIconId.flame,
-  );
+  Finder flame() => find.byType(ViewOnceFlame);
+  Duration burnt(WidgetTester tester) {
+    final paint = tester.widget<CustomPaint>(
+      find.descendant(of: flame(), matching: find.byType(CustomPaint)),
+    );
+    return (paint.painter! as ViewOnceFlamePainter).into.value;
+  }
+
   Finder glyph(ViewOnceSkinRig rig) => find.descendant(
     of: rig.message,
     matching: find.byType(MediaVoiceStatusGlyph),
@@ -38,6 +44,60 @@ void main() {
       expect(glyph(rig), findsNothing);
     });
   }
+
+  testWidgets('the flame burns while the item plays', (tester) async {
+    final rig = await ViewOnceSkinRig.pump(tester);
+    await rig.open();
+    final before = burnt(tester);
+    await rig.run(const Duration(milliseconds: 500));
+    expect((burnt(tester) - before).inMilliseconds, closeTo(500, 20));
+  });
+
+  for (final (platform, size, shift) in [
+    (SoundPlatform.android, 30.8, 0.0),
+    (SoundPlatform.ios, 32.0, -2.0),
+    (SoundPlatform.desktop, 32.0, 0.0),
+  ]) {
+    testWidgets('${platform.name}: how large the flame is, and where', (
+      tester,
+    ) async {
+      final rig = await ViewOnceSkinRig.pump(tester, platform: platform);
+      await rig.open();
+      final box = tester.getRect(flame());
+      final disc = tester.getRect(find.byType(ViewOnceControl));
+      expect(box.width, closeTo(size, 1e-3));
+      expect(box.center.dx, closeTo(disc.center.dx, 1e-3));
+      expect(box.center.dy - disc.center.dy, closeTo(shift, 1e-3));
+    });
+  }
+
+  testWidgets('a host\'s icon stands in the flame\'s place', (tester) async {
+    final rig = await ViewOnceSkinRig.pump(
+      tester,
+      style: const ViewOnceStyle(
+        voice: ViewOnceVoiceLook(
+          control: ViewOnceControlLook(glyph: ChromeIconId.flame),
+        ),
+      ),
+    );
+    await rig.open();
+    expect(flame(), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is ChromeIcon && widget.id == ChromeIconId.flame,
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the flame stands still where nothing moves', (tester) async {
+    final rig = await ViewOnceSkinRig.pump(
+      tester,
+      speed: ChromeMotionSpeed.instant,
+    );
+    await rig.open();
+    expect(burnt(tester), Duration.zero);
+  });
 
   testWidgets('its way back ends in the row\'s own play glyph', (tester) async {
     final rig = await ViewOnceSkinRig.pump(tester, isIncoming: false);
@@ -111,6 +171,68 @@ void main() {
     await rig.open();
     expect(find.byType(ViewOnceWaveform), findsNothing);
     expect(find.byType(ViewOnceControl), findsNothing);
+  });
+
+  RenderObject ringOf(WidgetTester tester) => tester.renderObject(
+    find
+        .descendant(
+          of: find.byType(ViewOnceRing),
+          matching: find.byType(CustomPaint),
+        )
+        .first,
+  );
+
+  testWidgets('android: a voice\'s ring ends flat', (tester) async {
+    final rig = await ViewOnceSkinRig.pump(tester);
+    await rig.open();
+    expect(ringOf(tester), paints..arc(strokeCap: StrokeCap.butt));
+  });
+
+  for (final (platform, cap) in [
+    (SoundPlatform.android, StrokeCap.butt),
+    (SoundPlatform.ios, StrokeCap.round),
+    (SoundPlatform.desktop, StrokeCap.round),
+  ]) {
+    for (final part in [ViewOnceWaveform, ViewOnceRing]) {
+      testWidgets('${platform.name}: the sparks of a $part are '
+          '${cap == StrokeCap.butt ? 'squares' : 'dots'}', (tester) async {
+        final rig = await ViewOnceSkinRig.pump(tester, platform: platform);
+        await rig.open();
+        rig.once.engine.advance(const Duration(seconds: 4));
+        await rig.run(const Duration(milliseconds: 200));
+        final caps = <StrokeCap>{};
+        final burn = find.descendant(
+          of: find.byType(part),
+          matching: find.byType(ViewOnceBurn),
+        );
+        expect(
+          tester.renderObject(burn),
+          paints..everything((method, arguments) {
+            if (method == #drawRawPoints) {
+              caps.add((arguments.last as Paint).strokeCap);
+            }
+            return true;
+          }),
+        );
+        expect(caps, {cap});
+      });
+    }
+  }
+
+  testWidgets('android: a voice\'s sparks stay on its disc', (tester) async {
+    final rig = await ViewOnceSkinRig.pump(tester);
+    await rig.open();
+    final box = ringOf(tester) as RenderBox;
+    expect(box, paints..clipRect(rect: (Offset.zero & box.size).inflate(1)));
+  });
+
+  testWidgets('android: a round video\'s sparks stay in its box', (
+    tester,
+  ) async {
+    final rig = await ViewOnceSkinRig.pump(tester, isRound: true, top: 400);
+    await rig.open();
+    final box = ringOf(tester) as RenderBox;
+    expect(box, paints..clipRect(rect: Offset.zero & box.size));
   });
 
   test('a ring empties against the clock, down to its top', () {

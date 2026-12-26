@@ -20,9 +20,7 @@ final class ViewOnceSparks {
 
   final List<_Spark> _sparks = [];
   double _due = 0;
-
-  // New sparks start this often, whatever the frame rate.
-  static const double _step = 1 / 60;
+  Offset? _last;
 
   // A longer gap between two frames is no time the sparks have flown.
   static const double _longest = 0.1;
@@ -50,19 +48,25 @@ final class ViewOnceSparks {
     _sparks.removeWhere((spark) => spark.age >= spark.life);
     if (from == null) {
       _due = 0;
+      _last = null;
       return;
     }
     // Half a microsecond more, or a frame of just a step falls short of it.
-    _due += time / _step + 1e-4;
+    _due += time * look.steps + 1e-4;
     for (; _due >= 1; _due--) {
       final free = look.most - _sparks.length;
       final starts = switch (look.thins) {
         final thins? => (free ~/ thins).clamp(1, look.perStep),
         null => look.perStep,
       };
-      for (var i = math.min(starts, free); i > 0; i--) {
-        _sparks.add(_start(from, heading));
+      final count = math.min(starts, free);
+      final behind = look.trails && _last != null
+          ? _last! - from.topLeft
+          : Offset.zero;
+      for (var i = 1; i <= count; i++) {
+        _sparks.add(_start(from.shift(behind * (1 - i / count)), heading));
       }
+      _last = from.topLeft;
     }
   }
 
@@ -96,7 +100,7 @@ final class ViewOnceSparks {
       );
     }
     final paint = Paint()
-      ..strokeCap = StrokeCap.round
+      ..strokeCap = look.cap
       ..strokeWidth = look.size;
     for (final (level, points) in levels.indexed) {
       if (level == 0 || points.isEmpty) continue;

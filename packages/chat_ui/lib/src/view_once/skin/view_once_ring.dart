@@ -91,6 +91,17 @@ class _RingPainter extends CustomPainter {
     if (shown == 0) return;
     final arc = ViewOnceRing.arcOf(size, look, progress());
     final ink = color.withValues(alpha: color.a * shown);
+    canvas.save();
+    if (look.within case final within?) {
+      final side = size.shortestSide + within * 2;
+      canvas.clipRect(
+        Rect.fromCenter(
+          center: size.center(Offset.zero),
+          width: side,
+          height: side,
+        ),
+      );
+    }
     canvas.drawArc(
       arc.circle,
       arc.start,
@@ -98,11 +109,12 @@ class _RingPainter extends CustomPainter {
       false,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
+        ..strokeCap = look.cap
         ..strokeWidth = look.width
         ..color = ink,
     );
     sparks?.paint(canvas, ink);
+    canvas.restore();
   }
 
   @override

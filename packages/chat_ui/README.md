@@ -504,7 +504,7 @@ app's navigator for the blurred chat; without one the chat is dimmed.
 | when it opens, closes, asks and is spent | `ViewOncePolicy` |
 | whether screenshots and recordings are blocked | `ViewOncePolicy.hidesFromScreenshots` (on for Android and the desktop); it needs a `ViewOnceDevice`, whose `guard` says what each platform can do |
 | which other sounds make room | `ViewOncePolicy.voiceSound`, `roundSound` |
-| a size, a colour, a curve, the sparks, the dust | `ViewOnceStyle` |
+| a size, a colour, a curve, the sparks, the flame, the dust | `ViewOnceStyle` |
 | one part | `ViewOnceSlots`: backdrop, round, ring, waveform, control, hint, close |
 | the bubble | `message`; it is the host's |
 | all of it | your own widgets over `ViewOnceController`; call `left` once they have gone |

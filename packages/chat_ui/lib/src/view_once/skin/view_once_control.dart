@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:chat_ui/src/view_once/skin/view_once_flame.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_ring.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_scope.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_style.dart';
@@ -75,6 +76,14 @@ class ViewOnceControl extends StatelessWidget {
                           glyph,
                           size: look.glyphSize,
                           color: icon,
+                        ),
+                      )
+                    else if (look.flame case final flame? when lit > 0)
+                      Transform.translate(
+                        offset: flame.shift,
+                        child: Transform.scale(
+                          scale: lit,
+                          child: ViewOnceFlame(look: flame, color: icon),
                         ),
                       ),
                   ],
