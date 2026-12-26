@@ -38,6 +38,22 @@ void main() {
           spec: ComposerSpec(
             panel: covered ? panel : ComposerPanelId.text,
             keepsField: keepsField,
+            // The buttons beside the text go with it.
+            actions: [
+              for (final (id, placement) in const [
+                ('emoji', ActionPlacement.leading),
+                ('attach', ActionPlacement.trailing),
+                ('send', ActionPlacement.trailing),
+              ])
+                ActionDescriptor(
+                  id: id,
+                  icon: ChromeIconId.send,
+                  semanticLabel: id,
+                  placement: placement,
+                  visible: !covered || id == 'send',
+                  onTap: () {},
+                ),
+            ],
           ),
           panelResolver: (context, panel) => GestureDetector(
             onTap: () => pressed++,

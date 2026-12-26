@@ -32,7 +32,13 @@ import 'test_dependencies.dart';
 /// A [ChatScreen] of sixty messages, the last two voices of Ada's (58 and 59),
 /// over the composed dependencies with a fake player and recorder.
 final class SoundScreenRig {
-  SoundScreenRig._(this.tester, this.dependencies, this.engines, this._session);
+  SoundScreenRig._(
+    this.tester,
+    this.dependencies,
+    this.engines,
+    this.keyboard,
+    this._session,
+  );
 
   /// The chat.
   static const ChatId chat = ChatId('chat');
@@ -155,7 +161,13 @@ final class SoundScreenRig {
         ),
       ),
     );
-    final rig = SoundScreenRig._(tester, dependencies, engines, () => session!);
+    final rig = SoundScreenRig._(
+      tester,
+      dependencies,
+      engines,
+      keyboard,
+      () => session!,
+    );
     await rig.settle();
     return rig;
   }
@@ -165,6 +177,9 @@ final class SoundScreenRig {
 
   /// The players made.
   final FakePlayerBackend engines;
+
+  /// The on-screen keyboard's height, which the test moves.
+  final SoftKeyboardPort$Fake keyboard;
 
   final FakeRecordSession Function() _session;
 

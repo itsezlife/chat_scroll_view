@@ -39,6 +39,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/scroll_to_botto
 import 'package:chat_scroll_view_example/src/feature/chat/widget/side_controls/chat_side_controls.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/unread_separator.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_record_input.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_drop_zones.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_bottom_chrome.dart';
@@ -495,7 +496,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
                   child: ChatRecordLayer(
                     recording: _session.composer.recording,
                     enabled: !_previewing.value,
-                    composerFocus: _session.composer.input.composer.focusNode,
+                    input: ComposerRecordInput(_input),
                     child: _buildChatRegion(
                       search: search,
                       mobilePanel: mobilePanel,

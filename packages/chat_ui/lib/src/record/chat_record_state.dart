@@ -1,4 +1,6 @@
 import 'package:chat_capabilities/chat_capabilities.dart' show DenialReason;
+import 'package:chat_ui/src/record/chat_record_focus_policy.dart'
+    show ChatRecordEnding;
 import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart';
 
@@ -29,6 +31,7 @@ final class ChatRecordState {
     this.isElsewhere = false,
     this.isLocked = false,
     this.wasTooShort = false,
+    this.ending,
     this.showsStart = false,
   });
 
@@ -67,6 +70,10 @@ final class ChatRecordState {
   /// Whether the last recording here was let go before it was long enough to
   /// keep, so that it ended as if it had never begun. Until the next begins.
   final bool wasTooShort;
+
+  /// How the last recording here ended. Null before the first, from when the
+  /// next begins, and for one the chat was left with.
+  final ChatRecordEnding? ending;
 
   /// Whether a recording that only starts may be drawn already: nothing asks
   /// the user for the microphone or the camera any more, by
@@ -116,6 +123,7 @@ final class ChatRecordState {
       other.isElsewhere == isElsewhere &&
       other.isLocked == isLocked &&
       other.wasTooShort == wasTooShort &&
+      other.ending == ending &&
       other.showsStart == showsStart;
 
   @override
@@ -129,6 +137,7 @@ final class ChatRecordState {
     isElsewhere,
     isLocked,
     wasTooShort,
+    ending,
     showsStart,
   );
 

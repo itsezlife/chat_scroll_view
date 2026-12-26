@@ -204,6 +204,8 @@ import 'feature/audio/data/voice_needs_whole_test.dart'
     as voice_needs_whole_test;
 import 'feature/audio/model/chat_moments_test.dart' as chat_moments_test;
 import 'feature/audio/widget/chat_once_test.dart' as chat_once_test;
+import 'feature/audio/widget/chat_record_keyboard_test.dart'
+    as chat_record_keyboard_test;
 import 'feature/audio/widget/chat_recording_test.dart' as chat_recording_test;
 import 'feature/audio/widget/chat_sounds_test.dart' as chat_sounds_test;
 import 'feature/audio/widget/cue_settings_section_test.dart'
@@ -2197,5 +2199,9 @@ void main() {
   group(
     'backend/feed/account_without_a_log_test.dart',
     account_without_a_log_test.main,
+  );
+  group(
+    'feature/audio/widget/chat_record_keyboard_test.dart',
+    chat_record_keyboard_test.main,
   );
 }

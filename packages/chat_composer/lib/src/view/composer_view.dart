@@ -911,7 +911,11 @@ class _ComposerViewState extends State<ComposerView>
       children: [
         for (final action in _rowActions(ActionPlacement.leading))
           _button(action),
-        Expanded(child: _rowPanel(context)),
+        // Keyed, so it is the same one whichever actions stand beside it.
+        Expanded(
+          key: const ValueKey<String>('row-panel'),
+          child: _rowPanel(context),
+        ),
         for (final action in _rowActions(ActionPlacement.trailing))
           _button(action),
         ?widget.trailing,

@@ -302,6 +302,33 @@ void main() {
     await tester.pump(second);
   });
 
+  testWidgets('a host that keeps the focus in the text keeps it with keys too, '
+      'and without a field it goes to them', (tester) async {
+    final field = FocusNode();
+    addTearDown(field.dispose);
+    final rig = await pump(
+      tester,
+      policy: ChatRecordPolicy.desktop.copyWith(
+        focus: ChatRecordFocusPolicy.ios,
+      ),
+      field: field,
+    );
+    await start(rig);
+    expect(field.hasFocus, isTrue);
+    await press(tester, LogicalKeyboardKey.escape);
+    await rig.run(settle);
+    expect(find.byType(ChromeAlert), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('chrome-alert-confirm')));
+    await rig.run(second);
+    field.unfocus();
+    await tester.pump();
+    rig.record.key(RecordKey.recordVoice);
+    await rig.run(second);
+    await press(tester, LogicalKeyboardKey.enter);
+    await rig.run(second);
+    expect(rig.sent, hasLength(1));
+  });
+
   testWidgets('R-37: a platform without keys leaves them all and the focus '
       'where it is', (tester) async {
     final field = FocusNode();

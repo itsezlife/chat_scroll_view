@@ -213,6 +213,9 @@ import 'record/chat_record_desk_test.dart' as record_chat_record_desk_test;
 import 'record/chat_record_desktop_test.dart'
     as record_chat_record_desktop_test;
 import 'record/chat_record_flight_test.dart' as record_chat_record_flight_test;
+import 'record/chat_record_focus_policy_test.dart'
+    as record_chat_record_focus_policy_test;
+import 'record/chat_record_focus_test.dart' as record_chat_record_focus_test;
 import 'record/chat_record_forms_test.dart' as record_chat_record_forms_test;
 import 'record/chat_record_keys_test.dart' as record_chat_record_keys_test;
 import 'record/chat_record_kind_hint_test.dart'
@@ -620,6 +623,11 @@ void main() {
     record_record_strip_motion_test.main,
   );
   group('record_chat_record_flight_test', record_chat_record_flight_test.main);
+  group(
+    'record_chat_record_focus_policy_test',
+    record_chat_record_focus_policy_test.main,
+  );
+  group('record_chat_record_focus_test', record_chat_record_focus_test.main);
   group(
     'record_record_flight_frame_test',
     record_record_flight_frame_test.main,
