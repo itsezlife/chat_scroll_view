@@ -135,6 +135,8 @@ import 'common/router/app_sheet_test.dart' as app_sheet_test;
 import 'common/router/app_surface_keyboard_test.dart'
     as app_surface_keyboard_test;
 import 'common/storage/chat_facts_codec_test.dart' as chat_facts_codec_test;
+import 'common/storage/chat_message_cache_codec_test.dart'
+    as chat_message_cache_codec_test;
 import 'common/storage/chat_records_test.dart' as chat_records_test;
 import 'common/storage/chat_rights_codec_test.dart' as chat_rights_codec_test;
 import 'common/storage/database_test.dart' as database_test;
@@ -2197,5 +2199,9 @@ void main() {
   group(
     'backend/feed/account_without_a_log_test.dart',
     account_without_a_log_test.main,
+  );
+  group(
+    'common/storage/chat_message_cache_codec_test.dart',
+    chat_message_cache_codec_test.main,
   );
 }

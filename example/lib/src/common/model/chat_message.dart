@@ -104,6 +104,7 @@ class ChatMessage$User extends ChatMessage {
     List<MediaItem> media = const [],
     Map<String, Object?> payload = const {},
     this.reactions,
+    this.contentOpened = false,
   }) : body = Markdown.fromString(content),
        emojiOnly = _emojiOnlyOf(content),
        media = List.unmodifiable(media),
@@ -124,6 +125,7 @@ class ChatMessage$User extends ChatMessage {
     List<MediaItem> media = const [],
     Map<String, Object?> payload = const {},
     this.reactions,
+    this.contentOpened = false,
   }) : emojiOnly = _emojiOnlyOf(body.markdown),
        media = List.unmodifiable(media),
        payload = Map.unmodifiable(payload),
@@ -164,6 +166,11 @@ class ChatMessage$User extends ChatMessage {
   /// not in it: the chat shows `OutboxChat.reactionsAt`.
   final MessageReactions? reactions;
 
+  /// Whether the message's voice or round video was opened: a received one by
+  /// the user on any of their devices, the user's own by someone it was sent
+  /// to.
+  final bool contentOpened;
+
   /// Whether the message puts its media above its text (and its link
   /// preview card above the text): the payload's `invertMedia`.
   bool get invertMedia =>
@@ -196,8 +203,13 @@ class ChatMessage$User extends ChatMessage {
   ChatMessage$User withReactions(MessageReactions? reactions) =>
       _copy(reactions: reactions);
 
+  /// A copy whose content was opened; nothing closes it again.
+  ChatMessage$User withContentOpened() =>
+      _copy(reactions: reactions, contentOpened: true);
+
   ChatMessage$User _copy({
     required MessageReactions? reactions,
+    bool? contentOpened,
     DateTime? createdAt,
     DateTime? updatedAt,
     String? content,
@@ -219,6 +231,7 @@ class ChatMessage$User extends ChatMessage {
     media: media ?? this.media,
     payload: payload,
     reactions: reactions,
+    contentOpened: contentOpened ?? this.contentOpened,
   );
 
   static bool _carriesMedia(
