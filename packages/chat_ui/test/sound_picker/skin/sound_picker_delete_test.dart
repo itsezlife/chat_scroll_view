@@ -69,9 +69,11 @@ void main() {
       expect(rig.actions.isSelecting, isFalse);
     });
 
-    testWidgets('it is shared', (tester) async {
+    testWidgets('it is shared, once in a burst', (tester) async {
       final rig = await held(tester);
-      await tester.tap(find.bySemanticsLabel('Share'));
+      final share = find.bySemanticsLabel('Share');
+      await tester.tap(share);
+      await tester.tap(share, warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(rig.shared.single.single.title, 'Knock');
     });

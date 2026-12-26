@@ -54,6 +54,17 @@ void main() {
     expect(rig.picker.value.tones, hasLength(3));
   });
 
+  testWidgets('a burst on its action asks once', (tester) async {
+    await pump(tester);
+    await pull(tester, 'Knock', -90);
+    final pill = tester.getCenter(find.byKey(SoundPickerSwipe.pillKey));
+    await tester.tapAt(pill);
+    await tester.tapAt(pill);
+    await tester.tapAt(pill);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete tone'), findsOneWidget);
+  });
+
   testWidgets('one row is open at a time, and a tap closes it and chooses '
       'nothing', (tester) async {
     final rig = await pump(tester);

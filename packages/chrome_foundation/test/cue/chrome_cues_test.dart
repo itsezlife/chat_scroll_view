@@ -60,9 +60,7 @@ void main() {
         sound: ChromeSoundSlot.notice,
         volume: 0.5,
       );
-      door(
-        const ChromeCueTable({ChromeMoment.noticeArrived: row}),
-      ).raise(
+      door(const ChromeCueTable({ChromeMoment.noticeArrived: row})).raise(
         ChromeMoment.noticeArrived,
         sample: tone,
         volume: 0.5,
@@ -82,11 +80,9 @@ void main() {
 
     test('are held by the guards, and add nothing to a row without', () {
       recording = true;
-      door(_both).raise(
-        ChromeMoment.messageSent,
-        sample: tone,
-        pattern: pattern,
-      );
+      door(
+        _both,
+      ).raise(ChromeMoment.messageSent, sample: tone, pattern: pattern);
       expect(sink.played.single.$2.sound, isNull);
       expect(sink.played.single.$2.pattern, pattern);
 

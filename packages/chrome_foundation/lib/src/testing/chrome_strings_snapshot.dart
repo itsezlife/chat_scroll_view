@@ -579,7 +579,7 @@ abstract final class ChromeStringsSnapshot {
         'soundPicker.deleteText[Bell]': tones.deleteText('Bell'),
         'soundPicker.wrongType': tones.wrongType,
         'soundPicker.tooLarge[102400]': tones.tooLarge(100 * 1024),
-        'soundPicker.tooLong[5]': tones.tooLong(const Duration(seconds: 5)),
+        'soundPicker.tooLong[0]': tones.tooLong(Duration.zero),
         'soundPicker.tooMany[100]': tones.tooMany(100),
         'soundPicker.addFailed': tones.addFailed,
         'soundPicker.removeFailed': tones.removeFailed,

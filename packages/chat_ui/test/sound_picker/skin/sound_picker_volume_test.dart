@@ -53,6 +53,23 @@ void main() {
     expect(rig.previews.whereType<SoundPreview$Play>(), hasLength(1));
   });
 
+  testWidgets('pressed in a burst never sounds twice at a time', (
+    tester,
+  ) async {
+    final rig = await pump(tester);
+    final middle = lineOf(tester).center;
+    for (var i = 0; i < 4; i++) {
+      await tester.tapAt(middle);
+    }
+    await tester.pumpAndSettle();
+    var sounding = 0;
+    for (final preview in rig.previews) {
+      sounding += preview is SoundPreview$Play ? 1 : -1;
+      expect(sounding, lessThanOrEqualTo(1));
+    }
+    expect(rig.previews.whereType<SoundPreview$Play>(), isNotEmpty);
+  });
+
   testWidgets('read from right to left is loudest at the left', (tester) async {
     final rig = await pump(tester, direction: TextDirection.rtl);
     final line = lineOf(tester);
