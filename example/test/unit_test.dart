@@ -204,6 +204,7 @@ import 'feature/audio/data/player_backend_on_demand_test.dart'
     as player_backend_on_demand_test;
 import 'feature/audio/data/record_takes_test.dart' as record_takes_test;
 import 'feature/audio/data/sent_recordings_test.dart' as sent_recordings_test;
+import 'feature/audio/data/sound_ports_test.dart' as sound_ports_test;
 import 'feature/audio/data/spent_content_test.dart' as spent_content_test;
 import 'feature/audio/data/voice_needs_whole_test.dart'
     as voice_needs_whole_test;
@@ -737,6 +738,7 @@ import 'panel_perf/acceptance_runner_test.dart'
 import 'panel_perf/acceptance_test.dart' as panel_perf_acceptance_test;
 import 'panel_perf/frame_metrics_test.dart' as panel_perf_frame_metrics_test;
 import 'panel_perf/report_test.dart' as panel_perf_report_test;
+import 'platform/host_declarations_test.dart' as host_declarations_test;
 
 void main() {
   group('backend/mention_directory_test.dart', mention_directory_test.main);
@@ -2217,4 +2219,6 @@ void main() {
     opened_content_report_test.main,
   );
   group('feature/audio/widget/chat_opened_test.dart', chat_opened_test.main);
+  group('feature/audio/data/sound_ports_test.dart', sound_ports_test.main);
+  group('platform/host_declarations_test.dart', host_declarations_test.main);
 }

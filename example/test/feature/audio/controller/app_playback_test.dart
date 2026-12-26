@@ -157,6 +157,21 @@ void main() {
     expect(gone, hasLength(1));
   });
 
+  test('with no chat and no bar on the screen the system still pauses and '
+      'plays', () async {
+    await read();
+    opened.items.toggle(idOf(1));
+    await pumpEventQueue();
+    opened.close();
+
+    system.press(const NowPlayingCommand.pause());
+    await pumpEventQueue();
+    expect(voice(), isA<PlaybackSlotState$Paused>());
+    system.press(const NowPlayingCommand.play());
+    await pumpEventQueue();
+    expect(voice(), isA<PlaybackSlotState$Playing>());
+  });
+
   test('a chat opened for a message goes to it, once', () async {
     playback.revealOnceOpen(chat, 2);
     final revealed = <int>[];

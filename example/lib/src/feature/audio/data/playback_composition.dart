@@ -61,7 +61,7 @@ abstract final class PlaybackComposition {
         self: self,
         mark: mark,
         report: report,
-        surface: () => ports.systemControls?.call(l10n().appTitle),
+        surface: () => ports.systemControls?.call(l10n()),
         words: () => ChromeStringsL10n.of(l10n()).player!,
         sent: sent,
         know: files?.know,

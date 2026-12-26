@@ -4507,4 +4507,19 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get labServerRemove => 'Исключить меня из этого чата';
+
+  @override
+  String get nowPlayingChannel => 'Воспроизведение';
+
+  @override
+  String get nowPlayingStop => 'Остановить';
+
+  @override
+  String get nowPlayingBack => 'Назад';
+
+  @override
+  String get nowPlayingForward => 'Вперёд';
+
+  @override
+  String get nowPlayingRepeat => 'Повтор';
 }

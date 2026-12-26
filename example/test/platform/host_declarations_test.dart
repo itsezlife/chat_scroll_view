@@ -23,6 +23,8 @@ void main() {
     for (final permission in [
       'FOREGROUND_SERVICE',
       'FOREGROUND_SERVICE_MEDIA_PLAYBACK',
+      // The link of a wireless headset, before Android 12.
+      'MODIFY_AUDIO_SETTINGS',
     ]) {
       expect(manifest, contains('"android.permission.$permission"'));
     }
@@ -44,7 +46,7 @@ void main() {
 
   test('iOS plays on in the background', () {
     final modes = RegExp(
-      '<key>UIBackgroundModes</key>\\s*<array>(.*?)</array>',
+      r'<key>UIBackgroundModes</key>\s*<array>(.*?)</array>',
       dotAll: true,
     ).firstMatch(File('ios/Runner/Info.plist').readAsStringSync())?.group(1);
     expect(modes, contains('<string>audio</string>'));
