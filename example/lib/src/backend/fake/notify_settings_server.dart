@@ -39,11 +39,8 @@ final class NotifySettingsServer$Fake implements NotifySettingsServer {
   Future<AccountNotifySettings> _reach(
     ChatServerRequest request,
     AccountNotifySettings Function() handler,
-  ) async {
-    try {
-      return await _server.requests.answer(request, handler);
-    } on ChatServerUnreachable catch (error, stackTrace) {
-      Error.throwWithStackTrace(NotifySettingsUnreachable(error), stackTrace);
-    }
-  }
+  ) => ChatServerRequests.reach(
+    () => _server.requests.answer(request, handler),
+    NotifySettingsUnreachable.new,
+  );
 }

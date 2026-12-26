@@ -105,11 +105,6 @@ final class PresenceSource$Supabase implements PresenceRemote {
       _reached(_client.setLastSeenPrivacy(privacy.value));
 
   // [call], a server not reached told as the presence seam tells it.
-  static Future<T> _reached<T>(Future<T> call) async {
-    try {
-      return await call;
-    } on BackendFailure$Unreachable catch (error) {
-      throw PresenceUnreachable(error);
-    }
-  }
+  static Future<T> _reached<T>(Future<T> call) =>
+      BackendFailure.reach(() => call, PresenceUnreachable.new);
 }

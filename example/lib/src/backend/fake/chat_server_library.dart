@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:chat_scroll_view_example/src/backend/account_library.dart'
     show LibraryFilePart;
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_page.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/library_sources.dart';
 import 'package:chat_scroll_view_example/src/common/model/bundled_item.dart';
@@ -40,7 +41,7 @@ final class ChatServerLibrary {
     PageToken? after,
   }) => _requests.answer(
     ChatServerRequest.installedPacks,
-    () => _page(
+    () => ChatServerPage.of(
       [for (final pack in _packs) (id: pack.id, title: pack.title)],
       limit,
       after,
@@ -59,7 +60,7 @@ final class ChatServerLibrary {
     PageToken? after,
   }) => _requests.answer(
     ChatServerRequest.packContents,
-    () => _page(_packOf(id)?.items ?? const [], limit, after),
+    () => ChatServerPage.of(_packOf(id)?.items ?? const [], limit, after),
   );
 
   /// [limit] of the content that stands for [query] or is called by it, after
@@ -70,7 +71,7 @@ final class ChatServerLibrary {
     PageToken? after,
   }) => _requests.answer(ChatServerRequest.searchContent, () {
     final wanted = query.trim().toLowerCase();
-    return _page(
+    return ChatServerPage.of(
       [
         for (final item in _content.values)
           if (item.descriptor case final descriptor
@@ -137,18 +138,5 @@ final class ChatServerLibrary {
       if (pack.id == id) return pack;
     }
     return null;
-  }
-
-  // A cursor is how many came before.
-  static LibraryPage<T> _page<T>(List<T> all, int limit, PageToken? after) {
-    final start = switch (after) {
-      final after? => int.parse(after.value),
-      null => 0,
-    };
-    final end = start + limit;
-    return LibraryPage(
-      all.skip(start).take(limit).toList(),
-      next: end < all.length ? PageToken('$end') : null,
-    );
   }
 }

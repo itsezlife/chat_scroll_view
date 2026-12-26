@@ -201,13 +201,11 @@ final class PresenceSource$Fake implements PresenceRemote {
         ownRevision.value++;
       });
 
-  Future<T> _asked<T>(ChatServerRequest request, T Function() answer) async {
-    try {
-      return await _server.requests.answer(request, answer);
-    } on ChatServerUnreachable catch (error, stackTrace) {
-      Error.throwWithStackTrace(PresenceUnreachable(error), stackTrace);
-    }
-  }
+  Future<T> _asked<T>(ChatServerRequest request, T Function() answer) =>
+      ChatServerRequests.reach(
+        () => _server.requests.answer(request, answer),
+        PresenceUnreachable.new,
+      );
 
   // --- Driving the peers ------------------------------------------------------
 

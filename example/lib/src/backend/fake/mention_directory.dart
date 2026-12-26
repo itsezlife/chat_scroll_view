@@ -63,11 +63,6 @@ final class MentionDirectory$Fake implements MentionDirectory {
   Future<Set<String>> mentionable(ChatId chat, Set<String> ids) =>
       _reach(() => _server.people.mentionable(chat, ids));
 
-  static Future<T> _reach<T>(Future<T> Function() ask) async {
-    try {
-      return await ask();
-    } on ChatServerUnreachable catch (error, stackTrace) {
-      Error.throwWithStackTrace(MentionsUnreachable(error), stackTrace);
-    }
-  }
+  static Future<T> _reach<T>(Future<T> Function() ask) =>
+      ChatServerRequests.reach(ask, MentionsUnreachable.new);
 }

@@ -33,17 +33,10 @@ final class NotifySettingsServer$Supabase implements NotifySettingsServer {
   @override
   Future<AccountNotifySettings> reset() => _reach(_client.resetNotifySettings);
 
-  // A body that is not the function's is something else answering for it: not
-  // reached either.
   static Future<AccountNotifySettings> _reach(
     Future<BackendNotifySettingsDto> Function() call,
-  ) async {
-    try {
-      return BackendAdapter.notifySettingsOf(await call());
-    } on BackendFailure$Unreachable catch (error, stackTrace) {
-      Error.throwWithStackTrace(NotifySettingsUnreachable(error), stackTrace);
-    } on BackendFailure$Malformed catch (error, stackTrace) {
-      Error.throwWithStackTrace(NotifySettingsUnreachable(error), stackTrace);
-    }
-  }
+  ) => BackendFailure.reach(
+    () async => BackendAdapter.notifySettingsOf(await call()),
+    NotifySettingsUnreachable.new,
+  );
 }

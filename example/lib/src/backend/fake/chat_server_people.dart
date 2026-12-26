@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_page.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/library_sources.dart'
@@ -84,7 +85,7 @@ final class ChatServerPeople {
     PageToken? after,
   }) => _server.requests.answer(ChatServerRequest.members, () {
     final wanted = query.toLowerCase();
-    return _page(
+    return ChatServerPage.of(
       [
         for (final member in _mentionableIn(chatId))
           if ((member.username ?? '').toLowerCase().startsWith(wanted) ||
@@ -111,7 +112,7 @@ final class ChatServerPeople {
         for (final match in _tag.allMatches(message.body)) match[1]!,
       ...?_seed.hashtags[chatId],
     };
-    return _page(
+    return ChatServerPage.of(
       [
         for (final tag in used)
           if (tag.toLowerCase().startsWith(wanted)) tag,
@@ -152,18 +153,5 @@ final class ChatServerPeople {
       for (final SeedPerson(:id, :name, :username) in people)
         (id: '${id.value}', name: name, username: username),
     ];
-  }
-
-  // A cursor is how many came before.
-  static LibraryPage<T> _page<T>(List<T> all, int limit, PageToken? after) {
-    final start = switch (after) {
-      final after? => int.parse(after.value),
-      null => 0,
-    };
-    final end = start + limit;
-    return LibraryPage(
-      all.skip(start).take(limit).toList(),
-      next: end < all.length ? PageToken('$end') : null,
-    );
   }
 }

@@ -157,7 +157,10 @@ final class SyncSource$Supabase implements SyncSource {
   );
 
   // One request as the session's user: a server not reached is
-  // [SyncUnreachable], anything else goes up as it is.
+  // [SyncUnreachable], anything else goes up as it is. An answer that is not the
+  // function's too, unlike in the other seams (`BackendFailure.reach`): the
+  // server did answer, so no link comes back to ask again after, and the
+  // engine asks again by itself what failed.
   Future<T> _request<T>(Future<T> Function(BackendAdapter adapter) call) async {
     try {
       return await call(await _adapter());

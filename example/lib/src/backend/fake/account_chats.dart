@@ -15,12 +15,13 @@ final class AccountChats$Fake implements AccountChats {
   @override
   Future<ChatFacts> facts(ChatId chat) async {
     try {
-      return await _server.chatFacts(chat);
+      return await ChatServerRequests.reach(
+        () => _server.chatFacts(chat),
+        ChatsUnreachable.new,
+      );
     } on ChatServerRefused catch (refused) {
       if (refused.code != ChatServer$Fake.notAMember) rethrow;
       return const ChatFacts(rights: ChatRights.removed());
-    } on ChatServerUnreachable catch (error, stackTrace) {
-      Error.throwWithStackTrace(ChatsUnreachable(error), stackTrace);
     }
   }
 }
