@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:chat_composer/chat_composer.dart' show ComposerMetrics;
 import 'package:chat_scroll_view_example/src/feature/audio/controller/chat_recording.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/model/sound_platform_target.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/composer_record_slot.dart';
@@ -174,22 +177,27 @@ class ChatRecordBox extends StatelessWidget {
   );
 }
 
-/// The picture of a round video being recorded, over the chat and its header.
+/// The picture of a round video being recorded: over the chat and its header,
+/// and under the composer, behind which the screen is dark too.
 class ChatRecordPicture extends StatelessWidget {
-  /// The picture, which ends over the composer: [covered] is its height, the
-  /// keyboard under it included.
+  /// The picture over the composer: [covered] is its height, the keyboard
+  /// under it included.
   const ChatRecordPicture({required this.covered, super.key});
 
   /// How much at the bottom is the composer's.
   final ValueListenable<double> covered;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: covered,
-    builder: (context, covered, child) =>
-        Positioned(left: 0, top: 0, right: 0, bottom: covered, child: child!),
+  Widget build(BuildContext context) => Positioned.fill(
     child: switch (ChatRecordScope.maybeOf(context)) {
-      final slot? => ChatRecordRound(skin: slot.round),
+      final slot? => ValueListenableBuilder(
+        valueListenable: covered,
+        // The composer's own room over its row is not covered.
+        builder: (context, covered, _) => ChatRecordRound(
+          skin: slot.round,
+          covered: math.max(0, covered - ComposerMetrics.islandTopGap),
+        ),
+      ),
       null => const SizedBox.shrink(),
     },
   );
