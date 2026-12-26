@@ -1,8 +1,10 @@
 import 'package:chat_ui/src/player/player_bar_controller.dart';
+import 'package:chat_ui/src/player/player_bar_policy.dart';
 import 'package:chat_ui/src/player/player_bar_state.dart';
 import 'package:chat_ui/src/player/skin/player_bar_clock.dart';
 import 'package:chat_ui/src/player/skin/player_bar_controls.dart';
 import 'package:chat_ui/src/player/skin/player_bar_layout.dart';
+import 'package:chat_ui/src/player/skin/player_bar_line_view.dart';
 import 'package:chat_ui/src/player/skin/player_bar_slots.dart';
 import 'package:chat_ui/src/player/skin/player_bar_specs.dart';
 import 'package:chat_ui/src/player/skin/player_bar_style.dart';
@@ -161,6 +163,20 @@ class _PlayerBarRowState extends State<PlayerBarRow> {
                 ),
               ),
             ),
+        // Above the text and the buttons, whose lowest edge it may cover.
+        if (shown.progress != PlayerBarProgress.none)
+          LayoutId(
+            id: PlayerBarLayer.line,
+            child: KeyedSubtree(
+              key: PlayerBarRow.lineKey,
+              child: _slot(
+                context,
+                view,
+                widget.slots.line,
+                PlayerBarProgressLine(view: view, clock: _clock),
+              ),
+            ),
+          ),
       ],
     );
   }

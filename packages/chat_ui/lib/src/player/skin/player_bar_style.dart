@@ -256,6 +256,7 @@ final class PlayerBarStyle extends Equatable {
       overhang: 0,
       heightOver: 6,
       hitHeight: 6,
+      hasTrack: true,
     ),
     menu: PlayerBarMenuSpec(
       look: ChromeMenuLook.classic(
@@ -355,7 +356,12 @@ final class PlayerBarStyle extends Equatable {
       fillsRow: false,
     ),
     speed: PlayerBarSpeedSpec(suffix: 'x', roll: null),
-    line: PlayerBarLineSpec(radius: 0, overhang: 0, hitHeight: 8),
+    line: PlayerBarLineSpec(
+      radius: 0,
+      overhang: 0,
+      hitHeight: 8,
+      hasTrack: true,
+    ),
     menu: PlayerBarMenuSpec(
       look: ChromeMenuLook.classic(placement: ChromeMenuPlacement()),
       hasNames: false,

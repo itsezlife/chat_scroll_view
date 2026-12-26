@@ -496,6 +496,7 @@ final class PlayerBarLineSpec extends Equatable {
     this.overhang = 1,
     this.heightOver = 4,
     this.hitHeight = 12,
+    this.hasTrack = false,
     this.grow = const MotionSpec(Duration(milliseconds: 150), Curves.linear),
   });
 
@@ -514,6 +515,9 @@ final class PlayerBarLineSpec extends Equatable {
   /// How tall the room is that takes hold of it, where it seeks.
   final double hitHeight;
 
+  /// Whether what is still to come is drawn too.
+  final bool hasTrack;
+
   /// How it grows under the pointer.
   final MotionSpec grow;
 
@@ -524,6 +528,7 @@ final class PlayerBarLineSpec extends Equatable {
     double? overhang,
     double? heightOver,
     double? hitHeight,
+    bool? hasTrack,
     MotionSpec? grow,
   }) => PlayerBarLineSpec(
     height: height ?? this.height,
@@ -531,6 +536,7 @@ final class PlayerBarLineSpec extends Equatable {
     overhang: overhang ?? this.overhang,
     heightOver: heightOver ?? this.heightOver,
     hitHeight: hitHeight ?? this.hitHeight,
+    hasTrack: hasTrack ?? this.hasTrack,
     grow: grow ?? this.grow,
   );
 
@@ -541,6 +547,7 @@ final class PlayerBarLineSpec extends Equatable {
     overhang,
     heightOver,
     hitHeight,
+    hasTrack,
     grow,
   ];
 }

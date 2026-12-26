@@ -158,6 +158,7 @@ export 'src/player/player_bar_state.dart';
 export 'src/player/player_bar_text.dart';
 export 'src/player/skin/player_bar_controls.dart';
 export 'src/player/skin/player_bar_frames.dart';
+export 'src/player/skin/player_bar_line_view.dart';
 export 'src/player/skin/player_bar_row.dart';
 export 'src/player/skin/player_bar_slots.dart';
 export 'src/player/skin/player_bar_specs.dart';
