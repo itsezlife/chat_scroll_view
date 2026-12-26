@@ -35,7 +35,7 @@ final class AppPlayback {
   /// [platform].
   ///
   /// [memory] and [places] keep what is remembered over a restart. [mark]
-  /// tells the account what was opened. [surface] is the system's controls,
+  /// tells the account what was opened. [surface] makes the system's controls,
   /// null where there are none, and [words] what they and the bar say.
   AppPlayback({
     required this.platform,
@@ -46,17 +46,43 @@ final class AppPlayback {
     required FloatingPlaces places,
     required UserId? Function() self,
     required MarkContentOpened mark,
-    required NowPlayingSurface? surface,
+    required NowPlayingSurface? Function() surface,
     required PlayerStrings Function() words,
     TrackedTransfers? transfers,
-  }) : _self = self,
-       _words = words {
-    player = PolicySharedPlayer(
-      backends: backends,
-      arbiter: arbiter,
+  }) : _hasTouch = hasTouch,
+       _arbiter = arbiter,
+       _backends = backends,
+       _places = places,
+       _self = self,
+       _mark = mark,
+       _surface = surface,
+       _words = words,
+       _transfers = transfers;
+
+  final bool _hasTouch;
+  final SoundArbiter _arbiter;
+  final PlayerBackends _backends;
+  final FloatingPlaces _places;
+  final UserId? Function() _self;
+  final MarkContentOpened _mark;
+  final NowPlayingSurface? Function() _surface;
+  final PlayerStrings Function() _words;
+  final TrackedTransfers? _transfers;
+
+  // Made with the first screen that reads any of it, not by the app's start.
+  _Players? _$players;
+  _Players get _players {
+    assert(!_$disposed, 'The playback is disposed.');
+    return _$players ??= _make();
+  }
+
+  _Players _make() {
+    final player = PolicySharedPlayer(
+      backends: _backends,
+      arbiter: _arbiter,
       policy: SharedPlayerPolicy.of(platform),
       routes: SoundPolicies.of(platform).routes,
-      transfers: transfers,
+      transfers: _transfers,
       store: memory,
       listened: ChatListenedSink(
         ContentOpened(
@@ -68,38 +94,42 @@ final class AppPlayback {
           },
           mark: (chat, ids) {
             openedContent.add(chat, ids);
-            return mark(chat, ids);
+            return _mark(chat, ids);
           },
           report: openedContent,
         ),
       ),
     );
-    bar = PlayerBarController(
+    return (
       player: player,
-      policy: PlayerBarPolicy.of(platform, hasTouch: hasTouch),
-      factsOf: factsOf,
-      mayAct: (_, _) => _mayAct(),
-    )..addOpenListener(_go);
-    full = FullPlayerController(
-      player: player,
-      policy: FullPlayerPolicy.of(platform),
-      factsOf: factsOf,
-    );
-    float = FloatingMediaController(
-      player: player,
-      rows: rows,
-      policy: FloatingMediaPolicy.of(platform),
-      places: places,
-      recording: recordingRound,
-    )..addRevealListener((item) => _go(PlayerBarDestination.item(item)));
-    if (surface != null) {
-      _$system = NowPlayingPublisher(
+      bar: PlayerBarController(
         player: player,
-        surface: surface,
-        detailsOf: _detailsOf,
-        onOpen: (item) => _go(PlayerBarDestination.item(item)),
-      );
-    }
+        policy: PlayerBarPolicy.of(platform, hasTouch: _hasTouch),
+        factsOf: factsOf,
+        mayAct: (_, _) => _mayAct(),
+      )..addOpenListener(_go),
+      full: FullPlayerController(
+        player: player,
+        policy: FullPlayerPolicy.of(platform),
+        factsOf: factsOf,
+      ),
+      float: FloatingMediaController(
+        player: player,
+        rows: rows,
+        policy: FloatingMediaPolicy.of(platform),
+        places: _places,
+        recording: recordingRound,
+      )..addRevealListener((item) => _go(PlayerBarDestination.item(item))),
+      system: switch (_surface()) {
+        final surface? => NowPlayingPublisher(
+          player: player,
+          surface: surface,
+          detailsOf: _detailsOf,
+          onOpen: (item) => _go(PlayerBarDestination.item(item)),
+        ),
+        null => null,
+      },
+    );
   }
 
   /// Whose rules everything here follows.
@@ -118,24 +148,21 @@ final class AppPlayback {
   final ValueNotifier<bool> recordingRound = ValueNotifier(false);
 
   /// The player.
-  late final SharedPlayer player;
+  SharedPlayer get player => _players.player;
 
   /// What every screen's bar shows.
-  late final PlayerBarController bar;
+  PlayerBarController get bar => _players.bar;
 
   /// What the full player shows.
-  late final FullPlayerController full;
+  FullPlayerController get full => _players.full;
 
   /// The round video over the app.
-  late final FloatingMediaController float;
+  FloatingMediaController get float => _players.float;
 
   /// Goes where no open chat can: to a message of another chat, to the full
   /// player. The app's navigator sets it.
   ValueChanged<PlayerBarDestination>? goes;
 
-  final UserId? Function() _self;
-  final PlayerStrings Function() _words;
-  NowPlayingPublisher? _$system;
   bool _$disposed = false;
 
   // The chats whose screens are there, the topmost last.
@@ -265,18 +292,35 @@ final class AppPlayback {
   /// Ends everything. Idempotent.
   void dispose() {
     if (_$disposed) return;
-    _$disposed = true;
     for (final chat in [..._$open]) {
       chat.close();
     }
-    // The system's controls first: they would show a player that is gone.
-    _$system?.dispose();
-    float.dispose();
-    full.dispose();
-    bar.dispose();
-    player.dispose();
+    _$disposed = true;
+    if (_$players
+        case (
+              :final player,
+              :final bar,
+              :final full,
+              :final float,
+              :final system,
+            )?) {
+      // The system's controls first: they would show a player that is gone.
+      system?.dispose();
+      float.dispose();
+      full.dispose();
+      bar.dispose();
+      player.dispose();
+    }
     rows.dispose();
     recordingRound.dispose();
     openedContent.dispose();
   }
 }
+
+typedef _Players = ({
+  SharedPlayer player,
+  PlayerBarController bar,
+  FullPlayerController full,
+  FloatingMediaController float,
+  NowPlayingPublisher? system,
+});

@@ -55,7 +55,7 @@ void main() {
       places: FloatingPlaces(),
       self: () => me,
       mark: (chat, ids) async => marked.add((chat, ids)),
-      surface: system,
+      surface: () => system,
       words: () => ChromeStringsL10n.of(
         lookupAppLocalizations(const Locale('en')),
       ).player!,
