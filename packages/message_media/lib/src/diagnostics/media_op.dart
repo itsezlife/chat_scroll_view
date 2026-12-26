@@ -118,6 +118,12 @@ enum MediaHitOutcome {
 
   /// The card's action button was activated.
   action,
+
+  /// An item that plays was started, paused or gone on with.
+  toggle,
+
+  /// An item's position was moved.
+  seek,
 }
 
 /// When an item's rectangle was missing; the `at` of a

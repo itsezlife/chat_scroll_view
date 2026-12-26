@@ -42,6 +42,10 @@ enum MediaViewOncePlay {
 /// | Info line | performer | performer, or the size | length and size; the clock while active | the same |
 /// | Time | "elapsed / total" on a third line | none | "elapsed / total" while active | elapsed, beside the seek line |
 /// | Cover on the control | yes | yes | yes | yes |
+/// | Control | 44 | 44 | 44 | 48 |
+/// | Row, alone | 78, three lines, 270 wide at least | the file row's | the file row's | 64 |
+/// | A long name is cut | at its end | in its middle | in its middle | in its middle |
+/// | Scrim over the cover | 39 % | 30 % | 33 % | 30 % |
 /// | Seek line | in the performer's place while active, on release | none | none | in the info line once started, live |
 ///
 /// | Round row | [android] | [ios] | [desktop] | [web] |

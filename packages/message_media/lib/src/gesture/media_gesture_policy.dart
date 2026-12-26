@@ -5,7 +5,7 @@ import 'package:chrome_foundation/chrome_foundation.dart'
 import 'package:flutter/foundation.dart';
 import 'package:message_media/src/message_media_hit_part.dart';
 import 'package:mpx_core/mpx_core.dart'
-    show AssetLoadState, AssetTransfer$Sent, MediaStatusIcon;
+    show AssetLoadState, AssetTransfer$Sent, MediaStatus, MediaStatusIcon;
 
 /// Where a tap cancels an item that is loading, in normal mode.
 enum MediaLoadingTap {
@@ -40,6 +40,13 @@ enum MediaPartAction {
 
   /// The item's hidden spoiler is revealed, and nothing else.
   reveal,
+
+  /// The item starts, pauses or goes on (`MediaItemPlayback.toggle`).
+  toggle,
+
+  /// The item's position moves to where the tap is
+  /// (`MediaItemPlayback.seek`).
+  seek,
 
   /// Nothing: the part is the viewport's (the options affordance opens the
   /// message menu).
@@ -84,6 +91,8 @@ final class MediaHoverLook {
 /// | Tap on an item whose own upload finished while its album sends (`AssetTransfer.sent`, the sent check) | nothing, on the picture or the check | the same | the same | the same |
 /// | Tap on a file row whose control offers download ([actionOf]'s `fileRow`) | downloads | the same | the same | the same |
 /// | Tap on a file row that loads | nothing (its control cancels) | cancels | cancels | cancels |
+/// | Tap on a row that plays ([actionOf]'s `control`) | as on its play control | the same | the same | the same |
+/// | Tap on its seek line | moves the position | the same | the same | the same |
 /// | Click cursor over a part ([clickCursor]) | no | no | yes, plain in selection | with a mouse ([hoverNeedsMouse]) |
 /// | Hover ([hover]) | none | none | cell-local highlight, 200 ms | the same, with a mouse |
 /// | Repeated activation ([activationGuard]) | dropped for 400 ms | the same | the same | the same |
@@ -198,23 +207,32 @@ final class MediaGesturePolicy {
   /// loads, a row cancels where [loadingTap] says the content cancels and
   /// does nothing otherwise; there is no viewer to open on bytes that are
   /// not here.
+  ///
+  /// A row that plays gives its [control] (`MediaRowPolicy.controlOf`): its
+  /// play control, and a tap elsewhere on the row, does what the control
+  /// shows. A load or an upload the control would stop is stopped from the
+  /// rest of the row only where [loadingTap] and [sendingTap] say so.
   MediaPartAction actionOf(
     MediaPart part,
     AssetLoadState state, {
     PointerDeviceKind pointer = PointerDeviceKind.mouse,
     bool sentCheck = false,
     bool fileRow = false,
+    MediaStatus? control,
   }) => switch (part) {
     MediaPart.spoiler => MediaPartAction.reveal,
+    MediaPart.seek => MediaPartAction.seek,
     MediaPart.options ||
-    MediaPart.control ||
-    MediaPart.seek ||
     MediaPart.speed ||
     MediaPart.transcriptButton ||
     MediaPart.transcriptText => MediaPartAction.none,
-    MediaPart.status || MediaPart.content
+    MediaPart.status || MediaPart.content || MediaPart.control
         when sentCheck && state.transfer is AssetTransfer$Sent =>
       MediaPartAction.none,
+    MediaPart.control => _controlActionOf(control),
+    MediaPart.content
+        when control != null && control.icon != MediaStatusIcon.cancel =>
+      _controlActionOf(control),
     MediaPart.status => switch (state.status().icon) {
       MediaStatusIcon.download => MediaPartAction.download,
       MediaStatusIcon.cancel => MediaPartAction.cancel,
@@ -239,6 +257,16 @@ final class MediaGesturePolicy {
       MediaPartAction.none,
     MediaPart.content => MediaPartAction.openViewer,
   };
+
+  static MediaPartAction _controlActionOf(MediaStatus? control) =>
+      switch (control?.icon) {
+        MediaStatusIcon.play || MediaStatusIcon.pause => MediaPartAction.toggle,
+        MediaStatusIcon.download => MediaPartAction.download,
+        MediaStatusIcon.cancel => MediaPartAction.cancel,
+        MediaStatusIcon.check ||
+        MediaStatusIcon.none ||
+        null => MediaPartAction.none,
+      };
 
   MediaSendingTap _sendingTapOf(PointerDeviceKind pointer) =>
       ChromeInputClass.fromPointerKind(pointer) == ChromeInputClass.touch

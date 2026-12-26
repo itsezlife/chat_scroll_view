@@ -106,7 +106,8 @@ values.
 `MessageMediaView` paints a layout: each cell at its rect, keyed by its
 `MediaItemId`, so a cell keeps its element and binding across any
 re-layout. A cell is built by the policy's builder for its shape: `box`
-(photo, video, animation; default `MediaBoxCell`) or `row` (file and
+(photo, video, animation; default `MediaBoxCell`), `audio` (default
+`MediaAudioRowCell`, see Rows that play) or `row` (file and
 custom kinds; default `MediaRowCell`, which draws a `MediaFileRow`: the
 control, or the thumbnail with the control centred on it, the name cut in
 the middle (`MiddleElidedText`; a tooltip with the full name on desktop),
@@ -161,6 +162,8 @@ In normal mode the view performs the part's action
 | --- | --- | --- | --- | --- |
 | content | opens the viewer (`onOpenViewer`) | the same; a loading item cancels | the same; a loading item cancels | the same; a loading item cancels |
 | status | downloads, cancels, retries | the same | the same | the same |
+| an audio row's control, or the rest of the row | plays, pauses; downloads first where the policy needs the whole file | the same | the same | the same |
+| an audio row's seek line | moves the position | no line | no line | as on Android |
 | hidden spoiler | reveals only | the same | the same | the same |
 | cursor, hover | none | none | click cursor over a part, a 200 ms highlight on the item; plain in selection | as on desktop for a mouse; none for a touch screen or a stylus, read from each event's pointer kind |
 
@@ -237,6 +240,27 @@ policy.copyWith(
   rows: policy.rows.copyWith(
     voice: policy.rows.voice.copyWith(
       speed: policy.rows.voice.speed.copyWith(onRow: true),
+    ),
+  ),
+);
+```
+
+An `audio` item is a file row that plays (`MediaAudioRowCell`): the control
+over the disc or the track's cover, its title and performer, a clock, and a
+seek line where the policy has one. A tap on the control, or on the rest of
+the row, starts and pauses it; a tap on the seek line moves it. What it says
+and shows is `MediaAudioRowPolicy`, its geometry and type `MediaAudioRowLook`,
+its colours `MediaFileRowColors`, and `MediaCellBuilders.audio` replaces the
+cell. Give your words for a track without a title or a performer:
+
+```dart
+policy.copyWith(
+  rows: policy.rows.copyWith(
+    audio: policy.rows.audio.copyWith(
+      words: MediaAudioWords(
+        unknownTitle: l10n.unknownTitle,
+        unknownPerformer: l10n.unknownArtist,
+      ),
     ),
   ),
 );

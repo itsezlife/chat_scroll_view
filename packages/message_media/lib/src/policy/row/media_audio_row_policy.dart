@@ -1,6 +1,12 @@
-import 'package:content_model/content_model.dart' show MusicPolicy;
+import 'package:chrome_foundation/chrome_foundation.dart' show MediaStrings;
+import 'package:content_model/content_model.dart'
+    show MediaItem, MusicNameSource, MusicPolicy;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 import 'package:message_media/src/playback/media_playback_state.dart';
+import 'package:message_media/src/policy/media_file_stack_policy.dart';
+import 'package:message_media/src/policy/media_file_text.dart';
+import 'package:message_media/src/policy/row/media_audio_row_look.dart';
 import 'package:message_media/src/policy/row/media_row_clock.dart';
 import 'package:message_media/src/policy/row/media_row_seek.dart';
 
@@ -32,6 +38,7 @@ final class MediaSeekLine {
     required this.seek,
     this.shown = MediaSeekLineShown.active,
     this.besideClock = false,
+    this.clockGap = 8,
     this.buffered = true,
     this.thickness = 2,
     this.thumbRadius = 6,
@@ -50,6 +57,9 @@ final class MediaSeekLine {
   /// Whether the clock keeps the start of the info line and the bar the rest
   /// of it, rather than the bar all of it.
   final bool besideClock;
+
+  /// The gap between the clock and the bar, [besideClock].
+  final double clockGap;
 
   /// Whether the buffered share shows.
   final bool buffered;
@@ -86,6 +96,7 @@ final class MediaSeekLine {
     MediaRowSeek? seek,
     MediaSeekLineShown? shown,
     bool? besideClock,
+    double? clockGap,
     bool? buffered,
     double? thickness,
     double? thumbRadius,
@@ -97,6 +108,7 @@ final class MediaSeekLine {
     seek: seek ?? this.seek,
     shown: shown ?? this.shown,
     besideClock: besideClock ?? this.besideClock,
+    clockGap: clockGap ?? this.clockGap,
     buffered: buffered ?? this.buffered,
     thickness: thickness ?? this.thickness,
     thumbRadius: thumbRadius ?? this.thumbRadius,
@@ -112,6 +124,7 @@ final class MediaSeekLine {
       other.seek == seek &&
       other.shown == shown &&
       other.besideClock == besideClock &&
+      other.clockGap == clockGap &&
       other.buffered == buffered &&
       other.thickness == thickness &&
       other.thumbRadius == thumbRadius &&
@@ -126,6 +139,7 @@ final class MediaSeekLine {
     seek,
     shown,
     besideClock,
+    clockGap,
     buffered,
     thickness,
     thumbRadius,
@@ -150,6 +164,8 @@ final class MediaAudioRowPolicy {
     this.lengthAndSizeSeparator = ', ',
     this.seekLine,
     this.cover = true,
+    this.look = const MediaAudioRowLook(),
+    this.words = const MediaAudioWords(),
   });
 
   /// Android's; see `MediaRowPolicy`.
@@ -166,6 +182,42 @@ final class MediaAudioRowPolicy {
       swap: Duration(milliseconds: 100),
       swapScale: 0.7,
     ),
+    look: MediaAudioRowLook(
+      // A control 12 from the bubble's edge as a file's, three lines beside
+      // it, and 6 less at each side shared with another row.
+      metrics: MediaFileRowMetrics(
+        height: 78,
+        leading: Rect.fromLTWH(10, 11, 44, 44),
+        textLeft: 63,
+        trailingPadding: 41,
+        nameTop: 11,
+        infoTop: 33,
+        linkTop: 55,
+      ),
+      groupedMetrics: MediaFileRowMetrics(
+        height: 66,
+        leading: Rect.fromLTWH(10, 5, 44, 44),
+        textLeft: 63,
+        trailingPadding: 41,
+        nameTop: 5,
+        infoTop: 27,
+        linkTop: 49,
+      ),
+      text: MediaFileText(
+        nameSize: 16,
+        nameWeight: FontWeight.w500,
+        infoSize: 15,
+      ),
+      timeSize: 12,
+      minWidth: 270,
+      timeGrowth: MediaFileTimeGrowth(
+        reserve: 86,
+        wrapGrowth: 14,
+        inlineGrowth: 0,
+      ),
+      elidesMiddle: false,
+      coverScrim: Color(0x64000000),
+    ),
   );
 
   /// iOS's; see `MediaRowPolicy`.
@@ -179,6 +231,7 @@ final class MediaAudioRowPolicy {
     music: MusicPolicy.desktop,
     info: MediaAudioInfo.lengthAndSize,
     clock: MediaRowClock(active: MediaClockForm.elapsedOfTotal),
+    look: MediaAudioRowLook(coverScrim: Color(0x54000000)),
   );
 
   /// The web's; see `MediaRowPolicy`.
@@ -196,6 +249,22 @@ final class MediaAudioRowPolicy {
       ),
       shown: MediaSeekLineShown.started,
       besideClock: true,
+    ),
+    look: MediaAudioRowLook(
+      metrics: MediaFileRowMetrics(
+        height: 64,
+        leading: Rect.fromLTWH(12, 8, 48, 48),
+        textLeft: 72,
+        trailingPadding: 10,
+        placement: MediaFileTextPlacement.centredOnLeading,
+      ),
+      groupedMetrics: MediaFileRowMetrics(
+        height: 56,
+        leading: Rect.fromLTWH(12, 4, 48, 48),
+        textLeft: 72,
+        trailingPadding: 10,
+        placement: MediaFileTextPlacement.centredOnLeading,
+      ),
     ),
   );
 
@@ -227,6 +296,70 @@ final class MediaAudioRowPolicy {
   /// Whether a track's cover fills the control, under the row's scrim.
   final bool cover;
 
+  /// The row's geometry and type, where they are not the file row's.
+  final MediaAudioRowLook look;
+
+  /// What the row calls a track that does not say what it is.
+  final MediaAudioWords words;
+
+  /// The name line of [item]: its title, or performer and title on one line
+  /// where [music] joins them; the file's name, the host's word or the
+  /// file's kind for a track without one.
+  String nameOf(MediaItem item, MediaStrings strings) {
+    final title = music.titleOf(item)?.text ?? words.unknownTitle;
+    final performer = switch (music.performerOf(item)) {
+      (source: MusicNameSource.performer, :final text) => text,
+      _ => null,
+    };
+    final parts = switch (music.nameSeparator) {
+      null => [?title],
+      _ => [?performer, ?title],
+    };
+    return parts.isEmpty
+        ? strings.fileKind
+        : parts.join(music.nameSeparator ?? '');
+  }
+
+  /// The line under the name of [item] at rest.
+  String infoOf(MediaItem item, MediaStrings strings) {
+    final size = switch (item.descriptor.byteSize) {
+      final bytes? => strings.size(bytes),
+      null => null,
+    };
+    return switch (info) {
+      MediaAudioInfo.performer => _performerOf(item) ?? size ?? '',
+      MediaAudioInfo.lengthAndSize => [
+        if (item.descriptor.duration case final total?)
+          MediaRowClock(
+            padsMinutes: clock?.padsMinutes ?? false,
+          ).textOf(const MediaPlaybackState.idle(), total: total),
+        ?size,
+      ].join(lengthAndSizeSeparator),
+    };
+  }
+
+  /// Whether [infoOf] tells [item]'s size, so the bytes that came take its
+  /// place while the item downloads.
+  bool infoTellsSize(MediaItem item) => switch (info) {
+    MediaAudioInfo.performer => _performerOf(item) == null,
+    MediaAudioInfo.lengthAndSize => true,
+  };
+
+  /// Whether the clock has the info line's place for an item in [state].
+  bool clockReplacesInfo(MediaPlaybackState state) =>
+      clock != null &&
+      !timeLine &&
+      switch (seekLine) {
+        final line? => line.shows(state),
+        null => state is MediaPlaybackState$Active,
+      };
+
+  String? _performerOf(MediaItem item) => switch (music.performerOf(item)) {
+    (source: MusicNameSource.performer, :final text) => text,
+    (source: MusicNameSource.unknown, text: _) => words.unknownPerformer,
+    _ => null,
+  };
+
   /// This policy with some parts replaced; [clock] and [seekLine] are
   /// cleared with [replaceClock] and [replaceSeekLine].
   MediaAudioRowPolicy copyWith({
@@ -240,6 +373,8 @@ final class MediaAudioRowPolicy {
     MediaSeekLine? seekLine,
     bool replaceSeekLine = false,
     bool? cover,
+    MediaAudioRowLook? look,
+    MediaAudioWords? words,
   }) => MediaAudioRowPolicy(
     music: music ?? this.music,
     info: info ?? this.info,
@@ -250,5 +385,36 @@ final class MediaAudioRowPolicy {
         lengthAndSizeSeparator ?? this.lengthAndSizeSeparator,
     seekLine: replaceSeekLine ? seekLine : seekLine ?? this.seekLine,
     cover: cover ?? this.cover,
+    look: look ?? this.look,
+    words: words ?? this.words,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is MediaAudioRowPolicy &&
+      identical(other.music, music) &&
+      other.info == info &&
+      other.needsWholeFile == needsWholeFile &&
+      other.clock == clock &&
+      other.timeLine == timeLine &&
+      other.lengthAndSizeSeparator == lengthAndSizeSeparator &&
+      other.seekLine == seekLine &&
+      other.cover == cover &&
+      other.look == look &&
+      other.words == words;
+
+  @override
+  int get hashCode => Object.hash(
+    MediaAudioRowPolicy,
+    music,
+    info,
+    needsWholeFile,
+    clock,
+    timeLine,
+    lengthAndSizeSeparator,
+    seekLine,
+    cover,
+    look,
+    words,
   );
 }

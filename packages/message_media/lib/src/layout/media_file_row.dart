@@ -24,6 +24,8 @@ final class MediaFileRow {
     required this.infoText,
     this.nameText = '',
     this.link,
+    this.time,
+    this.seek,
     this.captionSlot,
     this.carriesTime = false,
     this.mirrorsInRtl = false,
@@ -66,6 +68,13 @@ final class MediaFileRow {
   /// draw one; null otherwise.
   final Rect? link;
 
+  /// The time line's box in an audio row that has one; null otherwise.
+  final Rect? time;
+
+  /// The seek line's box in an audio row whose policy has one, as wide as
+  /// its bar and as high as answers the pointer; null otherwise.
+  final Rect? seek;
+
   /// Where the item's own caption goes, in layout coordinates: under the
   /// row, the stack's width and the caption's measured height; null when
   /// the item has no caption of its own.
@@ -98,6 +107,8 @@ final class MediaFileRow {
       other.infoText == infoText &&
       other.nameText == nameText &&
       other.link == link &&
+      other.time == time &&
+      other.seek == seek &&
       other.captionSlot == captionSlot &&
       other.carriesTime == carriesTime &&
       other.mirrorsInRtl == mirrorsInRtl;
@@ -114,6 +125,8 @@ final class MediaFileRow {
     infoText,
     nameText,
     link,
+    time,
+    seek,
     captionSlot,
     carriesTime,
     mirrorsInRtl,

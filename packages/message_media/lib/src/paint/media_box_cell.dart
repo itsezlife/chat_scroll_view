@@ -102,7 +102,10 @@ class MediaBoxCell extends StatelessWidget {
   /// the sent check in the control's place, and a failed send no control.
   /// A slot that throws is reported (`media` / `cellFailed`) and the stock
   /// part shows.
-  static AssetViewSkin skinOf(MediaCellData data) {
+  ///
+  /// [keepsFailed] shows the control of a failed send too: a row that plays
+  /// plays what is on the device, sent or not.
+  static AssetViewSkin skinOf(MediaCellData data, {bool keepsFailed = false}) {
     final chrome = MediaChromeData(
       cell: data.cell,
       item: data.item,
@@ -135,29 +138,31 @@ class MediaBoxCell extends StatelessWidget {
         state,
         stock,
       ),
-      status: (context, state, stock) =>
-          switch ((data.sendState, state.transfer)) {
-            (MediaSendState.failed, _) => const SizedBox.shrink(),
-            (_, AssetTransfer$Sent()) when MediaSentCheck.shownIn(data.block) =>
-              _ControlsFade(
-                child: guarded(
-                  MediaBuilder.sentCheck,
-                  slots?.sentCheck ?? MediaSentCheck.builder,
-                  context,
-                  state,
-                  stock,
-                ),
-              ),
-            _ => _ControlsFade(
-              child: guarded(
-                MediaBuilder.statusControl,
-                slots?.statusControl,
-                context,
-                state,
-                stock,
-              ),
+      status: (context, state, stock) => switch ((
+        data.sendState,
+        state.transfer,
+      )) {
+        (MediaSendState.failed, _) when !keepsFailed => const SizedBox.shrink(),
+        (_, AssetTransfer$Sent()) when MediaSentCheck.shownIn(data.block) =>
+          _ControlsFade(
+            child: guarded(
+              MediaBuilder.sentCheck,
+              slots?.sentCheck ?? MediaSentCheck.builder,
+              context,
+              state,
+              stock,
             ),
-          },
+          ),
+        _ => _ControlsFade(
+          child: guarded(
+            MediaBuilder.statusControl,
+            slots?.statusControl,
+            context,
+            state,
+            stock,
+          ),
+        ),
+      },
     );
   }
 

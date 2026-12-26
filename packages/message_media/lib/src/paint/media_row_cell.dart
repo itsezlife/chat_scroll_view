@@ -404,7 +404,14 @@ class MediaRowCell extends StatelessWidget {
 @immutable
 final class MediaFileRowColors {
   /// Colours of the given parts.
-  const MediaFileRowColors({this.disc, this.discIcon, this.back});
+  const MediaFileRowColors({
+    this.disc,
+    this.discIcon,
+    this.back,
+    this.seekPlayed,
+    this.seekBuffered,
+    this.seekTrack,
+  });
 
   /// The disc's fill and the control's on it.
   final Color? disc;
@@ -415,13 +422,28 @@ final class MediaFileRowColors {
   /// A picture row's box fill while no picture is drawn.
   final Color? back;
 
+  /// The played share of an audio row's seek line and its thumb; null is the
+  /// disc's colour.
+  final Color? seekPlayed;
+
+  /// The share of the seek line that can play without waiting; null is
+  /// [seekPlayed] at 50 %.
+  final Color? seekBuffered;
+
+  /// The rest of the seek line; null is [seekPlayed] at 30 %.
+  final Color? seekTrack;
+
   @override
   bool operator ==(Object other) =>
       other is MediaFileRowColors &&
       other.disc == disc &&
       other.discIcon == discIcon &&
-      other.back == back;
+      other.back == back &&
+      other.seekPlayed == seekPlayed &&
+      other.seekBuffered == seekBuffered &&
+      other.seekTrack == seekTrack;
 
   @override
-  int get hashCode => Object.hash(disc, discIcon, back);
+  int get hashCode =>
+      Object.hash(disc, discIcon, back, seekPlayed, seekBuffered, seekTrack);
 }

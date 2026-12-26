@@ -226,6 +226,10 @@ final class MessageMediaPolicy {
   /// cells draw by it, whichever step the policy holds.
   final MediaFileStackPolicy fileStack;
 
+  /// [fileStack] with [rows]' audio form: what the layout step lays file
+  /// stacks out by and the row cells draw by.
+  MediaFileStackPolicy get fileRows => fileStack.copyWith(audio: rows.audio);
+
   /// The link preview card: the layout step lays the card out by it and
   /// the card draws by it, whichever step the policy holds.
   final LinkPreviewCardPolicy linkPreview;
@@ -273,7 +277,7 @@ final class MessageMediaPolicy {
     final laid = corners.resolve(
       layoutStep.layout(
         _frameOf(input),
-        fileStack: fileStack,
+        fileStack: fileRows,
         linkPreview: linkPreview,
       ),
       input,

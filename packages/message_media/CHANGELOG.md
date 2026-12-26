@@ -13,6 +13,14 @@ this package is pre-1.0.
   binds it to its player. `testing.dart` has a fake and the contract.
 - `MediaRowPolicy` (`MessageMediaPolicy.rows`): what varies on voice, audio
   and round rows, with presets for Android, iOS, the desktop and the web.
+- The audio form of the file row (`MediaAudioRowCell`,
+  `MediaCellBuilders.audio`): play control over the disc or the cover, title
+  and performer, clock and seek line, per platform. An `audio` item was a
+  plain file row before; without a `MediaItemPlaybackScope` its control does
+  nothing.
+- `MediaAudioRowLook` (geometry and type), `MediaAudioWords` (the host's words
+  for an unnamed track), `MediaSeekBar`, and the seek line's colours in
+  `MediaFileRowColors`.
 - Body part hits on `control`, `seek`, `speed`, `transcriptButton` and
   `transcriptText`, and `MessageMediaState.setTranscriptOpen`.
 

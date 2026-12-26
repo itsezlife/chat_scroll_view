@@ -377,7 +377,12 @@ class MessageMediaView extends StatelessWidget {
         MediaBlock$FileStack() => block.rowOf(cell.itemId),
         _ => null,
       },
-      fileStack: isRow ? policy.fileStack : null,
+      fileStack: isRow ? policy.fileRows : null,
+      rows: isRow ? policy.rows : null,
+      pressable: switch (selection) {
+        final selection? => !selection.isSelectionMode,
+        null => false,
+      },
       chrome: policy.chrome,
       correlation: correlation,
       sendState: sendState,

@@ -280,6 +280,21 @@ V-43, V-51 to V-53).
   rather than repeats.
 - The speed button is on the row in no preset (the reference clients keep it
   on the bar, table row P-23); `MediaRowSpeed.onRow` puts it there.
+- The audio form is laid out by the file stack (`MediaFileStackPolicy.audio`,
+  which the message media policy fills from its `rows`), so tracks and files
+  group in one stack; what differs from a file's row is `MediaAudioRowLook`,
+  null for the same. It has a cell builder of its own beside `row`, so a host
+  that replaced the file row keeps it for files alone.
+- A tap anywhere on an audio row but its seek line does what its control
+  shows; the viewer never opens on it. Its control and the rest of the row
+  share the one activation guard.
+- The bytes take the info line's place only where that line tells the size; a
+  performer stays while the file comes.
+- The words for an unnamed track are the host's (`MediaAudioWords` on the
+  policy). Without them the row says the file's name or kind, and the size.
+  They move to the chrome strings when a player surface needs the same words.
+- The row takes taps on the seek line; the horizontal drag needs the
+  viewport's arbitration and comes with the waveform's.
 - The seam's contract cases need no test framework, so the package's
   dependencies stay as they were.
 
