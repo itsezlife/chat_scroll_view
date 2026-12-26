@@ -23,6 +23,22 @@ void main() {
     expect(RecordTokens.fromPalette(const ChromePalette.dark()).sparkle.a, 1);
   });
 
+  test('the round has colours of its own, seen over any picture', () {
+    for (final palette in const [ChromePalette.light(), ChromePalette.dark()]) {
+      final round = RecordTokens.fromPalette(palette).round;
+      expect(round.veil.withValues(alpha: 1), palette.surface);
+      expect(round.veil.a, closeTo(232 / 255, 0.002));
+      expect(round.ring, const Color(0xFFFFFFFF));
+      expect(round.cameraIcon, isNot(round.cameraFill));
+    }
+    final a = RecordTokens.fromPalette(const ChromePalette.light()).round;
+    final b = RecordTokens.fromPalette(const ChromePalette.dark()).round;
+    expect(RecordRoundTokens.lerp(a, b, 0), a);
+    expect(RecordRoundTokens.lerp(a, b, 1), b);
+    expect(a.copyWith(ring: a.veil).ring, a.veil);
+    expect(a.copyWith(ring: a.veil), isNot(a));
+  });
+
   test('two groups interpolate from one to the other', () {
     final a = RecordTokens.fromPalette(const ChromePalette.light());
     final b = RecordTokens.fromPalette(const ChromePalette.dark());
@@ -72,5 +88,7 @@ void main() {
       ),
     );
     expect(seen.slideToCancel.toLowerCase(), contains('cancel'));
+    expect(seen.holdForRound, isNot(seen.holdForVoice));
+    expect(seen.switchCamera, isNotEmpty);
   });
 }

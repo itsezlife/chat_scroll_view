@@ -35,6 +35,39 @@ void main() {
     expectChromeText(tester);
   });
 
+  testWidgets('an arrow points down from the box, so far from its end', (
+    tester,
+  ) async {
+    const arrow = ChromeTooltipArrow(fromEnd: 30);
+    await tester.pumpWidget(
+      _host(const ChromeTooltip(text: 'Hold to record', arrow: arrow)),
+    );
+    final box = tester.getSize(find.byType(ChromeTooltip));
+    final line = arrow.outline(
+      Offset.zero & box,
+      radius: 3,
+      direction: TextDirection.ltr,
+    );
+    final tip = Offset(box.width - 30, box.height - 1);
+    expect(line.contains(tip.translate(0, 1.1)), isFalse);
+    expect(line.contains(tip), isTrue);
+    expect(line.contains(tip.translate(6, 0)), isFalse);
+    final mirrored = arrow.outline(
+      Offset.zero & box,
+      radius: 3,
+      direction: TextDirection.rtl,
+    );
+    expect(mirrored.contains(Offset(30, box.height - 1)), isTrue);
+    // Never past a rounded corner.
+    const far = ChromeTooltipArrow(fromEnd: -50);
+    final kept = far.outline(
+      Offset.zero & box,
+      radius: 3,
+      direction: TextDirection.ltr,
+    );
+    expect(kept.getBounds().right, box.width);
+  });
+
   testWidgets('the hint is centred, wider padded and a live region', (
     tester,
   ) async {

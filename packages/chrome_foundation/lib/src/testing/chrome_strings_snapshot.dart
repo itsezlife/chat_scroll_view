@@ -470,6 +470,16 @@ abstract final class ChromeStringsSnapshot {
         'record.pause': record.pause,
         'record.resume': record.resume,
         'record.recording[0:05]': record.recording('0:05'),
+        'record.holdForVoice': record.holdForVoice,
+        'record.holdForRound': record.holdForRound,
+        'record.holdForVoiceOnly': record.holdForVoiceOnly,
+        'record.holdForRoundOnly': record.holdForRoundOnly,
+        'record.switchCamera': record.switchCamera,
+        'record.flashOn': record.flashOn,
+        'record.flashOff': record.flashOff,
+        'record.delete': record.delete,
+        'record.trimStart': record.trimStart,
+        'record.trimEnd': record.trimEnd,
       },
       for (final (reaction, name) in [('👍', 'emoji'), (null, 'custom')])
         for (final mine in [false, true])

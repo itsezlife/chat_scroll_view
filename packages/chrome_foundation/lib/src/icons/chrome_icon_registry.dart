@@ -1,3 +1,4 @@
+import 'package:chrome_foundation/src/icons/chrome_camera_glyphs.dart';
 import 'package:chrome_foundation/src/icons/chrome_icon_id.dart';
 import 'package:chrome_foundation/src/icons/chrome_icon_painter.dart';
 import 'package:chrome_foundation/src/icons/chrome_mark_glyphs.dart';
@@ -114,6 +115,18 @@ final class ChromeIconRegistry {
     ChromeIconId.nextReaction: ChromeIconPainter.stroke(
       ChromeReactionGlyph.outline,
       weight: 1.7,
+    ),
+    ChromeIconId.switchCamera: ChromeIconPainter.stroke(
+      ChromeCameraGlyphs.change,
+      weight: 1.8,
+    ),
+    ChromeIconId.flash: ChromeIconPainter.stroke(
+      ChromeCameraGlyphs.flash,
+      weight: 1.8,
+    ),
+    ChromeIconId.flashOff: ChromeIconPainter.stroke(
+      ChromeCameraGlyphs.flashOff,
+      weight: 1.8,
     ),
     ChromeIconId.reaction: ChromeIconPainter.paint(ChromeReactionGlyph.paint),
   });

@@ -68,17 +68,36 @@ void main() {
     }
   });
 
-  test('a control\'s stroke is one closed line within its box', () {
+  test('the outlined heart is one closed line', () {
+    final painter = ChromeIconRegistry.stock.painterFor(
+      ChromeIconId.nextReaction,
+    );
+    final lines = (painter as ChromeIconPainter$Stroke).glyph.path
+        .computeMetrics()
+        .toList();
+    expect(lines.single.isClosed, isTrue);
+  });
+
+  test('a camera has a glyph for changing it and its flash, on and off', () {
+    expect(
+      ChromeIconId.strokeIds,
+      containsAll(<ChromeIconId>[
+        ChromeIconId.switchCamera,
+        ChromeIconId.flash,
+        ChromeIconId.flashOff,
+      ]),
+    );
+  });
+
+  test('a control\'s stroke is one path within its box', () {
     for (final id in ChromeIconId.strokeIds) {
       switch (ChromeIconRegistry.stock.painterFor(id)) {
         case ChromeIconPainter$Stroke(:final glyph, :final weight):
-          final lines = glyph.path.computeMetrics().toList();
-          expect(lines.single.isClosed, isTrue, reason: id.value);
           final drawn = glyph.path.getBounds().inflate(weight / 2);
-          expect(drawn.left, greaterThan(0));
-          expect(drawn.top, greaterThan(0));
-          expect(drawn.right, lessThan(glyph.grid));
-          expect(drawn.bottom, lessThan(glyph.grid));
+          expect(drawn.left, greaterThan(0), reason: id.value);
+          expect(drawn.top, greaterThan(0), reason: id.value);
+          expect(drawn.right, lessThan(glyph.grid), reason: id.value);
+          expect(drawn.bottom, lessThan(glyph.grid), reason: id.value);
         case _:
           fail('${id.value} is not a stroke');
       }

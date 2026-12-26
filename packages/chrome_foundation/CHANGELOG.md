@@ -13,6 +13,13 @@ package is pre-1.0.
   requires them; `fromPalette` derives them.
 - `RecordStrings` in `ChromeStrings.record`: optional, so a host that does not
   record gives none; `ChromeStringsScope.recordOf` asserts them.
+- `RecordTokens.round` (`RecordRoundTokens`): the colours of a round video's
+  picture, its ring, the camera's buttons and the trim line. `RecordStrings`
+  has the words of the kind hint, the camera's buttons and the trim line; both
+  are required where a host gives its own.
+- The icons `switchCamera`, `flash` and `flashOff`.
+- `ChromeTooltip.arrow` (`ChromeTooltipArrow`): the box points at a control
+  under it.
 
 ### Added (the header panel stack)
 

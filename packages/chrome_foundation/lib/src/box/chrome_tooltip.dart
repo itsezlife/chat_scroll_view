@@ -1,6 +1,7 @@
 import 'package:chrome_foundation/src/sheet/chrome_sheet_route.dart';
 import 'package:chrome_foundation/src/theme/chrome_theme_scope.dart';
 import 'package:chrome_foundation/src/theme/chrome_typography.dart';
+import 'package:chrome_foundation/src/tokens/panel_tokens.dart';
 import 'package:flutter/widgets.dart';
 
 /// The measures of a [ChromeTooltip]'s box, per use: the pointer's tooltip
@@ -64,6 +65,123 @@ final class ChromeTooltipMetrics {
   final TextAlign textAlign;
 }
 
+/// The arrow of a [ChromeTooltip] at a control under it: a small beak that
+/// grows out of the box's lower edge and points down.
+@immutable
+final class ChromeTooltipArrow {
+  /// An arrow whose tip is [fromEnd] from the box's end edge.
+  const ChromeTooltipArrow({
+    required this.fromEnd,
+    this.width = 14,
+    this.height = 6,
+    this.tip = 2,
+  });
+
+  /// How far the tip is from the end edge of the box. It stays clear of the
+  /// rounded corners.
+  final double fromEnd;
+
+  /// How wide the arrow is where it leaves the box.
+  final double width;
+
+  /// How far it reaches below the box.
+  final double height;
+
+  /// How round the tip is.
+  final double tip;
+
+  /// The box with its arrow as one line in [rect], the arrow's height
+  /// included, its corners rounded by [radius].
+  Path outline(
+    Rect rect, {
+    required double radius,
+    required TextDirection direction,
+  }) {
+    final bottom = rect.bottom - height;
+    final half = width / 2;
+    final clear = radius + half;
+    final wanted = switch (direction) {
+      TextDirection.ltr => rect.right - fromEnd,
+      TextDirection.rtl => rect.left + fromEnd,
+    };
+    final x = rect.width <= clear * 2
+        ? rect.center.dx
+        : wanted.clamp(rect.left + clear, rect.right - clear);
+    final corner = Radius.circular(radius);
+    // The point the flanks aim at: the rounding takes half of its way back.
+    final aim = rect.bottom + tip / 2;
+    final back = tip / (height + tip / 2);
+    return Path()
+      ..moveTo(rect.left + radius, rect.top)
+      ..lineTo(rect.right - radius, rect.top)
+      ..arcToPoint(Offset(rect.right, rect.top + radius), radius: corner)
+      ..lineTo(rect.right, bottom - radius)
+      ..arcToPoint(Offset(rect.right - radius, bottom), radius: corner)
+      ..lineTo(x + half, bottom)
+      ..lineTo(x + half * back, aim - tip)
+      ..quadraticBezierTo(x, aim, x - half * back, aim - tip)
+      ..lineTo(x - half, bottom)
+      ..lineTo(rect.left + radius, bottom)
+      ..arcToPoint(Offset(rect.left, bottom - radius), radius: corner)
+      ..lineTo(rect.left, rect.top + radius)
+      ..arcToPoint(Offset(rect.left + radius, rect.top), radius: corner)
+      ..close();
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChromeTooltipArrow &&
+      other.fromEnd == fromEnd &&
+      other.width == width &&
+      other.height == height &&
+      other.tip == tip;
+
+  @override
+  int get hashCode => Object.hash(fromEnd, width, height, tip);
+}
+
+final class _ArrowBoxPainter extends CustomPainter {
+  const _ArrowBoxPainter({
+    required this.arrow,
+    required this.metrics,
+    required this.direction,
+    required this.fill,
+    required this.border,
+  });
+
+  final ChromeTooltipArrow arrow;
+  final ChromeTooltipMetrics metrics;
+  final TextDirection direction;
+  final Color fill;
+  final Color border;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = arrow.outline(
+      (Offset.zero & size).deflate(metrics.edge / 2),
+      radius: metrics.radius,
+      direction: direction,
+    );
+    canvas
+      ..drawPath(line, Paint()..color = fill)
+      ..drawPath(
+        line,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = metrics.edge
+          ..color = border,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_ArrowBoxPainter oldDelegate) =>
+      oldDelegate.arrow != arrow ||
+      oldDelegate.metrics != metrics ||
+      oldDelegate.direction != direction ||
+      oldDelegate.fill != fill ||
+      oldDelegate.border != border;
+}
+
 /// The chrome's one tooltip box: [text] in the theme's tooltip colours,
 /// shaped by [metrics].
 ///
@@ -77,6 +195,7 @@ class ChromeTooltip extends StatelessWidget {
     required this.text,
     this.metrics = ChromeTooltipMetrics.pointer,
     this.liveRegion = false,
+    this.arrow,
     super.key,
   });
 
@@ -90,6 +209,9 @@ class ChromeTooltip extends StatelessWidget {
   /// hint shown in answer to a tap is, a pointer's tooltip is not.
   final bool liveRegion;
 
+  /// The arrow that points at a control under the box; null for none.
+  final ChromeTooltipArrow? arrow;
+
   @override
   Widget build(BuildContext context) {
     final panel = ChromeThemeScope.panelOf(context);
@@ -98,13 +220,10 @@ class ChromeTooltip extends StatelessWidget {
       child: ChromeTextRoot(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: m.maxWidth),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: panel.tooltipFill,
-              border: Border.all(color: panel.tooltipBorder, width: m.edge),
-              borderRadius: BorderRadius.circular(m.radius),
-            ),
-            child: Padding(
+          child: _boxed(
+            context,
+            panel,
+            Padding(
               padding: m.padding + EdgeInsets.all(m.edge),
               child: Semantics(
                 liveRegion: liveRegion,
@@ -127,4 +246,29 @@ class ChromeTooltip extends StatelessWidget {
       ),
     );
   }
+
+  Widget _boxed(BuildContext context, PanelTokens panel, Widget child) =>
+      switch (arrow) {
+        null => DecoratedBox(
+          decoration: BoxDecoration(
+            color: panel.tooltipFill,
+            border: Border.all(color: panel.tooltipBorder, width: metrics.edge),
+            borderRadius: BorderRadius.circular(metrics.radius),
+          ),
+          child: child,
+        ),
+        final arrow => CustomPaint(
+          painter: _ArrowBoxPainter(
+            arrow: arrow,
+            metrics: metrics,
+            direction: Directionality.of(context),
+            fill: panel.tooltipFill,
+            border: panel.tooltipBorder,
+          ),
+          child: Padding(
+            padding: EdgeInsets.only(bottom: arrow.height),
+            child: child,
+          ),
+        ),
+      };
 }

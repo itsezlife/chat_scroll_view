@@ -246,6 +246,15 @@ extension type const ChromeIconId._(String value) {
   /// heart. The mark beside text is [reaction].
   static const ChromeIconId nextReaction = ChromeIconId('nextReaction');
 
+  /// Change to the other camera while recording.
+  static const ChromeIconId switchCamera = ChromeIconId('switchCamera');
+
+  /// A camera's light, on.
+  static const ChromeIconId flash = ChromeIconId('flash');
+
+  /// A camera's light, off.
+  static const ChromeIconId flashOff = ChromeIconId('flashOff');
+
   /// Every id the stock registry paints.
   static const List<ChromeIconId> stockIds = [
     emoji,
@@ -323,13 +332,21 @@ extension type const ChromeIconId._(String value) {
     timer,
     hide,
     nextReaction,
+    switchCamera,
+    flash,
+    flashOff,
   ];
 
   /// The stock ids painted as filled outlines rather than font glyphs:
   /// they cross-fade into another icon, never morph.
   static const List<ChromeIconId> markIds = [pinned, reorder, reaction];
 
-  /// The stock ids painted as one stroke of their own: a control's form of a
-  /// mark. They cross-fade into a font glyph.
-  static const List<ChromeIconId> strokeIds = [nextReaction];
+  /// The stock ids painted as one stroked path of their own: a control's form
+  /// of a mark, and a camera's controls. They cross-fade into a font glyph.
+  static const List<ChromeIconId> strokeIds = [
+    nextReaction,
+    switchCamera,
+    flash,
+    flashOff,
+  ];
 }

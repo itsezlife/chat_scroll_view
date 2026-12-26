@@ -1,6 +1,7 @@
 import 'dart:ui' show Brightness, Color;
 
 import 'package:chrome_foundation/src/palette/chrome_palette.dart';
+import 'package:chrome_foundation/src/tokens/record_round_tokens.dart';
 import 'package:meta/meta.dart';
 
 /// Colours of the **record control**: the button that grows under the finger,
@@ -26,6 +27,7 @@ final class RecordTokens {
     required this.lockShadow,
     required this.lockIcon,
     required this.sparkle,
+    required this.round,
   });
 
   /// The group derived from [palette].
@@ -54,6 +56,7 @@ final class RecordTokens {
       Brightness.dark => const Color(0xFFFFFFFF),
       Brightness.light => const Color(0x00FFFFFF),
     },
+    round: RecordRoundTokens.fromPalette(palette),
   );
 
   /// Behind the glyph of the held or locked button, and its waves.
@@ -96,6 +99,9 @@ final class RecordTokens {
   /// The few bright grains of a cancelled recording; transparent for none.
   final Color sparkle;
 
+  /// The picture of a round video.
+  final RecordRoundTokens round;
+
   /// A copy with the named fields replaced.
   RecordTokens copyWith({
     Color? button,
@@ -111,6 +117,7 @@ final class RecordTokens {
     Color? lockShadow,
     Color? lockIcon,
     Color? sparkle,
+    RecordRoundTokens? round,
   }) => RecordTokens(
     button: button ?? this.button,
     onButton: onButton ?? this.onButton,
@@ -125,6 +132,7 @@ final class RecordTokens {
     lockShadow: lockShadow ?? this.lockShadow,
     lockIcon: lockIcon ?? this.lockIcon,
     sparkle: sparkle ?? this.sparkle,
+    round: round ?? this.round,
   );
 
   /// Interpolates every field between [a] and [b].
@@ -145,6 +153,7 @@ final class RecordTokens {
         lockShadow: Color.lerp(a.lockShadow, b.lockShadow, t)!,
         lockIcon: Color.lerp(a.lockIcon, b.lockIcon, t)!,
         sparkle: Color.lerp(a.sparkle, b.sparkle, t)!,
+        round: RecordRoundTokens.lerp(a.round, b.round, t),
       );
 
   @override
@@ -163,7 +172,8 @@ final class RecordTokens {
           lockRim == other.lockRim &&
           lockShadow == other.lockShadow &&
           lockIcon == other.lockIcon &&
-          sparkle == other.sparkle;
+          sparkle == other.sparkle &&
+          round == other.round;
 
   @override
   int get hashCode => Object.hash(
@@ -180,6 +190,7 @@ final class RecordTokens {
     lockShadow,
     lockIcon,
     sparkle,
+    round,
   );
 
   @override

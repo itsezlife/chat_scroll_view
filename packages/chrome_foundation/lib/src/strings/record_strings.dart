@@ -12,6 +12,16 @@ final class RecordStrings {
     required this.pause,
     required this.resume,
     required this.recording,
+    required this.holdForVoice,
+    required this.holdForRound,
+    required this.holdForVoiceOnly,
+    required this.holdForRoundOnly,
+    required this.switchCamera,
+    required this.flashOn,
+    required this.flashOff,
+    required this.delete,
+    required this.trimStart,
+    required this.trimEnd,
   });
 
   /// Tells that a slide along the row cancels. Where it contains [cancel], the
@@ -33,4 +43,35 @@ final class RecordStrings {
 
   /// Spoken while recording, with the [time] recorded as it is shown.
   final String Function(String time) recording;
+
+  /// Told after a tap switched the button to voice: hold to record, tap to
+  /// switch.
+  final String holdForVoice;
+
+  /// Told after a tap switched the button to round video.
+  final String holdForRound;
+
+  /// Told after a tap on a button that records voice alone.
+  final String holdForVoiceOnly;
+
+  /// Told after a tap on a button that records round videos alone.
+  final String holdForRoundOnly;
+
+  /// Spoken name of the button that changes the camera.
+  final String switchCamera;
+
+  /// Spoken name of the button that turns the light on.
+  final String flashOn;
+
+  /// Spoken name of the button that turns the light off.
+  final String flashOff;
+
+  /// Spoken name of the button that throws a recorded take away.
+  final String delete;
+
+  /// Spoken name of the handle where the kept part begins.
+  final String trimStart;
+
+  /// Spoken name of the handle where the kept part ends.
+  final String trimEnd;
 }
