@@ -31,6 +31,7 @@ import 'package:composer_editable/composer_editable.dart'
     show ExtendedEditableTextState, ProcessTextQueryCache;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show Material, MaterialType;
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/services.dart' show BinaryMessenger, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
@@ -132,6 +133,7 @@ class ComposerView extends StatefulWidget {
     this.capabilities,
     this.island = const ComposerIslandStyle(),
     this.trailing,
+    this.wrapField,
     super.key,
   });
 
@@ -165,6 +167,10 @@ class ComposerView extends StatefulWidget {
   /// bottom line: a button an [ActionDescriptor] does not draw. It is laid
   /// out in the row, so the text ends before it. Null for none.
   final Widget? trailing;
+
+  /// Puts a widget of the host's around the text field alone, such as a fade;
+  /// it stays the same field with it. Null for none.
+  final ComposerFieldWrap? wrapField;
 
   /// The input state: text, focus, selection, soft keyboard mode. Its
   /// `extent` and `fieldHeight` receive what the view measures.
@@ -273,6 +279,9 @@ class ComposerView extends StatefulWidget {
   State<ComposerView> createState() => _ComposerViewState();
 }
 
+/// Puts a widget of the host's around the composer's text [field].
+typedef ComposerFieldWrap = Widget Function(BuildContext context, Widget field);
+
 class _ComposerViewState extends State<ComposerView>
     with TickerProviderStateMixin {
   // 0 hidden, 1 revealed; the controller value is already curved.
@@ -361,6 +370,12 @@ class _ComposerViewState extends State<ComposerView>
     if (!identical(oldWidget.capabilities, widget.capabilities) ||
         oldWidget.deniedForms != widget.deniedForms) {
       _bind();
+    }
+    // The handles and the menu are over the row, not in it.
+    if (_fieldIsCovered && oldWidget.spec.panel == ComposerPanelId.text) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _controller.hideSelectionUi();
+      });
     }
     _syncHeader();
   }
@@ -722,49 +737,94 @@ class _ComposerViewState extends State<ComposerView>
     );
   }
 
-  Widget _panel(BuildContext context) {
+  // Whether the text field is in the row under a panel of the host's.
+  bool get _fieldIsCovered =>
+      _spec.keepsField &&
+      _capabilities.accessPanel == null &&
+      _spec.panel != ComposerPanelId.text;
+
+  // The field stays the same one under a panel that covers it, so its focus
+  // and its input connection stay too.
+  Widget _rowPanel(BuildContext context) {
     final panel = _panelId;
+    final isText = panel == ComposerPanelId.text;
+    final covered = _fieldIsCovered;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        if (isText || covered)
+          KeyedSubtree(
+            key: ValueKey<String>(ComposerPanelId.text.value),
+            child: CoveredBox(
+              covered: covered,
+              child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                includeSemantics: false,
+                descendantsAreTraversable: !covered,
+                child: Builder(
+                  builder: (context) {
+                    final field = _textPanel(context);
+                    return widget.wrapField?.call(context, field) ?? field;
+                  },
+                ),
+              ),
+            ),
+          ),
+        if (!isText)
+          KeyedSubtree(
+            key: ValueKey<String>(panel.value),
+            child: _panel(context, panel),
+          ),
+      ],
+    );
+  }
+
+  Widget _textPanel(BuildContext context) {
     final capabilities = _capabilities;
-    if (panel == ComposerPanelId.text) {
-      final autofocus = _autofocusPending;
-      _autofocusPending = false;
-      final textDenial = capabilities.textDenial;
-      final locked = textDenial != null;
-      final field = ComposerField(
-        layout: ComposerFieldLayout.island(widget.island),
-        controller: _controller,
-        enabled: _spec.enabled && !locked,
-        autofocus: autofocus,
-        formatting: _spec.formatting,
-        linkPrompt: _spec.linkPrompt,
-        backPriority: _spec.backPriority,
-        spellChecker: _spec.spellChecker,
-        menuPolicy: widget.menuPolicy,
-        onTap: widget.onFieldTap,
-        onPointerDown: widget.onFieldPointerDown,
-        onPointerEnd: widget.onFieldPointerEnd,
-        startInset: _spec.visibleActions(ActionPlacement.leading).isEmpty
-            ? widget.fieldStartInset
-            : 0,
-        hintFontSize: widget.hintFontSize,
-        hintText:
-            capabilities.lockedHint ??
-            _countdownHint(_slowState) ??
-            widget.hintText,
-        hintMaxLines: widget.hintMaxLines,
-        hintIcon: locked && _deniedForms.lockedFieldGlyph
-            ? ChromeIconId.lock
-            : null,
-      );
-      return switch (textDenial) {
-        null => field,
-        final DenialReason reason => _lockedField(
-          field,
-          reason,
-          capabilities.lockedHint,
-        ),
-      };
-    }
+    // Not under a panel: what covers the field has the focus to itself.
+    final autofocus = _autofocusPending && !_fieldIsCovered;
+    _autofocusPending = false;
+    final textDenial = capabilities.textDenial;
+    final locked = textDenial != null;
+    final field = ComposerField(
+      layout: ComposerFieldLayout.island(widget.island),
+      controller: _controller,
+      enabled: _spec.enabled && !locked,
+      autofocus: autofocus,
+      formatting: _spec.formatting,
+      linkPrompt: _spec.linkPrompt,
+      backPriority: _spec.backPriority,
+      spellChecker: _spec.spellChecker,
+      menuPolicy: widget.menuPolicy,
+      onTap: widget.onFieldTap,
+      onPointerDown: widget.onFieldPointerDown,
+      onPointerEnd: widget.onFieldPointerEnd,
+      startInset: _spec.visibleActions(ActionPlacement.leading).isEmpty
+          ? widget.fieldStartInset
+          : 0,
+      hintFontSize: widget.hintFontSize,
+      hintText:
+          capabilities.lockedHint ??
+          _countdownHint(_slowState) ??
+          widget.hintText,
+      hintMaxLines: widget.hintMaxLines,
+      hintIcon: locked && _deniedForms.lockedFieldGlyph
+          ? ChromeIconId.lock
+          : null,
+    );
+    return switch (textDenial) {
+      null => field,
+      final DenialReason reason => _lockedField(
+        field,
+        reason,
+        capabilities.lockedHint,
+      ),
+    };
+  }
+
+  Widget _panel(BuildContext context, ComposerPanelId panel) {
+    final capabilities = _capabilities;
     final built =
         widget.panelResolver?.call(context, panel) ??
         switch (capabilities.accessPanel) {
@@ -851,12 +911,7 @@ class _ComposerViewState extends State<ComposerView>
       children: [
         for (final action in _rowActions(ActionPlacement.leading))
           _button(action),
-        Expanded(
-          child: KeyedSubtree(
-            key: ValueKey<String>(_panelId.value),
-            child: _panel(context),
-          ),
-        ),
+        Expanded(child: _rowPanel(context)),
         for (final action in _rowActions(ActionPlacement.trailing))
           _button(action),
         ?widget.trailing,
