@@ -2,6 +2,7 @@ import 'package:chrome_foundation/src/icons/chrome_camera_glyphs.dart';
 import 'package:chrome_foundation/src/icons/chrome_icon_id.dart';
 import 'package:chrome_foundation/src/icons/chrome_icon_painter.dart';
 import 'package:chrome_foundation/src/icons/chrome_mark_glyphs.dart';
+import 'package:chrome_foundation/src/icons/chrome_player_glyphs.dart';
 import 'package:chrome_foundation/src/icons/lucide/lucide_icons.dart';
 import 'package:flutter/foundation.dart';
 
@@ -118,6 +119,38 @@ final class ChromeIconRegistry {
     ),
     ChromeIconId.switchCamera: ChromeIconPainter.stroke(
       ChromeCameraGlyphs.change,
+      weight: 1.8,
+    ),
+    ChromeIconId.skipPrevious: ChromeIconPainter.stroke(
+      ChromePlayerGlyphs.skipPrevious,
+      weight: 1.8,
+    ),
+    ChromeIconId.skipNext: ChromeIconPainter.stroke(
+      ChromePlayerGlyphs.skipNext,
+      weight: 1.8,
+    ),
+    ChromeIconId.repeat: ChromeIconPainter.stroke(
+      ChromePlayerGlyphs.repeat,
+      weight: 1.8,
+    ),
+    ChromeIconId.repeatOne: ChromeIconPainter.stroke(
+      ChromePlayerGlyphs.repeatOne,
+      weight: 1.8,
+    ),
+    ChromeIconId.shuffle: ChromeIconPainter.stroke(
+      ChromePlayerGlyphs.shuffle,
+      weight: 1.8,
+    ),
+    ChromeIconId.reversed: ChromeIconPainter.stroke(
+      ChromePlayerGlyphs.reversed,
+      weight: 1.8,
+    ),
+    ChromeIconId.volumeLow: ChromeIconPainter.stroke(
+      ChromePlayerGlyphs.volumeLow,
+      weight: 1.8,
+    ),
+    ChromeIconId.volumeHigh: ChromeIconPainter.stroke(
+      ChromePlayerGlyphs.volumeHigh,
       weight: 1.8,
     ),
     ChromeIconId.flash: ChromeIconPainter.stroke(

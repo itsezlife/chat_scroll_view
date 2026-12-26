@@ -35,7 +35,56 @@ void main() {
     });
   });
 
+  group('ChromeMenuSpeedRange', () {
+    test('a range of its own has its own ends and stops', () {
+      const range = ChromeMenuSpeedRange(min: 0.5, max: 2.5, stops: [1, 1.7]);
+      expect(range.valueOf(0.5), 0);
+      expect(range.valueOf(2.5), 1);
+      expect(range.valueOf(1), 0.25);
+      expect(range.speedOf(0.25), 1);
+      expect(range.snap(0.27), 0.25);
+      expect(range.snap(0.4), 0.4);
+    });
+
+    test('the standard one is the slider without a range', () {
+      expect(
+        ChromeMenuSpeedRange.standard.valueOf(1.4),
+        ChromeMenuSpeed.valueOf(1.4),
+      );
+    });
+  });
+
   group('ChromeMenuSpeedSlider', () {
+    testWidgets('a tap in the middle of a narrower range gives its middle', (
+      tester,
+    ) async {
+      final changes = <double>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChromeThemeScope(
+            palette: const ChromePalette.light(),
+            child: Center(
+              child: SizedBox(
+                width: 200,
+                child: ChromeMenuSpeedSlider(
+                  speed: 1,
+                  label: 'Speed',
+                  range: const ChromeMenuSpeedRange(
+                    min: 0.5,
+                    max: 2.5,
+                    stops: [],
+                  ),
+                  onChanged: (speed, {required isFinal}) => changes.add(speed),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(ChromeMenuSpeedSlider));
+      expect(changes, [1.5]);
+    });
+
     Future<List<(double, bool)>> openSlider(WidgetTester tester) async {
       tester.view
         ..physicalSize = const Size(400, 800)

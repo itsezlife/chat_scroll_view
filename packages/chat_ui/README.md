@@ -345,9 +345,10 @@ final bar = PlayerBarController(
     PlayerBarDestination$Item(:final item) => router.reveal(item.key),
     PlayerBarDestination$Player(:final item) => router.openPlayer(item.key),
   })
-  ..addNoticeListener(
-    (notice) => bulletins.show(notice.say(ChromeStringsScope.playerOf(context))),
-  );
+  ..addNoticeListener((notice) {
+    if (notice is PlayerBarNotice$HoldForSpeeds) return; // the row's own
+    bulletins.show(notice.say(ChromeStringsScope.playerOf(context)));
+  });
 ```
 
 | To change | Give |
@@ -360,6 +361,35 @@ final bar = PlayerBarController(
 | when loading shows | `PlayerBarPolicy.loadingAfter` |
 | which items a screen shows, when it has no bar | `filter`, `isSuppressed` |
 | the words | `ChromeStrings.player` |
+
+The stock look is `PlayerBarRow`, a row of a header panel stack:
+
+```dart
+// A screen with a stack of its own.
+final player = PlayerBarPanel(bar: bar, style: PlayerBarStyle.of(platform));
+final stack = HeaderPanelController(
+  vsync: this,
+  policy: HeaderPanelPolicy.chat(defaultTargetPlatform),
+  rows: player.rows, // open on the first frame while something plays
+);
+player.addListener(() => stack.update(player.rows));
+
+// Or once over a window or a browser's app.
+PlayerBarShell(bar: bar, style: style, panels: HeaderPanelPolicy.desktop, child: app);
+```
+
+`PlayerBarChatOpener` answers `addOpenListener` for one open chat: its own
+items it reveals, the rest it hands on. The row needs
+`ChromeStrings.playerControls` beside `player`. A row of your own needs the
+controller only.
+
+| To change | Give |
+| --- | --- |
+| a size, the order of the parts, a motion | `PlayerBarStyle` (`copyWith`, `withPart`) |
+| the colours | `PlayerBarTokens` in the theme |
+| a part, the text, the line, the hint, the menu's rows | `PlayerBarSlots` |
+| the menu's look | `PlayerBarMenuSpec.look` |
+| where the bar stands in an app | `PlayerBarShell.builder` |
 
 ### The full player
 

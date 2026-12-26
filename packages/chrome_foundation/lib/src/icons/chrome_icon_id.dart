@@ -258,6 +258,30 @@ extension type const ChromeIconId._(String value) {
   /// Opened only once: a one in a ring that is half broken.
   static const ChromeIconId viewOnce = ChromeIconId('viewOnce');
 
+  /// To the previous track.
+  static const ChromeIconId skipPrevious = ChromeIconId('skipPrevious');
+
+  /// To the next track.
+  static const ChromeIconId skipNext = ChromeIconId('skipNext');
+
+  /// Repeat what plays, over and over.
+  static const ChromeIconId repeat = ChromeIconId('repeat');
+
+  /// Repeat one track.
+  static const ChromeIconId repeatOne = ChromeIconId('repeatOne');
+
+  /// Play in a random order.
+  static const ChromeIconId shuffle = ChromeIconId('shuffle');
+
+  /// Play in the reversed order.
+  static const ChromeIconId reversed = ChromeIconId('reversed');
+
+  /// The volume, while it is low.
+  static const ChromeIconId volumeLow = ChromeIconId('volumeLow');
+
+  /// The volume.
+  static const ChromeIconId volumeHigh = ChromeIconId('volumeHigh');
+
   /// Every id the stock registry paints.
   static const List<ChromeIconId> stockIds = [
     emoji,
@@ -339,6 +363,14 @@ extension type const ChromeIconId._(String value) {
     flash,
     flashOff,
     viewOnce,
+    skipPrevious,
+    skipNext,
+    repeat,
+    repeatOne,
+    shuffle,
+    reversed,
+    volumeLow,
+    volumeHigh,
   ];
 
   /// The stock ids painted as filled outlines rather than font glyphs:
@@ -346,12 +378,20 @@ extension type const ChromeIconId._(String value) {
   static const List<ChromeIconId> markIds = [pinned, reorder, reaction];
 
   /// The stock ids painted as one stroked path of their own: a control's form
-  /// of a mark, and a camera's controls. They cross-fade into a font glyph.
+  /// of a mark, a camera's and a player's controls. They cross-fade into a font glyph.
   static const List<ChromeIconId> strokeIds = [
     nextReaction,
     switchCamera,
     flash,
     flashOff,
     viewOnce,
+    skipPrevious,
+    skipNext,
+    repeat,
+    repeatOne,
+    shuffle,
+    reversed,
+    volumeLow,
+    volumeHigh,
   ];
 }

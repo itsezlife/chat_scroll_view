@@ -58,6 +58,7 @@ void main() {
         'media': 'lib/src/strings/media_strings.dart',
         'presence': 'lib/src/strings/presence_strings.dart',
         'player': 'lib/src/strings/player_strings.dart',
+        'playerControls': 'lib/src/strings/player_control_strings.dart',
       };
       final field = RegExp(r'^  final .+ (\w+);$', multiLine: true);
       for (final group in groups.entries) {
@@ -364,6 +365,18 @@ void main() {
       expect(r.normalSpeed, 'Звук будет проигрываться с обычной скоростью.');
       expect(r.speed('1.5'), 'Звук будет проигрываться со скоростью 1.5x.');
       expect(r.doubleSpeed, 'Звук будет проигрываться в два раза быстрее.');
+    });
+
+    test('names the steps of its speed menu', () {
+      final names = ChromeStringsPresets.english.playerControls?.speedStep;
+      expect(
+        [
+          for (final speed in const [0.5, 1.0, 1.2, 1.5, 1.7, 2.0])
+            names?.call(speed),
+        ],
+        ['Slow', 'Normal', 'Medium', 'Fast', 'Very fast', 'Super fast'],
+      );
+      expect(names?.call(1.3), isNull);
     });
 
     test('says when a message was sent, by the day', () {

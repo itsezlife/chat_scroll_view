@@ -1,0 +1,127 @@
+import 'dart:math' as math;
+
+import 'package:chat_ui/src/player/player_bar_speed.dart';
+import 'package:chat_ui/src/player/player_bar_state.dart';
+import 'package:chat_ui/src/player/skin/player_bar_slots.dart';
+import 'package:chat_ui/src/player/skin/player_bar_specs.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/widgets.dart';
+
+/// The rows of the player bar's speed menu: the slider where the policy has
+/// one, then its steps.
+abstract final class PlayerBarSpeedMenu {
+  /// The rows of [view] as they are now.
+  static List<ChromeMenuEntry> entries(
+    BuildContext context,
+    PlayerBarView view,
+  ) {
+    final PlayerBarView(:bar, :shown, :style) = view;
+    final strings = ChromeStringsScope.playerControlsOf(context);
+    final slider = bar.policy.speed.slider;
+    final menu = style.menu;
+    return [
+      if (slider != null) ...[
+        ChromeMenuEntry.custom(
+          height: ChromeMenuSpeedSlider.height,
+          builder: (context, _) => ValueListenableBuilder(
+            valueListenable: bar,
+            builder: (context, state, _) => ChromeMenuSpeedSlider(
+              speed: switch (state) {
+                PlayerBarState$Shown(:final menuSpeed) => menuSpeed,
+                PlayerBarState$Hidden() => shown.menuSpeed,
+              },
+              label: strings.speedSlider,
+              range: ChromeMenuSpeedRange(
+                min: slider.slowest,
+                max: slider.fastest,
+                stops: menu.stops,
+              ),
+              onChanged: (speed, {required isFinal}) {
+                bar.slideSpeed(speed);
+                if (isFinal) bar.endSpeedSlide();
+              },
+            ),
+          ),
+        ),
+        const ChromeMenuEntry.gap(),
+      ],
+      for (final step in bar.policy.speed.steps)
+        _step(
+          step,
+          label:
+              (menu.hasNames ? strings.speedStep(step) : null) ??
+              '${PlayerBarSpeed.format(step)}${menu.suffix}',
+          menu: menu,
+          isOn: PlayerBarSpeed.isSame(step, shown.menuSpeed),
+          onSelected: () => bar.pickSpeed(step),
+        ),
+    ];
+  }
+
+  static ChromeMenuEntry _step(
+    double step, {
+    required String label,
+    required PlayerBarMenuSpec menu,
+    required bool isOn,
+    required VoidCallback onSelected,
+  }) => ChromeMenuEntry.action(
+    id: 'player-speed-$step',
+    label: label,
+    icon: menu.hasIcons ? PlayerBarDial(speed: step) : null,
+    checked: menu.mark == PlayerBarMenuMark.check ? isOn : null,
+    accented: menu.mark == PlayerBarMenuMark.accent && isOn,
+    onSelected: onSelected,
+  );
+}
+
+/// A dial whose hand stands further round the faster the speed.
+class PlayerBarDial extends StatelessWidget {
+  /// The dial at [speed].
+  const PlayerBarDial({required this.speed, super.key});
+
+  /// The speed it points at.
+  final double speed;
+
+  // From down left, over the top, to down right.
+  static const double _start = 0.75 * math.pi;
+  static const double _sweep = 1.5 * math.pi;
+  static const Offset _middle = Offset(12, 13);
+  static const double _radius = 9;
+  static const double _fastest = 2.5;
+
+  /// The dial's one path: its rim and its hand.
+  static ChromeStrokeGlyph glyphOf(double speed) {
+    Offset at(double share, double radius) =>
+        _middle + Offset.fromDirection(_start + _sweep * share, radius);
+    return ChromeStrokeGlyph.polylines([
+      [for (var step = 0; step <= 36; step++) at(step / 36, _radius)],
+      [_middle, at((speed / _fastest).clamp(0.0, 1.0), 5.5)],
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = IconTheme.of(context);
+    return ExcludeSemantics(
+      child: CustomPaint(
+        size: Size.square(theme.size ?? 24),
+        painter: _DialPainter(speed, theme.color ?? const Color(0xFF000000)),
+      ),
+    );
+  }
+}
+
+class _DialPainter extends CustomPainter {
+  const _DialPainter(this.speed, this.color);
+
+  final double speed;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      PlayerBarDial.glyphOf(speed).paint(canvas, size, color);
+
+  @override
+  bool shouldRepaint(_DialPainter oldDelegate) =>
+      oldDelegate.speed != speed || oldDelegate.color != color;
+}

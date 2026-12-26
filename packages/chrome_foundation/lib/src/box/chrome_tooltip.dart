@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:chrome_foundation/src/sheet/chrome_sheet_route.dart';
 import 'package:chrome_foundation/src/theme/chrome_theme_scope.dart';
 import 'package:chrome_foundation/src/theme/chrome_typography.dart';
@@ -66,7 +68,8 @@ final class ChromeTooltipMetrics {
 }
 
 /// The arrow of a [ChromeTooltip] at a control under it: a small beak that
-/// grows out of the box's lower edge and points down.
+/// grows out of the box's lower edge and points down, or up from its upper
+/// edge at a control over it.
 @immutable
 final class ChromeTooltipArrow {
   /// An arrow whose tip is [fromEnd] from the box's end edge.
@@ -75,6 +78,7 @@ final class ChromeTooltipArrow {
     this.width = 14,
     this.height = 6,
     this.tip = 2,
+    this.pointsUp = false,
   });
 
   /// How far the tip is from the end edge of the box. It stays clear of the
@@ -84,15 +88,35 @@ final class ChromeTooltipArrow {
   /// How wide the arrow is where it leaves the box.
   final double width;
 
-  /// How far it reaches below the box.
+  /// How far it reaches out of the box.
   final double height;
 
   /// How round the tip is.
   final double tip;
 
+  /// Whether it grows out of the box's upper edge, at a control over it.
+  final bool pointsUp;
+
   /// The box with its arrow as one line in [rect], the arrow's height
   /// included, its corners rounded by [radius].
   Path outline(
+    Rect rect, {
+    required double radius,
+    required TextDirection direction,
+  }) {
+    final down = _downward(rect, radius: radius, direction: direction);
+    if (!pointsUp) return down;
+    return down.transform(
+      Float64List.fromList([
+        1, 0, 0, 0, //
+        0, -1, 0, 0, //
+        0, 0, 1, 0, //
+        0, rect.top + rect.bottom, 0, 1, //
+      ]),
+    );
+  }
+
+  Path _downward(
     Rect rect, {
     required double radius,
     required TextDirection direction,
@@ -134,10 +158,11 @@ final class ChromeTooltipArrow {
       other.fromEnd == fromEnd &&
       other.width == width &&
       other.height == height &&
-      other.tip == tip;
+      other.tip == tip &&
+      other.pointsUp == pointsUp;
 
   @override
-  int get hashCode => Object.hash(fromEnd, width, height, tip);
+  int get hashCode => Object.hash(fromEnd, width, height, tip, pointsUp);
 }
 
 final class _ArrowBoxPainter extends CustomPainter {
@@ -209,7 +234,7 @@ class ChromeTooltip extends StatelessWidget {
   /// hint shown in answer to a tap is, a pointer's tooltip is not.
   final bool liveRegion;
 
-  /// The arrow that points at a control under the box; null for none.
+  /// The arrow that points at a control under or over the box; null for none.
   final ChromeTooltipArrow? arrow;
 
   @override
@@ -266,7 +291,9 @@ class ChromeTooltip extends StatelessWidget {
             border: panel.tooltipBorder,
           ),
           child: Padding(
-            padding: EdgeInsets.only(bottom: arrow.height),
+            padding: arrow.pointsUp
+                ? EdgeInsets.only(top: arrow.height)
+                : EdgeInsets.only(bottom: arrow.height),
             child: child,
           ),
         ),
