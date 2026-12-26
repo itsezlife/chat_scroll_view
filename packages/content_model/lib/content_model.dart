@@ -113,3 +113,7 @@ export 'src/sync/sync_state.dart';
 export 'src/sync/sync_store.dart';
 export 'src/sync/sync_update.dart';
 export 'src/sync/update_batch.dart';
+export 'src/transcription/transcription.dart';
+export 'src/transcription/transcription_board.dart';
+export 'src/transcription/transcription_policy.dart';
+export 'src/transcription/transcription_state.dart';

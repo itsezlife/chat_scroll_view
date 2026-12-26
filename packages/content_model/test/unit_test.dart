@@ -104,7 +104,10 @@ import 'testing/fake_rich_clipboard_test.dart' as fake_rich_clipboard_test;
 import 'testing/fake_search_source_test.dart' as fake_search_source_test;
 import 'testing/fake_sync_source_test.dart' as fake_sync_source_test;
 import 'testing/fake_sync_store_test.dart' as fake_sync_store_test;
+import 'testing/fake_transcription_test.dart' as fake_transcription_test;
 import 'testing/recording_diagnostics_test.dart' as recording_diagnostics_test;
+import 'transcription/transcription_policy_test.dart'
+    as transcription_policy_test;
 
 void main() {
   group('collection/collection_id_test.dart', collection_id_test.main);
@@ -269,8 +272,13 @@ void main() {
   group('testing/fake_search_source_test.dart', fake_search_source_test.main);
   group('testing/fake_sync_source_test.dart', fake_sync_source_test.main);
   group('testing/fake_sync_store_test.dart', fake_sync_store_test.main);
+  group('testing/fake_transcription_test.dart', fake_transcription_test.main);
   group(
     'testing/recording_diagnostics_test.dart',
     recording_diagnostics_test.main,
+  );
+  group(
+    'transcription/transcription_policy_test.dart',
+    transcription_policy_test.main,
   );
 }
