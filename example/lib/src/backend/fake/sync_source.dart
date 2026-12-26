@@ -59,6 +59,7 @@ typedef _Listed = ({
 /// | the user deleted a chat or left it ([deleteChat]), or was taken out of it | `chatRemoved` |
 /// | what the server says of a chat beside its messages changed | `chatSummary`, with the user's rights in it |
 /// | a message's reactions changed: the user's own, a peer's ([peerReacts]), or seen by the user ([readReactions]) | `messageReactions`, the whole picture; then `chatSummary` when the count of messages with an unread one changed |
+/// | messages were opened: received ones by the user, their own by whom they were sent to | `contentOpened` |
 /// | the user added or removed a contact ([setContact]) | `chatSummary` |
 /// | the user's chat filters changed ([saveFilter], [deleteFilter], [reorderFilters], [pinInFilter], [reorderFilterPinned]) | `filters`, the whole list |
 ///
@@ -318,6 +319,10 @@ final class SyncSource$Fake implements SyncSource {
 
   /// The chat whose next peer message mentions the user ([postPeer]).
   ChatId? _$mentionNext;
+
+  /// Whether the peer message being stored was sent without sound
+  /// ([postPeer]).
+  bool _$silentNext = false;
   final List<_Listener> _$listeners = [];
   bool _$lost = false;
   late final foundation.ValueNotifier<bool> _$live;
@@ -370,21 +375,24 @@ final class SyncSource$Fake implements SyncSource {
 
   /// A peer posts [body] to [chatId], opening the chat on the server first
   /// when it is not open yet (its counter after the shipped history): the
-  /// user [from], or the first who acts in it. With [mention] the message mentions the user (it notifies in a muted chat).
+  /// user [from], or the first who acts in it. With [mention] the message mentions the user (it notifies in a muted chat); with [silent] it was sent without sound.
   ChatServerMessage postPeer(
     ChatId chatId, {
     required String body,
     UserId? from,
     bool mention = false,
+    bool silent = false,
   }) {
     if (!_server.isOpen(chatId)) {
       _server.open(chatId, nextId: _shippedOf(chatId));
     }
     _$mentionNext = mention ? chatId : null;
+    _$silentNext = silent;
     try {
       return _server.postPeer(chatId, body: body, from: from);
     } finally {
       _$mentionNext = null;
+      _$silentNext = false;
     }
   }
 
@@ -673,6 +681,10 @@ final class SyncSource$Fake implements SyncSource {
         chatId,
         upTo,
       ),
+      ChatServerChange$ContentOpened(:final ids) => SyncUpdate.contentOpened(
+        chat,
+        ids,
+      ),
       // Told as the chat again, with the rights in it: a device that shows the
       // rest of its facts asks for them.
       ChatServerChange$Facts() when _chats.containsKey(chat) =>
@@ -698,6 +710,7 @@ final class SyncSource$Fake implements SyncSource {
       outgoing: outgoing,
       clientMessageId: outgoing ? message.clientMessageId : null,
       mentionsMe: !outgoing && _$mentionNext == chatId,
+      silent: _$silentNext,
       unreadCount: _unreadOf(chatId),
     );
   }
@@ -955,15 +968,18 @@ final class SyncSource$Fake implements SyncSource {
     );
   }
 
-  CachedMessage _rowOf(ChatId chatId, ChatServerMessage message) =>
-      CachedMessage(
-        id: message.id,
-        sender: message.sender,
-        createdAt: message.sentAt,
-        updatedAt: message.editedAt ?? message.sentAt,
-        body: _server.bodies.codec.encode(message),
-        reactions: _server.reactionsOf(chatId, message.id),
-      );
+  CachedMessage _rowOf(ChatId chatId, ChatServerMessage message) {
+    final marks = _server.marksOf(chatId, message.id);
+    return CachedMessage(
+      id: message.id,
+      sender: message.sender,
+      createdAt: message.sentAt,
+      updatedAt: message.editedAt ?? message.sentAt,
+      body: _server.bodies.codec.encode(message),
+      reactions: marks.reactions,
+      contentOpened: marks.contentOpened,
+    );
+  }
 
   MessagePreview _previewOf(ChatServerMessage message) =>
       ChatMessagePreview.ofStored(

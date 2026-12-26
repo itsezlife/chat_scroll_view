@@ -4,10 +4,11 @@ import 'package:content_model/content_model.dart'
     show CachedChatId, KeyValueStore, StoredValue;
 import 'package:flutter/foundation.dart';
 
-/// The messages whose content was played once and is gone.
+/// The messages whose content was played once on this device and is gone.
 ///
-/// It stands where the server's word would: a server takes the content out of
-/// the message for every device.
+/// The account's word is the message's own `contentOpened`, for every device.
+/// This is the device's, until that one is here: a message played with no
+/// server in reach stays over after a restart.
 final class SpentContent extends ChangeNotifier {
   /// Nothing known yet; [load] reads what earlier runs spent.
   SpentContent();

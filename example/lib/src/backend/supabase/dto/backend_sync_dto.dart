@@ -404,6 +404,7 @@ final class BackendMessageDto {
     this.extra,
     this.clientMessageId,
     this.reactions,
+    this.contentOpened = false,
   });
 
   /// Decodes a message.
@@ -439,6 +440,12 @@ final class BackendMessageDto {
   /// and `changes_since`; null for none, and in the log, whose payloads carry
   /// them beside the message.
   final BackendReactionsDto? reactions;
+
+  /// Whether its voice or round video was opened, as the user is told of it,
+  /// in the same answers; absent in the log, which carries it beside the
+  /// message, and from a server before opened content, read as false.
+  @JsonKey(defaultValue: false)
+  final bool contentOpened;
 }
 
 /// The part of a message's `extra` the app reads.
@@ -673,6 +680,7 @@ sealed class BackendPayloadDto {
         'message_reactions' => BackendPayloadDto$MessageReactions.fromJson(
           json,
         ),
+        'content_opened' => BackendPayloadDto$ContentOpened.fromJson(json),
         'read_inbox' => BackendPayloadDto$ReadInbox.fromJson(json),
         'read_outbox' => BackendPayloadDto$ReadOutbox.fromJson(json),
         'chat_summary' => BackendPayloadDto$ChatSummary.fromJson(json),
@@ -718,7 +726,11 @@ final class BackendPayloadDto$NewMessage extends BackendPayloadDto {
 @_$dto
 final class BackendPayloadDto$EditMessage extends BackendPayloadDto {
   /// See the fields.
-  const BackendPayloadDto$EditMessage({required this.message, this.reactions});
+  const BackendPayloadDto$EditMessage({
+    required this.message,
+    this.reactions,
+    this.contentOpened = false,
+  });
 
   /// Decodes the payload.
   factory BackendPayloadDto$EditMessage.fromJson(Map<String, dynamic> json) =>
@@ -730,6 +742,25 @@ final class BackendPayloadDto$EditMessage extends BackendPayloadDto {
   /// Its reactions now; null for none, and from a server before message
   /// reactions.
   final BackendReactionsDto? reactions;
+
+  /// Whether its voice or round video was opened; absent from a server before
+  /// opened content, read as false.
+  @JsonKey(defaultValue: false)
+  final bool contentOpened;
+}
+
+/// `content_opened`.
+@_$dto
+final class BackendPayloadDto$ContentOpened extends BackendPayloadDto {
+  /// See the fields.
+  const BackendPayloadDto$ContentOpened({required this.ids});
+
+  /// Decodes the payload.
+  factory BackendPayloadDto$ContentOpened.fromJson(Map<String, dynamic> json) =>
+      _$BackendPayloadDto$ContentOpenedFromJson(json);
+
+  /// The messages opened, new to the user.
+  final List<int> ids;
 }
 
 /// `message_reactions`.

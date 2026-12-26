@@ -6835,6 +6835,36 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Исключить меня из этого чата'**
   String get labServerRemove;
+
+  /// Android's notification channel of what plays, in the system's settings.
+  ///
+  /// In ru, this message translates to:
+  /// **'Воспроизведение'**
+  String get nowPlayingChannel;
+
+  /// A button of the system entry of what plays: ends it.
+  ///
+  /// In ru, this message translates to:
+  /// **'Остановить'**
+  String get nowPlayingStop;
+
+  /// A button of the system entry of what plays: skips some seconds back.
+  ///
+  /// In ru, this message translates to:
+  /// **'Назад'**
+  String get nowPlayingBack;
+
+  /// A button of the system entry of what plays: skips some seconds on.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вперёд'**
+  String get nowPlayingForward;
+
+  /// A button of the system entry of what plays: what repeats.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повтор'**
+  String get nowPlayingRepeat;
 }
 
 class _AppLocalizationsDelegate

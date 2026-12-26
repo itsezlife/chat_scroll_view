@@ -232,6 +232,104 @@ void main() {
     );
   });
 
+  group('a sound says what its row draws without the file:', () {
+    const codec = OutgoingMediaItemCodec();
+    final waveform = Waveform.fromPeaks([
+      for (var bar = 0; bar < 100; bar++) bar % 32,
+    ]);
+    for (final (name, item) in [
+      (
+        'a voice its waveform, and that it plays once',
+        OutgoingMediaItem(
+          mediaKey: const MediaKey.remote('local:v'),
+          kind: MediaItemKind.voice,
+          duration: const Duration(seconds: 4),
+          byteSize: 9000,
+          mimeType: 'audio/ogg',
+          audio: AudioDetails.voice(waveform),
+          lifetime: MediaLifetime.once,
+        ),
+      ),
+      (
+        'a track its title, its performer and its cover',
+        const OutgoingMediaItem(
+          mediaKey: MediaKey.remote('local:t'),
+          kind: MediaItemKind.audio,
+          audio: AudioDetails.track(
+            title: 'Song',
+            performer: 'Band',
+            cover: ContentKey.document('cover'),
+          ),
+        ),
+      ),
+      (
+        'a round video that it goes some seconds after it was seen',
+        const OutgoingMediaItem(
+          mediaKey: MediaKey.remote('local:r'),
+          kind: MediaItemKind.round,
+          mimeType: 'video/mp4',
+          lifetime: MediaLifetime.seconds(5),
+        ),
+      ),
+    ]) {
+      test(name, () {
+        final kept =
+            jsonDecode(jsonEncode(codec.encode(item))) as Map<String, Object?>;
+        final read = codec.decode(kept);
+
+        expect(read, item);
+        final shown = read.toMediaItem(
+          id: const MediaItemId('1'),
+          localKey: const ContentKey.document('local:a'),
+        );
+        expect((shown.audio, shown.lifetime), (item.audio, item.lifetime));
+        expect(
+          shown.audio != null || shown.lifetime != MediaLifetime.none,
+          isTrue,
+        );
+        expect(
+          read.withPreview(null).withSpoiler(spoiler: false),
+          item,
+          reason: 'a copy keeps them',
+        );
+      });
+    }
+
+    test('one that says neither is written as before', () {
+      const item = OutgoingMediaItem(
+        mediaKey: MediaKey.remote('local:v'),
+        kind: MediaItemKind.voice,
+      );
+      expect(codec.encode(item).keys, ['key', 'kind']);
+    });
+
+    for (final (field, value) in [
+      ('waveform', '%'),
+      ('waveform', 1),
+      ('title', 1),
+      ('lifetime', 0),
+      ('lifetime', 'twice'),
+      ('cover', 'nowhere'),
+    ]) {
+      test('$field: $value is not read, and is named', () {
+        expect(
+          () => codec.decode({
+            'key': const MediaKey.remote('local:v').encoded,
+            'kind': field == 'waveform' ? 'voice' : 'audio',
+            field: value,
+          }),
+          throwsA(
+            isA<FormatException>().having(
+              (error) => error.message,
+              'message',
+              contains('"$field"'),
+            ),
+          ),
+        );
+      });
+    }
+  });
+
   test("an item's small preview round-trips and is its descriptor's "
       'raster preview', () {
     final preview = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 1, 2, 3]);

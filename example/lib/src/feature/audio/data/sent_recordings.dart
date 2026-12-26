@@ -9,8 +9,9 @@ import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart' show FetchedContent, MediaKey;
 import 'package:mpx_player/mpx_player.dart';
 
-/// What the user's own recordings are beyond what an outgoing message says of
-/// its items: how loud a voice was, and what may be opened only once.
+/// What this device knows of the user's own recordings: where the page holds
+/// one, and how loud a voice was and what may be opened only once, which the
+/// messages of earlier builds do not say.
 ///
 /// It tells its listeners when what earlier runs sent is read.
 final class SentRecordings extends ChangeNotifier

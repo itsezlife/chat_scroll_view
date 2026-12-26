@@ -14,6 +14,7 @@ import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/backend/account_library.dart';
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/backend/notify_settings_server.dart';
+import 'package:chat_scroll_view_example/src/backend/opened_content_server.dart';
 import 'package:chat_scroll_view_example/src/backend/push_devices.dart';
 import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
@@ -63,6 +64,9 @@ abstract interface class AccountBackend {
   /// Which reactions there are, who reacted to the account's messages, and
   /// what the user may do with reactions.
   AccountReactions get reactions;
+
+  /// Which voices and round videos were opened.
+  OpenedContentServer get openedContent;
 
   /// The account's notification settings per kind of chat.
   NotifySettingsServer get notifySettings;
@@ -259,7 +263,7 @@ abstract interface class AccountMessages {
 /// Every value here is what the device has been told so far, there at once and
 /// asked of nobody: [deliveries] and [readPoint] move as the server pushes, and
 /// the rest stands as the last push left it ([isDeleted], [mediaOf], [reacted],
-/// [reactionsOf]). The two calls that tell the server something
+/// [reactionsOf], [opened]). The two calls that tell the server something
 /// ([sendStarted], [removeItem]) are requests.
 abstract interface class OpenChatFeed {
   /// Every message stored in the chat from now on. Account sync brings the
@@ -291,6 +295,9 @@ abstract interface class OpenChatFeed {
 
   /// The reactions of the message [serverId] now; null for none.
   MessageReactions? reactionsOf(int serverId);
+
+  /// The messages whose voice or round video was opened, by server id.
+  Iterable<int> get opened;
 }
 
 /// The server's side of reactions beside a message's own: its counts and the

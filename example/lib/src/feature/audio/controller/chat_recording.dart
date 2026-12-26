@@ -153,7 +153,12 @@ final class ChatRecording implements RecordingChat {
       height: isRound ? _roundSide : null,
       byteSize: size,
       duration: take.duration,
+      mimeType: outgoing.mimeType,
       form: isRound ? MediaForm.video : null,
+      audio: isRound
+          ? null
+          : AudioDetails.voice(Waveform.fromPeaks(take.waveform)),
+      lifetime: lifetime,
       // A page's object is no file: it is found by [SentRecordings].
       source: $recordingsLast ? OutgoingSource.file(take.path) : null,
     );

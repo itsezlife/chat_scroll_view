@@ -17,8 +17,9 @@ abstract interface class MessageSounds {
   /// [items] with what is known here of the user's own recordings among them.
   List<MediaItem> described(List<MediaItem> items);
 
-  /// Whether the user opened the message [messageId]: heard its voice, saw
-  /// its round video.
+  /// Whether the message [messageId] was opened, its voice heard or its round
+  /// video seen: by the user, or for one of the user's own by whom they sent it
+  /// to.
   bool isOpened(int messageId);
 
   /// Whether the content of the message [messageId] was played once and is

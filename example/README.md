@@ -189,6 +189,7 @@ of a server. The start-up step "Connect the backend" builds one from
 | `messages` | `AccountMessages` | `chat_outbox`'s message, action and edit senders, and who numbers the rows (`OutboxNumbering`) |
 | `commands` | `AccountCommands` | mute, pin, archive, delete, folders, contacts, drafts |
 | `reactions` | `AccountReactions` | which reactions there are, who reacted to a message, the oldest reaction not seen, what the user may react with |
+| `openedContent` | `OpenedContentServer` | takes which voices and round videos the user opened; the log tells it to the user's other devices and to the sender. Asked again after a lost answer, never after a refusal |
 | `notifySettings` | `NotifySettingsServer` | notification settings per kind of chat; a change that did not reach it is sent again, a refused one is taken back |
 | `push` | `AccountPush`: a `PushRegistry` (`content_model`) and a `PushTokenSource` | the device's push registration; nothing calls it yet |
 | `uploads` | `UploadTransport` (`mpx_transfer`) | where media uploads go, unless `CHAT_UPLOAD_SERVER` names a server |
@@ -216,6 +217,7 @@ in `test/backend/` run over both servers here; add your class to them:
 `account_messages_test.dart`, `account_commands_test.dart`,
 `account_chats_test.dart`, `chat_history_remote_test.dart`,
 `account_reactions_test.dart` (which reactions there are),
+`opened_content_server_test.dart`,
 `mention_directory_test.dart` and `account_library_test.dart`. For `sync`,
 `presence`, `reactions` and `library`, `content_model/testing.dart` has
 `SyncSourceContract`, `PresenceSourceContract`, `ReactorsSourceContract`,
@@ -237,6 +239,7 @@ in `test/backend/` run over both servers here; add your class to them:
 | The saved chat | one | none |
 | A group's or channel's member count | made up per chat | not told: the header says none |
 | Documents a message names by id | two of the bundled files | none: the message shows the document's name |
+| Whether a voice was listened to | a peer listens a while after reading; kept and told | kept and told once the project has the [opened content](supabase/README.md#opened-content) migration and the two functions are deployed; until then the device keeps what it is to tell. It carries no voices yet |
 | Who wrote an imported message | the bundled discussion's authors | rows of the seeded discussion carry a `legacy_sender`; which of those names are the importing user is a list in `lib/src/backend/supabase/legacy_senders.dart` |
 | A message from a peer while the app is away | the lab posts it | send it from another device |
 
@@ -692,11 +695,18 @@ transfer engine, which downloads it.
 
 Holding the composer's button records (`AppRecording`), a tap on it switches
 between a voice and a round video. A recording that waits is kept over a
-restart where files are kept, not in a browser. What an outgoing message cannot
-say yet of a recording, how loud it was and that it plays once, is kept on this
-device by `SentRecordings`; what was played once is kept by `SpentContent`. A
-server would do both. Another chat (a notice, the bar) opens over a recording
+restart where files are kept, not in a browser. The message carries how loud a
+voice was and that it plays once, so any device draws its row without the file;
+`SentRecordings` knows it of messages sent by earlier builds, and where the
+page holds a recording. Another chat (a notice, the bar) opens over a recording
 only once the user lets it go.
+
+A voice or a round video opened here loses its mark at once; the server is told
+by `OpenedContentReport`, which keeps the ids until it answered, over a restart
+too. The message then says so on every device of the account, and to whoever
+sent it: the mark on one's own voice stays until somebody heard it. One played
+once is over by the same word; `SpentContent` keeps it over on this device
+while no server is in reach.
 
 A message played once opens on its own surface. Nothing keeps the app's window
 out of screenshots meanwhile: `SoundPorts.viewOnceDevice` is where a platform's
@@ -704,6 +714,25 @@ goes, and none is given.
 
 The demo server's voices, music and round videos are computed tones and shapes
 ([`assets/sounds/`](assets/sounds/README.md)).
+
+What the host declares (details in the `mpx_player` README):
+
+| Platform | Declaration |
+| --- | --- |
+| Android | the service `dev.mpx.player.MpxPlaybackService` of the type `mediaPlayback`, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK`; `MODIFY_AUDIO_SETTINGS` up to API 30 for a wireless headset's link |
+| iOS | `audio` in `UIBackgroundModes` |
+| iOS, macOS | `NSMicrophoneUsageDescription` and `NSCameraUsageDescription`, their Russian texts in `ru.lproj/InfoPlist.strings`; on macOS the sandbox's `device.audio-input` and `device.camera` |
+| Windows, Linux | nothing in a plain build. A Flatpak needs `--own-name=org.mpris.MediaPlayer2.dev.itsezlife.chat`, a Snap the `mpris` slot; the desktop shows the app's icon once a `dev.itsezlife.chat.desktop` is installed |
+
+A player that goes on after the app was swiped away needs a Flutter engine of
+the app's own, which the example does not keep. On Windows a click on the
+system's entry opens the message but does not bring the window forward.
+
+Not built: dictation (its button does not show).
+
+`integration_test/chat_audio_test.dart` plays one of each on a device, muted,
+and records a voice of silence, so that nobody is asked for the microphone.
+On a phone it takes the installed app's place, and its data with it.
 
 ### Transcripts
 
@@ -741,13 +770,6 @@ A browser may ask the service too: it answers a page of any origin.
 
 `integration_test/transcripts_test.dart` transcribes a voice and a round video
 on a device. Each run is two paid requests; give it speech a machine made.
-
-Not built: dictation, and playing on in the background on a phone (the
-declarations are missing).
-
-`integration_test/chat_audio_test.dart` plays one of each on a device, muted,
-and records a voice of silence, so that nobody is asked for the microphone.
-On a phone it takes the installed app's place, and its data with it.
 
 ## Account sync on the demo chats
 

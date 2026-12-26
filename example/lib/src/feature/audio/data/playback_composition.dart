@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/floating_places.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/message_sound_files.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/opened_content_report.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/playback_memory.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sent_recordings.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
@@ -26,7 +27,8 @@ abstract final class PlaybackComposition {
   /// [sent] is what is known of the user's own recordings, and [files] where
   /// the messages' are read; [transfers] lend what must be here whole before
   /// it plays.
-  /// [mark] tells the account what [self], the user, opened. [l10n] says
+  /// [mark] has the device's copy of the account say what [self], the user,
+  /// opened, and [report], owned here, tells the server. [l10n] says
   /// what the system's own controls show.
   static AppPlayback compose({
     required TeardownStack teardowns,
@@ -38,12 +40,14 @@ abstract final class PlaybackComposition {
     required TrackedTransfers? transfers,
     required UserId? Function() self,
     required MarkContentOpened mark,
+    required OpenedContentReport report,
     required AppLocalizations Function() l10n,
     SentRecordings? sent,
     MessageSoundFiles? files,
   }) {
     final memory = PlaybackMemory();
     final places = FloatingPlaces();
+    teardowns.own(report, (report) => report.dispose());
     final playback = teardowns.own(
       AppPlayback(
         platform: ports.platform,
@@ -56,7 +60,8 @@ abstract final class PlaybackComposition {
         places: places,
         self: self,
         mark: mark,
-        surface: () => ports.systemControls?.call(l10n().appTitle),
+        report: report,
+        surface: () => ports.systemControls?.call(l10n()),
         words: () => ChromeStringsL10n.of(l10n()).player!,
         sent: sent,
         know: files?.know,
@@ -68,6 +73,7 @@ abstract final class PlaybackComposition {
     unawaited(start('the playback memory', () => memory.load(storage)));
     unawaited(start('the spent content', () => playback.spent.load(storage)));
     unawaited(start('the floating places', () => places.load(storage)));
+    unawaited(start('what was opened', report.load));
     return playback;
   }
 }

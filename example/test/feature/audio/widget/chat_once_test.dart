@@ -47,6 +47,32 @@ void main() {
     await rig.leave();
   });
 
+  testWidgets('one played on another device is over here too', (tester) async {
+    final rig = await SoundScreenRig.pump(tester, playsOnce: true);
+    await rig.elsewhere(
+      (server) => server.openContent(SoundScreenRig.chat, [58, 59]),
+    );
+
+    expect(find.text(gone), findsOneWidget);
+    expect(rig.row(58), findsOneWidget, reason: 'that one stays');
+    await rig.leave();
+  });
+
+  testWidgets('the server hears of it as it opens, and its surface stays '
+      'until it is closed', (tester) async {
+    final rig = await SoundScreenRig.pump(tester, playsOnce: true);
+    await rig.press(59);
+    await rig.elsewhere((_) {});
+
+    expect(rig.server.openedIn(SoundScreenRig.chat), {59});
+    expect(find.byKey(ViewOnceSurface.closeKey), findsOneWidget);
+    expect(find.text(gone), findsNothing);
+    await tester.tap(find.byKey(ViewOnceSurface.closeKey));
+    await rig.settle(40);
+    expect(find.text(gone), findsOneWidget);
+    await rig.leave();
+  });
+
   testWidgets('a burst of presses opens it once', (tester) async {
     final rig = await SoundScreenRig.pump(tester, playsOnce: true);
     final rect = tester.getRect(rig.row(59));

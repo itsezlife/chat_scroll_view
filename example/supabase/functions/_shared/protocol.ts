@@ -75,6 +75,12 @@ export interface MessageJson {
    * absent when the caller is no signed-in member (see reactions.ts).
    */
   reactions?: MessageReactionsJson | null;
+  /**
+   * Whether the content (a voice, a round video) was opened: by the caller,
+   * or for a message of the caller's by anybody. Absent as `reactions` is
+   * (see opened.ts).
+   */
+  content_opened?: boolean;
 }
 
 /** A message's reactions as one user sees them (message_reactions_json). */

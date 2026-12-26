@@ -1,16 +1,19 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:chat_scroll_view_example/src/backend/fake/chat_seeds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_change.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_history.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_library.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_log.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_marks.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_people.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_reactions.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_send.dart';
@@ -304,7 +307,8 @@ final class ChatServer$Fake {
   /// How long after a send starts uploading an armed peer posts.
   final Duration peerDelay;
 
-  /// How long after the user's message is stored a peer reads it.
+  /// How long after the user's message is stored a peer reads it, and after
+  /// that hears its voice or sees its round video.
   final Duration? readDelay;
 
   /// The [readDelay] the app runs with: a peer reads a moment after the
@@ -379,12 +383,13 @@ final class ChatServer$Fake {
       case ChatServerChange$Stored(:final message) ||
           ChatServerChange$Edited(:final message):
         _$journal.add((chat: change.chatId, id: message.id));
-      case ChatServerChange$Deleted(:final ids):
+      // Whether it was opened is a message's own part, as its reactions are:
+      // the row did not change, but a device behind reads it again to have it.
+      case ChatServerChange$Deleted(:final ids) ||
+          ChatServerChange$ContentOpened(:final ids):
         for (final id in ids) {
           _$journal.add((chat: change.chatId, id: id));
         }
-      // A message's reactions are its own part: the row did not change, but
-      // a device behind reads it again to have them.
       case ChatServerChange$Reacted(:final id):
         _$journal.add((chat: change.chatId, id: id));
       case ChatServerChange$PeerRead() ||
@@ -569,6 +574,7 @@ final class ChatServer$Fake {
     final deleted = ids.toList();
     for (final id in deleted) {
       chat.reactions.forget(id);
+      chat.opened.remove(id);
       if (chat.remove(id)) continue;
       chat.changes.record(id, const HistoryChange.deleted());
     }
@@ -746,6 +752,51 @@ final class ChatServer$Fake {
     _changed(ChatServerChange.reacted(chatId, id, reactionsOf(chatId, id)));
   }
 
+  /// The user opened [messages] of [chatId]: heard their voice, saw their
+  /// round video. Their own ones and those gone or opened already are passed
+  /// over; a chat the user is no longer in is refused ([notAMember]).
+  void openContent(ChatId chatId, Iterable<int> messages) {
+    _checkMember(chatId);
+    final chat = _$chats[chatId];
+    if (chat == null) return;
+    // Only the server's own rows name their sender here; of the shipped
+    // history a device tells what the user received.
+    _open(chat, [
+      for (final id in messages)
+        if (chat.holds(id) && messageAt(chatId, id)?.senderId != self.id) id,
+    ]);
+  }
+
+  /// Someone the user sent the message [id] of [chatId] to opened it. One that
+  /// is not the user's changes nothing.
+  void peerOpens(ChatId chatId, int id) {
+    if (messageAt(chatId, id)?.senderId != self.id) return;
+    _open(_chat(chatId), [id]);
+  }
+
+  void _open(_ChatLog chat, List<int> messages) {
+    final fresh = [
+      for (final id in messages)
+        if (chat.opened.add(id)) id,
+    ]..sort();
+    if (fresh.isEmpty) return;
+    _persist();
+    _changed(ChatServerChange.contentOpened(chat.id, fresh));
+  }
+
+  /// Whether the message [id] of [chatId] was opened, as the user is told it.
+  bool isContentOpened(ChatId chatId, int id) =>
+      _$chats[chatId]?.opened.contains(id) ?? false;
+
+  /// The messages of [chatId] that were opened.
+  Iterable<int> openedIn(ChatId chatId) => _$chats[chatId]?.opened ?? const {};
+
+  /// What the server keeps of the message [id] of [chatId] apart from it.
+  ChatServerMarks marksOf(ChatId chatId, int id) => (
+    reactions: reactionsOf(chatId, id),
+    contentOpened: isContentOpened(chatId, id),
+  );
+
   /// The id [chatId] stores the message sent under [clientMessageId] at,
   /// or null when it stores none (not sent yet, or deleted).
   int? idOfClientMessage(ChatId chatId, String clientMessageId) =>
@@ -759,20 +810,27 @@ final class ChatServer$Fake {
   ChatServerScript? armedOf(ChatId chatId) => _chat(chatId).armed;
 
   /// A peer posts a message to [chatId] now, the user [from] or else the first
-  /// who acts in it ([actorsIn]); it is delivered as any other.
+  /// who acts in it ([actorsIn]), with [media] in its stored form; it is
+  /// delivered as any other.
   ///
   /// Reports `fakeServer` (`peer`) with the chat alone.
   ChatServerMessage postPeer(
     ChatId chatId, {
     String body = 'A peer replies',
     UserId? from,
+    Map<String, Map<String, Object?>> media = const {},
   }) {
     _report(chatId, ChatServerScript.peer, null);
-    return _postPeer(chatId, body, from: from);
+    return _postPeer(chatId, body, from: from, media: media);
   }
 
-  ChatServerMessage _postPeer(ChatId chatId, String body, {UserId? from}) {
-    final message = _storePeer(_chat(chatId), body, from: from);
+  ChatServerMessage _postPeer(
+    ChatId chatId,
+    String body, {
+    UserId? from,
+    Map<String, Map<String, Object?>> media = const {},
+  }) {
+    final message = _storePeer(_chat(chatId), body, from: from, media: media);
     _deliver(chatId, message);
     return message;
   }
@@ -874,13 +932,18 @@ final class ChatServer$Fake {
     return ChatServerAnswer.accepted(message);
   }
 
-  ChatServerMessage _storePeer(_ChatLog chat, String body, {UserId? from}) =>
-      _store(
-        chat,
-        sender: peerName,
-        senderId: from ?? _seed.actorsIn(chat.id).firstOrNull?.id,
-        body: body,
-      );
+  ChatServerMessage _storePeer(
+    _ChatLog chat,
+    String body, {
+    UserId? from,
+    Map<String, Map<String, Object?>> media = const {},
+  }) => _store(
+    chat,
+    sender: peerName,
+    senderId: from ?? _seed.actorsIn(chat.id).firstOrNull?.id,
+    body: body,
+    media: media,
+  );
 
   // A client is signed in as the account's user, so what it sends is theirs
   // whatever name it shows.
@@ -899,10 +962,21 @@ final class ChatServer$Fake {
       Timer(delay, () {
         if (_$disposed) return;
         markRead(chatId, message.id);
+        if (!message.media.values.any(_isHeardOrSeen)) return;
+        Timer(delay, () {
+          if (!_$disposed) peerOpens(chatId, message.id);
+        });
       });
     }
     return message;
   }
+
+  // Whether [item], in its stored form, is a voice or a round video.
+  static bool _isHeardOrSeen(Map<String, Object?> item) =>
+      switch (ChatServerRows.storedItem(item)?.kind) {
+        MediaItemKind.voice || MediaItemKind.round => true,
+        _ => false,
+      };
 
   ChatServerMessage _store(
     _ChatLog chat, {
@@ -984,9 +1058,11 @@ final class _ChatLog {
     int? readUpTo,
     HistoryChanges? changes,
     ChatServerReactions? reactions,
+    Set<int> opened = const {},
   }) : readUpTo = ValueNotifier(readUpTo),
        changes = changes ?? HistoryChanges(),
-       reactions = reactions ?? ChatServerReactions();
+       reactions = reactions ?? ChatServerReactions(),
+       opened = {...opened};
 
   /// The chat as [log] kept it.
   factory _ChatLog.of(
@@ -1001,6 +1077,7 @@ final class _ChatLog {
       readUpTo: log.readUpTo,
       changes: HistoryChanges(log.changes),
       reactions: ChatServerReactions.fromJson(log.reactions),
+      opened: log.opened,
     );
     log.messages.forEach(chat.add);
     return chat;
@@ -1024,6 +1101,9 @@ final class _ChatLog {
 
   /// The reactions of every message, stored or not.
   final ChatServerReactions reactions;
+
+  /// The messages opened, stored or not.
+  final Set<int> opened;
   ChatServerScript? armed;
 
   /// Stores [message] at its id, the counter after it.
@@ -1041,6 +1121,14 @@ final class _ChatLog {
     return true;
   }
 
+  /// Whether the chat has the message [id]: stored, or of the history before
+  /// the first one stored and not deleted.
+  bool holds(int id) =>
+      rows.containsKey(id) ||
+      id >= 0 &&
+          id < rows.keys.fold(nextId, math.min) &&
+          !changes.isDeleted(id);
+
   /// Every stored message, oldest first.
   List<ChatServerMessage> get messages => [
     for (final id in rows.keys.toList()..sort()) message(id),
@@ -1053,6 +1141,7 @@ final class _ChatLog {
     messages: messages,
     changes: changes.all,
     reactions: reactions.toJson(),
+    opened: {...opened},
   );
 
   void close() {

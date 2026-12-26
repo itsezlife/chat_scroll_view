@@ -129,10 +129,8 @@ final class OpenChatFeed$Fake implements OpenChatFeed {
   Stream<OutboxStoredMessage> get deliveries => _server
       .deliveries(_chatId)
       .map(
-        (message) => _rows.storedOf(
-          message,
-          reactions: _server.reactionsOf(_chatId, message.id),
-        ),
+        (message) =>
+            _rows.storedOf(message, _server.marksOf(_chatId, message.id)),
       );
 
   @override
@@ -144,6 +142,9 @@ final class OpenChatFeed$Fake implements OpenChatFeed {
   @override
   MessageReactions? reactionsOf(int serverId) =>
       _server.reactionsOf(_chatId, serverId);
+
+  @override
+  Iterable<int> get opened => _server.openedIn(_chatId);
 
   @override
   bool isDeleted(int serverId) =>
@@ -278,7 +279,7 @@ final class OutgoingMessageSender$Fake
     List<ChatServerMessage> messages,
   ) => [
     for (final message in messages)
-      _rows.rowOf(message, reactions: _server.reactionsOf(chatId, message.id)),
+      _rows.rowOf(message, _server.marksOf(chatId, message.id)),
   ];
 }
 

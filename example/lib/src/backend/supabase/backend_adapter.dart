@@ -32,6 +32,7 @@ import 'package:content_model/content_model.dart';
 /// | muted | `muted_until` after [now] |
 /// | avatar version | a hash of the picture's address: a new picture is a new address |
 /// | a message's reactions | the update's picture ([BackendReactionsAdapter]); a new message has none |
+/// | whether a message was opened | the answer's `content_opened`, in an edit beside the message; a new message was not |
 /// | the counters of an update | its `counters`, as the server counted them |
 /// | a chat filter's kinds | `include_kinds`, a kind this build does not know passed over |
 final class BackendAdapter {
@@ -102,12 +103,19 @@ final class BackendAdapter {
           mentionsMe: mentionsMe,
           unreadCount: counters?.unreadCount,
         ),
-      BackendPayloadDto$EditMessage(:final message, :final reactions) =>
+      BackendPayloadDto$EditMessage(
+        :final message,
+        :final reactions,
+        :final contentOpened,
+      ) =>
         SyncUpdate.editMessage(
           chat(),
-          messageOf(
-            message,
-          ).withReactions(BackendReactionsAdapter.pictureOf(reactions)),
+          codec.encode(
+            rowOf(
+              message,
+              contentOpened: contentOpened,
+            ).withReactions(BackendReactionsAdapter.pictureOf(reactions)),
+          ),
           preview: previewOf(message.content),
         ),
       BackendPayloadDto$MessageReactions(:final reactions) =>
@@ -119,6 +127,10 @@ final class BackendAdapter {
               )),
           BackendReactionsAdapter.pictureOf(reactions),
         ),
+      BackendPayloadDto$ContentOpened(:final ids) => SyncUpdate.contentOpened(
+        chat(),
+        ids,
+      ),
       BackendPayloadDto$DeleteMessages(
         :final ids,
         :final topChanged,
@@ -265,8 +277,12 @@ final class BackendAdapter {
 
   // --- Messages ------------------------------------------------------------
 
-  /// The row a chat shows of a message.
-  static ChatMessage$User rowOf(BackendMessageDto dto) => ChatMessage$User(
+  /// The row a chat shows of a message; [contentOpened] where that is told
+  /// beside it.
+  static ChatMessage$User rowOf(
+    BackendMessageDto dto, {
+    bool contentOpened = false,
+  }) => ChatMessage$User(
     id: dto.id,
     sender:
         dto.extra?.legacySender ?? AccountSession$Supabase.nameOf(dto.senderId),
@@ -277,6 +293,7 @@ final class BackendAdapter {
     // here, once, when the message model is made.
     content: ChatBodyMarkdown.received(dto.content),
     reactions: BackendReactionsAdapter.pictureOf(dto.reactions),
+    contentOpened: contentOpened || dto.contentOpened,
   );
 
   // Who a row is from. A row of the imported discussion names its author and

@@ -4544,4 +4544,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get labServerRemove => 'Remove me from this chat';
+
+  @override
+  String get nowPlayingChannel => 'Playback';
+
+  @override
+  String get nowPlayingStop => 'Stop';
+
+  @override
+  String get nowPlayingBack => 'Back';
+
+  @override
+  String get nowPlayingForward => 'Forward';
+
+  @override
+  String get nowPlayingRepeat => 'Repeat';
 }

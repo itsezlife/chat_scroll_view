@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_packs
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/mention_directory.dart';
 import 'package:chat_scroll_view_example/src/backend/notify_settings_server.dart';
+import 'package:chat_scroll_view_example/src/backend/opened_content_server.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
@@ -98,6 +99,8 @@ Future<bool> _reached(
     ),
     ChatServerRequest.unreadReaction =>
       backend.reactions.unread.oldest(_ada).then((_) => true),
+    ChatServerRequest.openContent =>
+      backend.openedContent.open(_ada, const {0}).then((_) => true),
     ChatServerRequest.notifySettings => backend.notifySettings.get(),
     ChatServerRequest.changeNotifySettings => backend.notifySettings.reset(),
     ChatServerRequest.members => backend.mentions.suggestions(
@@ -216,6 +219,8 @@ Future<bool> _reached(
       } on ChatsUnreachable {
         return false;
       } on NotifySettingsUnreachable {
+        return false;
+      } on OpenedContentUnreachable {
         return false;
       } on ChatServerUnreachable {
         return false;

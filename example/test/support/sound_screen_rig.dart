@@ -1,11 +1,15 @@
 /// A chat's screen whose sounds are fakes: what plays, and what records.
 library;
 
+import 'package:chat_outbox/testing.dart' show FakeOutboxTransfers;
+import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_sounds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_width_theme.dart';
@@ -26,6 +30,8 @@ import 'package:mpx_core/testing.dart';
 import 'package:mpx_cues/testing.dart';
 import 'package:mpx_player/mpx_player.dart';
 import 'package:mpx_player/testing.dart';
+import 'package:mpx_transfer/mpx_transfer.dart'
+    show PublishFailureReason, PublishJobState, PublishStage;
 
 import 'soft_keyboard_port_fake.dart';
 import 'test_dependencies.dart';
@@ -38,6 +44,7 @@ final class SoundScreenRig {
     this.tester,
     this.dependencies,
     this.engines,
+    this._transfers,
     this.keyboard,
     this._session,
   );
@@ -61,10 +68,12 @@ final class SoundScreenRig {
     final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
     FakeRecordSession? session;
+    final transfers = FakeOutboxTransfers();
     final dependencies = (await tester.runAsync(
       () => createTestDependencies(
         accountSync: true,
         speech: (_) => speech,
+        outboxTransfers: transfers,
         sound: () => SoundPorts(
           platform: platform,
           hands: FakeSoundHands(),
@@ -171,6 +180,7 @@ final class SoundScreenRig {
       tester,
       dependencies,
       engines,
+      transfers,
       keyboard,
       () => session!,
     );
@@ -184,10 +194,37 @@ final class SoundScreenRig {
   /// The players made.
   final FakePlayerBackend engines;
 
+  final FakeOutboxTransfers _transfers;
+
   /// The on-screen keyboard's height, which the test moves.
   final SoftKeyboardPort$Fake keyboard;
 
   final FakeRecordSession Function() _session;
+
+  /// The account's server.
+  ChatServer$Fake get server =>
+      (dependencies.account.backend as AccountBackend$Fake).server;
+
+  /// [happen] on the server; the device hears of it.
+  Future<void> elsewhere(void Function(ChatServer$Fake server) happen) async {
+    happen(server);
+    // The account's cache writes in real time.
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(pumpEventQueue);
+      await settle(1);
+    }
+    await settle();
+  }
+
+  /// What was sent last reaches the server.
+  Future<void> publish() async {
+    _transfers.setState(
+      _transfers.jobs.last.id,
+      const PublishJobState.publishing(),
+    );
+    await tester.runAsync(pumpEventQueue);
+    await settle();
+  }
 
   /// The recorder, made with the screen.
   FakeRecordSession get session => _session();
@@ -216,6 +253,32 @@ final class SoundScreenRig {
     final rect = tester.getRect(row(message));
     await tester.tapAt(rect.topLeft + Offset(34, rect.height / 2 - 4));
     await settle();
+  }
+
+  /// What was sent last could not be uploaded.
+  Future<void> failLast() async {
+    _transfers.setState(
+      _transfers.jobs.last.id,
+      const PublishJobState.failed(
+        stage: PublishStage.upload,
+        reason: PublishFailureReason.publisherError,
+        retryable: true,
+      ),
+    );
+    await settle();
+  }
+
+  /// A voice as a message of someone else carries it, its file on the device.
+  OutgoingMediaItem voiceOfPeer() {
+    const sound = BundledSounds.hello;
+    return OutgoingMediaItem(
+      mediaKey: dependencies.account.outbox.media.mint(),
+      kind: sound.kind,
+      duration: sound.descriptor.duration,
+      mimeType: sound.descriptor.mimeType,
+      source: OutgoingSource.file(sound.assetPath),
+      audio: sound.audio,
+    );
   }
 
   /// The user's own media bubbles, the oldest first.

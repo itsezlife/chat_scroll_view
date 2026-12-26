@@ -62,6 +62,10 @@ typedef OutboxReadElsewhereListener = void Function(int upTo);
 /// Told of the messages, by server id, whose reactions account sync changed.
 typedef OutboxReactedListener = void Function(Set<int> messages);
 
+/// Told of the messages, by server id, whose content was opened: a voice
+/// heard, a round video seen, on this device or another.
+typedef OutboxOpenedListener = void Function(Set<int> messages);
+
 /// Binds one chat's [ChatDataSource] to the account's outbox: the outgoing
 /// rows and what they become, the user's edits and deletes over the rows
 /// they name until the server confirms them, and the server's own messages
@@ -196,6 +200,7 @@ final class OutboxChatBinding<M, E extends Object> {
   final _Listeners<OutboxEditSettledListener<E>> _$editSettled = _Listeners();
   final _Listeners<OutboxReadElsewhereListener> _$readElsewhere = _Listeners();
   final _Listeners<OutboxReactedListener> _$reacted = _Listeners();
+  final _Listeners<OutboxOpenedListener> _$opened = _Listeners();
   final _Listeners<VoidCallback> _$historyStale = _Listeners();
 
   final ValueNotifier<int> _$revision = ValueNotifier(0);
@@ -261,6 +266,16 @@ final class OutboxChatBinding<M, E extends Object> {
   /// Stops [listener].
   void removeReactedListener(OutboxReactedListener listener) =>
       _$reacted.remove(listener);
+
+  /// Adds [listener] to hear of messages whose content was opened, once the
+  /// change's own messages are placed. Nothing closes one again, so the host
+  /// marks their rows and asks nobody.
+  void addOpenedListener(OutboxOpenedListener listener) =>
+      _listen(_$opened, listener);
+
+  /// Stops [listener].
+  void removeOpenedListener(OutboxOpenedListener listener) =>
+      _$opened.remove(listener);
 
   /// Adds [listener] to hear that account sync could not list what changed
   /// in the chat. Under local numbering the stored messages are placed by
@@ -594,6 +609,11 @@ final class OutboxChatBinding<M, E extends Object> {
     if (changes.reacted.isNotEmpty) {
       for (final listener in _$reacted.snapshot) {
         listener(changes.reacted);
+      }
+    }
+    if (changes.opened.isNotEmpty) {
+      for (final listener in _$opened.snapshot) {
+        listener(changes.opened);
       }
     }
     if (changes.tooLong) {
@@ -1368,6 +1388,7 @@ final class OutboxChatBinding<M, E extends Object> {
     _$readElsewhere.clear();
     _$historyStale.clear();
     _$reacted.clear();
+    _$opened.clear();
     _$revision.dispose();
   }
 }

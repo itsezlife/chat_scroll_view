@@ -46,7 +46,7 @@ final class ChatServerHistory {
     final changes = _changesOf(chatId);
     return (
       starting: [
-        for (final message in read) ?_reacted(chatId, changes.apply(message)),
+        for (final message in read) ?_marked(chatId, changes.apply(message)),
       ],
       sent: [
         for (final message in _sentTo(chatId, withSent: withSent))
@@ -76,7 +76,7 @@ final class ChatServerHistory {
   /// for one deleted, or not of it. For the server's own use.
   Future<IChatMessage?> startingAt(ChatId chatId, int id) async =>
       switch (await (await _starting.of(chatId)).read(id, id)) {
-        [final message] => _reacted(chatId, _changesOf(chatId).apply(message)),
+        [final message] => _marked(chatId, _changesOf(chatId).apply(message)),
         _ => null,
       };
 
@@ -87,13 +87,22 @@ final class ChatServerHistory {
         ChatSeed(:final count, :final newest) => (count: count, newest: newest),
       };
 
-  // A message of the starting history with the reactions the server holds of
-  // it.
-  IChatMessage? _reacted(ChatId chatId, IChatMessage? message) =>
+  // A message of the starting history with what the server keeps of it. The
+  // user's own there were heard and seen, as they were read, before the server
+  // began.
+  IChatMessage? _marked(ChatId chatId, IChatMessage? message) =>
       switch (message) {
-        final ChatMessage$User message => message.withReactions(
-          _server.reactionsOf(chatId, message.id),
-        ),
+        final ChatMessage$User message => switch (_server.marksOf(
+          chatId,
+          message.id,
+        )) {
+          (:final reactions, :final contentOpened)
+              when contentOpened || message.isFrom(_server.self.id) =>
+            message.withReactions(reactions).withContentOpened(),
+          (:final reactions, contentOpened: _) => message.withReactions(
+            reactions,
+          ),
+        },
         _ => message,
       };
 

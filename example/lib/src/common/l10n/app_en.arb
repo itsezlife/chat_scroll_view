@@ -1122,5 +1122,10 @@
   "soundPickerTooMany": "You have {count} tones already. Please delete one first.",
   "labServerPushes": "The server changes this chat",
   "labServerRights": "{rights, select, member{Let me do everything here} readOnly{Let me only read here} banned{Forbid me media and stickers here} slowMode{Put this chat in slow mode} other{}}",
-  "labServerRemove": "Remove me from this chat"
+  "labServerRemove": "Remove me from this chat",
+  "nowPlayingChannel": "Playback",
+  "nowPlayingStop": "Stop",
+  "nowPlayingBack": "Back",
+  "nowPlayingForward": "Forward",
+  "nowPlayingRepeat": "Repeat"
 }

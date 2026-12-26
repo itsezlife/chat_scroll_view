@@ -47,6 +47,7 @@ import 'backend/feed/account_without_a_log_test.dart'
     as account_without_a_log_test;
 import 'backend/feed/sync_source_feed_test.dart' as sync_source_feed_test;
 import 'backend/mention_directory_test.dart' as mention_directory_test;
+import 'backend/opened_content_server_test.dart' as opened_content_server_test;
 import 'backend/supabase/account_library_supabase_test.dart'
     as account_library_supabase_test;
 import 'backend/supabase/backend_adapter_test.dart' as backend_adapter_test;
@@ -135,6 +136,8 @@ import 'common/router/app_sheet_test.dart' as app_sheet_test;
 import 'common/router/app_surface_keyboard_test.dart'
     as app_surface_keyboard_test;
 import 'common/storage/chat_facts_codec_test.dart' as chat_facts_codec_test;
+import 'common/storage/chat_message_cache_codec_test.dart'
+    as chat_message_cache_codec_test;
 import 'common/storage/chat_records_test.dart' as chat_records_test;
 import 'common/storage/chat_rights_codec_test.dart' as chat_rights_codec_test;
 import 'common/storage/database_test.dart' as database_test;
@@ -199,6 +202,8 @@ import 'feature/audio/data/message_sound_bytes_test.dart'
 import 'feature/audio/data/message_sound_files_test.dart'
     as message_sound_files_test;
 import 'feature/audio/data/notice_previews_test.dart' as notice_previews_test;
+import 'feature/audio/data/opened_content_report_test.dart'
+    as opened_content_report_test;
 import 'feature/audio/data/playback_composition_test.dart'
     as playback_composition_test;
 import 'feature/audio/data/playback_memory_test.dart' as playback_memory_test;
@@ -206,6 +211,7 @@ import 'feature/audio/data/player_backend_on_demand_test.dart'
     as player_backend_on_demand_test;
 import 'feature/audio/data/record_takes_test.dart' as record_takes_test;
 import 'feature/audio/data/sent_recordings_test.dart' as sent_recordings_test;
+import 'feature/audio/data/sound_ports_test.dart' as sound_ports_test;
 import 'feature/audio/data/speech_recogniser_deepgram_test.dart'
     as speech_recogniser_deepgram_test;
 import 'feature/audio/data/spent_content_test.dart' as spent_content_test;
@@ -222,6 +228,7 @@ import 'feature/audio/platform/system_tones_android_test.dart'
     as system_tones_android_test;
 import 'feature/audio/platform/tone_files_vm_test.dart' as tone_files_vm_test;
 import 'feature/audio/widget/chat_once_test.dart' as chat_once_test;
+import 'feature/audio/widget/chat_opened_test.dart' as chat_opened_test;
 import 'feature/audio/widget/chat_record_keyboard_test.dart'
     as chat_record_keyboard_test;
 import 'feature/audio/widget/chat_recording_test.dart' as chat_recording_test;
@@ -759,6 +766,7 @@ import 'panel_perf/acceptance_runner_test.dart'
 import 'panel_perf/acceptance_test.dart' as panel_perf_acceptance_test;
 import 'panel_perf/frame_metrics_test.dart' as panel_perf_frame_metrics_test;
 import 'panel_perf/report_test.dart' as panel_perf_report_test;
+import 'platform/host_declarations_test.dart' as host_declarations_test;
 
 void main() {
   group('backend/mention_directory_test.dart', mention_directory_test.main);
@@ -2227,6 +2235,25 @@ void main() {
     account_without_a_log_test.main,
   );
   group(
+    'common/storage/chat_message_cache_codec_test.dart',
+    chat_message_cache_codec_test.main,
+  );
+  group(
+    'backend/opened_content_server_test.dart',
+    opened_content_server_test.main,
+  );
+  group(
+    'feature/audio/data/opened_content_report_test.dart',
+    opened_content_report_test.main,
+  );
+  group('feature/audio/widget/chat_opened_test.dart', chat_opened_test.main);
+  group('feature/audio/data/sound_ports_test.dart', sound_ports_test.main);
+  group('platform/host_declarations_test.dart', host_declarations_test.main);
+  group(
+    'feature/audio/widget/chat_record_keyboard_test.dart',
+    chat_record_keyboard_test.main,
+  );
+  group(
     'feature/audio/data/tone_catalog_device_test.dart',
     tone_catalog_device_test.main,
   );
@@ -2275,10 +2302,6 @@ void main() {
   group(
     'feature/audio/data/speech_recogniser_deepgram_test.dart',
     speech_recogniser_deepgram_test.main,
-  );
-  group(
-    'feature/audio/widget/chat_record_keyboard_test.dart',
-    chat_record_keyboard_test.main,
   );
   group(
     'feature/audio/data/kept_transcripts_test.dart',

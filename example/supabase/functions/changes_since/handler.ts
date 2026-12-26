@@ -15,8 +15,9 @@
  * Changes are oldest first, at most one per message (its latest): a message
  * sent or edited (any UPDATE, edit_message's included) carries its row; a
  * message removed (a tombstone) or flagged DELETED is `deleted`. A change of
- * a message's reactions lists the message too, and a caller signed in and in
- * the chat gets each message's `reactions` (attachReactions). `cursor` is
+ * a message's reactions, or its content opened, lists the message too, and a
+ * caller signed in and in the chat gets each message's `reactions` and
+ * `content_opened` (attachReactions, attachOpened). `cursor` is
  * the one to send next time (the same one when nothing changed).
  *
  * `too_far: true` with no changes and the chat's present cursor when the
@@ -39,6 +40,7 @@ import {
   type MessageRow,
   rowToMessageJson,
 } from "../_shared/protocol.ts";
+import { attachOpened } from "../_shared/opened.ts";
 import { attachReactions } from "../_shared/reactions.ts";
 
 export interface ChangesRequest {
@@ -139,6 +141,10 @@ export async function handleChangesSince(
   const reactionsErr = await attachReactions(caller, chatId, messages);
   if (reactionsErr) {
     return errorResponse("database_error", reactionsErr.message);
+  }
+  const openedErr = await attachOpened(caller, chatId, messages);
+  if (openedErr) {
+    return errorResponse("database_error", openedErr.message);
   }
   return jsonResponse({
     changes,

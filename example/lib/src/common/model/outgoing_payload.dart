@@ -169,6 +169,8 @@ final class OutgoingMediaItem {
     this.isMade = false,
     this.spoiler = false,
     this.preview,
+    this.audio,
+    this.lifetime = MediaLifetime.none,
   });
 
   /// The local content key a send item's [mediaKey] is cached under: the
@@ -209,8 +211,8 @@ final class OutgoingMediaItem {
   /// The file's name. User content: never logged.
   final String? fileName;
 
-  /// The file's MIME type, where what plays it is chosen by it (a sound); null
-  /// for any other item.
+  /// The file's MIME type, where what plays it is chosen by it (a sound, a round
+  /// video); null for any other item.
   final String? mimeType;
 
   /// Where the item's picture comes from; null where nothing on the device
@@ -237,6 +239,15 @@ final class OutgoingMediaItem {
   /// thumbnail, so the item's cell draws its blur on the first frame after
   /// a restart without reading its source or the preview store.
   final Uint8List? preview;
+
+  /// What only a sound has: a voice's waveform, a track's title, performer and
+  /// cover. The message keeps it, so its row is drawn without the file; null
+  /// where it is not known.
+  final AudioDetails? audio;
+
+  /// How long the item is there once it was opened: a voice or round video
+  /// that plays once.
+  final MediaLifetime lifetime;
 
   /// This item with [preview] as its small preview (none for null).
   OutgoingMediaItem withPreview(Uint8List? preview) =>
@@ -268,6 +279,8 @@ final class OutgoingMediaItem {
     isMade: isMade,
     spoiler: spoiler,
     preview: preview,
+    audio: audio,
+    lifetime: lifetime,
   );
 
   /// The item as the chat's media cells take it, as [id] and under
@@ -280,6 +293,8 @@ final class OutgoingMediaItem {
     kind: kind,
     descriptor: _describedAs(localKey),
     spoiler: spoiler,
+    audio: audio,
+    lifetime: lifetime,
   );
 
   /// What the item is under its own key, as the app's asset pipeline must
@@ -351,6 +366,8 @@ final class OutgoingMediaItem {
       other.form == form &&
       other.isMade == isMade &&
       other.spoiler == spoiler &&
+      other.audio == audio &&
+      other.lifetime == lifetime &&
       _sameBytes(other.preview, preview);
 
   @override
@@ -368,6 +385,8 @@ final class OutgoingMediaItem {
     isMade,
     spoiler,
     preview?.length,
+    audio,
+    lifetime,
   );
 
   static bool _sameBytes(Uint8List? a, Uint8List? b) => switch ((a, b)) {
@@ -537,6 +556,9 @@ final class _Decoder extends Converter<Object?, OutgoingPayload> {
 /// | `form` | [OutgoingMediaItem.form]'s `MediaForm` name, a string; left out when none |
 /// | `made` | [OutgoingMediaItem.isMade], a bool; left out when false |
 /// | `spoiler` | [OutgoingMediaItem.spoiler], a bool; left out when false |
+/// | `waveform` | a voice's, its packed bytes in base64; left out when unknown |
+/// | `title`, `performer`, `cover` | a track's tags, strings (the cover its content key's encoded form); each left out when it has none |
+/// | `lifetime` | [OutgoingMediaItem.lifetime]: `"once"`, or seconds above zero; left out for an item that stays |
 /// | `preview` | [OutgoingMediaItem.preview], base64, a string; left out when none |
 ///
 /// A missing field, or a value of the wrong type, throws a
@@ -570,6 +592,14 @@ abstract final class _ItemKey {
   static const String made = 'made';
   static const String spoiler = 'spoiler';
   static const String preview = 'preview';
+  static const String waveform = 'waveform';
+  static const String title = 'title';
+  static const String performer = 'performer';
+  static const String cover = 'cover';
+  static const String lifetime = 'lifetime';
+
+  /// The [lifetime] of an item that is there for one play.
+  static const String once = 'once';
 }
 
 final class _ItemEncoder
@@ -591,6 +621,22 @@ final class _ItemEncoder
     if (input.isMade) _ItemKey.made: true,
     if (input.spoiler) _ItemKey.spoiler: true,
     if (input.preview case final bytes?) _ItemKey.preview: base64Encode(bytes),
+    ...switch (input.audio) {
+      AudioDetails$Voice(:final waveform) => {
+        _ItemKey.waveform: base64Encode(waveform.bytes),
+      },
+      AudioDetails$Track(:final title, :final performer, :final cover) => {
+        _ItemKey.title: ?title,
+        _ItemKey.performer: ?performer,
+        _ItemKey.cover: ?cover?.encoded,
+      },
+      null => const {},
+    },
+    _ItemKey.lifetime: ?switch (input.lifetime) {
+      MediaLifetime$None() => null,
+      MediaLifetime$Once() => _ItemKey.once,
+      MediaLifetime$Seconds(:final seconds) => seconds,
+    },
   };
 }
 
@@ -615,9 +661,36 @@ final class _ItemDecoder
       final String value => value,
       _ => throw FormatException('Item "$key" is not a string'),
     };
+    // Each kind of sound has its own details, and no other item any.
+    AudioDetails? audioOf(MediaItemKind kind) => switch (kind) {
+      MediaItemKind.voice => switch (optionalText(_ItemKey.waveform)) {
+        final bytes? => _parsed(
+          () => AudioDetails.voice(Waveform(base64Decode(bytes))),
+          _ItemKey.waveform,
+        ),
+        null => null,
+      },
+      MediaItemKind.audio => switch ((
+        optionalText(_ItemKey.title),
+        optionalText(_ItemKey.performer),
+        optionalText(_ItemKey.cover),
+      )) {
+        (null, null, null) => null,
+        (final title, final performer, final cover) => AudioDetails.track(
+          title: title,
+          performer: performer,
+          cover: switch (cover) {
+            final key? => _parsed(() => ContentKey.parse(key), _ItemKey.cover),
+            null => null,
+          },
+        ),
+      },
+      _ => null,
+    };
+    final kind = MediaItemKind.fromValue(text(_ItemKey.kind));
     return OutgoingMediaItem(
       mediaKey: _parsed(() => MediaKey.parse(text(_ItemKey.key)), _ItemKey.key),
-      kind: MediaItemKind.fromValue(text(_ItemKey.kind)),
+      kind: kind,
       width: integer(_ItemKey.width),
       height: integer(_ItemKey.height),
       byteSize: integer(_ItemKey.byteSize),
@@ -663,6 +736,15 @@ final class _ItemDecoder
           _ItemKey.preview,
         ),
         null => null,
+      },
+      audio: audioOf(kind),
+      lifetime: switch (input[_ItemKey.lifetime]) {
+        null => MediaLifetime.none,
+        _ItemKey.once => MediaLifetime.once,
+        final int seconds when seconds > 0 => MediaLifetime.seconds(seconds),
+        _ => throw const FormatException(
+          'Item "${_ItemKey.lifetime}" is neither "once" nor seconds',
+        ),
       },
     );
   }

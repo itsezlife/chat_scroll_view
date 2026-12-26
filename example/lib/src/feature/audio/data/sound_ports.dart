@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/device_recorder.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/tone_ports.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/platform/player_engines.dart';
@@ -94,14 +95,14 @@ final class SoundPorts {
         arbiter: arbiter,
         layer: desktop?.layer,
       ),
-      systemControls: (name) =>
+      systemControls: (l10n) =>
           WebNowPlayingSurface.inBrowser() ??
-          AndroidNowPlayingSurface.open() ??
+          AndroidNowPlayingSurface.open(look: _androidLook(l10n)) ??
           AppleNowPlayingSurface.open() ??
           WindowsNowPlayingSurface.open() ??
           LinuxNowPlayingSurface.open(
             LinuxNowPlayingApp(
-              identity: name,
+              identity: l10n.appTitle,
               desktopEntry: 'dev.itsezlife.chat',
               // Nothing here brings the window to the front.
               canRaise: false,
@@ -122,6 +123,22 @@ final class SoundPorts {
     );
   }
 
+  static AndroidNowPlayingLook _androidLook(AppLocalizations l10n) =>
+      AndroidNowPlayingLook(
+        words: AndroidNowPlayingWords(
+          channel: l10n.nowPlayingChannel,
+          play: l10n.playerControlPlay,
+          pause: l10n.playerControlPause,
+          stop: l10n.nowPlayingStop,
+          previous: l10n.playerControlPrevious,
+          next: l10n.playerControlNext,
+          back: l10n.nowPlayingBack,
+          forward: l10n.nowPlayingForward,
+          shuffle: l10n.playerControlShuffled,
+          repeat: l10n.nowPlayingRepeat,
+        ),
+      );
+
   /// Whose rules the arbiter and the samples follow.
   final SoundPlatform platform;
 
@@ -141,9 +158,9 @@ final class SoundPorts {
   /// where nothing plays.
   final PlayerEnginesOf? enginesOf;
 
-  /// The system's own controls of what the app, by its name, plays; null where
-  /// there are none.
-  final NowPlayingSurface? Function(String name)? systemControls;
+  /// The system's own controls of what the app plays, in the words given; null
+  /// where there are none.
+  final NowPlayingSurface? Function(AppLocalizations l10n)? systemControls;
 
   /// The app's one sound device layer (Windows, Linux); null where the
   /// platform mixes.

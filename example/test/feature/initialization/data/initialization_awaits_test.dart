@@ -181,6 +181,7 @@ const _asked = {
     'start the playback memory',
     'start the spent content',
     'start the floating places',
+    'start what was opened',
     'start the sent recordings',
     'start the record hints',
     'start the recordings folder',

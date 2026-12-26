@@ -2648,5 +2648,25 @@
   "labServerRemove": "Исключить меня из этого чата",
   "@labServerRemove": {
     "description": "In the lab's server panel: the server takes the user out of the open group or channel."
+  },
+  "nowPlayingChannel": "Воспроизведение",
+  "@nowPlayingChannel": {
+    "description": "Android's notification channel of what plays, in the system's settings."
+  },
+  "nowPlayingStop": "Остановить",
+  "@nowPlayingStop": {
+    "description": "A button of the system entry of what plays: ends it."
+  },
+  "nowPlayingBack": "Назад",
+  "@nowPlayingBack": {
+    "description": "A button of the system entry of what plays: skips some seconds back."
+  },
+  "nowPlayingForward": "Вперёд",
+  "@nowPlayingForward": {
+    "description": "A button of the system entry of what plays: skips some seconds on."
+  },
+  "nowPlayingRepeat": "Повтор",
+  "@nowPlayingRepeat": {
+    "description": "A button of the system entry of what plays: what repeats."
   }
 }
