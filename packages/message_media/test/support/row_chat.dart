@@ -138,7 +138,8 @@ final class RowChat {
   /// The names of the playback's intents.
   List<String> get intents => [for (final it in playback.intents) it.name];
 
-  /// Mounts [count] messages of [items] under [policy].
+  /// Mounts [count] messages of [items] under [policy]; with [moves] a row
+  /// goes to a new layout on its clock, as in a bubble.
   Future<void> pump(
     WidgetTester tester, {
     required List<MediaItem> items,
@@ -152,6 +153,7 @@ final class RowChat {
     int count = 1,
     Size? window,
     bool animates = true,
+    bool moves = false,
     ChatSelectionPolicy selectionPolicy = const ChatSelectionPolicy.mobile(),
   }) async {
     selection = ChatSelectionController(
@@ -163,12 +165,12 @@ final class RowChat {
     addTearDown(selection.dispose);
     addTearDown(controller.dispose);
     addTearDown(source.dispose);
-    MessageMediaView view(
+    Widget view(
       int id,
       Map<MediaItemId, MediaTranscript> transcripts,
       Set<MediaItemId> playing,
-    ) => MessageMediaView(
-      layout: policy.layout(
+    ) {
+      final layout = policy.layout(
         MediaLayoutInput(
           text: MediaScopes.text,
           items: items,
@@ -180,18 +182,39 @@ final class RowChat {
           displaySize: window,
           playing: playing,
         ),
-      ),
-      items: items,
-      policy: policy,
-      selection: selection,
-      messageId: id,
-      onOpenViewer: opened.add,
-      sendState: sendState,
-      contentOpened: contentOpened,
-      isOutgoing: isOutgoing,
-      onPlaybackRefused: (id, refusal) => refused.add((id, refusal)),
-      onSpeedMenu: (id, _) => speedMenus.add(id),
-    );
+      );
+      void refuse(MediaItemId id, MediaPlaybackRefusal refusal) =>
+          refused.add((id, refusal));
+      void menuOf(MediaItemId id, Rect _) => speedMenus.add(id);
+      return moves
+          ? MessageMediaTransition(
+              layout: layout,
+              items: items,
+              policy: policy,
+              selection: selection,
+              messageId: id,
+              onOpenViewer: opened.add,
+              sendState: sendState,
+              contentOpened: contentOpened,
+              isOutgoing: isOutgoing,
+              onPlaybackRefused: refuse,
+              onSpeedMenu: menuOf,
+            )
+          : MessageMediaView(
+              layout: layout,
+              items: items,
+              policy: policy,
+              selection: selection,
+              messageId: id,
+              onOpenViewer: opened.add,
+              sendState: sendState,
+              contentOpened: contentOpened,
+              isOutgoing: isOutgoing,
+              onPlaybackRefused: refuse,
+              onSpeedMenu: menuOf,
+            );
+    }
+
     Widget list(Widget child) => switch (this.transcripts) {
       final transcripts? => MediaTranscriptsScope(
         transcripts: transcripts,

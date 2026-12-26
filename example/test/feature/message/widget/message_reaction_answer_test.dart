@@ -5,6 +5,9 @@
 /// available reactions change.
 library;
 
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ChatMessageChangeTransition, RenderChatMessageChangeTransition;
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/quick_reaction_setting.dart';
@@ -85,6 +88,34 @@ void main() {
     await rig.pressTwice();
     expect(rig.chat.reactions.effectiveAt(0).own, [fire]);
     await rig.heard();
+    await tester.pumpAndSettle();
+  }, variant: phone);
+
+  testWidgets("the server's answer on the way leaves the bubble its pace", (
+    tester,
+  ) async {
+    final rig = await ReactionChatRig.open(tester);
+    rig.server.requests.latencies[ChatServerRequest.react] = const Duration(
+      milliseconds: 100,
+    );
+    final bubble = tester.renderObject<RenderChatMessageChangeTransition>(
+      find.byType(ChatMessageChangeTransition),
+    );
+    double height() => bubble.lastPaintedBackground.height;
+    final before = height();
+    await rig.pressTwice();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    expect(rig.pending, isNotEmpty);
+    expect(
+      height(),
+      inExclusiveRange(before, bubble.finalBackgroundRect.height),
+    );
+    for (var at = 90; at < 250; at += 10) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(rig.pending, isEmpty);
+    expect(height(), bubble.finalBackgroundRect.height);
     await tester.pumpAndSettle();
   }, variant: phone);
 }

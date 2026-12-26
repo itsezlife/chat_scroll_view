@@ -12,7 +12,8 @@ import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show CustomSemanticsAction;
+import 'package:flutter/rendering.dart'
+    show CustomSemanticsAction, RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 
@@ -52,6 +53,7 @@ void main() {
     ChatSelectionPolicy selection = const ChatSelectionPolicy.mobile(),
     int count = 1,
     MediaLayoutChrome chrome = MediaLayoutChrome.none,
+    bool moves = false,
   }) async {
     if (chat.transcripts == null) chat.transcribes(policy);
     await chat.pump(
@@ -61,6 +63,7 @@ void main() {
       selectionPolicy: selection,
       count: count,
       chrome: chrome,
+      moves: moves,
     );
   }
 
@@ -115,6 +118,88 @@ void main() {
         expect(textOf(tester), _text);
         expect(chat.transcription.requests, hasLength(1));
         await tester.pumpAndSettle();
+      });
+    }
+
+    testWidgets('the picture turns in its own time in a row that is built '
+        'again on every frame', (tester) async {
+      final look = _android.rows.transcript;
+      Widget glyph({required bool open}) => Center(
+        child: RepaintBoundary(
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: MediaTranscriptGlyph(
+              transcript: MediaTranscript(
+                text: open ? const MediaTranscriptText.heard(_text) : null,
+              ),
+              look: look,
+              color: const Color(0xFF000000),
+            ),
+          ),
+        ),
+      );
+      Future<List<int>> pixels() async {
+        final box = tester.renderObject<RenderRepaintBoundary>(
+          find.ancestor(of: button, matching: find.byType(RepaintBoundary)),
+        );
+        return (await tester.runAsync(() async {
+          final image = await box.toImage();
+          final data = await image.toByteData();
+          image.dispose();
+          return data!.buffer.asUint8List().toList();
+        }))!;
+      }
+
+      const frame = Duration(milliseconds: 16);
+      Future<List<List<int>>> turn({required bool again}) async {
+        await tester.pumpWidget(glyph(open: false));
+        await tester.pumpWidget(glyph(open: true));
+        final seen = <List<int>>[];
+        for (var at = frame; at < look.motion.turn; at += frame) {
+          if (again) {
+            await tester.pumpWidget(glyph(open: true), duration: frame);
+          } else {
+            await tester.pump(frame);
+          }
+          seen.add(await pixels());
+        }
+        await tester.pump(frame);
+        await tester.pump(frame);
+        expect(tester.hasRunningAnimations, isFalse, reason: 'again: $again');
+        await tester.pumpWidget(const SizedBox());
+        return seen;
+      }
+
+      final alone = await turn(again: false);
+      expect(await turn(again: true), alone);
+    });
+
+    for (final MapEntry(key: name, value: policy) in _all.entries) {
+      testWidgets('$name: opened and closed, the row is at rest as soon as its '
+          'longest motion is over', (tester) async {
+        await pump(tester, policy, moves: true);
+        await press(tester);
+        chat.transcription.hear(_item, _text, isFinal: true);
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+        final MediaTranscriptMotion(:turn, :change, :text) =
+            policy.rows.transcript.motion;
+        final longest = [
+          turn,
+          change,
+          text,
+          policy.transition.move,
+        ].reduce((a, b) => a > b ? a : b);
+        const frame = Duration(milliseconds: 16);
+        for (var time = 0; time < 2; time++) {
+          await press(tester);
+          for (var at = Duration.zero; at < longest + frame; at += frame) {
+            await tester.pump(frame);
+          }
+          await tester.pump(frame);
+          expect(tester.hasRunningAnimations, isFalse, reason: 'press $time');
+        }
       });
     }
 

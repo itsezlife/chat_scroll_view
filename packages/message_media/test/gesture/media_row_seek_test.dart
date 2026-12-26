@@ -476,6 +476,27 @@ void main() {
       await rest(tester);
     });
 
+    testWidgets('the thumb grows in its own time under a finger that does '
+        'not stop', (tester) async {
+      await show(tester, _android, item: song());
+      await play(tester);
+      await tester.pumpAndSettle();
+      final rect = line(tester);
+      final finger = await tester.startGesture(
+        rect.centerLeft + const Offset(4, 0),
+      );
+      await finger.moveTo(rect.center);
+      const frame = Duration(milliseconds: 16);
+      final grows = _android.rows.audio.seekLine!.thumbGrows;
+      for (var at = Duration.zero; at < grows + frame * 2; at += frame) {
+        await finger.moveBy(const Offset(1, 0));
+        await tester.pump(frame);
+      }
+      expect(tester.hasRunningAnimations, isFalse);
+      await finger.up();
+      await rest(tester);
+    });
+
     testWidgets("web: a mouse's press holds it", (tester) async {
       await show(
         tester,

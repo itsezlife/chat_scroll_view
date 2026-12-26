@@ -67,7 +67,8 @@ class RenderChatMessageChangeTransition extends RenderBox
         _params.animateBackgroundBounds ||
         value.animateBackgroundBounds ||
         _params.progress != value.progress ||
-        _params.holdPaintedBackground != value.holdPaintedBackground;
+        _params.holdPaintedBackground != value.holdPaintedBackground ||
+        _params.runsTo != value.runsTo;
     final fadedBefore = _fadesText;
     _params = value;
     if (_fadesText != fadedBefore) markNeedsCompositingBitsUpdate();
@@ -230,7 +231,7 @@ class RenderChatMessageChangeTransition extends RenderBox
     final settledRect = Offset.zero & _settledSize;
     final painted = _params.paintedBackground(settledRect);
     final morphing =
-        _params.holdPaintedBackground != null ||
+        _params.heldAt(settledRect) != null ||
         (_params.animateBackgroundBounds && _params.progress < 1);
     final hostExtent = morphing
         ? Size(painted.width, painted.height)
@@ -393,7 +394,7 @@ class RenderChatMessageChangeTransition extends RenderBox
           paintedLocal: paintedLocal,
           metaPaint: metaPaint,
           metaWidth: metaW,
-          holdingBackground: _params.holdPaintedBackground != null,
+          holdingBackground: _params.heldAt(finalRect) != null,
         ),
       );
     }
