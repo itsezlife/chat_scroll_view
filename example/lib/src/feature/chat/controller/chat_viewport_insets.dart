@@ -11,7 +11,7 @@ import 'package:panel_presentation/panel_presentation.dart';
 /// bottomPadding = composer extent + max(safe bottom, occupancy.bottom)
 ///                 (previewGap while the composer is not shown: a preview)
 /// inlineEnd     = presentation occupancy.inlineEnd   // applied in layout
-/// topPadding    = safe top + header bar
+/// topPadding    = safe top + header bar + header panels
 /// ```
 ///
 /// The composer extent leaves out the bottom safe-area pad; the host adds the
@@ -59,6 +59,7 @@ final class ChatViewportInsets {
   double _safeTop;
   double _safeBottom = 0;
   double _headerBar = 0;
+  double _headerPanels = 0;
   bool _composerShown = true;
   var _disposed = false;
 
@@ -68,7 +69,7 @@ final class ChatViewportInsets {
 
   /// Reserved top inset for the viewport `topPadding`.
   ///
-  /// `safeTop + header bar`: the header keeps its height in every mode
+  /// `safeTop + header bar + header panels`: the header keeps its height in every mode
   /// (the chat, the search, the message selection).
   ValueListenable<double> get topPadding => _topPadding;
 
@@ -113,6 +114,14 @@ final class ChatViewportInsets {
     _publishTop();
   }
 
+  /// The height of the rows under the header now (what plays), which move with
+  /// it as they come and go.
+  void setHeaderPanels(double value) {
+    if (_headerPanels == value) return;
+    _headerPanels = value;
+    _publishTop();
+  }
+
   /// Whether the chat shows its composer. A chat in preview builds none and
   /// keeps no room for it: no composer extent, no safe band (the card ends
   /// above the window's bottom) and no occupancy (no keyboard or panel
@@ -139,7 +148,7 @@ final class ChatViewportInsets {
   }
 
   void _publishTop() {
-    _topPadding.value = _safeTop + _headerBar;
+    _topPadding.value = _safeTop + _headerBar + _headerPanels;
   }
 
   void _publishBottom() {

@@ -22,6 +22,7 @@ import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/theme/glass_header_metrics.dart';
 import 'package:chat_scroll_view_example/src/common/widget/command_notice.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/widget/sound_bars.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_list_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_list_session.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_dependencies.dart';
@@ -53,7 +54,8 @@ import 'package:chat_ui/chat_ui.dart'
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, ChatFilterId, ChatFolder, ChatSummary;
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart' show Scaffold;
 import 'package:flutter/widgets.dart';
 import 'package:mpx_library/mpx_library.dart'
@@ -668,20 +670,50 @@ class _ChatListPageState extends State<_ChatListPage>
         _session.back();
       },
       child: ChromeTextRoot(
-        child: ListenableBuilder(
-          listenable: _header,
-          builder: (context, list) => _layers(context, list!, tabs),
-          child: _lists(context),
-        ),
+        child: switch (widget.dependencies.playback) {
+          final playback? => SoundBars(
+            playback: playback,
+            policy: HeaderPanelPolicy.list(defaultTargetPlatform),
+            style: HeaderPanelStyle.list(defaultTargetPlatform),
+            builder: (context, bar, height) =>
+                _moving(context, tabs, bar: bar, barHeight: height),
+          ),
+          null => _moving(context, tabs),
+        },
       ),
     );
   }
+
+  Widget _moving(
+    BuildContext context,
+    Widget? tabs, {
+    Widget? bar,
+    ValueListenable<double>? barHeight,
+  }) => ListenableBuilder(
+    listenable: Listenable.merge([_header, barHeight]),
+    builder: (context, list) => _layers(
+      context,
+      list!,
+      tabs,
+      sounds: bar,
+      soundsHeight: barHeight?.value ?? 0,
+    ),
+    child: _lists(context),
+  );
 
   // The list under the header's parts, laid out by the header's motion:
   // the band (its colour, the search field) collapsing with the rows, the
   // tabs riding on its bottom, the bar over all of it, and the shadow
   // under the bar once the rows have scrolled away.
-  Widget _layers(BuildContext context, Widget list, Widget? tabs) {
+  // [sounds], what plays, is under all of it and moves the list down by its
+  // height.
+  Widget _layers(
+    BuildContext context,
+    Widget list,
+    Widget? tabs, {
+    Widget? sounds,
+    double soundsHeight = 0,
+  }) {
     final header = _header;
     final top =
         MediaQuery.viewPaddingOf(context).top +
@@ -699,7 +731,7 @@ class _ChatListPageState extends State<_ChatListPage>
         // The rows rise with the band as the selection takes the bar
         // over; the list grows by as much, so its bottom stays.
         Positioned(
-          top: -header.listShift,
+          top: soundsHeight - header.listShift,
           left: 0,
           right: 0,
           bottom: 0,
@@ -751,6 +783,13 @@ class _ChatListPageState extends State<_ChatListPage>
             opacity: header.shadow,
           ),
         ),
+        if (sounds != null)
+          Positioned(
+            top: top + header.bandShown,
+            left: 0,
+            right: 0,
+            child: sounds,
+          ),
         if (widget.dependencies.notificationSuggestion case final access?
             when !_session.isArchive)
           Positioned(

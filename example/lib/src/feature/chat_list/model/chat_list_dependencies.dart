@@ -4,6 +4,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListLocalChanges;
 import 'package:chat_scroll_view_example/src/backend/account_commands.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/data/chat_list_action_log.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_entry.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_stores.dart';
@@ -34,6 +35,7 @@ final class ChatListDependencies {
     required this.stores,
     required this.peeks,
     required this.connection,
+    this.playback,
     this.presence,
     this.notificationSuggestion,
   });
@@ -78,6 +80,9 @@ final class ChatListDependencies {
   /// The notification permission a suggestion row at the list's foot asks
   /// for from a click (the web); null shows no row.
   final NotificationAccessPort? notificationSuggestion;
+
+  /// What plays, whose bar is under the header; null shows none.
+  final AppPlayback? playback;
 }
 
 /// The messages of each chat still on their way or failed, as the outbox

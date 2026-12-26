@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart'
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_width_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/glyph_warmup.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/mouse_back_button.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/widget/sound_layer.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_list_session.dart';
@@ -168,6 +169,7 @@ class _AppState extends State<App> {
             ? _dependencies.notifications.access
             : null,
         connection: connection.status,
+        playback: _dependencies.playback,
       ),
     Account$Unsynced() => null,
   };
@@ -249,7 +251,15 @@ class _AppState extends State<App> {
                 },
                 child: child!,
               ),
-              child: MessageMarkdownTheme(child: ChatWidthTheme(child: child!)),
+              // What plays floats over every page, in the app's chrome.
+              child: SoundLayer(
+                playback: _dependencies.playback,
+                navigator: () => _navigator.currentState,
+                openChat: _chatOpens.open,
+                child: MessageMarkdownTheme(
+                  child: ChatWidthTheme(child: child!),
+                ),
+              ),
             ),
           ),
         ),

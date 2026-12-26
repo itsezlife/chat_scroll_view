@@ -79,7 +79,7 @@ void main() {
     source.requestChunks(0, 0);
     await pumpEventQueue();
     for (var id = 1; id <= 3; id++) {
-      opened.shows(source.getMessage(id)!);
+      opened.shows(id, (source.getMessage(id)! as ChatMessage$User).media);
     }
   }
 
@@ -153,6 +153,16 @@ void main() {
     playback.bar.open();
     expect(revealed, [2]);
     expect(gone, hasLength(1));
+  });
+
+  test('a chat opened for a message goes to it, once', () async {
+    playback.revealOnceOpen(chat, 2);
+    final revealed = <int>[];
+    opened
+      ..reveal = revealed.add
+      ..arrived()
+      ..arrived();
+    expect(revealed, [2]);
   });
 
   test('an open chat may refuse to let what plays be closed', () async {

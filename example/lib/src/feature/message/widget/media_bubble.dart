@@ -157,11 +157,14 @@ class _MediaBubbleState extends State<MediaBubble> {
   void initState() {
     super.initState();
     _read();
+    _followSounds();
   }
 
   @override
   void didUpdateWidget(MediaBubble oldWidget) {
     super.didUpdateWidget(oldWidget);
+    oldWidget.host.sounds?.openedChanges.removeListener(_onOpened);
+    _followSounds();
     if (oldWidget.payload != widget.payload ||
         oldWidget.body != widget.body ||
         oldWidget.messageId != widget.messageId ||
@@ -176,6 +179,7 @@ class _MediaBubbleState extends State<MediaBubble> {
   void dispose() {
     // The host owns the lookup: a bubble scrolled away leaves it running.
     _lookup?.removeListener(_onLookup);
+    widget.host.sounds?.openedChanges.removeListener(_onOpened);
     super.dispose();
   }
 
@@ -274,8 +278,34 @@ class _MediaBubbleState extends State<MediaBubble> {
     return _layout = widget.host.policy.layout(input);
   }
 
+  // Whether the message's content was opened: its mark goes without the row
+  // being given another message.
+  late bool _isOpened = _readOpened();
+
+  bool _readOpened() =>
+      widget.isOutgoing ||
+      (widget.host.sounds?.isOpened(widget.messageId) ?? true);
+
+  void _onOpened() {
+    final opened = _readOpened();
+    if (mounted && opened != _isOpened) setState(() => _isOpened = opened);
+  }
+
+  void _followSounds() {
+    widget.host.sounds
+      ?..shows(widget.messageId, widget.items)
+      ..openedChanges.addListener(_onOpened);
+    _isOpened = _readOpened();
+  }
+
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  Widget build(BuildContext context) =>
+      MediaPlayingBuilder(items: widget.items, builder: _bubble);
+
+  Widget _bubble(
+    BuildContext context,
+    Set<MediaItemId> playing,
+  ) => LayoutBuilder(
     builder: (context, constraints) {
       final tokens = MessageTokensScope.of(context);
       final direction = Directionality.of(context);
@@ -342,6 +372,11 @@ class _MediaBubbleState extends State<MediaBubble> {
           captionWidth: _captionWidthOf(maxWidth),
           linkPreview: card,
           isOutgoing: widget.isOutgoing,
+          playing: playing,
+          // Read only where it matters: a row that plays nothing is not built
+          // again as the keyboard moves.
+          keyboardUp:
+              playing.isNotEmpty && MediaQuery.viewInsetsOf(context).bottom > 0,
           showsAvatar: !widget.isOutgoing,
           chrome: MediaLayoutChrome(
             timeWidth: _timeWidthOf(
@@ -483,6 +518,9 @@ class _MediaBubbleState extends State<MediaBubble> {
           ),
           null => null,
         },
+        isOutgoing: widget.isOutgoing,
+        contentOpened: _isOpened,
+        onPlaybackRefused: widget.host.sounds?.refused,
         linkPreviewColors: LinkPreviewCardColors(
           accent: tokens.bubble(outgoing: widget.isOutgoing).accent,
           text: widget.textStyle.color,

@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/controller/chat_playback.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/model/sound_refusals.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_feedback.dart';
@@ -61,6 +64,7 @@ final class ChatSession$Media implements MessageMediaTaps {
     required OpenedChat chat,
     required ChatDeliveryKind kind,
     required DeviceLibrary library,
+    required AppPlayback playback,
     required MediaItemRect sendOrigin,
     required bool resolveHistoryLinkPreviews,
     required ChatSession$Feedback feedback,
@@ -91,6 +95,15 @@ final class ChatSession$Media implements MessageMediaTaps {
       (state) => state.dispose(),
     );
     teardowns.add(() => _$history?.dispose());
+    final words = feedback.l10n;
+    final platformPolicy = MessageMediaPolicy.platform();
+    sounds =
+        teardowns.own(
+            playback.open(chat.chatId, chat.source),
+            (sounds) => sounds.close(),
+          )
+          ..onRefused = (refusal) =>
+              feedback.showNotice(refusal.text(feedback.l10n));
     host = teardowns.own(
       MessageMediaBinding(
         chatId: chat.chatId,
@@ -98,6 +111,17 @@ final class ChatSession$Media implements MessageMediaTaps {
         downloadContext: kind.downloadContext,
         resolveHistoryLinkPreviews: resolveHistoryLinkPreviews,
         taps: this,
+        sounds: sounds,
+        policy: platformPolicy.copyWith(
+          rows: platformPolicy.rows.copyWith(
+            audio: platformPolicy.rows.audio.copyWith(
+              words: MediaAudioWords(
+                unknownTitle: words.playerUnknownTitle,
+                unknownPerformer: words.playerUnknownPerformer,
+              ),
+            ),
+          ),
+        ),
       ),
       (host) => host.dispose(),
     );
@@ -131,6 +155,10 @@ final class ChatSession$Media implements MessageMediaTaps {
   /// The chat's media seams: the platform's media policy, the link preview
   /// lookups, the viewer, the item menu and the card's taps.
   late final MessageMediaBinding host;
+
+  /// What the chat's voices, round videos and music play through; what plays
+  /// goes on when the chat closes.
+  late final ChatPlayback sounds;
 
   // The chat's media lists the viewer pages through; made on the first open.
   ScanningChatMediaHistory? _$history;

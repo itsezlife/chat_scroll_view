@@ -13,6 +13,7 @@ import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/widget/chat_sound_bars.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_header_commands.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_session.dart';
@@ -213,7 +214,16 @@ class _ChatLayoutState extends State<_ChatLayout> {
       _preview = preview?..addListener(_onPreviewChanged);
     }
     _previewing.value = preview?.value ?? false;
+    if (!_hasArrived) {
+      _hasArrived = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _session.media.sounds.arrived();
+      });
+    }
   }
+
+  // Whether the first layout asked where the chat was opened to go.
+  bool _hasArrived = false;
 
   @override
   void dispose() {
@@ -578,86 +588,98 @@ class _ChatLayoutState extends State<_ChatLayout> {
     final previewing = _previewing.value;
     return ChatViewerStageScope(
       stage: _viewerStage,
-      child: Stack(
-        children: <Widget>[
-          // Chat fills the screen; the composer is stacked over its bottom.
-          Positioned.fill(
-            key: _history,
-            child: _withReactions(
-              GlassSource(
-                child: _withFlightLayer(
-                  ChatWallpaperLayer(
-                    child: MarkdownPainterCacheScope(
-                      cache: _session.viewport.bodyPainters,
-                      child: BodyPrefill(
+      child: ChatSoundBars(
+        playback: widget.dependencies.playback,
+        insets: insets,
+        shown: !previewing,
+        builder: (context, bar) => Stack(
+          children: <Widget>[
+            // Chat fills the screen; the composer is stacked over its bottom.
+            Positioned.fill(
+              key: _history,
+              child: _withReactions(
+                GlassSource(
+                  child: _withFlightLayer(
+                    ChatWallpaperLayer(
+                      child: MarkdownPainterCacheScope(
                         cache: _session.viewport.bodyPainters,
-                        controller: _session.viewport.scroll,
-                        dataSource: _session.chat.source,
-                        selection: _selection,
-                        isOutgoing: _session.messages.isSelf,
-                        embedResolver: _session.bodies.host.embedResolver,
-                        child: MessageMediaStateScope(
-                          state: _session.media.state,
-                          child: _historyKeepsField(
-                            ChatKeyboardShortcuts(
-                              controller: _session.viewport.scroll,
-                              selectionController: _selection,
-                              reverse: true,
-                              preserveExternalFocus: true,
-                              // A fresh outgoing row appears as its platform does.
-                              child: RowEntranceScope(
-                                atBottom: () =>
-                                    _session.viewport.scroll.isAtTail.value,
-                                // The list alone, under the bars: the part a
-                                // viewer's policy may scale as content.
-                                builder: (context, rowSlide) =>
-                                    ViewerBackdropZoom(
-                                      layer: ViewerBackdropLayer.content,
-                                      child: ChatScrollView(
-                                        reverse: true,
-                                        rowSlide: rowSlide,
-                                        dataSource: _session.chat.source,
-                                        controller: _session.viewport.scroll,
-                                        selectionController: _selection,
-                                        onIdleMessageTap: previewing
-                                            ? null
-                                            : _presentMenu,
-                                        onSecondaryMessageTap: previewing
-                                            ? null
-                                            : _presentMenu,
-                                        onMessageLongPress: previewing
-                                            ? null
-                                            : _takesLongPress,
-                                        hasDoublePress:
-                                            _session.commands.hasDoublePress,
-                                        onDoublePress: previewing
-                                            ? null
-                                            : _session.commands.pressTwice,
-                                        isSelfMessage: _session.messages.isSelf,
-                                        bottomPadding: insets.bottomPadding,
-                                        topPadding: insets.topPadding,
-                                        messageBuilder: _buildMessage,
-                                        chunkErrorBuilder: _buildChunkError,
-                                        emptyBuilder: _buildEmpty,
-                                        loadingBuilder: _buildInitialSkeleton,
-                                        scrollActivityTiming:
-                                            const ChatScrollActivityTiming(),
-                                        dayHeaderDelegate:
-                                            const ChatPushingDayHeader(),
-                                        dateSeparatorBuilder:
-                                            (context, bucket, date) =>
-                                                DateSeparator(date: date),
-                                        unreadBoundary:
-                                            _session.reading.boundary,
-                                        unreadSeparatorBuilder:
-                                            _buildUnreadSeparator,
-                                        senderRunLayout:
-                                            UnreadBoundarySenderRunLayout(
-                                              boundary:
-                                                  _session.reading.boundary,
-                                            ),
-                                      ),
-                                    ),
+                        child: BodyPrefill(
+                          cache: _session.viewport.bodyPainters,
+                          controller: _session.viewport.scroll,
+                          dataSource: _session.chat.source,
+                          selection: _selection,
+                          isOutgoing: _session.messages.isSelf,
+                          embedResolver: _session.bodies.host.embedResolver,
+                          child: MessageMediaStateScope(
+                            state: _session.media.state,
+                            child: MediaItemPlaybackScope(
+                              playback: _session.media.sounds.items,
+                              child: _historyKeepsField(
+                                ChatKeyboardShortcuts(
+                                  controller: _session.viewport.scroll,
+                                  selectionController: _selection,
+                                  reverse: true,
+                                  preserveExternalFocus: true,
+                                  // A fresh outgoing row appears as its platform does.
+                                  child: RowEntranceScope(
+                                    atBottom: () =>
+                                        _session.viewport.scroll.isAtTail.value,
+                                    // The list alone, under the bars: the part a
+                                    // viewer's policy may scale as content.
+                                    builder: (context, rowSlide) =>
+                                        ViewerBackdropZoom(
+                                          layer: ViewerBackdropLayer.content,
+                                          child: ChatScrollView(
+                                            reverse: true,
+                                            rowSlide: rowSlide,
+                                            dataSource: _session.chat.source,
+                                            controller:
+                                                _session.viewport.scroll,
+                                            selectionController: _selection,
+                                            onIdleMessageTap: previewing
+                                                ? null
+                                                : _presentMenu,
+                                            onSecondaryMessageTap: previewing
+                                                ? null
+                                                : _presentMenu,
+                                            onMessageLongPress: previewing
+                                                ? null
+                                                : _takesLongPress,
+                                            hasDoublePress: _session
+                                                .commands
+                                                .hasDoublePress,
+                                            onDoublePress: previewing
+                                                ? null
+                                                : _session.commands.pressTwice,
+                                            isSelfMessage:
+                                                _session.messages.isSelf,
+                                            bottomPadding: insets.bottomPadding,
+                                            topPadding: insets.topPadding,
+                                            messageBuilder: _buildMessage,
+                                            chunkErrorBuilder: _buildChunkError,
+                                            emptyBuilder: _buildEmpty,
+                                            loadingBuilder:
+                                                _buildInitialSkeleton,
+                                            scrollActivityTiming:
+                                                const ChatScrollActivityTiming(),
+                                            dayHeaderDelegate:
+                                                const ChatPushingDayHeader(),
+                                            dateSeparatorBuilder:
+                                                (context, bucket, date) =>
+                                                    DateSeparator(date: date),
+                                            unreadBoundary:
+                                                _session.reading.boundary,
+                                            unreadSeparatorBuilder:
+                                                _buildUnreadSeparator,
+                                            senderRunLayout:
+                                                UnreadBoundarySenderRunLayout(
+                                                  boundary:
+                                                      _session.reading.boundary,
+                                                ),
+                                          ),
+                                        ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -668,138 +690,140 @@ class _ChatLayoutState extends State<_ChatLayout> {
                 ),
               ),
             ),
-          ),
-          // Side controls — page-down + search up/down share one stack.
-          _ChatSideControlsHost(
-            pageDownShown: _session.reading.pageDownShown,
-            pageDownCounted: _session.reading.pageDownCounted,
-            unreadReactions: _session.reactions.unread,
-            previewing: _previewing,
-            bottomInset: insets.bottomPadding,
-            onSearchStep: _session.search.controller.step,
-            pageDown: ChatScrollToBottomButton(
-              embedded: true,
-              controller: _session.reading.pageDown,
+            // Side controls — page-down + search up/down share one stack.
+            _ChatSideControlsHost(
+              pageDownShown: _session.reading.pageDownShown,
+              pageDownCounted: _session.reading.pageDownCounted,
+              unreadReactions: _session.reactions.unread,
+              previewing: _previewing,
+              bottomInset: insets.bottomPadding,
+              onSearchStep: _session.search.controller.step,
+              pageDown: ChatScrollToBottomButton(
+                embedded: true,
+                controller: _session.reading.pageDown,
+              ),
             ),
-          ),
-          // Soft fade over chat in the chrome zone. Under the composer so the
-          // panel is not washed, and outside the glass source so the island
-          // frosts the chat and not this wash. None in a preview: there is no
-          // composer to fade under. Each slot keeps its place in the stack
-          // (an empty positioned box in a preview: a box that is not
-          // positioned would size the stack to itself), so expanding keeps
-          // the others' state.
-          if (previewing)
-            const _EmptySlot()
-          else
-            ValueListenableBuilder<double>(
-              valueListenable: insets.bottomPadding,
-              builder: (context, zoneHeight, _) {
-                if (zoneHeight <= 0) return const SizedBox.shrink();
-                return Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: zoneHeight,
-                  child: ComposerBottomFade(
-                    zoneHeight: zoneHeight,
-                    color: ChromeThemeScope.composerOf(context).contentFade,
-                  ),
-                );
-              },
-            ),
-          // Bottom chrome. Insets math:
-          //   bottomPadding = composer extent + presentation occupancy.bottom
-          // The occupancy holds the live soft keyboard or the panel, whichever
-          // is taller, bottom safe area included; the composer's own pad is
-          // the part of the band the occupancy has not covered.
-          // In a preview the composer is laid out offstage (not painted, no
-          // input, no focus, no tickers) and the viewport keeps no room for
-          // it (only the preview's gap): its extent is known, so the expand
-          // reserves its true room in
-          // the frame the card snaps, and no row moves a frame later.
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Offstage(
-              offstage: previewing,
-              child: TickerMode(
-                enabled: !previewing,
-                child: ExcludeFocus(
-                  excluding: previewing,
-                  child: ChatBottomChrome(
-                    input: input,
-                    selection: _selection,
-                    islandKey: _composerGlassKey,
-                    anchorSpace: _presentationSpace,
-                    bulletins: _session.feedback.bulletins,
-                    onAttachPressed: () =>
-                        unawaited(_session.composer.attach.open(context)),
-                    onVoicePressed: () =>
-                        _session.feedback.showNotBuilt(NotBuilt.voice),
-                    mediaEdit: _session.composer.mediaEdit,
-                    onOpenMessage: _session.commands.showMessage,
-                    onEditLast: AppPlatformPolicy.current().arrowUpEditsLast
-                        ? _session.commands.editLast
-                        : null,
-                    searching: search.select((s) => !s.isClosed),
-                    searchPanel: const ChatSearchPanel(),
+            // Soft fade over chat in the chrome zone. Under the composer so the
+            // panel is not washed, and outside the glass source so the island
+            // frosts the chat and not this wash. None in a preview: there is no
+            // composer to fade under. Each slot keeps its place in the stack
+            // (an empty positioned box in a preview: a box that is not
+            // positioned would size the stack to itself), so expanding keeps
+            // the others' state.
+            if (previewing)
+              const _EmptySlot()
+            else
+              ValueListenableBuilder<double>(
+                valueListenable: insets.bottomPadding,
+                builder: (context, zoneHeight, _) {
+                  if (zoneHeight <= 0) return const SizedBox.shrink();
+                  return Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: zoneHeight,
+                    child: ComposerBottomFade(
+                      zoneHeight: zoneHeight,
+                      color: ChromeThemeScope.composerOf(context).contentFade,
+                    ),
+                  );
+                },
+              ),
+            // Bottom chrome. Insets math:
+            //   bottomPadding = composer extent + presentation occupancy.bottom
+            // The occupancy holds the live soft keyboard or the panel, whichever
+            // is taller, bottom safe area included; the composer's own pad is
+            // the part of the band the occupancy has not covered.
+            // In a preview the composer is laid out offstage (not painted, no
+            // input, no focus, no tickers) and the viewport keeps no room for
+            // it (only the preview's gap): its extent is known, so the expand
+            // reserves its true room in
+            // the frame the card snaps, and no row moves a frame later.
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Offstage(
+                offstage: previewing,
+                child: TickerMode(
+                  enabled: !previewing,
+                  child: ExcludeFocus(
+                    excluding: previewing,
+                    child: ChatBottomChrome(
+                      input: input,
+                      selection: _selection,
+                      islandKey: _composerGlassKey,
+                      anchorSpace: _presentationSpace,
+                      bulletins: _session.feedback.bulletins,
+                      onAttachPressed: () =>
+                          unawaited(_session.composer.attach.open(context)),
+                      onVoicePressed: () =>
+                          _session.feedback.showNotBuilt(NotBuilt.voice),
+                      mediaEdit: _session.composer.mediaEdit,
+                      onOpenMessage: _session.commands.showMessage,
+                      onEditLast: AppPlatformPolicy.current().arrowUpEditsLast
+                          ? _session.commands.editLast
+                          : null,
+                      searching: search.select((s) => !s.isClosed),
+                      searchPanel: const ChatSearchPanel(),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          // Soft fade over the chat under the header, in a preview too: the
-          // header's band and one more, ramping out over its last 48.
-          ValueListenableBuilder<double>(
-            valueListenable: insets.topPadding,
-            builder: (context, top, _) => Positioned(
+            // Soft fade over the chat under the header, in a preview too: the
+            // header's band and one more, ramping out over its last 48.
+            ValueListenableBuilder<double>(
+              valueListenable: insets.topPadding,
+              builder: (context, top, _) => Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: top + 1,
+                child: ChatTopFade(zoneHeight: top + 1),
+              ),
+            ),
+            // What plays, under the header; a preview shows none.
+            bar,
+            // The chat's header: back, the chat with its subtitle (the
+            // connection's status while the app is not online), search and the
+            // more-options menu; the search field while searching, the count
+            // and the actions on them while messages are selected.
+            Positioned(
+              top: 0,
               left: 0,
               right: 0,
-              top: 0,
-              height: top + 1,
-              child: ChatTopFade(zoneHeight: top + 1),
+              child: previewing
+                  ? ChatHeader.preview(
+                      title: _title,
+                      subtitle: _headerSubtitle,
+                      subtitleLine: _presenceSubtitle(),
+                      status: widget.dependencies.account.connection.status,
+                      chat: _session.chat.chatId,
+                    )
+                  : ChatHeader(
+                      controller: _session.header.controller,
+                      title: _title,
+                      subtitle: _headerSubtitle,
+                      subtitleLine: _presenceSubtitle(),
+                      status: widget.dependencies.account.connection.status,
+                      chat: _session.chat.chatId,
+                      commands: _headerCommands,
+                      // A chat that was a preview is pushed over the list once
+                      // the card's bounce is over, but it is the full chat
+                      // from the expand's start: its back shows with the
+                      // composer, not with the route.
+                      backInChat:
+                          _preview != null ||
+                          (ModalRoute.of(context)?.impliesAppBarDismissal ??
+                              false),
+                      searchField: const ChatSearchField(),
+                      menu: _headerMenu(),
+                      selectionCapHits: _selection.capHits,
+                    ),
             ),
-          ),
-          // The chat's header: back, the chat with its subtitle (the
-          // connection's status while the app is not online), search and the
-          // more-options menu; the search field while searching, the count
-          // and the actions on them while messages are selected.
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: previewing
-                ? ChatHeader.preview(
-                    title: _title,
-                    subtitle: _headerSubtitle,
-                    subtitleLine: _presenceSubtitle(),
-                    status: widget.dependencies.account.connection.status,
-                    chat: _session.chat.chatId,
-                  )
-                : ChatHeader(
-                    controller: _session.header.controller,
-                    title: _title,
-                    subtitle: _headerSubtitle,
-                    subtitleLine: _presenceSubtitle(),
-                    status: widget.dependencies.account.connection.status,
-                    chat: _session.chat.chatId,
-                    commands: _headerCommands,
-                    // A chat that was a preview is pushed over the list once
-                    // the card's bounce is over, but it is the full chat
-                    // from the expand's start: its back shows with the
-                    // composer, not with the route.
-                    backInChat:
-                        _preview != null ||
-                        (ModalRoute.of(context)?.impliesAppBarDismissal ??
-                            false),
-                    searchField: const ChatSearchField(),
-                    menu: _headerMenu(),
-                    selectionCapHits: _selection.capHits,
-                  ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

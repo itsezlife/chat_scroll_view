@@ -51,6 +51,9 @@ final class ChatOpenRouter {
     _$stop = requests.listen(_open);
   }
 
+  /// Opens the chat [id], as a request does.
+  void open(CachedChatId id) => _open(id);
+
   void _open(CachedChatId id) {
     final navigator = this.navigator();
     if (navigator == null) return;

@@ -273,6 +273,7 @@ final class ChatSession {
           chat: chat,
           kind: kind,
           library: dependencies.attach.library,
+          playback: dependencies.playback,
           sendOrigin: account.outbox.outbox.takeSendOrigin,
           resolveHistoryLinkPreviews: dependencies.resolveHistoryLinkPreviews,
           feedback: feedback,
@@ -409,6 +410,7 @@ final class ChatSession {
         header: header,
         reading: readingGroup,
       )..environment = environment;
+      media.sounds.reveal = commands.showMessage;
       messages.tellMissed(missed.notices);
       return session;
     } on Object {

@@ -6511,6 +6511,42 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Одноразовое видеосообщение. Отправитель: {name}. Откройте его на телефоне.'**
   String viewOnceRoundElsewhere(String name);
+
+  /// No description provided for @soundRefusedCall.
+  ///
+  /// In ru, this message translates to:
+  /// **'Во время звонка воспроизведение недоступно.'**
+  String get soundRefusedCall;
+
+  /// No description provided for @soundRefusedMicrophone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Во время записи воспроизведение недоступно.'**
+  String get soundRefusedMicrophone;
+
+  /// No description provided for @soundRefusedFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось начать воспроизведение. Попробуйте ещё раз.'**
+  String get soundRefusedFailed;
+
+  /// No description provided for @soundRefusedUnplayable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Этот файл нельзя воспроизвести.'**
+  String get soundRefusedUnplayable;
+
+  /// No description provided for @soundRefusedMissing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Эта запись больше недоступна.'**
+  String get soundRefusedMissing;
+
+  /// No description provided for @soundRefusedElsewhere.
+  ///
+  /// In ru, this message translates to:
+  /// **'Откройте это сообщение на телефоне, чтобы воспроизвести его.'**
+  String get soundRefusedElsewhere;
 }
 
 class _AppLocalizationsDelegate

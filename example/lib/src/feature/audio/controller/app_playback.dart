@@ -273,6 +273,19 @@ final class AppPlayback {
     goes?.call(destination);
   }
 
+  ({CachedChatId chat, int message})? _$reveal;
+
+  /// The next time [chat] opens it shows [message] and marks it.
+  void revealOnceOpen(CachedChatId chat, int message) =>
+      _$reveal = (chat: chat, message: message);
+
+  /// The message [chat] was opened for, once.
+  int? takeReveal(CachedChatId chat) {
+    final reveal = _$reveal;
+    _$reveal = null;
+    return reveal?.chat == chat ? reveal?.message : null;
+  }
+
   FutureOr<bool> _mayAct() {
     final asked = [for (final chat in _$open.reversed) ?chat.mayLeave];
     return switch (asked) {

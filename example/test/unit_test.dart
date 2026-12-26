@@ -651,6 +651,19 @@ import 'panel_perf/acceptance_runner_test.dart'
 import 'panel_perf/acceptance_test.dart' as panel_perf_acceptance_test;
 import 'panel_perf/frame_metrics_test.dart' as panel_perf_frame_metrics_test;
 import 'panel_perf/report_test.dart' as panel_perf_report_test;
+import 'feature/audio/widget/chat_sounds_test.dart' as chat_sounds_test;
+import 'feature/audio/widget/list_sound_bar_test.dart' as list_sound_bar_test;
+import 'backend/fake/fixtures/seed_audio_messages_test.dart'
+    as seed_audio_messages_test;
+import 'feature/audio/controller/app_playback_test.dart' as app_playback_test;
+import 'feature/audio/data/bundled_sound_sources_test.dart'
+    as bundled_sound_sources_test;
+import 'feature/audio/data/floating_places_test.dart' as floating_places_test;
+import 'feature/audio/data/playback_composition_test.dart'
+    as playback_composition_test;
+import 'feature/audio/data/playback_memory_test.dart' as playback_memory_test;
+import 'feature/audio/data/player_backend_on_demand_test.dart'
+    as player_backend_on_demand_test;
 
 void main() {
   group('backend/chat_history_remote_test.dart', chat_history_remote_test.main);
@@ -1950,5 +1963,38 @@ void main() {
   group(
     'feature/audio/widget/cue_settings_section_test.dart',
     cue_settings_section_test.main,
+  );
+  group('feature/audio/widget/chat_sounds_test.dart', chat_sounds_test.main);
+  group(
+    'feature/audio/widget/list_sound_bar_test.dart',
+    list_sound_bar_test.main,
+  );
+  group(
+    'backend/fake/fixtures/seed_audio_messages_test.dart',
+    seed_audio_messages_test.main,
+  );
+  group(
+    'feature/audio/controller/app_playback_test.dart',
+    app_playback_test.main,
+  );
+  group(
+    'feature/audio/data/bundled_sound_sources_test.dart',
+    bundled_sound_sources_test.main,
+  );
+  group(
+    'feature/audio/data/floating_places_test.dart',
+    floating_places_test.main,
+  );
+  group(
+    'feature/audio/data/playback_composition_test.dart',
+    playback_composition_test.main,
+  );
+  group(
+    'feature/audio/data/playback_memory_test.dart',
+    playback_memory_test.main,
+  );
+  group(
+    'feature/audio/data/player_backend_on_demand_test.dart',
+    player_backend_on_demand_test.main,
   );
 }

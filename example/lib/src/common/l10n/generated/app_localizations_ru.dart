@@ -4309,4 +4309,25 @@ class AppLocalizationsRu extends AppLocalizations {
   String viewOnceRoundElsewhere(String name) {
     return 'Одноразовое видеосообщение. Отправитель: $name. Откройте его на телефоне.';
   }
+
+  @override
+  String get soundRefusedCall => 'Во время звонка воспроизведение недоступно.';
+
+  @override
+  String get soundRefusedMicrophone =>
+      'Во время записи воспроизведение недоступно.';
+
+  @override
+  String get soundRefusedFailed =>
+      'Не удалось начать воспроизведение. Попробуйте ещё раз.';
+
+  @override
+  String get soundRefusedUnplayable => 'Этот файл нельзя воспроизвести.';
+
+  @override
+  String get soundRefusedMissing => 'Эта запись больше недоступна.';
+
+  @override
+  String get soundRefusedElsewhere =>
+      'Откройте это сообщение на телефоне, чтобы воспроизвести его.';
 }

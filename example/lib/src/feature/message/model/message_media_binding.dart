@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_sounds.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/message_media.dart';
@@ -50,6 +51,7 @@ final class MessageMediaBinding {
     this.downloadContext,
     this.resolveHistoryLinkPreviews = false,
     this.taps,
+    this.sounds,
   }) : policy = policy ?? MessageMediaPolicy.platform();
 
   /// The chat the media's events name.
@@ -71,6 +73,10 @@ final class MessageMediaBinding {
 
   /// Takes the taps on the media; null for media that answers none.
   final MessageMediaTaps? taps;
+
+  /// What plays the chat's voices, round videos and music; null where nothing
+  /// does (a preview of a draft).
+  final MessageSounds? sounds;
 
   final Map<int, LinkPreviewRequest> _lookups = {};
   bool _disposed = false;

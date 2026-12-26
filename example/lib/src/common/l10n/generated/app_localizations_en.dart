@@ -4334,4 +4334,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String viewOnceRoundElsewhere(String name) {
     return '$name sent you a video message that plays once. Please open it on your phone.';
   }
+
+  @override
+  String get soundRefusedCall => 'You can\'t play this during a call.';
+
+  @override
+  String get soundRefusedMicrophone => 'You can\'t play this while recording.';
+
+  @override
+  String get soundRefusedFailed => 'Couldn\'t start playback. Try again.';
+
+  @override
+  String get soundRefusedUnplayable => 'This file can\'t be played.';
+
+  @override
+  String get soundRefusedMissing => 'This recording is no longer available.';
+
+  @override
+  String get soundRefusedElsewhere =>
+      'Open this message on your phone to play it.';
 }

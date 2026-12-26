@@ -4,6 +4,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_center_band_store.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_opening.dart';
@@ -89,6 +90,7 @@ abstract final class ChatComposition {
   static ChatDependencies dependencies({
     required Account account,
     required NotificationsGroup notifications,
+    required AppPlayback playback,
     required ChatStores stores,
     required PanelContent panel,
     required EditorDependencies editor,
@@ -109,6 +111,7 @@ abstract final class ChatComposition {
   }) => ChatDependencies(
     account: account,
     notifications: notifications,
+    playback: playback,
     stores: stores,
     composer: ComposerDependencies(
       panel: panel,

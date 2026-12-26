@@ -311,7 +311,11 @@ void main() {
       expect(message.hasMedia, isTrue, reason: '$id');
       for (final (index, item) in message.media.indexed) {
         expect(item.id, MediaItemId('$id.$index'));
-        expect(item.descriptor.fileName, isNotNull, reason: '$id.$index');
+        // What is recorded in a chat has no name.
+        if (item.kind != MediaItemKind.voice &&
+            item.kind != MediaItemKind.round) {
+          expect(item.descriptor.fileName, isNotNull, reason: '$id.$index');
+        }
         expect(item.descriptor.mimeType, isNotNull, reason: '$id.$index');
       }
     }

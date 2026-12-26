@@ -1068,5 +1068,11 @@
   "viewOnceSoundOff": "Please turn on the sound first.",
   "viewOnceScreenRecorded": "You can't play this message while the screen is being recorded.",
   "viewOnceVoiceElsewhere": "{name} sent you a voice message that plays once. Please open it on your phone.",
-  "viewOnceRoundElsewhere": "{name} sent you a video message that plays once. Please open it on your phone."
+  "viewOnceRoundElsewhere": "{name} sent you a video message that plays once. Please open it on your phone.",
+  "soundRefusedCall": "You can't play this during a call.",
+  "soundRefusedMicrophone": "You can't play this while recording.",
+  "soundRefusedFailed": "Couldn't start playback. Try again.",
+  "soundRefusedUnplayable": "This file can't be played.",
+  "soundRefusedMissing": "This recording is no longer available.",
+  "soundRefusedElsewhere": "Open this message on your phone to play it."
 }

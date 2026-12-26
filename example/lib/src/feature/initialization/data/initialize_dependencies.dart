@@ -932,6 +932,7 @@ _dependencySteps = <String, _InitializationStep>{
       ..chat = ChatComposition.dependencies(
         account: dependencies.account,
         notifications: dependencies.notifications,
+        playback: dependencies.playback,
         stores: dependencies.chatStores,
         panel: dependencies.panel,
         editor: editor,

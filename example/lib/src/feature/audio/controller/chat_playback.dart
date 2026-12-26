@@ -4,10 +4,12 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_sounds.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:collection/collection.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
+import 'package:message_media/message_media.dart' show MediaPlaybackRefusal;
 import 'package:mpx_player/mpx_player.dart';
 
 /// What an open chat gives the app's player: its voices, round videos and
@@ -15,7 +17,7 @@ import 'package:mpx_player/mpx_player.dart';
 ///
 /// It lives with the chat's screen, and what plays goes on without it.
 /// [AppPlayback.open] makes it.
-final class ChatPlayback {
+final class ChatPlayback implements MessageSounds {
   /// The playback of [chat], whose messages are [source]'s.
   ChatPlayback({
     required this.chat,
@@ -38,6 +40,14 @@ final class ChatPlayback {
   /// null while no list shows.
   ValueChanged<int>? reveal;
 
+  /// The chat shows its list: goes to the message the bar led here for.
+  void arrived() {
+    if (_app.takeReveal(chat) case final message?) reveal?.call(message);
+  }
+
+  /// Says why a press did not play; null while the chat has no notices.
+  ValueChanged<MediaPlaybackRefusal>? onRefused;
+
   /// Whether the chat may be left, or what plays be closed: asked before the
   /// bar does either. Null lets it.
   FutureOr<bool> Function()? mayLeave;
@@ -51,17 +61,23 @@ final class ChatPlayback {
     queueOf: _queueOf,
   );
 
-  /// Whether the content of the message [id] was opened in this run.
+  @override
   bool isOpened(int id) => _app.openedContent.has(chat, id);
 
-  /// A row shows [message]: its items may be asked for from now on.
-  void shows(IChatMessage message) {
-    if (message case ChatMessage$User(:final id, :final media)) {
-      for (final item in media) {
-        _$messages[item.id] = id;
-      }
+  // Its items may be asked for from now on.
+  @override
+  void shows(int messageId, List<MediaItem> items) {
+    for (final item in items) {
+      _$messages[item.id] = messageId;
     }
   }
+
+  @override
+  Listenable get openedChanges => _app.openedContent;
+
+  @override
+  void refused(MediaItemId item, MediaPlaybackRefusal refusal) =>
+      onRefused?.call(refusal);
 
   /// The message [item] is in; null for one no row showed, or that is gone.
   int? messageOf(MediaItemId item) => switch (_$messages[item]) {
@@ -101,6 +117,7 @@ final class ChatPlayback {
     _onClose();
     reveal = null;
     mayLeave = null;
+    onRefused = null;
     items.dispose();
   }
 }
