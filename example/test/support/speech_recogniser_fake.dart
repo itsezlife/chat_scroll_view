@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/feature/audio/data/speech_recogniser.dart';
-import 'package:content_model/content_model.dart' show TranscriptionFailure;
+import 'package:content_model/content_model.dart'
+    show TranscribedWord, TranscriptionFailure;
 
 /// A recogniser the test answers for.
 final class SpeechRecogniser$Fake implements SpeechRecogniser {
@@ -16,10 +17,14 @@ final class SpeechRecogniser$Fake implements SpeechRecogniser {
   int stopped = 0;
 
   /// Answers the last request with [text]; one let go hears nothing.
-  Future<void> answer(String text, {required bool isFinal}) async {
+  Future<void> answer(
+    String text, {
+    required bool isFinal,
+    List<TranscribedWord> words = const [],
+  }) async {
     final last = _$last;
     if (last == null || !last.hasListener) return;
-    last.add(HeardSpeech(text, isFinal: isFinal));
+    last.add(HeardSpeech(text, isFinal: isFinal, words: words));
     if (isFinal) unawaited(last.close());
     await Future<void>.delayed(Duration.zero);
   }

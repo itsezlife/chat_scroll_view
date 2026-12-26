@@ -36,6 +36,11 @@ void main() {
     await rig.settle();
   }
 
+  // The guard against a burst of taps counts the real time.
+  Future<void> pastGuard(WidgetTester tester) => tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 600)),
+  );
+
   testWidgets('without a recogniser no voice has the button', (tester) async {
     final rig = await SoundScreenRig.pump(tester);
     expect(rig.row(58), findsOneWidget);
@@ -62,10 +67,7 @@ void main() {
     expect(textOf(tester, words(rig, 58)), 'Привет, Ада');
     expect(words(rig, 59), findsNothing);
 
-    // The guard against a burst of taps counts the real time.
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 600)),
-    );
+    await pastGuard(tester);
     await tester.tap(button(rig, 58));
     await rig.settle();
     expect(words(rig, 58), findsNothing, reason: 'closed again');
@@ -130,4 +132,45 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
+
+  testWidgets('the word being said is marked as the voice plays', (
+    tester,
+  ) async {
+    final speech = SpeechRecogniser$Fake();
+    final rig = await SoundScreenRig.pump(tester, speech: speech);
+    await tester.tap(button(rig, 58));
+    await rig.settle();
+    await tester.runAsync(
+      () => speech.answer(
+        'one two',
+        isFinal: true,
+        words: const [
+          TranscribedWord(start: 0, end: 3, from: Duration.zero),
+          TranscribedWord(start: 4, end: 7, from: Duration(seconds: 1)),
+        ],
+      ),
+    );
+    await rig.settle();
+    final tint = tester.widget<ChatPlainTextBody>(words(rig, 58)).underlay;
+    expect(tint, isNotNull);
+    var marked = 0;
+    void count() => marked++;
+    tint!.addListener(count);
+
+    await pastGuard(tester);
+    // The row is taller by its words: the control stays at its top.
+    await tester.tapAt(
+      tester.getRect(rig.row(58)).topLeft + const Offset(34, 50),
+    );
+    await rig.settle();
+    expect(marked, greaterThan(0));
+
+    marked = 0;
+    rig.engines.live.single.advance(const Duration(milliseconds: 1500));
+    await rig.settle();
+    expect(marked, greaterThan(0), reason: 'the next word');
+    tint.removeListener(count);
+    rig.dependencies.playback.player.foremost.value?.close();
+    await rig.leave();
+  });
 }
