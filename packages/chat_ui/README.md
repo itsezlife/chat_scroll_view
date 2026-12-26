@@ -323,6 +323,45 @@ ActionDescriptor(
 );
 ```
 
+That is the control with no look. The stock one is a skin over the same
+controller: the circle with its level waves, the lock, the row with the time and
+the words that slide, and a cancelled recording on its way into the bin.
+
+```dart
+final skin = ChatRecordSkin(
+  record: record,
+  vsync: this,
+  style: ChatRecordStyle.of(platform),
+);
+
+// The action's wrap, in place of the bare press area.
+ChatRecordButton(skin: skin, child: button);
+
+// The composer's panel slot.
+ValueListenableBuilder(
+  valueListenable: skin.panel,
+  builder: (context, panel, _) => switch (panel) {
+    ChatRecordPanel.recording => ChatRecordRow(skin: skin),
+    ChatRecordPanel.preview => myPreview,
+    ChatRecordPanel.none => Row(children: [
+      ChatRecordLeading(skin: skin, child: emojiButton),
+      Expanded(child: ChatRecordField(skin: skin, child: input)),
+    ]),
+  },
+);
+```
+
+Take the panel from the skin, not from the controller: it holds the row until
+it has left. What a host changes, from small to large:
+
+| To change | Use |
+| --- | --- |
+| a colour | `RecordTokens` of the chrome theme |
+| the words | `RecordStrings` of the chrome strings |
+| a size, a curve, a time, the waves, no lock, how a cancel looks | `ChatRecordStyle`, `copyWith` on a preset; `skin.style` may change at any time |
+| one part | a builder of `ChatRecordRow` or `ChatRecordButton`; `RecordMoment` and the `…Frame` classes say where the stock part is |
+| all of it | no skin: widgets of your own on `ChatRecordController` and `ChatRecordPressArea`; set `record.layout` |
+
 Leave the action's `capability` null: the controller reports a denial itself,
 and a tap may still switch to the kind that is allowed. Ask
 `await record.letGo()` before the chat is left, a player bar is closed or a

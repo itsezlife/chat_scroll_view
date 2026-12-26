@@ -137,6 +137,9 @@ import 'record/chat_record_desk_test.dart' as record_chat_record_desk_test;
 import 'record/chat_record_policy_test.dart' as record_chat_record_policy_test;
 import 'record/chat_record_press_area_test.dart'
     as record_chat_record_press_area_test;
+import 'record/chat_record_skin_test.dart' as record_chat_record_skin_test;
+import 'record/record_frames_test.dart' as record_record_frames_test;
+import 'record/record_wave_test.dart' as record_record_wave_test;
 
 void main() {
   group(
@@ -377,4 +380,7 @@ void main() {
     'record_chat_record_press_area_test',
     record_chat_record_press_area_test.main,
   );
+  group('record_chat_record_skin_test', record_chat_record_skin_test.main);
+  group('record_record_frames_test', record_record_frames_test.main);
+  group('record_record_wave_test', record_record_wave_test.main);
 }
