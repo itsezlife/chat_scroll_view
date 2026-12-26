@@ -15,6 +15,7 @@ import 'package:chrome_foundation/src/strings/presence_strings.dart';
 import 'package:chrome_foundation/src/strings/reaction_strings.dart';
 import 'package:chrome_foundation/src/strings/record_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
+import 'package:chrome_foundation/src/strings/view_once_strings.dart';
 
 /// All **chrome strings**: grouped, host-provided text for the panel, the
 /// composer, the formatting menu, the pointer menu, the pack sheets, the
@@ -30,8 +31,9 @@ import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 /// The UI locale is independent of the search language set.
 final class ChromeStrings {
   /// Strings made of the fourteen groups every host has, [record] where the
-  /// host records, [player] where it has a player bar and [playerControls]
-  /// where it shows a player's controls.
+  /// host records, [player] where it has a player bar, [playerControls]
+  /// where it shows a player's controls and [viewOnce] where it opens
+  /// messages that play once.
   const ChromeStrings({
     required this.panel,
     required this.composer,
@@ -50,6 +52,7 @@ final class ChromeStrings {
     this.record,
     this.player,
     this.playerControls,
+    this.viewOnce,
   });
 
   /// Panel copy.
@@ -101,6 +104,9 @@ final class ChromeStrings {
 
   /// The controls of a player; null in a host that shows none.
   final PlayerControlStrings? playerControls;
+
+  /// Messages that play once; null in a host that opens none.
+  final ViewOnceStrings? viewOnce;
 
   /// Announcements and labels for assistive technology.
   final SemanticsStrings semantics;

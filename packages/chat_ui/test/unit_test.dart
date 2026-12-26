@@ -212,6 +212,9 @@ import 'record/record_strip_motion_test.dart'
     as record_record_strip_motion_test;
 import 'record/record_trim_line_test.dart' as record_record_trim_line_test;
 import 'record/record_wave_test.dart' as record_record_wave_test;
+import 'view_once/view_once_controller_test.dart' as view_once_controller_test;
+import 'view_once/view_once_playback_test.dart' as view_once_playback_test;
+import 'view_once/view_once_policy_test.dart' as view_once_policy_test;
 
 void main() {
   group(
@@ -585,4 +588,7 @@ void main() {
     'player_skin_player_bar_volume_test',
     player_skin_player_bar_volume_test.main,
   );
+  group('view_once_controller_test', view_once_controller_test.main);
+  group('view_once_playback_test', view_once_playback_test.main);
+  group('view_once_policy_test', view_once_policy_test.main);
 }

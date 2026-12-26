@@ -1,0 +1,100 @@
+/// A view-once controller over fakes, for its tests and the skin's.
+library;
+
+import 'package:chat_ui/chat_ui.dart';
+import 'package:chat_ui/testing.dart';
+import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show Size;
+import 'package:message_media/message_media.dart';
+import 'package:mpx_core/testing.dart' show FakeSoundArbiter, FakeSoundHandle;
+import 'package:mpx_player/testing.dart';
+
+/// The controller of [policy] and everything it asks.
+final class ViewOnceRig {
+  ViewOnceRig({
+    this.policy = ViewOncePolicy.android,
+    ContentOpenedPolicy opened = ContentOpenedPolicy.android,
+    bool autoPrepare = true,
+    bool autoFirstFrame = true,
+    ViewOnceHintStore? hints,
+    ValueListenable<MediaPlaybackLevel?>? level,
+  }) : backend = FakePlayerBackend(
+         autoPrepare: autoPrepare,
+         autoFirstFrame: autoFirstFrame,
+         duration: const Duration(seconds: 10),
+         videoSize: const Size(240, 240),
+       ) {
+    once = ViewOnceController(
+      backend: backend,
+      arbiter: arbiter,
+      policy: policy,
+      opened: ContentOpened(
+        policy: opened,
+        mark: (chat, ids) async => marked.addAll(ids),
+        report: report,
+      ),
+      onSpent: spent.add,
+      device: device,
+      hints: hints,
+      level: level,
+    );
+  }
+
+  final ViewOncePolicy policy;
+  final FakePlayerBackend backend;
+  final FakeSoundArbiter arbiter = FakeSoundArbiter();
+  final FakeViewOnceDevice device = FakeViewOnceDevice();
+  final FakeContentOpenedReport report = FakeContentOpenedReport();
+  final List<int> marked = [];
+  final List<ViewOnceRequest> spent = [];
+  late final ViewOnceController once;
+
+  FakePlayerEngine get engine => backend.created.last;
+  FakeSoundHandle get sound => arbiter.last;
+
+  ViewOncePhase? get phase => switch (once.value) {
+    ViewOnceState$Shown(:final phase) => phase,
+    _ => null,
+  };
+
+  ViewOnceEnd? get end => switch (once.value) {
+    ViewOnceState$Leaving(:final end) => end,
+    _ => null,
+  };
+
+  /// A voice message, or a round video, that is seen once.
+  static ViewOnceRequest request({
+    bool isRound = false,
+    bool isIncoming = true,
+    bool isPersonal = true,
+    bool isOwnChat = false,
+    int message = 1,
+    Waveform? waveform,
+  }) {
+    final item = isRound
+        ? MediaItemFixtures.round(
+            id: 'once-$message',
+            duration: const Duration(seconds: 10),
+            lifetime: MediaLifetime.once,
+          )
+        : MediaItemFixtures.voice(
+            id: 'once-$message',
+            duration: const Duration(seconds: 10),
+            waveform: waveform,
+            lifetime: MediaLifetime.once,
+          );
+    return ViewOnceRequest(
+      entry: ChatPlaybackEntry(
+        chat: const CachedChatId('7:chat'),
+        messageId: message,
+        item: item,
+        isIncoming: isIncoming,
+      ),
+      peerName: 'Ada',
+      isPersonal: isPersonal,
+      isOwnChat: isOwnChat,
+    );
+  }
+}

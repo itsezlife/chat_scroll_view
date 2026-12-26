@@ -20,6 +20,7 @@ import 'package:chrome_foundation/src/strings/presence_strings.dart';
 import 'package:chrome_foundation/src/strings/reaction_strings.dart';
 import 'package:chrome_foundation/src/strings/record_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
+import 'package:chrome_foundation/src/strings/view_once_strings.dart';
 
 /// English and Russian [ChromeStrings] for tests and demos.
 ///
@@ -734,6 +735,33 @@ abstract final class ChromeStringsPresets {
       doubleSpeed: 'Audio will play two times faster.',
       speed: (speed) => 'Audio will play at ${speed}x speed.',
       holdForSpeeds: 'Long tap for more speed values.',
+    ),
+    viewOnce: ViewOnceStrings(
+      voiceHint: 'This voice message can only be played once.',
+      roundHint: 'This video message can only be played once.',
+      sentVoiceHint: (name) =>
+          'This message will disappear once $name plays it once.',
+      sentRoundHint: (name) =>
+          'This video message will disappear once $name plays it once.',
+      close: 'Close',
+      closeAndDelete: 'Delete and Close',
+      closeVoiceTitle: 'Close Voice Message',
+      closeVoiceText:
+          'Are you sure you want to stop listening and delete voice message?',
+      closeRoundTitle: 'Close Video Message',
+      closeRoundText:
+          'Are you sure you want to stop watching and delete video message?',
+      goOn: 'Continue',
+      delete: 'Delete',
+      soundOff: 'Please turn on the sound first.',
+      screenRecorded:
+          "You can't play this message while the screen is being recorded.",
+      voiceElsewhere: (name) =>
+          '$name sent you a voice message that plays once. Please open it on '
+          'your phone.',
+      roundElsewhere: (name) =>
+          '$name sent you a video message that plays once. Please open it on '
+          'your phone.',
     ),
     playerControls: PlayerControlStrings(
       play: 'Play',
@@ -1490,6 +1518,31 @@ abstract final class ChromeStringsPresets {
       doubleSpeed: 'Звук будет проигрываться в два раза быстрее.',
       speed: (speed) => 'Звук будет проигрываться со скоростью ${speed}x.',
       holdForSpeeds: 'Удерживайте для более точного выбора скорости.',
+    ),
+    viewOnce: ViewOnceStrings(
+      voiceHint: 'Это голосовое сообщение можно прослушать только один раз.',
+      roundHint: 'Это видеосообщение можно посмотреть только один раз.',
+      sentVoiceHint: (name) =>
+          'Сообщение исчезнет, как только $name его прослушает.',
+      sentRoundHint: (name) =>
+          'Видеосообщение исчезнет, как только $name его посмотрит.',
+      close: 'Закрыть',
+      closeAndDelete: 'Удалить и закрыть',
+      closeVoiceTitle: 'Закрыть голосовое сообщение',
+      closeVoiceText: 'Прекратить прослушивание и удалить сообщение?',
+      closeRoundTitle: 'Закрыть видеосообщение',
+      closeRoundText: 'Прекратить просмотр и удалить видеосообщение?',
+      goOn: 'Продолжить',
+      delete: 'Удалить',
+      soundOff: 'Сначала включите звук.',
+      screenRecorded:
+          'Это сообщение нельзя воспроизвести во время записи экрана.',
+      voiceElsewhere: (name) =>
+          'Одноразовое голосовое сообщение. Отправитель: $name. Откройте его '
+          'на телефоне.',
+      roundElsewhere: (name) =>
+          'Одноразовое видеосообщение. Отправитель: $name. Откройте его на '
+          'телефоне.',
     ),
     playerControls: PlayerControlStrings(
       play: 'Воспроизвести',
