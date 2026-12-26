@@ -69,6 +69,18 @@ void main() {
     expect(handle.isOpen, isFalse);
   });
 
+  testWidgets('the menu tells where it is, and nothing once it has gone', (
+    tester,
+  ) async {
+    final handle = await open(tester);
+    final row = tester.getRect(find.text('Row b'));
+    expect(handle.bounds.contains(row.center), isTrue);
+    expect(handle.bounds.contains(const Offset(20, 700)), isFalse);
+    handle.close();
+    await tester.pumpAndSettle();
+    expect(handle.bounds, Rect.zero);
+  });
+
   testWidgets('a closing menu keeps its rows', (tester) async {
     final handle = await open(tester);
     handle

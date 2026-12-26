@@ -612,6 +612,7 @@ final class PlayerBarMenuSpec extends Equatable {
     this.hasIcons = true,
     this.mark = PlayerBarMenuMark.accent,
     this.stops = ChromeMenuSpeed.stops,
+    this.suffix = 'x',
     this.leaveAfter = const Duration(milliseconds: 300),
   });
 
@@ -633,6 +634,9 @@ final class PlayerBarMenuSpec extends Equatable {
   /// The stops of the slider that the policy gives no other.
   final List<double> stops;
 
+  /// What stands after the digits of a step without a name.
+  final String suffix;
+
   /// How long a menu that hovering opened stays once the pointer has left it.
   final Duration leaveAfter;
 
@@ -644,6 +648,7 @@ final class PlayerBarMenuSpec extends Equatable {
     bool? hasIcons,
     PlayerBarMenuMark? mark,
     List<double>? stops,
+    String? suffix,
     Duration? leaveAfter,
   }) => PlayerBarMenuSpec(
     look: look ?? this.look,
@@ -652,6 +657,7 @@ final class PlayerBarMenuSpec extends Equatable {
     hasIcons: hasIcons ?? this.hasIcons,
     mark: mark ?? this.mark,
     stops: stops ?? this.stops,
+    suffix: suffix ?? this.suffix,
     leaveAfter: leaveAfter ?? this.leaveAfter,
   );
 
@@ -663,6 +669,7 @@ final class PlayerBarMenuSpec extends Equatable {
     hasIcons,
     mark,
     stops,
+    suffix,
     leaveAfter,
   ];
 }

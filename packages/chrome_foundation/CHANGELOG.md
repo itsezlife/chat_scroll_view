@@ -19,6 +19,7 @@ package is pre-1.0.
 - `ChromeMenuSpeedRange`: a `ChromeMenuSpeedSlider` over other speeds and
   stops than 0.2 to 3.
 - `ChromeTooltipArrow.pointsUp`: a hint under its control.
+- `ChromeMenuHandle.bounds`: where an open menu is.
 
 ### Added (the chat's moments)
 

@@ -7,6 +7,7 @@ import 'package:chat_ui/src/player/skin/player_bar_layout.dart';
 import 'package:chat_ui/src/player/skin/player_bar_line_view.dart';
 import 'package:chat_ui/src/player/skin/player_bar_slots.dart';
 import 'package:chat_ui/src/player/skin/player_bar_specs.dart';
+import 'package:chat_ui/src/player/skin/player_bar_speed_button.dart';
 import 'package:chat_ui/src/player/skin/player_bar_style.dart';
 import 'package:chat_ui/src/player/skin/player_bar_text_view.dart';
 import 'package:flutter/widgets.dart';
@@ -192,6 +193,11 @@ class _PlayerBarRowState extends State<PlayerBarRow> {
           view: view,
           spec: spec,
           enters: widget.enters,
+        ),
+        PlayerBarPart.speed => PlayerBarSpeedButton(
+          view: view,
+          spec: spec,
+          slots: widget.slots,
         ),
         _ => const SizedBox(),
       };

@@ -130,6 +130,14 @@ final class ChromeMenuHandle {
   /// closed during its open), for an anchor that settles after it.
   double get closedFrom => _session?.stage.closedFrom ?? 1;
 
+  /// Where the menu is, in its overlay's coordinates: for a host that closes
+  /// a menu a resting pointer opened once the pointer has left it. Empty once
+  /// the menu has gone.
+  Rect get bounds => switch (_session) {
+    final session? when isOpen => session.stage.menu,
+    _ => Rect.zero,
+  };
+
   /// Closes the menu, if it is up.
   void close() => _session?.dispatch(const ChromeMenuEvent.close());
 
