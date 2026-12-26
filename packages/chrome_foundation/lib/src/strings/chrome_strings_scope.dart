@@ -10,6 +10,7 @@ import 'package:chrome_foundation/src/strings/media_strings.dart';
 import 'package:chrome_foundation/src/strings/notification_strings.dart';
 import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
 import 'package:chrome_foundation/src/strings/panel_strings.dart';
+import 'package:chrome_foundation/src/strings/player_control_strings.dart';
 import 'package:chrome_foundation/src/strings/player_strings.dart';
 import 'package:chrome_foundation/src/strings/presence_strings.dart';
 import 'package:chrome_foundation/src/strings/reaction_strings.dart';
@@ -130,6 +131,18 @@ class ChromeStringsScope extends InheritedWidget {
       'The player bar needs its words: supply ChromeStrings.player.',
     );
     return player!;
+  }
+
+  /// The strings of a player's controls at [context]; see [of]. A host that
+  /// shows them supplies `ChromeStrings.playerControls`.
+  static PlayerControlStrings playerControlsOf(BuildContext context) {
+    final controls = of(context).playerControls;
+    assert(
+      controls != null,
+      "A player's controls need their words: supply "
+      'ChromeStrings.playerControls.',
+    );
+    return controls!;
   }
 
   /// The semantics strings at [context]; see [of].

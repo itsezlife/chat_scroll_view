@@ -9,6 +9,7 @@ import 'package:chrome_foundation/src/text/chrome_rolling_line.dart';
 import 'package:chrome_foundation/src/text/chrome_rolling_text.dart';
 import 'package:chrome_foundation/src/theme/chrome_theme_scope.dart';
 import 'package:chrome_foundation/src/theme/chrome_typography.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
@@ -20,13 +21,13 @@ typedef ChromeMenuSpeedChanged =
 /// The arithmetic of a menu's **speed slider**: where a speed sits on the
 /// track, the stops it snaps to, and how it is written.
 abstract final class ChromeMenuSpeed {
-  /// The slowest speed.
+  /// The slowest speed of the standard range.
   static const double min = 0.2;
 
-  /// The fastest speed.
+  /// The fastest speed of the standard range.
   static const double max = 3;
 
-  /// The stops drawn on the track, which a drag or a tap snaps to.
+  /// The standard range's stops.
   static const List<double> stops = [0.5, 1, 1.5, 2, 2.5];
 
   /// How near a dragged value snaps to a stop, as a share of the track.
@@ -35,21 +36,17 @@ abstract final class ChromeMenuSpeed {
   /// How near a tapped value snaps to a stop, as a share of the track.
   static const double tapSnap = 0.1;
 
-  /// Where [speed] sits on the track, 0 to 1.
+  /// Where [speed] sits on the standard track, 0 to 1.
   static double valueOf(double speed) =>
-      ((speed - min) / (max - min)).clamp(0.0, 1.0);
+      ChromeMenuSpeedRange.standard.valueOf(speed);
 
-  /// The speed at track position [value].
-  static double speedOf(double value) => min + (max - min) * value;
+  /// The speed at the standard track's position [value].
+  static double speedOf(double value) =>
+      ChromeMenuSpeedRange.standard.speedOf(value);
 
-  /// [value] snapped to a stop within [within] of it.
-  static double snap(double value, {double within = dragSnap}) {
-    for (final stop in stops) {
-      final at = valueOf(stop);
-      if ((value - at).abs() <= within) return at;
-    }
-    return value.clamp(0.0, 1.0);
-  }
+  /// [value] snapped to a standard stop within [within] of it.
+  static double snap(double value, {double within = dragSnap}) =>
+      ChromeMenuSpeedRange.standard.snap(value, within: within);
 
   /// [speed] as the slider writes it: one decimal, none for a whole number
   /// ("1x", "1.5x").
@@ -60,6 +57,54 @@ abstract final class ChromeMenuSpeed {
         : '${tenths ~/ 10}.${tenths % 10}';
     return '${text}x';
   }
+}
+
+/// The speeds a slider goes over, and the stops on its track.
+@immutable
+final class ChromeMenuSpeedRange {
+  /// From [min] to [max], a drag and a tap snapping to [stops].
+  const ChromeMenuSpeedRange({
+    this.min = ChromeMenuSpeed.min,
+    this.max = ChromeMenuSpeed.max,
+    this.stops = ChromeMenuSpeed.stops,
+  }) : assert(min < max, 'a range goes up');
+
+  /// From 0.2 to 3.
+  static const ChromeMenuSpeedRange standard = ChromeMenuSpeedRange();
+
+  /// The slowest speed.
+  final double min;
+
+  /// The fastest speed.
+  final double max;
+
+  /// The stops drawn on the track, which a drag or a tap snaps to.
+  final List<double> stops;
+
+  /// Where [speed] sits on the track, 0 to 1.
+  double valueOf(double speed) => ((speed - min) / (max - min)).clamp(0.0, 1.0);
+
+  /// The speed at track position [value].
+  double speedOf(double value) => min + (max - min) * value;
+
+  /// [value] snapped to a stop within [within] of it.
+  double snap(double value, {double within = ChromeMenuSpeed.dragSnap}) {
+    for (final stop in stops) {
+      final at = valueOf(stop);
+      if ((value - at).abs() <= within) return at;
+    }
+    return value.clamp(0.0, 1.0);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChromeMenuSpeedRange &&
+      other.min == min &&
+      other.max == max &&
+      listEquals(other.stops, stops);
+
+  @override
+  int get hashCode => Object.hash(min, max, Object.hashAll(stops));
 }
 
 /// A playback **speed slider** row for a chrome menu: [height] tall, the
@@ -80,6 +125,7 @@ class ChromeMenuSpeedSlider extends StatefulWidget {
     required this.speed,
     required this.label,
     required this.onChanged,
+    this.range = ChromeMenuSpeedRange.standard,
     super.key,
   });
 
@@ -94,14 +140,22 @@ class ChromeMenuSpeedSlider extends StatefulWidget {
     required double speed,
     required String label,
     required ChromeMenuSpeedChanged onChanged,
+    ChromeMenuSpeedRange range = ChromeMenuSpeedRange.standard,
   }) => ChromeMenuEntry.custom(
     height: height,
-    builder: (context, menu) =>
-        ChromeMenuSpeedSlider(speed: speed, label: label, onChanged: onChanged),
+    builder: (context, menu) => ChromeMenuSpeedSlider(
+      speed: speed,
+      label: label,
+      onChanged: onChanged,
+      range: range,
+    ),
   );
 
   /// The speed shown.
   final double speed;
+
+  /// The speeds it goes over.
+  final ChromeMenuSpeedRange range;
 
   /// The words at the start ("Speed").
   final String label;
@@ -117,12 +171,12 @@ class _ChromeMenuSpeedSliderState extends State<ChromeMenuSpeedSlider>
     with TickerProviderStateMixin {
   late final AnimationController _$value = AnimationController(
     vsync: this,
-    value: ChromeMenuSpeed.valueOf(widget.speed),
+    value: widget.range.valueOf(widget.speed),
   )..addListener(_rollWords);
   // The speed's words, rolling to the speed the track shows.
   late final ChromeTextRoll _$words = ChromeTextRoll(
     vsync: this,
-    text: ChromeMenuSpeed.format(ChromeMenuSpeed.speedOf(_$value.value)),
+    text: ChromeMenuSpeed.format(widget.range.speedOf(_$value.value)),
     motion: ChromeRollingMotion.quick,
     restart: true,
   );
@@ -137,14 +191,14 @@ class _ChromeMenuSpeedSliderState extends State<ChromeMenuSpeedSlider>
   }
 
   void _rollWords() => _$words.go(
-    ChromeMenuSpeed.format(ChromeMenuSpeed.speedOf(_$value.value)),
+    ChromeMenuSpeed.format(widget.range.speedOf(_$value.value)),
     speed: _speed,
   );
 
   @override
   void didUpdateWidget(ChromeMenuSpeedSlider oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final target = ChromeMenuSpeed.valueOf(widget.speed);
+    final target = widget.range.valueOf(widget.speed);
     if (oldWidget.speed == widget.speed ||
         (_$value.value - target).abs() < 1e-6) {
       return;
@@ -198,7 +252,7 @@ class _ChromeMenuSpeedSliderState extends State<ChromeMenuSpeedSlider>
 
   void _report(double value, {required bool isFinal}) {
     _$value.value = value;
-    widget.onChanged(ChromeMenuSpeed.speedOf(value), isFinal: isFinal);
+    widget.onChanged(widget.range.speedOf(value), isFinal: isFinal);
   }
 
   void _start(DragStartDetails details) {
@@ -210,7 +264,7 @@ class _ChromeMenuSpeedSliderState extends State<ChromeMenuSpeedSlider>
   void _update(DragUpdateDetails details) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     _dragDx += rtl ? -details.delta.dx : details.delta.dx;
-    _report(ChromeMenuSpeed.snap(_dragFrom + _dragDx / _width), isFinal: false);
+    _report(widget.range.snap(_dragFrom + _dragDx / _width), isFinal: false);
   }
 
   void _end(DragEndDetails details) => _report(_$value.value, isFinal: true);
@@ -219,7 +273,7 @@ class _ChromeMenuSpeedSliderState extends State<ChromeMenuSpeedSlider>
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final x = details.localPosition.dx / _width;
     _report(
-      ChromeMenuSpeed.snap(rtl ? 1 - x : x, within: ChromeMenuSpeed.tapSnap),
+      widget.range.snap(rtl ? 1 - x : x, within: ChromeMenuSpeed.tapSnap),
       isFinal: true,
     );
   }
@@ -251,6 +305,7 @@ class _ChromeMenuSpeedSliderState extends State<ChromeMenuSpeedSlider>
             return CustomPaint(
               size: const Size.fromHeight(ChromeMenuSpeedSlider.height),
               painter: _SpeedPainter(
+                range: widget.range,
                 value: _$value.value,
                 label: widget.label,
                 textStyle: text,
@@ -280,6 +335,7 @@ class _ChromeMenuSpeedSliderState extends State<ChromeMenuSpeedSlider>
 
 class _SpeedPainter extends CustomPainter {
   _SpeedPainter({
+    required this.range,
     required this.value,
     required this.label,
     required this.textStyle,
@@ -295,6 +351,7 @@ class _SpeedPainter extends CustomPainter {
     required this.progress,
   });
 
+  final ChromeMenuSpeedRange range;
   final double value;
   final String label;
   final TextStyle textStyle;
@@ -318,7 +375,7 @@ class _SpeedPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rtl = direction == TextDirection.rtl;
-    final speed = ChromeMenuSpeed.speedOf(value);
+    final speed = range.speedOf(value);
     final fillColor = Color.lerp(light, full, (speed - 1).clamp(0.0, 1.0))!;
     final fillWidth = size.width * value;
     final fill = rtl
@@ -327,8 +384,8 @@ class _SpeedPainter extends CustomPainter {
     canvas.drawRect(fill, Paint()..color = fillColor);
 
     final tick = Paint()..color = const Color(0x33FFFFFF);
-    for (final stop in ChromeMenuSpeed.stops) {
-      final at = ChromeMenuSpeed.valueOf(stop) * size.width;
+    for (final stop in range.stops) {
+      final at = range.valueOf(stop) * size.width;
       final x = rtl ? size.width - at : at;
       canvas.drawRect(Rect.fromLTWH(x - 0.33, 0, 0.66, size.height), tick);
     }
@@ -395,6 +452,7 @@ class _SpeedPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SpeedPainter oldDelegate) =>
+      oldDelegate.range != range ||
       oldDelegate.value != value ||
       oldDelegate.roll != roll ||
       oldDelegate.progress != progress ||

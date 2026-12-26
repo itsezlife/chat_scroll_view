@@ -10,6 +10,15 @@ package is pre-1.0.
 
 - `PlayerStrings` in `ChromeStrings.player`: optional, so a host without a
   player bar gives none; `ChromeStringsScope.playerOf` asserts them.
+- `PlayerControlStrings` in `ChromeStrings.playerControls`, optional too: the
+  names of a player's controls and the steps of its speed menu
+  (`ChromeStringsScope.playerControlsOf`).
+- `PlayerBarTokens` in the theme (`ChromeThemeScope.playerBarOf`).
+- Icons `skipPrevious`, `skipNext`, `repeat`, `repeatOne`, `shuffle`,
+  `reversed`, `volumeLow` and `volumeHigh`, each one stroked path.
+- `ChromeMenuSpeedRange`: a `ChromeMenuSpeedSlider` over other speeds and
+  stops than 0.2 to 3.
+- `ChromeTooltipArrow.pointsUp`: a hint under its control.
 
 ### Added (the chat's moments)
 

@@ -14,6 +14,7 @@ import 'package:chrome_foundation/src/strings/media_strings.dart';
 import 'package:chrome_foundation/src/strings/notification_strings.dart';
 import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
 import 'package:chrome_foundation/src/strings/panel_strings.dart';
+import 'package:chrome_foundation/src/strings/player_control_strings.dart';
 import 'package:chrome_foundation/src/strings/player_strings.dart';
 import 'package:chrome_foundation/src/strings/presence_strings.dart';
 import 'package:chrome_foundation/src/strings/reaction_strings.dart';
@@ -733,6 +734,36 @@ abstract final class ChromeStringsPresets {
       doubleSpeed: 'Audio will play two times faster.',
       speed: (speed) => 'Audio will play at ${speed}x speed.',
       holdForSpeeds: 'Long tap for more speed values.',
+    ),
+    playerControls: PlayerControlStrings(
+      play: 'Play',
+      pause: 'Pause',
+      retry: 'Try again',
+      close: 'Close player',
+      previous: 'Previous',
+      next: 'Next',
+      open: 'Open what is playing',
+      position: 'Position',
+      volume: 'Volume',
+      mute: 'Mute',
+      unmute: 'Unmute',
+      repeatOff: 'Repeat: off',
+      repeatAll: 'Repeat: all',
+      repeatOne: 'Repeat: one',
+      order: 'Order',
+      reversed: 'Reverse order',
+      shuffled: 'Shuffle',
+      speedSlider: 'Speed',
+      speedButton: (speed) => 'Speed: ${speed}x',
+      speedStep: (speed) => switch (speed) {
+        0.5 => 'Slow',
+        1 => 'Normal',
+        1.2 => 'Medium',
+        1.5 => 'Fast',
+        1.7 => 'Very fast',
+        2 => 'Super fast',
+        _ => null,
+      },
     ),
     semantics: SemanticsStrings(
       panelOpened: 'Panel opened',
@@ -1459,6 +1490,36 @@ abstract final class ChromeStringsPresets {
       doubleSpeed: 'Звук будет проигрываться в два раза быстрее.',
       speed: (speed) => 'Звук будет проигрываться со скоростью ${speed}x.',
       holdForSpeeds: 'Удерживайте для более точного выбора скорости.',
+    ),
+    playerControls: PlayerControlStrings(
+      play: 'Воспроизвести',
+      pause: 'Пауза',
+      retry: 'Повторить попытку',
+      close: 'Закрыть плеер',
+      previous: 'Предыдущий',
+      next: 'Следующий',
+      open: 'Открыть то, что играет',
+      position: 'Позиция',
+      volume: 'Громкость',
+      mute: 'Выключить звук',
+      unmute: 'Включить звук',
+      repeatOff: 'Повтор: выключен',
+      repeatAll: 'Повтор: все',
+      repeatOne: 'Повтор: один',
+      order: 'Порядок',
+      reversed: 'Обратный порядок',
+      shuffled: 'Случайный порядок',
+      speedSlider: 'Скорость',
+      speedButton: (speed) => 'Скорость: ${speed}x',
+      speedStep: (speed) => switch (speed) {
+        0.5 => 'Медленно',
+        1 => 'Обычная',
+        1.2 => 'Средняя',
+        1.5 => 'Быстро',
+        1.7 => 'Очень быстро',
+        2 => 'Сверхбыстро',
+        _ => null,
+      },
     ),
     semantics: SemanticsStrings(
       panelOpened: 'Панель открыта',

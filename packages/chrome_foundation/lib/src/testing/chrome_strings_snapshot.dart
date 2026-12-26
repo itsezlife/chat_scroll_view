@@ -25,6 +25,7 @@ abstract final class ChromeStringsSnapshot {
     final reaction = strings.reaction;
     final record = strings.record;
     final player = strings.player;
+    final controls = strings.playerControls;
     return {
       for (final id in _knownPageIds) 'panel.tabLabel[$id]': panel.tabLabel(id),
       for (final id in _knownCategoryIds)
@@ -489,6 +490,28 @@ abstract final class ChromeStringsSnapshot {
         'player.doubleSpeed': player.doubleSpeed,
         'player.speed[1.5]': player.speed('1.5'),
         'player.holdForSpeeds': player.holdForSpeeds,
+      },
+      if (controls != null) ...{
+        'playerControls.play': controls.play,
+        'playerControls.pause': controls.pause,
+        'playerControls.retry': controls.retry,
+        'playerControls.close': controls.close,
+        'playerControls.previous': controls.previous,
+        'playerControls.next': controls.next,
+        'playerControls.open': controls.open,
+        'playerControls.position': controls.position,
+        'playerControls.volume': controls.volume,
+        'playerControls.mute': controls.mute,
+        'playerControls.unmute': controls.unmute,
+        'playerControls.repeatOff': controls.repeatOff,
+        'playerControls.repeatAll': controls.repeatAll,
+        'playerControls.repeatOne': controls.repeatOne,
+        'playerControls.order': controls.order,
+        'playerControls.reversed': controls.reversed,
+        'playerControls.shuffled': controls.shuffled,
+        'playerControls.speedSlider': controls.speedSlider,
+        'playerControls.speedButton[1.5]': controls.speedButton('1.5'),
+        'playerControls.speedStep[1.5]': controls.speedStep(1.5) ?? '',
       },
       if (record != null) ...{
         'record.slideToCancel': record.slideToCancel,

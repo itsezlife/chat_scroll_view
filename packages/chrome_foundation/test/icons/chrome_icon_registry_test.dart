@@ -94,6 +94,22 @@ void main() {
     expect(ChromeIconId.stockIds, contains(ChromeIconId.viewOnce));
   });
 
+  test('a player has glyphs for its neighbours, order, repeat and volume', () {
+    expect(
+      ChromeIconId.strokeIds,
+      containsAll(<ChromeIconId>[
+        ChromeIconId.skipPrevious,
+        ChromeIconId.skipNext,
+        ChromeIconId.repeat,
+        ChromeIconId.repeatOne,
+        ChromeIconId.shuffle,
+        ChromeIconId.reversed,
+        ChromeIconId.volumeLow,
+        ChromeIconId.volumeHigh,
+      ]),
+    );
+  });
+
   test('a control\'s stroke is one path within its box', () {
     for (final id in ChromeIconId.strokeIds) {
       switch (ChromeIconRegistry.stock.painterFor(id)) {
