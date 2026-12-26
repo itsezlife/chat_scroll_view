@@ -530,7 +530,11 @@ void main() {
 
         expect(
           h.lastAlert,
-          const NoticeAlert.inApp(sound: true, vibrate: true, preview: true),
+          const NoticeAlert.inApp(
+            sound: NoticeSound.standard(),
+            vibrate: true,
+            preview: true,
+          ),
         );
       });
     });
@@ -548,7 +552,7 @@ void main() {
         expect(alert, isA<NoticeAlert$Banner>());
         alert as NoticeAlert$Banner;
         expect(alert.notice.messageId, 1);
-        expect(alert.sound, isTrue);
+        expect(alert.sound, const NoticeSound.standard());
         expect(alert.vibrate, isFalse);
       });
     });
@@ -566,7 +570,11 @@ void main() {
 
         expect(
           h.sink.alerts.single.alert,
-          const NoticeAlert.inApp(sound: true, vibrate: false, preview: false),
+          const NoticeAlert.inApp(
+            sound: NoticeSound.standard(),
+            vibrate: false,
+            preview: false,
+          ),
         );
       });
     });
@@ -662,20 +670,32 @@ void main() {
         )..arrive(1);
         expect(
           h.lastAlert,
-          const NoticeAlert.inApp(sound: true, vibrate: false, preview: true),
+          const NoticeAlert.inApp(
+            sound: NoticeSound.standard(),
+            vibrate: false,
+            preview: true,
+          ),
         );
 
         h.arrive(2, chat: _b);
         expect(
           h.lastAlert,
-          const NoticeAlert.inApp(sound: false, vibrate: false, preview: true),
+          const NoticeAlert.inApp(
+            sound: NoticeSound.none(),
+            vibrate: false,
+            preview: true,
+          ),
         );
 
         async.elapse(const Duration(seconds: 1));
         h.arrive(3, chat: _c);
         expect(
           h.lastAlert,
-          const NoticeAlert.inApp(sound: true, vibrate: false, preview: true),
+          const NoticeAlert.inApp(
+            sound: NoticeSound.standard(),
+            vibrate: false,
+            preview: true,
+          ),
         );
       });
     });

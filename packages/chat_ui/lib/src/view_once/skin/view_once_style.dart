@@ -3,6 +3,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
+import 'package:message_media/message_media.dart' show MediaRoundRowPolicy;
 import 'package:mpx_core/mpx_core.dart' show SoundPlatform;
 
 /// How a view-once surface looks and moves: every size, colour, curve and
@@ -37,6 +38,7 @@ final class ViewOnceStyle {
     this.hint = const ViewOnceHintLook(),
     this.button = const ViewOnceButtonLook(),
     this.dust = const ViewOnceDustLook(),
+    this.dropsStartedSecond = false,
   });
 
   /// The preset of [platform].
@@ -47,7 +49,14 @@ final class ViewOnceStyle {
   };
 
   /// Android's.
-  static const ViewOnceStyle android = ViewOnceStyle();
+  static const ViewOnceStyle android = ViewOnceStyle(
+    place: ViewOnceSpot(isBetweenBars: true),
+    round: ViewOnceRoundLook(
+      behind: Color(0xFF000000),
+      row: MediaRoundRowPolicy.android,
+    ),
+    dropsStartedSecond: true,
+  );
 
   /// iOS's.
   static const ViewOnceStyle ios = ViewOnceStyle(
@@ -111,11 +120,14 @@ final class ViewOnceStyle {
       ),
     ),
     hint: ViewOnceHintLook(
+      textAlign: TextAlign.center,
       fill: Color(0xFF18181A),
       radius: 11,
       padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       maxWidth: 240,
       arrow: Size(20, 8),
+      gap: 8,
+      roundGap: 8,
       show: Duration(milliseconds: 200),
       curve: Curves.easeInOut,
       showScale: 0.8,
@@ -130,6 +142,7 @@ final class ViewOnceStyle {
       press: null,
     ),
     dust: ViewOnceDustLook(
+      most: 14000,
       speed: (min: 42, max: 84),
       life: (min: 0.7, max: 1.5),
       pull: -120,
@@ -177,11 +190,13 @@ final class ViewOnceStyle {
       ),
     ),
     hint: ViewOnceHintLook(
+      textAlign: TextAlign.center,
       radius: 4,
       padding: EdgeInsets.fromLTRB(10, 3, 10, 5),
       maxWidth: 200,
       arrow: Size(8, 4),
       gap: 16,
+      roundGap: 16,
       isCentred: true,
       show: Duration(milliseconds: 200),
       curve: Curves.linear,
@@ -223,6 +238,10 @@ final class ViewOnceStyle {
   /// What a spent message crumbles into; null fades it.
   final ViewOnceDustLook? dust;
 
+  /// Whether the time tells what is left down to its last whole second; see
+  /// `MediaRowClock.dropsStartedSecond`.
+  final bool dropsStartedSecond;
+
   /// This look with some parts replaced. A look that has no dust, or takes
   /// it away, is made by the constructor.
   ViewOnceStyle copyWith({
@@ -234,6 +253,7 @@ final class ViewOnceStyle {
     ViewOnceHintLook? hint,
     ViewOnceButtonLook? button,
     ViewOnceDustLook? dust,
+    bool? dropsStartedSecond,
   }) => ViewOnceStyle(
     backdrop: backdrop ?? this.backdrop,
     motion: motion ?? this.motion,
@@ -243,6 +263,7 @@ final class ViewOnceStyle {
     hint: hint ?? this.hint,
     button: button ?? this.button,
     dust: dust ?? this.dust,
+    dropsStartedSecond: dropsStartedSecond ?? this.dropsStartedSecond,
   );
 }
 
@@ -350,6 +371,7 @@ final class ViewOnceSpot {
     this.band = 0.3,
     this.pull = 0.78,
     this.isCentred = false,
+    this.isBetweenBars = false,
   });
 
   /// How much of the window's height at either end is not for its middle.
@@ -361,6 +383,10 @@ final class ViewOnceSpot {
 
   /// Whether it goes to the middle across the window too.
   final bool isCentred;
+
+  /// Whether the middle is that of what the system's bars leave of the
+  /// window, for a round video as well; else it is the window's own.
+  final bool isBetweenBars;
 }
 
 /// How large a round video grows.
@@ -411,6 +437,8 @@ final class ViewOnceRoundLook {
       ),
     ),
     this.pictureIn = const Duration(milliseconds: 120),
+    this.behind,
+    this.row,
   });
 
   /// How large it grows; null keeps the row's size.
@@ -419,8 +447,17 @@ final class ViewOnceRoundLook {
   /// What is left of it, around its edge.
   final ViewOnceRingLook ring;
 
-  /// How long the moving picture takes to come over the still one.
+  /// How long the moving picture takes to come over the still one, where it
+  /// does not show through a hole.
   final Duration pictureIn;
+
+  /// What shows through the hole that opens in the still picture until the
+  /// moving one is there; null opens none, and the moving one fades in.
+  final Color? behind;
+
+  /// The rules of a round video's row whose time stands at the circle's foot
+  /// (`ViewOnceRoundLine`); null shows none.
+  final MediaRoundRowPolicy? row;
 }
 
 /// A ring that empties as the item plays: it starts at the top, goes against
@@ -728,12 +765,14 @@ final class ViewOnceHintLook {
     this.color = const Color(0xFFFFFFFF),
     this.textStyle = const TextStyle(fontSize: 14),
     this.nameStyle = const TextStyle(fontWeight: FontWeight.w700),
+    this.textAlign = TextAlign.start,
     this.radius = 12,
     this.padding = const EdgeInsets.fromLTRB(15, 8, 15, 8),
     this.maxWidth = 250,
     this.arrow = const Size(14, 6),
     this.arrowAt = 34,
-    this.gap = 8,
+    this.gap = 11,
+    this.roundGap = 14.4,
     this.edge = 8,
     this.isCentred = false,
     this.show = const Duration(milliseconds: 350),
@@ -753,6 +792,9 @@ final class ViewOnceHintLook {
   /// Laid over that for the receiver's name.
   final TextStyle nameStyle;
 
+  /// How its lines stand; a round video's are always centred.
+  final TextAlign textAlign;
+
   /// Its corners.
   final double radius;
 
@@ -768,8 +810,11 @@ final class ViewOnceHintLook {
   /// How far from a voice message's start the arrow points.
   final double arrowAt;
 
-  /// Between the arrow and the message.
+  /// Between the arrow and a voice message.
   final double gap;
+
+  /// Between the arrow and a round video.
+  final double roundGap;
 
   /// What stays free beside the window's edge.
   final double edge;
@@ -844,7 +889,7 @@ final class ViewOnceDustLook {
   /// Squares of the given flight.
   const ViewOnceDustLook({
     this.least = 1.5,
-    this.most = 14000,
+    this.most = 50000,
     this.speed = (min: 26, max: 52),
     this.life = (min: 0.61, max: 1.3),
     this.pull = -65,

@@ -244,6 +244,10 @@ import 'record/record_strip_motion_test.dart'
     as record_record_strip_motion_test;
 import 'record/record_trim_line_test.dart' as record_record_trim_line_test;
 import 'record/record_wave_test.dart' as record_record_wave_test;
+import 'sound_picker/sound_picker_controller_test.dart'
+    as sound_picker_controller_test;
+import 'sound_picker/sound_picker_policy_test.dart' as sound_picker_policy_test;
+import 'sound_picker/sound_picker_scope_test.dart' as sound_picker_scope_test;
 import 'view_once/skin/view_once_motion_test.dart' as view_once_motion_test;
 import 'view_once/skin/view_once_parts_test.dart' as view_once_parts_test;
 import 'view_once/skin/view_once_surface_test.dart' as view_once_surface_test;
@@ -687,6 +691,9 @@ void main() {
     'player_skin_player_bar_volume_test',
     player_skin_player_bar_volume_test.main,
   );
+  group('sound_picker_controller_test', sound_picker_controller_test.main);
+  group('sound_picker_policy_test', sound_picker_policy_test.main);
+  group('sound_picker_scope_test', sound_picker_scope_test.main);
   group('view_once_motion_test', view_once_motion_test.main);
   group('view_once_parts_test', view_once_parts_test.main);
   group('view_once_surface_test', view_once_surface_test.main);

@@ -155,7 +155,7 @@ final class NotificationSink$VM implements NotificationSink {
         NoticeChannel.inApp(
           chat.kind,
           strings,
-          sound: sound,
+          sound: !sound.isSilent,
           vibrate: vibrate,
           preview: preview,
         ),

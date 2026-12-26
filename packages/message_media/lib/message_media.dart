@@ -74,6 +74,7 @@ export 'src/paint/media_cell_builders.dart';
 export 'src/paint/media_file_disc.dart';
 export 'src/paint/media_picture_view.dart' show MediaPictureView;
 export 'src/paint/media_round_cell.dart';
+export 'src/paint/media_round_clock.dart';
 export 'src/paint/media_round_scan_view.dart';
 export 'src/paint/media_row_cell.dart';
 export 'src/paint/media_row_hold.dart';

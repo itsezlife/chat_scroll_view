@@ -16,6 +16,7 @@ import 'package:message_media/src/paint/media_box_cell.dart';
 import 'package:message_media/src/paint/media_cell_builders.dart';
 import 'package:message_media/src/paint/media_picture_view.dart';
 import 'package:message_media/src/paint/media_playback_select.dart';
+import 'package:message_media/src/paint/media_round_clock.dart';
 import 'package:message_media/src/paint/media_round_painters.dart';
 import 'package:message_media/src/paint/media_round_scan_view.dart';
 import 'package:message_media/src/paint/media_row_cell.dart';
@@ -342,8 +343,9 @@ class _MediaRoundCellState extends State<MediaRoundCell>
               child: Opacity(
                 opacity: 1 - openness,
                 child: () {
-                  final stock = _RoundClock(
-                    data: data,
+                  final stock = MediaRoundClock(
+                    item: data.item,
+                    contentOpened: data.contentOpened,
                     policy: _policy,
                     motion: _motion,
                   );
@@ -569,98 +571,6 @@ class _PausedGlyph extends StatelessWidget {
           ),
     child: CustomPaint(painter: MediaRoundPlayPainter(glyph.color)),
   );
-}
-
-/// The time's pill with the mark after the time.
-class _RoundClock extends StatelessWidget {
-  const _RoundClock({
-    required this.data,
-    required this.policy,
-    required this.motion,
-  });
-
-  final MediaCellData data;
-  final MediaRoundRowPolicy policy;
-  final ValueListenable<MediaRoundMotion> motion;
-
-  @override
-  Widget build(BuildContext context) {
-    final look = policy.look.clock;
-    final total = data.item.descriptor.duration;
-    final muted = MediaPlaybackSelect(
-      state: MediaRowHoldScope.controlOf(context, data.item.id),
-      select: (state) =>
-          policy.mutedMark &&
-          !(state is MediaPlaybackState$Active &&
-              state.phase == MediaPlaybackPhase.playing),
-      builder: (context, muted) => !muted
-          ? const SizedBox.shrink()
-          : SizedBox(
-              width: look.markRoom,
-              height: look.height,
-              child: Center(
-                child: ChromeIcon(
-                  ChromeIconId.muted,
-                  key: const ValueKey('round-muted'),
-                  size: look.mutedSize,
-                  color: look.color,
-                ),
-              ),
-            ),
-    );
-    final marks = look.bars != null || !data.contentOpened;
-    return DecoratedBox(
-      key: const ValueKey('round-clock'),
-      decoration: BoxDecoration(
-        color: look.background,
-        borderRadius: BorderRadius.circular(look.radius),
-      ),
-      child: Padding(
-        padding: EdgeInsets.only(left: look.textLeft, right: look.trailing),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: EdgeInsets.only(top: look.textTop),
-              child: MediaPlaybackSelect(
-                state: MediaRowHoldScope.clockOf(
-                  context,
-                  data.item.id,
-                  total: total,
-                ),
-                select: (state) => policy.clock.textOf(state, total: total),
-                builder: (context, text) => Text(
-                  text,
-                  maxLines: 1,
-                  softWrap: false,
-                  textScaler: TextScaler.noScaling,
-                  style: ChromeTypography.of(context).copyWith(
-                    fontSize: look.textSize,
-                    height: 1.17,
-                    color: look.color,
-                  ),
-                ),
-              ),
-            ),
-            if (marks)
-              CustomPaint(
-                key: data.contentOpened
-                    ? const ValueKey('round-bars')
-                    : const ValueKey('round-dot'),
-                size: Size(look.markRoom, look.height),
-                painter: MediaRoundMarkPainter(
-                  motion: motion,
-                  look: look,
-                  hasDot: !data.contentOpened,
-                ),
-              ),
-            muted,
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// The transcribe button beside the circle.

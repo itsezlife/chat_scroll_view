@@ -21,10 +21,12 @@ void main() {
     Rect rect, {
     ViewOnceStyle style = ViewOnceStyle.android,
     bool isRound = false,
+    EdgeInsets bars = EdgeInsets.zero,
   }) => ViewOnceFrame.at(
     open,
     anchor: ViewOnceAnchor(rect: rect, viewport: viewport),
     window: window,
+    bars: bars,
     style: style,
     isRound: isRound,
   );
@@ -56,6 +58,16 @@ void main() {
     test('Android: from the upper end it stays above the middle', () {
       final it = frame(1, const Rect.fromLTWH(10, 100, 250, 60)).message;
       expect(it.center.dy, closeTo(400 - 160 * 0.78, 0.01));
+    });
+
+    test('Android: the middle is that of what the system\'s bars leave', () {
+      const bars = EdgeInsets.only(top: 30, bottom: 50);
+      final voice = frame(1, row, bars: bars).message;
+      expect(voice.center.dy, closeTo(400 - 10 + 160 * 0.78, 0.01));
+      final round = frame(1, row, bars: bars, isRound: true).message;
+      expect(round.center.dy, 390);
+      final other = frame(1, row, bars: bars, style: ViewOnceStyle.ios).message;
+      expect(other.center.dy, 400);
     });
 
     test('iOS: a voice goes to the middle and keeps its side', () {
@@ -263,8 +275,14 @@ void main() {
       final small = dust();
       expect(small.length * small.side * small.side, greaterThan(250 * 60 - 1));
       final large = dust(const Size(332, 332));
-      expect(large.length, lessThanOrEqualTo(14500));
+      expect(large.length, lessThanOrEqualTo(51000));
       expect(large.length * large.side * large.side, greaterThan(332 * 332));
+    });
+
+    test('android: a round video\'s squares are as small as a voice\'s', () {
+      const look = ViewOnceDustLook();
+      expect(ViewOnceDust(const Size(331, 331), look).side, lessThan(1.6));
+      expect(ViewOnceDust(const Size(219, 72), look).side, 1.5);
     });
 
     test('at first it is the message', () {

@@ -5,13 +5,16 @@ import 'package:content_model/src/data/message_cache.dart';
 import 'package:content_model/src/diagnostics/chat_diagnostics.dart';
 import 'package:content_model/src/diagnostics/chat_event.dart';
 import 'package:content_model/src/notifications/message_notice.dart';
+import 'package:content_model/src/notifications/notice_activity.dart';
 import 'package:content_model/src/notifications/notice_alert.dart';
 import 'package:content_model/src/notifications/notice_board.dart';
 import 'package:content_model/src/notifications/notice_response.dart';
+import 'package:content_model/src/notifications/notice_sound.dart';
 import 'package:content_model/src/notifications/notification_policy.dart';
 import 'package:content_model/src/notifications/notification_settings.dart';
 import 'package:content_model/src/notifications/notification_sink.dart';
 import 'package:content_model/src/notifications/push_wake_up.dart';
+import 'package:content_model/src/notifications/quiet_modes.dart';
 import 'package:content_model/src/sync/chat_summary.dart';
 import 'package:content_model/src/sync/sync_commit.dart';
 import 'package:content_model/src/sync/sync_engine.dart';
@@ -35,6 +38,10 @@ enum NotificationOp implements DiagnosticOp {
   /// An incoming message was not shown: `chat`, `reason` (`muted`,
   /// `kindOff`, `read`, `dismissed`). Trace.
   suppressed,
+
+  /// An alert lost its sound: `chat`, `gate` (`recording`, `call`,
+  /// `quietMode`, `throttle`, `limit`). Trace.
+  silenced,
 
   /// A push reached the running app: `kind`, `pts`. Debug.
   pushed,
@@ -68,8 +75,9 @@ enum NotificationOp implements DiagnosticOp {
 /// | any | m in a muted C, a mention or reply | as unmuted |
 /// | any | m's kind off | nothing |
 /// | any | m at or below C's read mark or dismissed mark | nothing |
-/// | any | m in C open and visible | not shown; [NoticeAlert.inChat] when the policy and settings let it |
-/// | any | m silent, or brought by a catch-up | posted with [NoticeAlert.none] |
+/// | any | m in C open and visible, not read on arrival, and the policy asks ([NotificationPolicy.openChat]) | as C not visible |
+/// | any | m in C open and visible, otherwise | not shown; [NoticeAlert.inChat] when the policy and settings let it |
+/// | any | m silent, or brought by a catch-up | posted with [NoticeAlert.none]; a silent one where a banner is all there is, a banner with no sound and no vibration |
 /// | any | m edited | nothing: a shown notice keeps its words |
 /// | C shown | read of C up to x (here, told by [readHere] at once, or elsewhere) | after [NotificationPolicy.readDebounce], notices ≤ x go; C re-posted or removed |
 /// | C shown | messages of C deleted | they go; C re-posted or removed |
@@ -90,9 +98,25 @@ enum NotificationOp implements DiagnosticOp {
 /// | in front | [NoticeInFront.inApp] | [NoticeAlert.inApp] by the in-app settings |
 /// | in front | [NoticeInFront.banner] | not drawn on the board: [NoticeAlert.banner] when in-app preview is on, else [NoticeAlert.inApp] sound and vibration only |
 ///
-/// A sounding alert within [NotificationPolicy.soundThrottle] of the last
-/// (per chat or for all) is posted quietly instead. Every other chat
-/// re-posted in the same change is quiet.
+/// The sound in it is what the user chose for the chat, else for its kind
+/// ([NotificationSettings.sounds]), as far as [NotificationPolicy.soundOf]
+/// follows the choice; [NoticeSound.none] with the in-app sound setting off,
+/// which counts for [NoticeAlert.system] too where the policy says
+/// ([NotificationPolicy.soundSettingAlways]).
+///
+/// Every other chat re-posted in the same change is quiet.
+///
+/// ## The gates (in this order; the first that is closed decides)
+///
+/// | Gate | Closed while | The alert |
+/// | --- | --- | --- |
+/// | recording, call | the host's [NoticeActivity] says so, unless [NotificationPolicy.soundsWhileRecording] or [NotificationPolicy.soundsInCall] | loses its sound, by [NotificationPolicy.silencing] |
+/// | quiet mode | a [QuietMode] of [NotificationPolicy.quietModes] holds | the same |
+/// | throttle | [NotificationPolicy.soundThrottle] has not passed since the last sound (per chat or for all) | is posted quietly; a banner loses its sound |
+/// | limit | the chat made as many sounds as [NotificationPolicy.soundLimit] lets it | loses its sound, by [NotificationPolicy.silencing] |
+///
+/// The open chat's sound has the first two only. This is where a notice's
+/// sound is decided: whatever plays it is told once and asks nothing.
 ///
 /// ## Pushes while running
 ///
@@ -102,9 +126,14 @@ final class MessageNotifications {
   /// The notifications drawn by [sink] under [policy].
   ///
   /// [settings] are the notification settings (the policy's defaults when
-  /// null); [visibleChat] is the chat open and visible, or null. [chats]
-  /// answers every chat the device keeps, for the badge and for a chat not
-  /// heard in a commit yet. [senderOf] names a message's sender (its row's
+  /// null); [visibleChat] is the chat open and visible, or null, and
+  /// [readsOnArrival] whether that chat reads a message as it arrives, for a
+  /// policy that asks ([NoticeOpenChat.readOnArrival]); without it a visible
+  /// chat does. [soundLimitOf] is a chat's own limit, null for none; without
+  /// it each has [NotificationPolicy.soundLimit]. [activity] tells, as an
+  /// alert is made, what the app's audio is busy with, and [quietModes] what
+  /// the system asks for; the caller keeps both. [chats] answers every chat
+  /// the device keeps, for the badge and for a chat not heard in a commit yet. [senderOf] names a message's sender (its row's
   /// [CachedMessage.sender] when null). [onResponse] hears taps, replies
   /// and mark-reads (swipes are the model's), a repeated one dropped.
   MessageNotifications({
@@ -112,6 +141,10 @@ final class MessageNotifications {
     this.policy = NotificationPolicy.standard,
     ValueListenable<NotificationSettings>? settings,
     ValueListenable<CachedChatId?>? visibleChat,
+    bool Function(CachedChatId chat)? readsOnArrival,
+    NoticeSoundLimit? Function(CachedChatId chat)? soundLimitOf,
+    NoticeActivity Function()? activity,
+    QuietModes? quietModes,
     Iterable<ChatSummary> Function()? chats,
     NoticeSender Function(CachedChatId chat, CachedMessage message)? senderOf,
     void Function(NoticeResponse response)? onResponse,
@@ -119,6 +152,10 @@ final class MessageNotifications {
   }) : _sink = sink,
        _settings = settings,
        _visibleChat = visibleChat,
+       _readsOnArrival = readsOnArrival,
+       _soundLimitOf = soundLimitOf ?? ((_) => policy.soundLimit),
+       _activity = activity,
+       _quietModes = quietModes,
        _chats = chats,
        _senderOf = senderOf,
        _onResponse = onResponse,
@@ -133,6 +170,10 @@ final class MessageNotifications {
   final NotificationSink _sink;
   final ValueListenable<NotificationSettings>? _settings;
   final ValueListenable<CachedChatId?>? _visibleChat;
+  final bool Function(CachedChatId chat)? _readsOnArrival;
+  final NoticeSoundLimit? Function(CachedChatId chat) _soundLimitOf;
+  final NoticeActivity Function()? _activity;
+  final QuietModes? _quietModes;
   final Iterable<ChatSummary> Function()? _chats;
   final NoticeSender Function(CachedChatId chat, CachedMessage message)?
   _senderOf;
@@ -155,6 +196,7 @@ final class MessageNotifications {
   final Map<CachedChatId, int> _$pendingReads = {};
   Timer? _$readTimer;
   final Map<CachedChatId?, DateTime> _$lastSound = {};
+  final Map<CachedChatId, ({int sounds, DateTime last})> _$soundRuns = {};
   final Map<(Type, CachedChatId, int), DateTime> _$lastResponse = {};
 
   /// Every chat's notices on show, newest first (past
@@ -245,12 +287,12 @@ final class MessageNotifications {
     final inChat = <CachedChatId>{};
     for (final update in commit.updates) {
       switch (update) {
-        case SyncUpdate$NewMessage(outgoing: false):
+        case final SyncUpdate$NewMessage update when !update.outgoing:
           switch (_admit(update, settings)) {
             case _Admitted(:final notice):
               arrivals.add(notice);
             case _Visible(:final chat):
-              inChat.add(chat);
+              if (!update.silent) inChat.add(chat);
             case _Refused() || _Duplicate():
               break;
           }
@@ -279,7 +321,12 @@ final class MessageNotifications {
     final quiet = catchUp;
     for (final chat in inChat) {
       if (!quiet && policy.openChatSound && settings.inChatSound) {
-        _alert(const NoticeAlert.inChat(), chat);
+        final alert = _gated(
+          const NoticeAlert.inChat(),
+          chat,
+          _summaryOf(chat)?.kind ?? ChatKind.direct,
+        );
+        if (!alert.isQuiet) _alert(alert, chat);
       }
     }
     _publish(arrivals: quiet ? const [] : arrivals);
@@ -301,6 +348,8 @@ final class MessageNotifications {
     _$states.clear();
     _$summaries.clear();
     _$pendingReads.clear();
+    _$lastSound.clear();
+    _$soundRuns.clear();
     _$readTimer?.cancel();
     _$readTimer = null;
     _$drawn = NoticeBoard.empty;
@@ -332,7 +381,7 @@ final class MessageNotifications {
     final summary = _summaryOf(chat);
     final kind = summary?.kind ?? ChatKind.direct;
     final message = update.message;
-    if (_isVisible(chat)) return _Visible(chat);
+    if (_isSeen(chat)) return _Visible(chat);
     final state = _$states[chat];
     final readUpTo = [
       summary?.readInboxMaxId ?? 0,
@@ -364,6 +413,7 @@ final class MessageNotifications {
       preview: kindSettings.preview ? update.preview : null,
       date: message.createdAt,
       mention: update.mentionsMe,
+      silent: update.silent,
     );
     if (_bannerInFront) return _Admitted(notice);
     final notices = _$states.putIfAbsent(chat, _ChatState.new).notices;
@@ -376,8 +426,14 @@ final class MessageNotifications {
   bool get _bannerInFront =>
       _$foreground && policy.inFront == NoticeInFront.banner;
 
-  bool _isVisible(CachedChatId chat) =>
-      _$foreground && _visibleChat?.value == chat;
+  // Whether a message of [chat] is seen as it arrives.
+  bool _isSeen(CachedChatId chat) =>
+      _$foreground &&
+      _visibleChat?.value == chat &&
+      switch (policy.openChat) {
+        NoticeOpenChat.visible => true,
+        NoticeOpenChat.readOnArrival => _readsOnArrival?.call(chat) ?? true,
+      };
 
   ChatSummary? _summaryOf(CachedChatId chat) {
     if (_$summaries[chat] case final summary?) return summary;
@@ -558,69 +614,127 @@ final class MessageNotifications {
   ) {
     const quiet = (alertChat: null, alert: NoticeAlert.none());
     MessageNotice? newest;
+    MessageNotice? newestSilent;
     for (final notice in arrivals) {
-      if (notice.silent) continue;
-      if (newest == null || notice.date.isAfter(newest.date)) newest = notice;
+      final last = notice.silent ? newestSilent : newest;
+      if (last != null && !notice.date.isAfter(last.date)) continue;
+      notice.silent ? newestSilent = notice : newest = notice;
     }
-    if (newest == null) return quiet;
-    final inApp = _currentSettings.inApp;
+    if (newest == null) {
+      // The board does not draw it either: without a banner it would be shown
+      // nowhere.
+      if (newestSilent != null &&
+          _bannerInFront &&
+          _currentSettings.inApp.preview) {
+        _alert(
+          NoticeAlert.banner(
+            newestSilent,
+            sound: const NoticeSound.none(),
+            vibrate: false,
+          ),
+          newestSilent.chat,
+        );
+      }
+      return quiet;
+    }
+    final settings = _currentSettings;
+    final inApp = settings.inApp;
+    final chosen = policy.soundOf(
+      settings.sounds.of(newest.chat, newest.chatKind),
+      foreground: _$foreground,
+    );
+    final sound = inApp.sound ? chosen : const NoticeSound.none();
     if (_bannerInFront) {
       final alert = inApp.preview
-          ? NoticeAlert.banner(
-              newest,
-              sound: inApp.sound,
-              vibrate: inApp.vibrate,
-            )
+          ? NoticeAlert.banner(newest, sound: sound, vibrate: inApp.vibrate)
           : NoticeAlert.inApp(
-              sound: inApp.sound,
+              sound: sound,
               vibrate: inApp.vibrate,
               preview: false,
             );
-      if (!alert.isQuiet) _alert(_throttled(alert, newest.chat), newest.chat);
+      final gated = _gated(alert, newest.chat, newest.chatKind);
+      if (!gated.isQuiet) _alert(gated, newest.chat);
       return quiet;
     }
     final alert = switch ((_$foreground, policy.inFront)) {
-      (false, _) || (true, NoticeInFront.system) => const NoticeAlert.system(),
+      (false, _) || (true, NoticeInFront.system) => NoticeAlert.system(
+        sound: policy.soundSettingAlways ? sound : chosen,
+      ),
       (true, NoticeInFront.inApp || NoticeInFront.banner) => NoticeAlert.inApp(
-        sound: inApp.sound,
+        sound: sound,
         vibrate: inApp.vibrate,
         preview: inApp.preview,
       ),
     };
-    return (alertChat: newest.chat, alert: _throttled(alert, newest.chat));
+    return (
+      alertChat: newest.chat,
+      alert: _gated(alert, newest.chat, newest.chatKind),
+    );
   }
 
-  // A sounding alert within the policy's throttle of the last one is quiet.
-  NoticeAlert _throttled(NoticeAlert alert, CachedChatId chat) {
-    final throttle = policy.soundThrottle;
-    final sounds = switch (alert) {
-      NoticeAlert$System() => true,
-      NoticeAlert$InApp(:final sound) ||
-      NoticeAlert$Banner(:final sound) => sound,
-      NoticeAlert$None() || NoticeAlert$InChat() => false,
-    };
-    if (throttle == null || !sounds) return alert;
-    final key = policy.soundThrottlePerChat ? chat : null;
-    final now = _now();
-    final last = _$lastSound[key];
-    if (last != null && now.difference(last) < throttle) {
-      return switch (alert) {
-        NoticeAlert$Banner(:final notice, :final vibrate) => NoticeAlert.banner(
-          notice,
-          sound: false,
-          vibrate: vibrate,
-        ),
-        NoticeAlert$InApp(:final vibrate, :final preview) => NoticeAlert.inApp(
-          sound: false,
-          vibrate: vibrate,
-          preview: preview,
-        ),
-        _ => const NoticeAlert.none(),
-      };
+  // [alert] as the gates leave it: whole, or without what it may not make
+  // now. One that passes with its sound counts for the throttle and the
+  // limit.
+  NoticeAlert _gated(NoticeAlert alert, CachedChatId chat, ChatKind kind) {
+    if (_closedGate() case final gate?) {
+      _silenced(chat, gate);
+      return _silence(alert, policy.silencing);
     }
-    _$lastSound[key] = now;
+    if (!alert.isAudible || alert is NoticeAlert$InChat) return alert;
+    final now = _now();
+    final throttleKey = policy.soundThrottlePerChat ? chat : null;
+    if (policy.soundThrottle case final throttle?) {
+      final last = _$lastSound[throttleKey];
+      if (last != null && now.difference(last) < throttle) {
+        _silenced(chat, 'throttle');
+        return alert is NoticeAlert$System
+            ? const NoticeAlert.none()
+            : alert.withoutSound();
+      }
+    }
+    if (_soundLimitOf(chat) case final limit? when limit.kinds.contains(kind)) {
+      final run = switch (_$soundRuns[chat]) {
+        final run? when now.difference(run.last) <= limit.window => run.sounds,
+        _ => 0,
+      };
+      if (run >= limit.sounds) {
+        _silenced(chat, 'limit');
+        return _silence(alert, policy.silencing);
+      }
+      _$soundRuns[chat] = (sounds: run + 1, last: now);
+    }
+    _$lastSound[throttleKey] = now;
     return alert;
   }
+
+  // What no notice may sound over now, whichever it is, if anything.
+  String? _closedGate() {
+    final activity = _activity?.call() ?? NoticeActivity.idle;
+    if (activity.isRecording && !policy.soundsWhileRecording) {
+      return 'recording';
+    }
+    if (activity.isInCall && !policy.soundsInCall) return 'call';
+    final active = _quietModes?.active.value ?? const <QuietMode>{};
+    return active.any(policy.quietModes.contains) ? 'quietMode' : null;
+  }
+
+  static NoticeAlert _silence(NoticeAlert alert, NoticeSilencing silencing) =>
+      switch ((silencing, alert)) {
+        (NoticeSilencing.soundOnly, _) => alert.withoutSound(),
+        (NoticeSilencing.everything, NoticeAlert$Banner(:final notice)) =>
+          NoticeAlert.banner(
+            notice,
+            sound: const NoticeSound.none(),
+            vibrate: false,
+          ),
+        (NoticeSilencing.everything, _) => const NoticeAlert.none(),
+      };
+
+  void _silenced(CachedChatId chat, String gate) => _report(
+    ChatEventLevel.trace,
+    NotificationOp.silenced,
+    {'chat': chat, 'gate': gate},
+  );
 
   void _alert(NoticeAlert alert, CachedChatId chat) {
     _report(ChatEventLevel.debug, NotificationOp.alerted, {
