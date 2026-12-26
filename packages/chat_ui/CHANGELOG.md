@@ -2,7 +2,11 @@
 
 ## [Unreleased]
 
-- The record control dictates where the host's session offers it (`RecordSession.dictationFor`): `ChatRecordState.dictation` is the offer, a dictation has the panel of a recording, and the button dictates in place of a voice message the chat forbids. The words so far are in the phase, for a host to draw.
+- The words of a recording or a dictation show over its row as they are said, where the session writes them down: `ChatRecordTranscript`, `RecordTranscriptSpec` in `ChatRecordStyle.transcript`, `ChatRecordButton.transcriptBuilder`, `ChatRecordSkin.transcript`. The take that waits can be sent as text (`ChatRecordController.sendText`), and `ChatRecordTrimStrip.onTrimming` tells what a held handle would keep.
+- Raising the phone to the ear in a chat plays the first voice nobody heard or records one, and lowering it ends that: `ChatRaiseCoordinator` by a `ChatRaisePolicy` per platform. `ChatRecordController` has `start(raised:)`, `resumeRaised`, `lowered`, `isRaised` and `mayRecordVoice`.
+- A volume key starts the round video on screen with its sound: `ChatVolumeKeyStart`.
+- `ChatItemPlayback` gives the rows the player's own level, and `start(id, how:)` begins an item as a raise or a volume key does. **Breaking**: `ChatPlaybackQueueOf` also takes the start, to hand to the queue.
+- The record control dictates where the host's session offers it (`RecordSession.dictationFor`): `ChatRecordState.dictation` is the offer, a dictation has the panel of a recording, and the button dictates in place of a voice message the chat forbids.
 - `ViewOnceController.open` gives a `ViewOnceOpening`: opened, refused for a `ViewOnceRefusal`, or ignored while another one is open or on its way. **Breaking**: it gave the refusal or null.
 - `ChatPlaybackStore` and `FloatingMediaPlacesStore` are made with their namespace and limit and read by `load(storage)`, before which they answer with what was kept since. What cannot be read or written is told to the diagnostics. **Breaking**: `load` was static.
 - `PlayerBarController.hint` is a getter, asked at each press. The speed a tap goes back to is the player's own. **Breaking**: `hint` was a value; no controller takes or has an `otherSpeed`, and `PlayerBarSpeedTap.next` requires `other`.

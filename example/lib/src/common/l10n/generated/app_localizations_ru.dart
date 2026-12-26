@@ -4106,6 +4106,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get recordTrimConfirm => 'ОК';
 
   @override
+  String get recordListening => 'Слушаю…';
+
+  @override
+  String get recordNoWords => 'Текст не распознан';
+
+  @override
+  String get recordSendAsText => 'Отправить текстом';
+
+  @override
   String get playerYou => 'Вы';
 
   @override

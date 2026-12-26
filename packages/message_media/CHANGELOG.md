@@ -6,6 +6,13 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Changed (the level of what plays)
+
+- `MediaLevelView` listens to the level only while its item plays and it is in
+  sight; it asked at every frame. `MediaRowLevel.delay` draws the level later
+  than it is heard, 130 ms on Android.
+- `FakeMediaItemPlayback.hearsLevel` tells whether anything listens.
+
 ### Added (the held thumb)
 
 - The thumb of an audio row's seek line grows to `MediaSeekLine.heldThumbRadius`

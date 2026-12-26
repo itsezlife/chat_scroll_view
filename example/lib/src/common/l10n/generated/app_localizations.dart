@@ -6140,6 +6140,24 @@ abstract class AppLocalizations {
   /// **'ОК'**
   String get recordTrimConfirm;
 
+  /// No description provided for @recordListening.
+  ///
+  /// In ru, this message translates to:
+  /// **'Слушаю…'**
+  String get recordListening;
+
+  /// No description provided for @recordNoWords.
+  ///
+  /// In ru, this message translates to:
+  /// **'Текст не распознан'**
+  String get recordNoWords;
+
+  /// No description provided for @recordSendAsText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить текстом'**
+  String get recordSendAsText;
+
   /// No description provided for @playerYou.
   ///
   /// In ru, this message translates to:

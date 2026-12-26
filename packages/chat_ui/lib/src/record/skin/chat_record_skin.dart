@@ -12,6 +12,7 @@ import 'package:chat_ui/src/record/skin/record_live_wave.dart';
 import 'package:chat_ui/src/record/skin/record_moment.dart';
 import 'package:chat_ui/src/record/skin/record_preview_frames.dart';
 import 'package:chat_ui/src/record/skin/record_preview_style.dart';
+import 'package:chat_ui/src/record/skin/record_transcript.dart';
 import 'package:chat_ui/src/record/skin/record_wave.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';
@@ -206,6 +207,28 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
 
   void _makeBars() => _bars = RecordLiveBars(_waveSpec)..start(_elapsed);
 
+  // --- The words -------------------------------------------------------------
+
+  /// The words of what is recorded, dictated or waits; null where the session
+  /// writes none down.
+  ValueListenable<RecordTranscript?> get transcript => _transcript;
+  final ValueNotifier<RecordTranscript?> _transcript = ValueNotifier(null);
+
+  /// What a held handle of the trim line would keep, null in it for all; the
+  /// trim line tells it, and null once the handle is let go.
+  ({RecordTrim? range})? get trimming => _trimming;
+  ({RecordTrim? range})? _trimming;
+  set trimming(({RecordTrim? range})? value) {
+    if (_$disposed || value == _trimming) return;
+    _trimming = value;
+    _tellTranscript();
+  }
+
+  void _tellTranscript() => _transcript.value = RecordTranscript.of(
+    record.value.phase,
+    trimming: _trimming,
+  );
+
   // --- The flight ------------------------------------------------------------
 
   @override
@@ -378,6 +401,11 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
   }
 
   RecordCircleFrame? _dropFrom;
+
+  /// The row with the button from the middle of the button, in the row's
+  /// direction; null while no row is laid out.
+  Rect? get controlPlace => _controlPlace;
+  Rect? _controlPlace;
 
   /// Where the trim line is from the middle of the button, in the row's
   /// direction; null while no row is laid out.
@@ -578,6 +606,12 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
       final start = isMirrored
           ? button.center.dx - row.right
           : row.left - button.center.dx;
+      _controlPlace = Rect.fromLTWH(
+        start,
+        row.top - button.center.dy,
+        _rowWidth,
+        row.height,
+      );
       _dotPlace = Offset(
         // The pill of a bar never turns around.
         isMirrored && spec.form == RecordRowForm.bar
@@ -967,6 +1001,8 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
   void _onState() {
     if (_$disposed) return;
     final state = record.value;
+    if (state.phase is! RecordPhase$Preview) _trimming = null;
+    _tellTranscript();
     if (state.isPressed || state.phase is! RecordPhase$Idle) hideHint();
     switch (state.phase) {
       case RecordPhase$RecordingHeld(:final recording):
@@ -1256,6 +1292,7 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
     _sideHint.dispose();
     _ticker.dispose();
     _panel.dispose();
+    _transcript.dispose();
     _flight.dispose();
     super.dispose();
   }

@@ -829,6 +829,18 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
     }
   }
 
+  /// The words of the take that waits were chosen in place of its voice: they
+  /// go to the host's `RecordTextSink`, and the take is over once they are
+  /// taken. Without words nothing happens, and a burst of taps sends once.
+  void sendText() {
+    if (_$disposed || _$asking) return;
+    if (value.phase case RecordPhase$Preview(
+      :final take,
+    ) when !(take.keptTranscript?.isEmpty ?? true)) {
+      _carryOut(const [RecordIntent.sendText()]);
+    }
+  }
+
   /// Another button of the control was tapped: cancel, or pause, which goes
   /// on from the preview.
   void tap(RecordButton button) =>

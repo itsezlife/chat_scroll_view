@@ -4136,6 +4136,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recordTrimConfirm => 'OK';
 
   @override
+  String get recordListening => 'Listening…';
+
+  @override
+  String get recordNoWords => 'No text recognized';
+
+  @override
+  String get recordSendAsText => 'Send as text';
+
+  @override
   String get playerYou => 'You';
 
   @override

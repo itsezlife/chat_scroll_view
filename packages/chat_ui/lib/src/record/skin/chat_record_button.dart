@@ -4,6 +4,7 @@ import 'package:chat_ui/src/record/skin/chat_record_kind_menu.dart';
 import 'package:chat_ui/src/record/skin/chat_record_side_hint.dart';
 import 'package:chat_ui/src/record/skin/chat_record_skin.dart';
 import 'package:chat_ui/src/record/skin/chat_record_style.dart';
+import 'package:chat_ui/src/record/skin/chat_record_transcript.dart';
 import 'package:chat_ui/src/record/skin/record_frames.dart';
 import 'package:chat_ui/src/record/skin/record_moment.dart';
 import 'package:chat_ui/src/record/skin/record_painters.dart';
@@ -50,6 +51,7 @@ class ChatRecordButton extends StatefulWidget {
     this.onceBuilder,
     this.sideHintBuilder,
     this.kindHintBuilder,
+    this.transcriptBuilder,
     this.kindMenuLook,
     this.kindMenuEntries,
     this.onOfferKinds,
@@ -93,6 +95,10 @@ class ChatRecordButton extends StatefulWidget {
   /// The hint after a tap that tells what holding and tapping the button does;
   /// null for the stock box.
   final ChatRecordPartBuilder? kindHintBuilder;
+
+  /// The words of the recording over the row, `skin.transcript`; null for the
+  /// stock field. It is as wide as its place and grows upwards.
+  final ChatRecordPartBuilder? transcriptBuilder;
 
   /// How the menu of what to record looks, where a click records; null for
   /// [ChatRecordKindMenu.stockLook].
@@ -207,7 +213,22 @@ class _ChatRecordButtonState extends State<ChatRecordButton> {
   Offset _mirrored(Offset place) =>
       _skin.record.isMirrored ? Offset(-place.dx, place.dy) : place;
 
-  Widget _overlay(BuildContext context) => Positioned(
+  Widget _overlay(BuildContext context) => Stack(
+    children: [
+      ChatRecordTranscriptPlace(
+        skin: _skin,
+        link: _link,
+        child: Builder(
+          builder: (context) =>
+              widget.transcriptBuilder?.call(context, _skin) ??
+              ChatRecordTranscript(skin: _skin),
+        ),
+      ),
+      _control(context),
+    ],
+  );
+
+  Widget _control(BuildContext context) => Positioned(
     left: 0,
     top: 0,
     child: CompositedTransformFollower(

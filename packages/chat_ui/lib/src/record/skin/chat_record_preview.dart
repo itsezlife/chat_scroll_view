@@ -281,6 +281,7 @@ class _Strip extends StatelessWidget {
         take: waiting.take,
         rules: waiting.trimRules,
         onTrim: record.trim,
+        onTrimming: (trimming) => skin.trimming = trimming,
         spec: spec.trim,
         wave: spec.wave,
         bubble: spec.bubble,
