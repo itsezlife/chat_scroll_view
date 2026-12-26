@@ -101,7 +101,8 @@ final class FullPlayerState$Closed extends FullPlayerState {
 }
 
 /// See [FullPlayerState.open].
-final class FullPlayerState$Open extends FullPlayerState {
+final class FullPlayerState$Open extends FullPlayerState
+    implements PlayerReading {
   /// It shows [item].
   const FullPlayerState$Open({
     required this.item,
@@ -127,6 +128,7 @@ final class FullPlayerState$Open extends FullPlayerState {
   final PlaybackItem item;
 
   /// How it goes.
+  @override
   final PlayerBarPhase phase;
 
   /// What it is called.
@@ -145,6 +147,7 @@ final class FullPlayerState$Open extends FullPlayerState {
   final bool hasNext;
 
   /// How long the track is, or null while it is not known.
+  @override
   final Duration? duration;
 
   /// Where the user holds the line, or null.
@@ -154,9 +157,11 @@ final class FullPlayerState$Open extends FullPlayerState {
   final List<PlayerTimeRange> buffered;
 
   /// The speed it plays at.
+  @override
   final double speed;
 
   /// The speed its menu shows: the slider's, until that is set.
+  @override
   final double menuSpeed;
 
   /// The order its queue is played in.
@@ -173,6 +178,9 @@ final class FullPlayerState$Open extends FullPlayerState {
 
   /// Whether it can sound on another device.
   final PlayerCastState cast;
+
+  @override
+  bool get canSeek => controls.contains(FullPlayerControl.seek);
 
   List<Object?> get _parts => [
     item,

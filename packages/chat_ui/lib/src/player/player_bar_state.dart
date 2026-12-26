@@ -39,6 +39,25 @@ enum PlayerBarControl {
   volume,
 }
 
+/// What a player's shared parts read of the item it shows: the glyph of play,
+/// the line, the times and the speed button.
+abstract interface class PlayerReading {
+  /// How it goes.
+  PlayerBarPhase get phase;
+
+  /// How long the item is, or null while it is not known.
+  Duration? get duration;
+
+  /// The speed it plays at.
+  double get speed;
+
+  /// The speed its menu shows: the slider's, until that is set.
+  double get menuSpeed;
+
+  /// Whether the line takes hold of the position now.
+  bool get canSeek;
+}
+
 /// What the player bar shows, whatever draws it. The play button and the
 /// close are always there while it shows.
 @immutable
@@ -77,7 +96,8 @@ final class PlayerBarState$Hidden extends PlayerBarState {
 }
 
 /// See [PlayerBarState.shown].
-final class PlayerBarState$Shown extends PlayerBarState {
+final class PlayerBarState$Shown extends PlayerBarState
+    implements PlayerReading {
   /// The bar shows [item] of [slot].
   const PlayerBarState$Shown({
     required this.slot,
@@ -106,6 +126,7 @@ final class PlayerBarState$Shown extends PlayerBarState {
   final PlaybackItem item;
 
   /// How it goes.
+  @override
   final PlayerBarPhase phase;
 
   /// What it is called.
@@ -130,15 +151,18 @@ final class PlayerBarState$Shown extends PlayerBarState {
   final PlayerBarProgress progress;
 
   /// How long the item is, or null while it is not known.
+  @override
   final Duration? duration;
 
   /// Where the user holds the line, or null.
   final Duration? seekPosition;
 
   /// The speed it plays at.
+  @override
   final double speed;
 
   /// The speed its menu shows: the slider's, until that is set.
+  @override
   final double menuSpeed;
 
   /// The order its queue is played in.
@@ -149,6 +173,9 @@ final class PlayerBarState$Shown extends PlayerBarState {
 
   /// Where a press on the text goes.
   final PlayerBarOpens opens;
+
+  @override
+  bool get canSeek => progress == PlayerBarProgress.seeks && duration != null;
 
   List<Object?> get _parts => [
     slot,

@@ -8,6 +8,7 @@ import 'package:chat_ui/src/player/player_bar_facts.dart';
 import 'package:chat_ui/src/player/player_bar_notice.dart';
 import 'package:chat_ui/src/player/player_bar_policy.dart';
 import 'package:chat_ui/src/player/player_bar_state.dart';
+import 'package:chat_ui/src/player/player_controls.dart';
 import 'package:chat_ui/src/player/player_speed_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mpx_player/mpx_player.dart';
@@ -61,7 +62,8 @@ import 'package:mpx_player/mpx_player.dart';
 /// that the speed menu opens, and [addCloseListener] that a pointer left the
 /// panel for good. A listener added twice hears once. After [dispose] every
 /// call is a silent no-op.
-final class FullPlayerController implements ValueListenable<FullPlayerState> {
+final class FullPlayerController
+    implements ValueListenable<FullPlayerState>, PlayerControls {
   /// The full player over the music of [player].
   ///
   /// [factsOf] looks up what the host knows of a track. An action shows while
@@ -137,11 +139,18 @@ final class FullPlayerController implements ValueListenable<FullPlayerState> {
     _ => null,
   };
 
+  @override
+  PlayerReading? get reading => _open;
+
+  @override
+  PlayerBarSpeedRule? get speedRule => _policy.speed;
+
   /// Whether [dispose] was called.
   bool get isDisposed => _isDisposed;
   bool _isDisposed = false;
 
   /// Where the track is now, or where the user holds it; read while painting.
+  @override
   Duration get position => _seekPosition ?? _slot.position;
 
   /// The rules; another one takes effect at once.
@@ -166,18 +175,22 @@ final class FullPlayerController implements ValueListenable<FullPlayerState> {
   }
 
   /// Hears what to tell the user: a new speed.
+  @override
   void addNoticeListener(ValueChanged<PlayerBarNotice> listener) =>
       _add(_noticeListeners, listener);
 
   /// Stops [listener] from hearing it.
+  @override
   void removeNoticeListener(ValueChanged<PlayerBarNotice> listener) =>
       _noticeListeners.remove(listener);
 
   /// Hears that the speed menu opens.
+  @override
   void addSpeedMenuListener(VoidCallback listener) =>
       _add(_speedMenuListeners, listener);
 
   /// Stops [listener] from hearing it.
+  @override
   void removeSpeedMenuListener(VoidCallback listener) =>
       _speedMenuListeners.remove(listener);
 
@@ -311,30 +324,38 @@ final class FullPlayerController implements ValueListenable<FullPlayerState> {
   double? get otherSpeed => _speed.other;
 
   /// A press on the speed button.
+  @override
   void tapSpeed() => _speed.tap();
 
   /// The speed button is held.
+  @override
   void holdSpeed() => _speed.gesture(PlayerBarMenuGesture.hold);
 
   /// A pointer rests on the speed button.
+  @override
   void hoverSpeed() => _speed.gesture(PlayerBarMenuGesture.hover);
 
   /// A step of the speed menu was pressed.
+  @override
   void pickSpeed(double speed) => _speed.pick(speed);
 
   /// The menu's slider was dragged to [speed].
+  @override
   void slideSpeed(double speed) => _speed.slide(speed);
 
   /// The menu's slider was let go.
+  @override
   void endSpeedSlide() => _speed.endSlide();
 
   /// The speed menu closed.
+  @override
   void closeSpeedMenu() => _speed.closeMenu();
 
   bool _isHeld = false;
   Duration? _seekPosition;
 
   /// The user takes hold of the line.
+  @override
   void beginSeek() {
     final rule = _policy.seek;
     if (rule == null || _isBusy) return;
@@ -345,6 +366,7 @@ final class FullPlayerController implements ValueListenable<FullPlayerState> {
   }
 
   /// The held line is at [position]; the track is not moved yet.
+  @override
   void seekTo(Duration position) {
     final duration = _open?.duration;
     if (!_isHeld || duration == null) return;
@@ -355,6 +377,7 @@ final class FullPlayerController implements ValueListenable<FullPlayerState> {
   }
 
   /// The line is let go: the track goes on from there.
+  @override
   void endSeek() {
     if (!_isHeld) return;
     if (_seekPosition case final to?) _slot.seekTo(to);
@@ -362,6 +385,7 @@ final class FullPlayerController implements ValueListenable<FullPlayerState> {
   }
 
   /// The gesture was given up: the track goes on as before.
+  @override
   void cancelSeek() {
     if (!_isHeld) return;
     _isHeld = false;

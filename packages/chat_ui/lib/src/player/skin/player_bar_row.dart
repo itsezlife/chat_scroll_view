@@ -86,7 +86,7 @@ class _PlayerBarRowState extends State<PlayerBarRow>
     if (oldWidget.bar == widget.bar) return;
     oldWidget.bar.removeListener(_onBar);
     widget.bar.addListener(_onBar);
-    _clock.bar = widget.bar;
+    _clock.player = widget.bar;
     _keep();
   }
 

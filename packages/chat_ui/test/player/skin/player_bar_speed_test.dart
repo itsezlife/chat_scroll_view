@@ -47,7 +47,7 @@ void main() {
 
     testWidgets('its outline is as wide as the words', (tester) async {
       await PlayerBarSkinRig.pump(tester);
-      final outline = find.byKey(PlayerBarSpeedButton.outlineKey);
+      final outline = find.byKey(PlayerSpeedControl.outlineKey);
       final narrow = tester.getSize(outline);
       expect(narrow.height, 13.5);
       final text = tester.getSize(

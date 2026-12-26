@@ -5,6 +5,7 @@ import 'package:chat_ui/src/player/player_bar_facts.dart';
 import 'package:chat_ui/src/player/player_bar_notice.dart';
 import 'package:chat_ui/src/player/player_bar_policy.dart';
 import 'package:chat_ui/src/player/player_bar_state.dart';
+import 'package:chat_ui/src/player/player_controls.dart';
 import 'package:chat_ui/src/player/player_speed_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mpx_player/mpx_player.dart';
@@ -105,7 +106,8 @@ typedef PlayerBarVeto =
 /// the user wants to go, [addNoticeListener] what to tell them and
 /// [addSpeedMenuListener] that the speed menu opens. A listener added twice
 /// hears once. After [dispose] every call is a silent no-op.
-final class PlayerBarController implements ValueListenable<PlayerBarState> {
+final class PlayerBarController
+    implements ValueListenable<PlayerBarState>, PlayerControls {
   /// The bar over [player].
   ///
   /// [factsOf] looks up what the host knows of an item, by its key. [mayAct]
@@ -203,12 +205,19 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
     _ => null,
   };
 
+  @override
+  PlayerReading? get reading => _shown;
+
+  @override
+  PlayerBarSpeedRule? get speedRule => _policy.speed;
+
   /// Whether [dispose] was called.
   bool get isDisposed => _isDisposed;
   bool _isDisposed = false;
 
   /// Where the shown item is now, or where the user holds it; read while
   /// painting.
+  @override
   Duration get position => _seekPosition ?? _slot?.position ?? Duration.zero;
 
   /// The rules; another one takes effect at once, as when the window changes
@@ -257,18 +266,22 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
 
   /// Hears what to tell the user: a new speed, a hint. It belongs on the
   /// surface the bar is on.
+  @override
   void addNoticeListener(ValueChanged<PlayerBarNotice> listener) =>
       _add(_noticeListeners, listener);
 
   /// Stops [listener] from hearing it.
+  @override
   void removeNoticeListener(ValueChanged<PlayerBarNotice> listener) =>
       _noticeListeners.remove(listener);
 
   /// Hears that the speed menu opens.
+  @override
   void addSpeedMenuListener(VoidCallback listener) =>
       _add(_speedMenuListeners, listener);
 
   /// Stops [listener] from hearing it.
+  @override
   void removeSpeedMenuListener(VoidCallback listener) =>
       _speedMenuListeners.remove(listener);
 
@@ -399,26 +412,33 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
   double? get otherSpeed => _speed.other;
 
   /// A press on the speed button.
+  @override
   void tapSpeed() {
     if (_speed.tap()) _hintHold();
   }
 
   /// The speed button is held.
+  @override
   void holdSpeed() => _speed.gesture(PlayerBarMenuGesture.hold);
 
   /// A pointer rests on the speed button.
+  @override
   void hoverSpeed() => _speed.gesture(PlayerBarMenuGesture.hover);
 
   /// A step of the speed menu was pressed.
+  @override
   void pickSpeed(double speed) => _speed.pick(speed);
 
   /// The menu's slider was dragged to [speed].
+  @override
   void slideSpeed(double speed) => _speed.slide(speed);
 
   /// The menu's slider was let go.
+  @override
   void endSpeedSlide() => _speed.endSlide();
 
   /// The speed menu closed.
+  @override
   void closeSpeedMenu() => _speed.closeMenu();
 
   Duration? _lastSpeedTap;
@@ -453,6 +473,7 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
 
   /// The user takes hold of the line: nothing is heard until [endSeek] or
   /// [cancelSeek]. Another item ends it too.
+  @override
   void beginSeek() {
     final shown = _shown;
     if (_held != null ||
@@ -464,6 +485,7 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
   }
 
   /// The held line is at [position].
+  @override
   void seekTo(Duration position) {
     final (held, duration) = (_held, _shown?.duration);
     if (held == null || duration == null) return;
@@ -475,6 +497,7 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
   }
 
   /// The line is let go: the item goes on from there.
+  @override
   void endSeek() {
     final (held, to) = (_held, _seekPosition);
     if (held == null) return;
@@ -483,6 +506,7 @@ final class PlayerBarController implements ValueListenable<PlayerBarState> {
   }
 
   /// The gesture was given up: the item goes on as before.
+  @override
   void cancelSeek() => _letGo();
 
   void _letGo({bool plays = false}) {

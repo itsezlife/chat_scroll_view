@@ -61,7 +61,7 @@ void main() {
       );
       expect(rig.runsOf('Ada at 13:32').first.style?.fontSize, 20);
       expect(
-        tester.getSize(find.byKey(PlayerBarSpeedButton.outlineKey)).height,
+        tester.getSize(find.byKey(PlayerSpeedControl.outlineKey)).height,
         20,
       );
     });

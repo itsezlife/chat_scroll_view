@@ -1,12 +1,9 @@
-import 'dart:async';
-
-import 'package:chat_ui/src/player/player_bar_policy.dart';
 import 'package:chat_ui/src/player/skin/player_bar_clock.dart';
 import 'package:chat_ui/src/player/skin/player_bar_frames.dart';
 import 'package:chat_ui/src/player/skin/player_bar_slots.dart';
 import 'package:chat_ui/src/player/skin/player_bar_specs.dart';
+import 'package:chat_ui/src/player/skin/player_seek_area.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 /// The line that tells how far the item is, along the row's lower edge; where
@@ -20,9 +17,6 @@ class PlayerBarProgressLine extends StatefulWidget {
     required this.clock,
     super.key,
   });
-
-  /// How much of the item a screen reader's step goes.
-  static const double step = 0.05;
 
   /// What it is of.
   final PlayerBarView view;
@@ -39,7 +33,6 @@ class PlayerBarProgressLineState extends State<PlayerBarProgressLine>
     with SingleTickerProviderStateMixin {
   late final AnimationController _over = AnimationController(vsync: this);
   Size _size = Size.zero;
-  int? _pointer;
 
   PlayerBarLineSpec get _spec => widget.view.style.line;
 
@@ -57,16 +50,8 @@ class PlayerBarProgressLineState extends State<PlayerBarProgressLine>
     over: _spec.grow.curve.transform(_over.value),
   );
 
-  bool get _seeks =>
-      widget.view.shown.progress == PlayerBarProgress.seeks &&
-      widget.view.shown.duration != null;
-
   @override
   void dispose() {
-    if (_pointer != null) {
-      // Not while the tree is being taken down: the bar tells its listeners.
-      scheduleMicrotask(widget.view.bar.cancelSeek);
-    }
     _over.dispose();
     super.dispose();
   }
@@ -77,50 +62,6 @@ class PlayerBarProgressLineState extends State<PlayerBarProgressLine>
     ).speed.scale(_spec.grow.duration);
     isOver ? _over.forward() : _over.reverse();
   }
-
-  Duration _positionAt(double dx) {
-    final overhang = _spec.overhang;
-    final share = (dx + overhang) / (_size.width + overhang * 2);
-    return widget.view.shown.duration! * share.clamp(0.0, 1.0);
-  }
-
-  void _onDown(PointerDownEvent event) {
-    if (_pointer != null || event.buttons != kPrimaryButton) return;
-    _pointer = event.pointer;
-    widget.view.bar
-      ..beginSeek()
-      ..seekTo(_positionAt(event.localPosition.dx));
-  }
-
-  void _onMove(PointerMoveEvent event) {
-    if (event.pointer == _pointer && _seeks) {
-      widget.view.bar.seekTo(_positionAt(event.localPosition.dx));
-    }
-  }
-
-  void _onEnd(PointerEvent event) {
-    if (event.pointer != _pointer) return;
-    _pointer = null;
-    event is PointerUpEvent
-        ? widget.view.bar.endSeek()
-        : widget.view.bar.cancelSeek();
-  }
-
-  Duration _stepped(int steps) {
-    final length = widget.view.shown.duration!;
-    final to =
-        widget.clock.position + length * (PlayerBarProgressLine.step * steps);
-    return to < Duration.zero
-        ? Duration.zero
-        : to > length
-        ? length
-        : to;
-  }
-
-  void _stepBy(int steps) => widget.view.bar
-    ..beginSeek()
-    ..seekTo(_stepped(steps))
-    ..endSeek();
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -142,43 +83,13 @@ class PlayerBarProgressLineState extends State<PlayerBarProgressLine>
           ),
         ),
       );
-      if (!_seeks) return IgnorePointer(child: line);
-      final media = ChromeStringsScope.mediaOf(context);
-      return Semantics(
-        slider: true,
-        label: ChromeStringsScope.playerControlsOf(context).position,
-        value: media.duration(widget.clock.position),
-        increasedValue: media.duration(_stepped(1)),
-        decreasedValue: media.duration(_stepped(-1)),
-        onIncrease: () => _stepBy(1),
-        onDecrease: () => _stepBy(-1),
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => _grow(isOver: true),
-          onExit: (_) => _grow(isOver: false),
-          // The press is the line's at once: neither a swipe over the page nor
-          // the text under it has a share in it.
-          child: RawGestureDetector(
-            behavior: HitTestBehavior.opaque,
-            gestures: {
-              EagerGestureRecognizer:
-                  GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
-                    () => EagerGestureRecognizer(
-                      allowedButtonsFilter: (buttons) =>
-                          buttons == kPrimaryButton,
-                    ),
-                    (_) {},
-                  ),
-            },
-            child: Listener(
-              onPointerDown: _onDown,
-              onPointerMove: _onMove,
-              onPointerUp: _onEnd,
-              onPointerCancel: _onEnd,
-              child: line,
-            ),
-          ),
-        ),
+      return PlayerSeekArea(
+        player: widget.view.bar,
+        reading: widget.view.shown,
+        clock: widget.clock,
+        overhang: _spec.overhang,
+        onHover: (isOver) => _grow(isOver: isOver),
+        child: line,
       );
     },
   );

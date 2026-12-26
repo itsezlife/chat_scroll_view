@@ -1,35 +1,33 @@
 import 'dart:math' as math;
 
 import 'package:chat_ui/src/player/player_bar_speed.dart';
-import 'package:chat_ui/src/player/player_bar_state.dart';
-import 'package:chat_ui/src/player/skin/player_bar_slots.dart';
+import 'package:chat_ui/src/player/player_controls.dart';
 import 'package:chat_ui/src/player/skin/player_bar_specs.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 
-/// The rows of the player bar's speed menu: the slider where the policy has
+/// The rows of a player's speed menu: the slider where the policy has
 /// one, then its steps.
 abstract final class PlayerBarSpeedMenu {
-  /// The rows of [view] as they are now.
+  /// The rows of [player] as they are now, in the look of [menu]; none while
+  /// it has nothing to show.
   static List<ChromeMenuEntry> entries(
-    BuildContext context,
-    PlayerBarView view,
-  ) {
-    final PlayerBarView(:bar, :shown, :style) = view;
+    BuildContext context, {
+    required PlayerControls player,
+    required PlayerBarMenuSpec menu,
+  }) {
+    final (reading, rule) = (player.reading, player.speedRule);
+    if (reading == null || rule == null) return const [];
     final strings = ChromeStringsScope.playerControlsOf(context);
-    final slider = bar.policy.speed.slider;
-    final menu = style.menu;
+    final slider = rule.slider;
     return [
       if (slider != null) ...[
         ChromeMenuEntry.custom(
           height: ChromeMenuSpeedSlider.height,
-          builder: (context, _) => ValueListenableBuilder(
-            valueListenable: bar,
-            builder: (context, state, _) => ChromeMenuSpeedSlider(
-              speed: switch (state) {
-                PlayerBarState$Shown(:final menuSpeed) => menuSpeed,
-                PlayerBarState$Hidden() => shown.menuSpeed,
-              },
+          builder: (context, _) => ListenableBuilder(
+            listenable: player,
+            builder: (context, _) => ChromeMenuSpeedSlider(
+              speed: (player.reading ?? reading).menuSpeed,
               label: strings.speedSlider,
               range: ChromeMenuSpeedRange(
                 min: slider.slowest,
@@ -37,23 +35,23 @@ abstract final class PlayerBarSpeedMenu {
                 stops: menu.stops,
               ),
               onChanged: (speed, {required isFinal}) {
-                bar.slideSpeed(speed);
-                if (isFinal) bar.endSpeedSlide();
+                player.slideSpeed(speed);
+                if (isFinal) player.endSpeedSlide();
               },
             ),
           ),
         ),
         const ChromeMenuEntry.gap(),
       ],
-      for (final step in bar.policy.speed.steps)
+      for (final step in rule.steps)
         _step(
           step,
           label:
               (menu.hasNames ? strings.speedStep(step) : null) ??
               '${PlayerBarSpeed.format(step)}${menu.suffix}',
           menu: menu,
-          isOn: PlayerBarSpeed.isSame(step, shown.menuSpeed),
-          onSelected: () => bar.pickSpeed(step),
+          isOn: PlayerBarSpeed.isSame(step, reading.menuSpeed),
+          onSelected: () => player.pickSpeed(step),
         ),
     ];
   }
