@@ -214,6 +214,8 @@ import 'feature/chat/widget/chat_facts_screen_test.dart'
 import 'feature/chat/widget/chat_header_screen_test.dart'
     as chat_header_screen_test;
 import 'feature/chat/widget/chat_header_test.dart' as chat_header_test;
+import 'feature/chat/widget/chat_history_server_test.dart'
+    as chat_history_server_test;
 import 'feature/chat/widget/chat_offline_sends_test.dart'
     as chat_offline_sends_test;
 import 'feature/chat/widget/chat_open_screen_test.dart'
@@ -575,6 +577,8 @@ import 'feature/message_menu/widget/message_contains_emoji_button_test.dart'
     as message_contains_emoji_button_test;
 import 'feature/message_menu/widget/message_reaction_picker_test.dart'
     as message_reaction_picker_test;
+import 'feature/message_menu/widget/message_reactors_server_test.dart'
+    as message_reactors_server_test;
 import 'feature/notifications/controller/account_notifications_test.dart'
     as account_notifications_test;
 import 'feature/notifications/controller/app_notification_sink_test.dart'
@@ -2080,5 +2084,13 @@ void main() {
   group(
     'feature/notifications/data/notification_settings_server_test.dart',
     notification_settings_server_test.main,
+  );
+  group(
+    'feature/chat/widget/chat_history_server_test.dart',
+    chat_history_server_test.main,
+  );
+  group(
+    'feature/message_menu/widget/message_reactors_server_test.dart',
+    message_reactors_server_test.main,
   );
 }
