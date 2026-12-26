@@ -69,7 +69,8 @@ void main() {
 
     final post = sink.posts.single;
     expect(post.chat.chat, ada);
-    expect(post.alert, const NoticeAlert.system());
+    // On a desktop the app plays the sound itself.
+    expect(post.alert, const NoticeAlert.system(sound: NoticeSound.none()));
     final id = post.chat.newest.messageId;
 
     LabBackend(dependencies.account).server!.markReadByUser(ada, id);
