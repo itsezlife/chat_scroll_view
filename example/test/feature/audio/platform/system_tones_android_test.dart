@@ -5,43 +5,48 @@ import 'package:flutter_test/flutter_test.dart';
 const _channel = MethodChannel('chat_scroll_view_example/tones');
 
 void main() {
-  final messenger = TestWidgetsFlutterBinding.ensureInitialized()
-      .defaultBinaryMessenger;
+  final messenger =
+      TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
 
   void answer(Future<Object?>? Function(MethodCall call) handler) {
     messenger.setMockMethodCallHandler(_channel, handler);
     addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
   }
 
-  test('lists what the device names, with a file where the app may read it',
-      () async {
-    answer(
-      (call) async => call.method != 'list'
-          ? null
-          : [
-              {
-                'uri': 'content://media/internal/audio/media/7?title=Bell',
-                'title': 'Bell',
-                'path': '/system/media/audio/notifications/Bell.ogg',
-              },
-              {'uri': 'content://media/internal/audio/media/8', 'title': 'Dew'},
-              {'title': 'no uri'},
-            ],
-    );
+  test(
+    'lists what the device names, with a file where the app may read it',
+    () async {
+      answer(
+        (call) async => call.method != 'list'
+            ? null
+            : [
+                {
+                  'uri': 'content://media/internal/audio/media/7?title=Bell',
+                  'title': 'Bell',
+                  'path': '/system/media/audio/notifications/Bell.ogg',
+                },
+                {
+                  'uri': 'content://media/internal/audio/media/8',
+                  'title': 'Dew',
+                },
+                {'title': 'no uri'},
+              ],
+      );
 
-    expect(await const SystemTones$Android().list(), [
-      (
-        uri: Uri.parse('content://media/internal/audio/media/7?title=Bell'),
-        title: 'Bell',
-        file: Uri.file('/system/media/audio/notifications/Bell.ogg'),
-      ),
-      (
-        uri: Uri.parse('content://media/internal/audio/media/8'),
-        title: 'Dew',
-        file: null,
-      ),
-    ]);
-  });
+      expect(await const SystemTones$Android().list(), [
+        (
+          uri: Uri.parse('content://media/internal/audio/media/7?title=Bell'),
+          title: 'Bell',
+          file: Uri.file('/system/media/audio/notifications/Bell.ogg'),
+        ),
+        (
+          uri: Uri.parse('content://media/internal/audio/media/8'),
+          title: 'Dew',
+          file: null,
+        ),
+      ]);
+    },
+  );
 
   test('a tone with no file is copied to one', () async {
     final asked = <Object?>[];

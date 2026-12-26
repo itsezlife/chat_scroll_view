@@ -116,10 +116,9 @@ final class ToneCatalog$Device implements ToneCatalog {
   Future<ToneFile> _fileOfSystem(SystemTone tone) async {
     final file =
         tone.file ??
-        await (_$brought[tone.uri] ??= _bring(tone)).timeout(
-          _copying,
-          onTimeout: () => null,
-        );
+        await (_$brought[tone.uri] ??= _bring(
+          tone,
+        )).timeout(_copying, onTimeout: () => null);
     return file == null ? const ToneFile.pending() : ToneFile.ready(file);
   }
 

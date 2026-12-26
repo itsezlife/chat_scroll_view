@@ -9,6 +9,7 @@ import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/tone_catalog_device.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_entry.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/chat_open_requests.dart';
@@ -32,7 +33,9 @@ abstract final class NotificationsComposition {
   /// settings store's read is awaited: it decides what the first commits
   /// notify, and it is one key-value read. A reply and a read go through the
   /// account's outbox, a reply to a chat not opened yet once it is. A notice
-  /// inside the app sounds through [cues].
+  /// inside the app sounds through what [cuesOf] makes of the tones [tonesOf]
+  /// gives the account; with [playsPosted] a notification the system draws
+  /// does too.
   static Future<NotificationsGroup> show({
     required TeardownStack teardowns,
     required StartWork start,
@@ -40,7 +43,9 @@ abstract final class NotificationsComposition {
     required NotificationPolicy policy,
     required KeyValueStore storage,
     required Account account,
-    required ChatCues cues,
+    required ToneCatalog$Device Function(AccountCacheOwner account) tonesOf,
+    required ChatCues Function(ToneCatalog tones) cuesOf,
+    required bool playsPosted,
   }) async {
     final opens = ChatOpenRequests();
     final prompt = switch (platform.access) {
@@ -72,13 +77,15 @@ abstract final class NotificationsComposition {
         );
     }
     final Account(:backend, :outbox) = account;
+    final owner = AccountCacheOwner(
+      backend.session.account,
+      user: backend.session.user?.id.value,
+    );
+    final tones = tonesOf(owner);
     final settings = teardowns.own<NotificationSettingsStore>(
       await NotificationSettingsStore.load(
         storage,
-        account: AccountCacheOwner(
-          backend.session.account,
-          user: backend.session.user?.id.value,
-        ),
+        account: owner,
         defaults: policy.defaults,
       ),
       (settings) => settings.dispose(),
@@ -101,7 +108,8 @@ abstract final class NotificationsComposition {
         engine: sync.engine,
         chats: () => sync.chatList.value,
         opens: opens,
-        cues: cues,
+        cues: cuesOf(tones),
+        playsPosted: playsPosted,
         reply: (chat, text) => unawaited(replies.send(chat, text)),
         // The list shows the read at once (its counter drops before the
         // server answers), as a read in the open chat does.
@@ -118,6 +126,7 @@ abstract final class NotificationsComposition {
       opens: opens,
       settings: settings,
       messages: notifications,
+      tones: tones,
     );
   }
 }

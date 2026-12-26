@@ -33,10 +33,10 @@ void main() {
       'b.ogg',
     );
 
-    expect(
-      File.fromUri((await files.find('b.ogg'))!).readAsBytesSync(),
-      [4, 5],
-    );
+    expect(File.fromUri((await files.find('b.ogg'))!).readAsBytesSync(), [
+      4,
+      5,
+    ]);
   });
 
   test('a dropped file is gone, and dropping it again is nothing', () async {

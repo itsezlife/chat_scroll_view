@@ -811,7 +811,14 @@ _dependencySteps = <String, _InitializationStep>{
       policy: policy,
       storage: dependencies.keyValueStore,
       account: dependencies.account,
-      cues: dependencies.audio.cues,
+      tonesOf: (account) => AudioComposition.tones(
+        teardowns: context.teardowns,
+        storage: dependencies.keyValueStore,
+        ports: context.sound,
+        account: account,
+      ),
+      cuesOf: dependencies.audio.noticeCues,
+      playsPosted: context.sound.playsNotices,
     );
     dependencies.audio.follow(dependencies.notifications);
   },

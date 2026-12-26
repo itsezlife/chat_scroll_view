@@ -38,6 +38,7 @@ void main() {
     required NotificationPolicy policy,
     required KeyValueStore store,
     TransferEnvelope? envelope,
+    NoticeToneUri? toneUri,
   }) => HeadlessNotifications(sink);
 
   // The demo server answers after its latency.

@@ -31,6 +31,9 @@ final class _NoSystemTones implements SystemTones {
 
 /// Where the files of the tones the user added are kept.
 abstract interface class ToneFiles {
+  /// None: where a page or a test keeps no tones.
+  const factory ToneFiles.none() = _NoToneFiles;
+
   /// Copies the file at [from] (a `file:` or a `data:` URI) in as [name].
   /// Throws when it cannot.
   Future<void> keep(Uri from, String name);
@@ -40,4 +43,18 @@ abstract interface class ToneFiles {
 
   /// Deletes the file [name]; one that is not there is none the less gone.
   Future<void> drop(String name);
+}
+
+final class _NoToneFiles implements ToneFiles {
+  const _NoToneFiles();
+
+  @override
+  Future<void> keep(Uri from, String name) =>
+      Future.error(UnsupportedError('No tones are kept here'));
+
+  @override
+  Future<Uri?> find(String name) async => null;
+
+  @override
+  Future<void> drop(String name) async {}
 }

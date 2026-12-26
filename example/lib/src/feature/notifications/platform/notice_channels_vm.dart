@@ -8,7 +8,9 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 /// alerts as the system does, one per kind and in-app settings for a notice
 /// posted while the app is in front (`private_ia_s1v0p1`: a channel keeps
 /// the sound it was made with, so a change of the settings is a new
-/// channel), and `other` for the summary.
+/// channel), and `other` for the summary. A sound the user chose is part of
+/// the id for the same reason: `private_t1b2c3d` plays a tone, `private_s0`
+/// nothing.
 @immutable
 final class NoticeChannel {
   const NoticeChannel._({
@@ -17,30 +19,39 @@ final class NoticeChannel {
     required this.importance,
     this.sound = true,
     this.vibrate = true,
+    this.tone,
   });
 
-  /// [kind]'s channel for a notice that alerts as the system does.
-  factory NoticeChannel.system(ChatKind kind, NoticeStrings strings) =>
-      NoticeChannel._(
-        id: _base(kind),
-        name: _name(kind, strings),
-        importance: Importance.high,
-      );
+  /// [kind]'s channel for a notice that alerts as the system does, with
+  /// [tone] for its sound where one was chosen, without [sound] with none.
+  factory NoticeChannel.system(
+    ChatKind kind,
+    NoticeStrings strings, {
+    bool sound = true,
+    Uri? tone,
+  }) => NoticeChannel._(
+    id: '${_base(kind)}${sound ? _toned(tone) : '_s0'}',
+    name: _name(kind, strings),
+    importance: Importance.high,
+    sound: sound,
+    tone: sound ? tone : null,
+  );
 
   /// [kind]'s channel for a notice posted while the app is in front,
-  /// alerting by the in-app settings.
+  /// alerting by the in-app settings, its sound [tone] where one was chosen.
   factory NoticeChannel.inApp(
     ChatKind kind,
     NoticeStrings strings, {
     required bool sound,
     required bool vibrate,
     required bool preview,
+    Uri? tone,
   }) {
     String flag({required bool on}) => on ? '1' : '0';
     return NoticeChannel._(
       id:
           '${_base(kind)}_ia_s${flag(on: sound)}v${flag(on: vibrate)}'
-          'p${flag(on: preview)}',
+          'p${flag(on: preview)}${sound ? _toned(tone) : ''}',
       name: '${strings.inApp}: ${_name(kind, strings)}',
       importance: switch ((preview, sound || vibrate)) {
         (true, _) => Importance.high,
@@ -49,8 +60,14 @@ final class NoticeChannel {
       },
       sound: sound,
       vibrate: vibrate,
+      tone: sound ? tone : null,
     );
   }
+
+  // The same at every launch, unlike a hash code.
+  static String _toned(Uri? tone) => tone == null
+      ? ''
+      : '_t${'$tone'.codeUnits.fold(0x811c9dc5, (hash, unit) => ((hash ^ unit) * 0x01000193) & 0x7fffffff).toRadixString(16)}';
 
   /// The summary's channel: it never alerts.
   factory NoticeChannel.other(NoticeStrings strings) => NoticeChannel._(
@@ -87,6 +104,9 @@ final class NoticeChannel {
 
   /// Whether it vibrates.
   final bool vibrate;
+
+  /// The sound it plays, as the system names it; null for the device's own.
+  final Uri? tone;
 }
 
 /// The channels made on the device: each once a run, before the first
@@ -111,6 +131,10 @@ final class NoticeChannels {
             channel.name,
             importance: channel.importance,
             playSound: channel.sound,
+            sound: switch (channel.tone) {
+              final tone? => UriAndroidNotificationSound('$tone'),
+              null => null,
+            },
             enableVibration: channel.vibrate,
           ),
         );

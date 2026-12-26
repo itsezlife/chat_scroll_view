@@ -16,6 +16,7 @@ PlatformNotifications $platformNotifications({
   required NotificationPolicy policy,
   required KeyValueStore store,
   TransferEnvelope? envelope,
+  NoticeToneUri? toneUri,
 }) => PlatformNotifications$JS(strings: strings, policy: policy);
 
 /// The message notifications of a browser tab, over the page's

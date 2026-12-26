@@ -10,6 +10,7 @@ import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/tone_catalog_device.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -244,6 +245,7 @@ PlatformNotifications _fakeNotifications({
   required NotificationPolicy policy,
   required KeyValueStore store,
   TransferEnvelope? envelope,
+  NoticeToneUri? toneUri,
 }) => HeadlessNotifications(FakeNotificationSink());
 
 SoundPorts _fakeSound() => SoundPorts(
@@ -286,6 +288,9 @@ extension TestServer on Dependencies {
 
   /// The notification settings of the synced account.
   NotificationSettingsStore get notificationSettings => _notices.settings;
+
+  /// The tones the account can choose from.
+  ToneCatalog$Device get tones => _notices.tones;
 
   NotificationsGroup$Synced get _notices =>
       notifications as NotificationsGroup$Synced;

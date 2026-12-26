@@ -2209,6 +2209,12 @@ void main() {
     tone_catalog_device_test.main,
   );
   group('feature/audio/data/tone_length_test.dart', tone_length_test.main);
-  group('feature/audio/platform/system_tones_android_test.dart', system_tones_android_test.main);
-  group('feature/audio/platform/tone_files_vm_test.dart', tone_files_vm_test.main);
+  group(
+    'feature/audio/platform/system_tones_android_test.dart',
+    system_tones_android_test.main,
+  );
+  group(
+    'feature/audio/platform/tone_files_vm_test.dart',
+    tone_files_vm_test.main,
+  );
 }

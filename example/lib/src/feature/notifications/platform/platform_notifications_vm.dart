@@ -16,11 +16,13 @@ PlatformNotifications $platformNotifications({
   required NotificationPolicy policy,
   required KeyValueStore store,
   TransferEnvelope? envelope,
+  NoticeToneUri? toneUri,
 }) => PlatformNotifications$VM(
   strings: strings,
   policy: policy,
   store: store,
   envelope: envelope,
+  toneUri: toneUri,
 );
 
 /// The local notifications plugin's life in the app: brought up with its
@@ -40,6 +42,7 @@ final class PlatformNotifications$VM implements PlatformNotifications {
     required this.policy,
     required KeyValueStore store,
     TransferEnvelope? envelope,
+    this.toneUri,
   }) : _store = store,
        _envelope = envelope;
 
@@ -48,6 +51,9 @@ final class PlatformNotifications$VM implements PlatformNotifications {
 
   /// The platform's rules (the title form).
   final NotificationPolicy policy;
+
+  /// Where Android's channels find a chosen tone.
+  final NoticeToneUri? toneUri;
 
   final KeyValueStore _store;
   final TransferEnvelope? _envelope;
@@ -69,6 +75,7 @@ final class PlatformNotifications$VM implements PlatformNotifications {
     ready: start,
     answers: _answers,
     channels: _channels,
+    toneUri: toneUri,
     plugin: _plugin,
   );
 

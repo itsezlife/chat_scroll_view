@@ -1,6 +1,9 @@
 import 'package:chat_scroll_view_example/src/feature/audio/data/device_recorder.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/tone_ports.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/platform/player_engines.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/platform/recorded_files.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/platform/system_tones_android.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/platform/tone_files.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart'
     show DeviceLibrary;
 import 'package:chat_ui/chat_ui.dart'
@@ -52,6 +55,8 @@ final class SoundPorts {
     this.recorderOf,
     this.recordingSize = $recordingSize,
     this.viewOnceDevice = const ViewOnceDevice$None(),
+    this.systemTones = const SystemTones.none(),
+    this.toneFiles = ToneFiles.none,
   });
 
   /// This device's. With [recordsSilence] it opens no microphone and a voice
@@ -100,6 +105,11 @@ final class SoundPorts {
       layer: desktop?.layer,
       recordKinds: recorder.kinds,
       recorderOf: recorder.session,
+      systemTones: switch (defaultTargetPlatform) {
+        TargetPlatform.android when !kIsWeb => const SystemTones$Android(),
+        _ => const SystemTones.none(),
+      },
+      toneFiles: $toneFiles,
     );
   }
 
@@ -144,4 +154,18 @@ final class SoundPorts {
   /// screenshots, tells of a recording of the screen. It does nothing unless
   /// one is given.
   final ViewOnceDevice viewOnceDevice;
+
+  /// Whether the app plays the sounds of the notifications the system draws
+  /// for it: a desktop's play no file of the user's and know no volume, and a
+  /// browser's are silent.
+  bool get playsNotices => switch (platform) {
+    SoundPlatform.desktop || SoundPlatform.web => samples != null,
+    SoundPlatform.android || SoundPlatform.ios => false,
+  };
+
+  /// The device's own notification tones.
+  final SystemTones systemTones;
+
+  /// Opens the files of the tones the user added.
+  final ToneFiles Function() toneFiles;
 }

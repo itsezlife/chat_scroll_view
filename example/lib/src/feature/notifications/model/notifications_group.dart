@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/feature/audio/data/tone_catalog_device.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/account_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/chat_open_requests.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
@@ -25,6 +26,7 @@ sealed class NotificationsGroup {
     required ChatOpenRequests opens,
     required NotificationSettingsStore settings,
     required AccountNotifications messages,
+    required ToneCatalog$Device tones,
   }) = NotificationsGroup$Synced;
 
   /// See [NotificationsGroup$Unsynced].
@@ -59,6 +61,7 @@ final class NotificationsGroup$Synced extends NotificationsGroup {
     required super.opens,
     required this.settings,
     required this.messages,
+    required this.tones,
   }) : super._();
 
   /// The settings: per kind of chat on the server, in-app and badge on the
@@ -67,6 +70,9 @@ final class NotificationsGroup$Synced extends NotificationsGroup {
 
   /// The board, the banner and the chat being read.
   final AccountNotifications messages;
+
+  /// The tones the account's notices can sound with.
+  final ToneCatalog$Device tones;
 }
 
 /// The permission alone: no sync, so no message to notify of.

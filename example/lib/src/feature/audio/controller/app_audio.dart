@@ -4,7 +4,8 @@ import 'package:chat_scroll_view_example/src/feature/audio/model/chat_moments.da
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatCuePolicy, ChatCues, ChatUiCues;
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:content_model/content_model.dart' show NotificationSettings;
+import 'package:content_model/content_model.dart'
+    show NotificationSettings, ToneCatalog;
 import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart' show SoundArbiter;
 
@@ -43,6 +44,10 @@ final class AppAudio {
       door: door,
     );
   }
+
+  /// The cues of the account's notices, with the [tones] the user chose from.
+  ChatCues noticeCues(ToneCatalog tones) =>
+      ChatCues(policy: cues.policy, tones: tones, door: door);
 
   /// Who sounds and who records. Every player and recorder of the app files
   /// its claims with this one.

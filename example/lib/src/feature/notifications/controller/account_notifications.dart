@@ -35,7 +35,8 @@ final class AccountNotifications {
   ///
   /// [chats] answers the chat list (titles, kinds, mutes, unread counts);
   /// [reply] and [read] are the chat's own send and read paths. What a notice
-  /// inside the app sounds and feels like is [cues]'.
+  /// inside the app sounds and feels like is [cues]', and with [playsPosted]
+  /// so does one the system draws.
   AccountNotifications({
     required this.platform,
     required this.policy,
@@ -45,6 +46,7 @@ final class AccountNotifications {
     required this.reply,
     required this.read,
     required ChatCues cues,
+    bool playsPosted = false,
     this.opens,
   }) : _chats = chats {
     banner = InAppNoticeController(
@@ -52,7 +54,11 @@ final class AccountNotifications {
       onOpen: (notice) => opens?.request(notice.chat),
     );
     sink = ChatNoticeCueSink(
-      AppNotificationSink(platform: platform.sink, banner: banner),
+      AppNotificationSink(
+        platform: platform.sink,
+        banner: banner,
+        plays: playsPosted ? cues : null,
+      ),
       cues: cues,
     );
     notifications = MessageNotifications(
