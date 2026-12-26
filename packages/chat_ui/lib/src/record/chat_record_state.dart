@@ -45,7 +45,8 @@ final class ChatRecordState {
   /// that is being handed over keeps the panel it had.
   final ChatRecordPanel panel;
 
-  /// Whether a tap on the idle button may switch to the other kind.
+  /// Whether there is another kind and the user may send it. A tap switches to
+  /// it only while nothing is recorded: [offersKindSwitch].
   final bool canSwitchKind;
 
   /// Why the user may not send what the button records now; null when they
@@ -58,6 +59,11 @@ final class ChatRecordState {
 
   /// What is recorded, or would be next.
   RecordKind get kind => phase.kind;
+
+  /// Whether the kind can be switched now: there is another one, and nothing is
+  /// recorded here or for another chat.
+  bool get offersKindSwitch =>
+      canSwitchKind && !isElsewhere && phase is RecordPhase$Idle;
 
   /// Whether the button is there only to say no: neither this kind nor
   /// another may be sent.

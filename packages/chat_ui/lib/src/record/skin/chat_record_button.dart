@@ -1,4 +1,5 @@
 import 'package:chat_ui/src/record/chat_record_press_area.dart';
+import 'package:chat_ui/src/record/skin/chat_record_kind_hint.dart';
 import 'package:chat_ui/src/record/skin/chat_record_skin.dart';
 import 'package:chat_ui/src/record/skin/chat_record_style.dart';
 import 'package:chat_ui/src/record/skin/record_frames.dart';
@@ -40,6 +41,7 @@ class ChatRecordButton extends StatefulWidget {
     this.circleBuilder,
     this.lockBuilder,
     this.leaveBuilder,
+    this.kindHintBuilder,
     this.onFocusHighlight,
     super.key,
   });
@@ -60,6 +62,10 @@ class ChatRecordButton extends StatefulWidget {
   /// What outlives the row as the recording leaves: the dot of a sent one, the
   /// grains and the bin of a cancelled one; null for the stock ones.
   final ChatRecordPartBuilder? leaveBuilder;
+
+  /// The hint after a tap that tells what holding and tapping the button does;
+  /// null for the stock box.
+  final ChatRecordPartBuilder? kindHintBuilder;
 
   /// Hears whether the keyboard's focus is to be shown on the button.
   final ValueChanged<bool>? onFocusHighlight;
@@ -228,13 +234,17 @@ class _ChatRecordButtonState extends State<ChatRecordButton> {
     overlayChildBuilder: _overlay,
     child: CompositedTransformTarget(
       link: _link,
-      child: ChatRecordPressArea(
-        controller: _skin.record,
-        onFocusHighlight: widget.onFocusHighlight,
-        child: RecordButtonFade(
-          skin: _skin,
-          frameOf: (moment) => RecordButtonFrame.record(moment, _skin.style),
-          child: widget.child,
+      child: ChatRecordKindHint(
+        skin: _skin,
+        builder: widget.kindHintBuilder,
+        child: ChatRecordPressArea(
+          controller: _skin.record,
+          onFocusHighlight: widget.onFocusHighlight,
+          child: RecordButtonFade(
+            skin: _skin,
+            frameOf: (moment) => RecordButtonFrame.record(moment, _skin.style),
+            child: widget.child,
+          ),
         ),
       ),
     ),

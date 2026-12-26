@@ -1,0 +1,527 @@
+/// The picture a round video is recorded in: when it comes, what it shows and
+/// how it goes.
+library;
+
+import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:chat_ui/chat_ui.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:chrome_foundation/testing.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_core/mpx_core.dart';
+
+import 'chat_record_round_rig.dart';
+
+void main() {
+  group('it comes', () {
+    testWidgets('with a round video, and never with a voice', (tester) async {
+      final rig = await RoundRig.pump(tester);
+      expect(rig.round.moment.isShown, isFalse);
+      expect(find.byType(Texture), findsNothing);
+      await rig.hold();
+      expect(rig.round.moment.isShown, isTrue);
+
+      final voice = await RoundRig.pump(tester, kind: RecordKind.voice);
+      await voice.hold();
+      expect(voice.record.value.isRecording, isTrue);
+      expect(voice.round.moment.isShown, isFalse);
+    });
+
+    testWidgets('while the camera still opens, where the look says so', (
+      tester,
+    ) async {
+      final rig = await RoundRig.pump(tester);
+      rig.session.holdsStart = true;
+      await rig.hold();
+      expect(rig.record.value.phase, isA<RecordPhase$Starting>());
+      expect(rig.round.moment.isShown, isTrue);
+      expect(rig.frame.cover, 1);
+
+      final web = await RoundRig.pump(tester, style: ChatRecordStyle.web);
+      web.session.holdsStart = true;
+      web.record.activate();
+      await tester.pump();
+      expect(web.record.value.phase, isA<RecordPhase$Starting>());
+      expect(web.round.moment.isShown, isFalse);
+    });
+
+    testWidgets('and goes again when it is refused', (tester) async {
+      final rig = await RoundRig.pump(tester);
+      rig.session
+        ..holdsStart = true
+        ..refuseNext = const RecordRefusal.permission();
+      await rig.hold();
+      rig.session.open();
+      await tester.pump();
+      await tester.pump();
+      expect(rig.round.moment.leaving, RecordLeaving.cancelled);
+      await rig.run(700);
+      expect(rig.round.moment.isShown, isFalse);
+    });
+
+    testWidgets('into its place, and stands still there', (tester) async {
+      final rig = await RoundRig.pump(tester);
+      await rig.lock();
+      expect(rig.frame.picture.width, 356);
+      expect(rig.frame.picture.center, const Offset(192, 319));
+      expect(rig.frame.veil, 1);
+      expect(rig.round.isMoving, isFalse);
+      final circle = tester.getRect(find.byKey(ChatRecordRound.pictureKey));
+      expect(circle.center, const Offset(192, 319));
+      expect(circle.width, 356);
+    });
+
+    testWidgets('at once without motion', (tester) async {
+      final rig = await RoundRig.pump(tester, speed: ChromeMotionSpeed.instant);
+      rig.record.activate();
+      await tester.pump();
+      await tester.pump();
+      expect(rig.frame.alpha, 1);
+      expect(rig.frame.picture.width, 356);
+      rig.session.send();
+      await tester.pump();
+      await tester.pump();
+      expect(rig.round.moment.isShown, isFalse);
+      expect(rig.round.flight.value, RecordFlight.none);
+    });
+  });
+
+  group('the picture', () {
+    testWidgets('is the centre square of the frames, upright and mirrored', (
+      tester,
+    ) async {
+      final rig = await RoundRig.pump(tester);
+      await rig.lock();
+      final texture = find.byType(Texture);
+      expect(tester.widget<Texture>(texture).textureId, 7);
+      final box = tester.renderObject<RenderBox>(texture);
+      expect(box.size, const Size(640, 480));
+      // The frames lie on their side: after the turn their long side stands,
+      // and the short one fills the circle.
+      Offset seen(Offset frame) => box.localToGlobal(frame);
+      const middle = Offset(320, 240);
+      expect(seen(middle).dx, closeTo(192, 1e-6));
+      expect(seen(middle).dy, closeTo(319, 1e-6));
+      // One step down the frame is a step to the left once turned clockwise,
+      // and to the right in the mirror.
+      final down = seen(middle + const Offset(0, 240)) - seen(middle);
+      expect(down.dx, closeTo(178, 1e-6));
+      expect(down.dy, closeTo(0, 1e-6));
+      final right = seen(middle + const Offset(240, 0)) - seen(middle);
+      expect(right.dx, closeTo(0, 1e-6));
+      expect(right.dy, closeTo(178, 1e-6));
+    });
+
+    testWidgets('is covered until it is there and whenever it stands still', (
+      tester,
+    ) async {
+      final rig = await RoundRig.pump(tester);
+      await rig.hold();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(rig.frame.cover, 1);
+      expect(rig.frame.sheen, isNotNull);
+      expect(rig.round.isMoving, isTrue);
+      rig.session.show(RoundRig.front);
+      await rig.run(130);
+      expect(rig.frame.cover, 0);
+      rig.session.show(
+        const RecordPicture(
+          textureId: 7,
+          size: MediaDimensions(640, 480),
+          isStill: true,
+        ),
+      );
+      await tester.pump();
+      expect(rig.frame.cover, 1);
+      expect(rig.frame.sheen, isNull);
+    });
+
+    testWidgets('is the take\'s in the preview, the ring left as it was', (
+      tester,
+    ) async {
+      final rig = await RoundRig.pump(tester);
+      await rig.preview();
+      expect(rig.record.value.panel, ChatRecordPanel.preview);
+      expect(rig.round.moment.isShown, isTrue);
+      expect(rig.round.moment.leaving, isNull);
+      expect(rig.round.moment.isFinished, isTrue);
+      // The camera's texture is gone with the camera.
+      expect(find.byType(Texture), findsNothing);
+      expect(rig.frame.sweep, closeTo(4 / 60, 0.001));
+      rig.session.show(
+        const RecordPicture(textureId: 9, size: MediaDimensions(480, 480)),
+      );
+      await rig.run(200);
+      expect(tester.widget<Texture>(find.byType(Texture)).textureId, 9);
+      expect(rig.frame.cover, 0);
+    });
+  });
+
+  group('it goes', () {
+    testWidgets('down to the bin when it is cancelled', (tester) async {
+      final rig = await RoundRig.pump(tester);
+      await rig.lock();
+      rig.skin.cancel();
+      await tester.pump();
+      expect(rig.round.moment.leaving, RecordLeaving.cancelled);
+      expect(rig.round.flight.value, RecordFlight.none);
+      await rig.run(100);
+      expect(rig.frame.picture.center.dx, lessThan(120));
+      await rig.run(600);
+      expect(rig.round.moment.isShown, isFalse);
+      expect(rig.round.isMoving, isFalse);
+    });
+
+    testWidgets('into the row it is sent as', (tester) async {
+      const row = Rect.fromLTWH(156, 380, 220, 220);
+      final rig = await RoundRig.pump(tester);
+      await rig.lock();
+      final stages = <RecordFlight>[];
+      rig.round.flight.addListener(() => stages.add(rig.round.flight.value));
+      rig.session.send();
+      await tester.pump();
+      await rig.run(200);
+      expect(rig.round.flight.value, RecordFlight.waiting);
+      expect(rig.frame.picture.width, 356);
+      rig.round.land(() => row);
+      await rig.run(150);
+      expect(rig.round.flight.value, RecordFlight.flying);
+      expect(rig.frame.picture.width, inExclusiveRange(220, 356));
+      await rig.run(160);
+      expect(rig.round.flight.value, RecordFlight.landed);
+      expect(rig.frame.picture.top, closeTo(380, 0.01));
+      await rig.run(400);
+      expect(rig.round.moment.isShown, isFalse);
+      expect(stages, [
+        RecordFlight.waiting,
+        RecordFlight.flying,
+        RecordFlight.landed,
+        RecordFlight.none,
+      ]);
+    });
+
+    testWidgets('after the row as it moves, and lets go of one that is gone', (
+      tester,
+    ) async {
+      Rect? row = const Rect.fromLTWH(156, 380, 220, 220);
+      final rig = await RoundRig.pump(tester);
+      await rig.lock();
+      rig.session.send();
+      await tester.pump();
+      rig.round.land(() => row);
+      await rig.run(100);
+      row = const Rect.fromLTWH(156, 300, 220, 220);
+      await rig.run(200);
+      expect(rig.frame.picture.top, closeTo(300, 1));
+      row = null;
+      await rig.run(600);
+      expect(rig.round.moment.isShown, isFalse);
+    });
+
+    testWidgets('by itself where no row comes', (tester) async {
+      final rig = await RoundRig.pump(tester);
+      await rig.lock();
+      rig.session.send();
+      await tester.pump();
+      await rig.run(2900);
+      expect(rig.round.moment.isShown, isTrue);
+      await rig.run(500);
+      expect(rig.round.moment.isShown, isFalse);
+      expect(rig.round.flight.value, RecordFlight.none);
+      // Too late.
+      rig.round.land(() => Rect.zero);
+      expect(rig.round.moment.isShown, isFalse);
+    });
+
+    testWidgets('but waits as long as nobody has taken it', (tester) async {
+      final taken = Completer<bool>();
+      final rig = await RoundRig.pump(tester, onTake: () => taken.future);
+      await rig.lock();
+      rig.session.send();
+      await tester.pump();
+      await rig.run(5000);
+      expect(rig.round.flight.value, RecordFlight.waiting);
+      // Nobody did: it is in its preview again.
+      taken.complete(false);
+      await tester.pump();
+      await tester.pump();
+      expect(rig.record.value.panel, ChatRecordPanel.preview);
+      expect(rig.round.flight.value, RecordFlight.none);
+      expect(rig.round.moment.leaving, isNull);
+      expect(rig.frame.alpha, 1);
+    });
+
+    testWidgets('and a new one takes its place', (tester) async {
+      final rig = await RoundRig.pump(tester);
+      await rig.lock();
+      rig.session.send();
+      await tester.pump();
+      await rig.run(100);
+      rig.record.activate();
+      await tester.pump();
+      await tester.pump();
+      expect(rig.round.moment.leaving, isNull);
+      expect(rig.round.flight.value, RecordFlight.none);
+      expect(rig.round.moment.elapsed, Duration.zero);
+    });
+  });
+
+  group('the camera', () {
+    testWidgets('changes once in a burst of taps', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final rig = await RoundRig.pump(tester);
+      await rig.lock();
+      final button = find.bySemanticsLabel('Switch camera');
+      rig.camera.holdsSwitch = true;
+      for (var i = 0; i < 6; i++) {
+        await tester.tap(button, warnIfMissed: false);
+        await rig.run(30);
+      }
+      expect(rig.camera.switches, 1);
+      expect(rig.frame.turn, isNot(0));
+      expect(rig.frame.cover, 1);
+      // Turned, but the other camera is not there yet.
+      await rig.run(700);
+      await tester.tap(button, warnIfMissed: false);
+      expect(rig.camera.switches, 1);
+      rig.camera.finishSwitch();
+      await rig.run(200);
+      expect(rig.frame.cover, 0);
+      await tester.tap(button);
+      await tester.pump();
+      expect(rig.camera.switches, 2);
+      rig.camera.finishSwitch();
+      await rig.run(700);
+      semantics.dispose();
+    });
+
+    testWidgets('that fails to change is the old one, free again', (
+      tester,
+    ) async {
+      final rig = await RoundRig.pump(tester);
+      await rig.lock();
+      rig.camera.failsSwitch = true;
+      rig.round.switchCamera();
+      await rig.run(800);
+      expect(rig.frame.cover, 0);
+      expect(rig.round.canSwitchCamera, isTrue);
+    });
+
+    testWidgets('has a light that is told on and off, once a tap', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final rig = await RoundRig.pump(tester);
+      await rig.lock();
+      rig.camera.holdsFlash = true;
+      for (var i = 0; i < 5; i++) {
+        await tester.tap(find.bySemanticsLabel('Turn the flash on'));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(rig.camera.flashes, [true]);
+      rig.camera.finishFlash();
+      await tester.pump();
+      await tester.pump();
+      expect(find.bySemanticsLabel('Turn the flash on'), findsNothing);
+      rig.camera.holdsFlash = false;
+      await tester.tap(find.bySemanticsLabel('Turn the flash off'));
+      await tester.pump();
+      expect(rig.camera.flashes, [true, false]);
+      semantics.dispose();
+    });
+
+    testWidgets('of the front lights with the screen', (tester) async {
+      final rig = await RoundRig.pump(tester);
+      await rig.lock();
+      rig.camera.set(lightsScreen: true, isFlashOn: true);
+      await rig.run(330);
+      expect(rig.frame.light, 1);
+      rig.camera.set(isFlashOn: false);
+      await rig.run(250);
+      expect(rig.frame.light, 0);
+    });
+
+    testWidgets('has only the buttons it can answer', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final rig = await RoundRig.pump(tester);
+      rig.camera.set(hasFlash: false);
+      await rig.lock();
+      expect(find.bySemanticsLabel('Switch camera'), findsOneWidget);
+      expect(find.bySemanticsLabel('Turn the flash on'), findsNothing);
+
+      final bare = await RoundRig.pump(tester, hasCamera: false);
+      await bare.lock();
+      expect(find.bySemanticsLabel('Switch camera'), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('has none once the recording is over', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final rig = await RoundRig.pump(tester);
+      await rig.preview();
+      expect(find.bySemanticsLabel('Switch camera'), findsNothing);
+      rig.round.switchCamera();
+      expect(rig.camera.switches, 0);
+      semantics.dispose();
+    });
+
+    testWidgets('buttons are over the composer, mirrored with the row', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final rig = await RoundRig.pump(tester);
+      await rig.lock();
+      expect(
+        tester.getRect(find.byKey(ChatRecordRound.switchKey)),
+        const Rect.fromLTWH(7, 589, 44, 44),
+      );
+      final other = await RoundRig.pump(tester, direction: TextDirection.rtl);
+      await other.lock();
+      expect(
+        tester.getRect(find.byKey(ChatRecordRound.switchKey)),
+        const Rect.fromLTWH(333, 589, 44, 44),
+      );
+      semantics.dispose();
+    });
+  });
+
+  testWidgets('the chat behind it takes no touch until it goes', (
+    tester,
+  ) async {
+    final rig = await RoundRig.pump(tester);
+    await rig.lock();
+    await tester.tapAt(const Offset(190, 20));
+    expect(rig.taps, isEmpty);
+    rig.skin.cancel();
+    await tester.pump();
+    await tester.tapAt(const Offset(190, 20));
+    expect(rig.taps, ['chat']);
+
+    final desk = await RoundRig.pump(tester, style: ChatRecordStyle.desktop);
+    await desk.lock();
+    await tester.tapAt(const Offset(190, 20));
+    expect(desk.taps, ['chat']);
+  });
+
+  group('a host replaces', () {
+    testWidgets('every part with its own', (tester) async {
+      Widget part(String name) => Text(name, textDirection: TextDirection.ltr);
+      final rig = await RoundRig.pump(
+        tester,
+        pictureBuilder: (_, _) => part('picture'),
+        placeholderBuilder: (_, _) => part('placeholder'),
+        coverBuilder: (_, _) => part('cover'),
+        ringBuilder: (_, _) => part('ring'),
+        veilBuilder: (_, _) => part('veil'),
+        cameraBuilder: (_, _) => part('camera'),
+        arrivalBuilder: (_, _) => part('arrival'),
+      );
+      await rig.hold();
+      await rig.run(300);
+      for (final name in ['placeholder', 'cover', 'ring', 'veil', 'camera']) {
+        expect(find.text(name), findsOneWidget, reason: name);
+      }
+      rig.session.show(RoundRig.front);
+      await rig.run(300);
+      expect(find.text('picture'), findsOneWidget);
+      expect(find.byType(Texture), findsNothing);
+      expect(find.text('arrival'), findsNothing);
+      rig.session.send();
+      await tester.pump();
+      rig.round.land(() => const Rect.fromLTWH(156, 380, 220, 220));
+      await rig.run(100);
+      expect(find.text('arrival'), findsOneWidget);
+      await rig.run(600);
+    });
+
+    testWidgets('the numbers while it is there', (tester) async {
+      final rig = await RoundRig.pump(tester);
+      await rig.lock();
+      rig.skin.style = rig.skin.style.copyWith(
+        round: rig.skin.style.round.copyWith(margin: 60, withoutCamera: true),
+      );
+      await tester.pump();
+      expect(rig.frame.picture.width, 264);
+      expect(find.byKey(ChatRecordRound.switchKey), findsNothing);
+    });
+
+    testWidgets('the colours', (tester) async {
+      const ring = Color(0xFF00FF00);
+      final base = ChromeThemeData.fromPalette(const ChromePalette.light());
+      final rig = await RoundRig.pump(
+        tester,
+        theme: base.copyWith(
+          record: base.record.copyWith(
+            round: base.record.round.copyWith(ring: ring),
+          ),
+        ),
+      );
+      await rig.lock();
+      final pixels = await _pixels(tester);
+      // The ring is 7.5 out of the circle, at its top.
+      expect(pixels(const Offset(194, 133.5)), ring);
+    });
+  });
+
+  testWidgets('every platform records, previews and sends', (tester) async {
+    for (final style in [
+      ChatRecordStyle.android,
+      ChatRecordStyle.ios,
+      ChatRecordStyle.desktop,
+      ChatRecordStyle.web,
+    ]) {
+      final rig = await RoundRig.pump(tester, style: style);
+      await rig.preview();
+      expect(tester.takeException(), isNull);
+      expectChromeText(tester);
+      rig.session.send();
+      await tester.pump();
+      await rig.run(4000);
+      expect(rig.round.moment.isShown, isFalse);
+    }
+  });
+
+  testWidgets('it lets go of everything', (tester) async {
+    final rig = await RoundRig.pump(tester);
+    await rig.lock();
+    await tester.pumpWidget(const SizedBox());
+    rig.round.dispose();
+    rig.round
+      ..switchCamera()
+      ..toggleFlash()
+      ..land(() => Rect.zero);
+    rig.session.show(RoundRig.front);
+    expect(rig.camera.switches, 0);
+  });
+}
+
+Future<Color Function(Offset)> _pixels(WidgetTester tester) async {
+  final boundary = tester.renderObject<RenderBox>(find.byType(WidgetsApp));
+  final layer =
+      boundary.debugLayer ?? tester.binding.renderViews.first.debugLayer!;
+  late final ByteData bytes;
+  late int width;
+  await tester.runAsync(() async {
+    final image = await (layer as OffsetLayer).toImage(
+      Offset.zero & const Size(384, 700),
+    );
+    width = image.width;
+    bytes = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+    image.dispose();
+  });
+  Color colorAt(Offset at) {
+    final i = (at.dy.floor() * width + at.dx.floor()) * 4;
+    return Color.fromARGB(
+      bytes.getUint8(i + 3),
+      bytes.getUint8(i),
+      bytes.getUint8(i + 1),
+      bytes.getUint8(i + 2),
+    );
+  }
+
+  return colorAt;
+}

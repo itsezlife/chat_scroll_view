@@ -238,6 +238,9 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
     _$requestListeners.add(listener);
   }
 
+  /// The session's answers for a skin: which hints there are and how often.
+  RecordSkinPolicy get skinPolicy => _session.skin;
+
   /// Stops [listener] hearing them.
   void removeRequestListener(ValueChanged<RecordIntent> listener) =>
       _$requestListeners.remove(listener);

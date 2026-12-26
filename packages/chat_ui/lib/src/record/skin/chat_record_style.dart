@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:chat_ui/src/record/skin/record_round_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/widgets.dart';
@@ -1094,6 +1095,8 @@ final class ChatRecordStyle extends Equatable {
     this.lock = const RecordLockSpec(),
     this.row = const RecordRowSpec(),
     this.motion = const RecordMotion(),
+    this.round = const RecordRoundSpec(),
+    this.hint = const RecordHintSpec(),
   });
 
   /// The preset of [platform].
@@ -1244,6 +1247,49 @@ final class ChatRecordStyle extends Equatable {
       binTurn: 0,
       binSwap: Duration(milliseconds: 200),
     ),
+    round: RecordRoundSpec(
+      margin: 12,
+      largest: 369,
+      lowRatio: 0,
+      middle: 0.4,
+      top: 24,
+      bottom: 0,
+      ringOffset: -4,
+      ringWidth: 4,
+      ringAlpha: 0.6,
+      trackAlpha: 0,
+      sheenWidth: 200,
+      sheenEdge: 3,
+      camera: RecordCameraSpec(
+        size: 40,
+        iconSize: 30,
+        gap: 11,
+        start: 8,
+        bottom: 8,
+        isJoined: false,
+      ),
+      motion: RecordRoundMotion(
+        enter: MotionSpec(Duration(milliseconds: 500), _springSoft),
+        enterScale: 1,
+        enterShift: 1,
+        enterFades: false,
+        leave: MotionSpec(Duration(milliseconds: 250), Curves.easeInOut),
+        leaveScale: 1,
+        leaveShift: 0,
+        leaveAside: null,
+        veil: MotionSpec(Duration(milliseconds: 400), Curves.easeInOut),
+        unveil: MotionSpec(Duration(milliseconds: 250), Curves.easeInOut),
+        uncover: MotionSpec(Duration(milliseconds: 200), Curves.easeInOut),
+        sheen: Duration(milliseconds: 1000),
+        sheenRest: Duration.zero,
+        flip: null,
+        flight: MotionSpec(
+          Duration(milliseconds: 300),
+          Cubic(0.23, 1, 0.32, 1),
+        ),
+        flightAside: Cubic(0.199, 0.011, 0.279, 0.91),
+      ),
+    ),
   );
 
   /// The desktop: a small circle that turns red outside the bar, a round lock
@@ -1356,6 +1402,32 @@ final class ChatRecordStyle extends Equatable {
       cancel: RecordCancelForm.shrink,
       cancelLeave: MotionSpec(Duration(milliseconds: 120), Curves.linear),
     ),
+    round: RecordRoundSpec(
+      largest: 300,
+      bottom: 0,
+      ringOffset: 4.5,
+      trackAlpha: 0,
+      shadow: 24,
+      sheenWidth: 232,
+      sheenEdge: 1,
+      isVeiled: false,
+      isModal: false,
+      camera: null,
+      motion: RecordRoundMotion(
+        enter: MotionSpec(Duration(milliseconds: 150), Curves.linear),
+        enterScale: 0.7,
+        enterShift: 0,
+        leave: MotionSpec(Duration(milliseconds: 150), Curves.linear),
+        leaveScale: 0.7,
+        leaveShift: 0,
+        leaveAside: null,
+        uncover: MotionSpec(Duration(milliseconds: 150), Curves.linear),
+        sheen: Duration(milliseconds: 1000),
+        sheenRest: Duration.zero,
+        flip: null,
+        flight: null,
+      ),
+    ),
   );
 
   /// The web: no circle and no lock; a bar with a bin, the time and a pause.
@@ -1405,10 +1477,44 @@ final class ChatRecordStyle extends Equatable {
       cancel: RecordCancelForm.shrink,
       cancelLeave: MotionSpec(Duration(milliseconds: 150), Curves.ease),
     ),
+    round: RecordRoundSpec(
+      largest: 360,
+      lowShare: 0.7,
+      bottom: 0,
+      ringOffset: -7,
+      ringWidth: 3.5,
+      ringAlpha: 0.9,
+      trackAlpha: 0,
+      shadow: 40,
+      sheenWidth: 0,
+      isVeiled: false,
+      isModal: false,
+      comesAtStart: false,
+      camera: null,
+      motion: RecordRoundMotion(
+        enter: MotionSpec(Duration(milliseconds: 200), Curves.ease),
+        enterScale: 1,
+        enterShift: 0,
+        leave: MotionSpec(Duration(milliseconds: 200), Curves.ease),
+        leaveScale: 1,
+        leaveShift: 0,
+        leaveAside: null,
+        uncover: MotionSpec(Duration.zero, Curves.linear),
+        flip: null,
+        flight: MotionSpec(
+          Duration(milliseconds: 300),
+          Cubic(0.199, 0.011, 0.279, 0.91),
+        ),
+        flightAside: Cubic(0.23, 1, 0.32, 1),
+      ),
+    ),
   );
 
   /// A spring that passes its rest once and comes back.
   static const Curve _springOut = Cubic(0.34, 1.36, 0.64, 1);
+
+  /// A spring that hardly passes its rest.
+  static const Curve _springSoft = Cubic(0.3, 1.15, 0.5, 1);
 
   /// The circle that grows out of the button; one of no radius and no growth
   /// is not there, and the composer's own button stays.
@@ -1426,6 +1532,12 @@ final class ChatRecordStyle extends Equatable {
   /// When each part moves.
   final RecordMotion motion;
 
+  /// The picture of a round video.
+  final RecordRoundSpec round;
+
+  /// The hint over the button.
+  final RecordHintSpec hint;
+
   /// Whether a circle grows out of the composer's button.
   bool get hasCircle => circle.radius > 0 || circle.levelGrowth > 0;
 
@@ -1437,14 +1549,18 @@ final class ChatRecordStyle extends Equatable {
     bool withoutLock = false,
     RecordRowSpec? row,
     RecordMotion? motion,
+    RecordRoundSpec? round,
+    RecordHintSpec? hint,
   }) => ChatRecordStyle(
     circle: circle ?? this.circle,
     waves: waves ?? this.waves,
     lock: withoutLock ? null : lock ?? this.lock,
     row: row ?? this.row,
     motion: motion ?? this.motion,
+    round: round ?? this.round,
+    hint: hint ?? this.hint,
   );
 
   @override
-  List<Object?> get props => [circle, waves, lock, row, motion];
+  List<Object?> get props => [circle, waves, lock, row, motion, round, hint];
 }

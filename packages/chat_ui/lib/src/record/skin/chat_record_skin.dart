@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:chat_ui/src/record/chat_record_controller.dart';
@@ -30,16 +31,26 @@ import 'package:mpx_core/mpx_core.dart';
 final class ChatRecordSkin extends ChangeNotifier {
   /// A skin of [record] in [style], [ChatRecordStyle.android] by default.
   /// The same [random] gives the same waves and grains.
+  ///
+  /// [hintsShown] tells how often a hint was shown before, for the ones that
+  /// are shown a few times only, and [onHintShown] hears of each: the host
+  /// keeps the count. Without them every skin counts for itself.
   ChatRecordSkin({
     required this.record,
     required TickerProvider vsync,
     ChatRecordStyle style = ChatRecordStyle.android,
     math.Random? random,
-  }) : _style = style,
+    int Function(RecordHint hint)? hintsShown,
+    ValueChanged<RecordHint>? onHintShown,
+  }) : _hintsShown = hintsShown,
+       _onHintShown = onHintShown,
+       _style = style,
        _random = random ?? math.Random() {
     _ticker = vsync.createTicker(_onTick);
     _makeWaves();
-    record.addListener(_onState);
+    record
+      ..addListener(_onState)
+      ..addRequestListener(_onRequest);
     _onState();
   }
 
@@ -137,6 +148,39 @@ final class ChatRecordSkin extends ChangeNotifier {
   final ValueNotifier<ChatRecordPanel> _panel = ValueNotifier(
     ChatRecordPanel.none,
   );
+
+  // --- The hint --------------------------------------------------------------
+
+  final int Function(RecordHint hint)? _hintsShown;
+  final ValueChanged<RecordHint>? _onHintShown;
+  final Map<RecordHint, int> _hintCounts = {};
+  Timer? _hintTimer;
+
+  /// The hint over the button that tells what holding and tapping it does;
+  /// null while there is none.
+  ValueListenable<RecordHint?> get kindHint => _kindHint;
+  final ValueNotifier<RecordHint?> _kindHint = ValueNotifier(null);
+
+  /// Takes the hint away: something was touched, or recorded.
+  void hideHint() {
+    _hintTimer?.cancel();
+    _hintTimer = null;
+    if (!_$disposed) _kindHint.value = null;
+  }
+
+  void _onRequest(RecordIntent intent) {
+    if (_$disposed || intent is! RecordIntent$ShowHint) return;
+    final hint = intent.hint;
+    // The others are not about the button.
+    if (hint != RecordHint.hold && hint != RecordHint.kind) return;
+    final before = _hintsShown?.call(hint) ?? _hintCounts[hint] ?? 0;
+    if (!record.skinPolicy.shows(hint, shown: before)) return;
+    _hintCounts[hint] = before + 1;
+    _onHintShown?.call(hint);
+    _kindHint.value = hint;
+    _hintTimer?.cancel();
+    _hintTimer = Timer(_style.hint.shows, hideHint);
+  }
 
   // --- Places ----------------------------------------------------------------
 
@@ -399,6 +443,7 @@ final class ChatRecordSkin extends ChangeNotifier {
   void _onState() {
     if (_$disposed) return;
     final state = record.value;
+    if (state.isPressed || state.phase is! RecordPhase$Idle) hideHint();
     switch (state.phase) {
       case RecordPhase$RecordingHeld(:final recording):
         _show(state, recording, isLocked: false);
@@ -550,7 +595,11 @@ final class ChatRecordSkin extends ChangeNotifier {
   void dispose() {
     if (_$disposed) return;
     _$disposed = true;
-    record.removeListener(_onState);
+    record
+      ..removeListener(_onState)
+      ..removeRequestListener(_onRequest);
+    _hintTimer?.cancel();
+    _kindHint.dispose();
     _ticker.dispose();
     _panel.dispose();
     super.dispose();
