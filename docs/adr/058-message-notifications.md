@@ -430,6 +430,8 @@ the reach of two of them, `openChat` and `soundSettingAlways` above.
 | Backing | The host's: its account's list and sync; on Android also the system's tones. |
 | Missing tone | Falls back to the default sound for that alert. |
 | Limits | The limits for a custom tone (size, length, count, MIME types) are one pure check with the reference's values per platform (V-50), used by both "save for notifications" on a message and "upload" in the picker, so the menu item and the tap agree. |
+| Names | `ToneCatalog` (`tones`, `load`, `resolve` → `ToneFile` ready / pending / missing, `add` → added or a typed refusal, `remove`), `ToneRules.check` (→ `ToneRefusal`), `PlayableNoticeSound.of(choice, catalog)`. |
+| The check | Android: MP3, Ogg, M4A, 100 KB, 5 s, no count limit. iOS and desktop: MP3, 100 KB, 5 s, 100 tones. Web: none is taken, so none is offered. The limits themselves pass; a length that cannot be read does not. A type has one spelling whatever name it came with; the file's extension counts only when the type says nothing. |
 
 **The picker (`chat_ui`),** headless controller first: the scope it edits
 (chat or type), the list from the catalog, default and none, upload,

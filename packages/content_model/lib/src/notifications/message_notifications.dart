@@ -129,12 +129,11 @@ final class MessageNotifications {
   /// null); [visibleChat] is the chat open and visible, or null, and
   /// [readsOnArrival] whether that chat reads a message as it arrives, for a
   /// policy that asks ([NoticeOpenChat.readOnArrival]); without it a visible
-  /// chat does. [soundLimitOf] is a chat's own
-  /// limit, null for none; without it each has [NotificationPolicy.soundLimit].
-  /// [activity] tells, as an alert is made, what the app's audio is busy with, and
-  /// [quietModes] what the system asks for; the caller keeps both. [chats]
-  /// answers every chat the device keeps, for the badge and for a chat not
-  /// heard in a commit yet. [senderOf] names a message's sender (its row's
+  /// chat does. [soundLimitOf] is a chat's own limit, null for none; without
+  /// it each has [NotificationPolicy.soundLimit]. [activity] tells, as an
+  /// alert is made, what the app's audio is busy with, and [quietModes] what
+  /// the system asks for; the caller keeps both. [chats] answers every chat
+  /// the device keeps, for the badge and for a chat not heard in a commit yet. [senderOf] names a message's sender (its row's
   /// [CachedMessage.sender] when null). [onResponse] hears taps, replies
   /// and mark-reads (swipes are the model's), a repeated one dropped.
   MessageNotifications({

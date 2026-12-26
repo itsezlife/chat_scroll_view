@@ -16,6 +16,15 @@ package is pre-1.0.
   - `NotificationPolicy.choiceInFront`, `choiceHidden` and `choiceVolume` say
     how much of the choice a platform follows. The policy has a `copyWith`.
 
+- The tones to choose from:
+  - `ToneCatalog`, a seam over the host's tones: the list, a tone's file
+    (`ToneFile`: ready, pending, missing), add and remove. `FakeToneCatalog`
+    and `ToneCatalogContract` in `testing.dart`.
+  - `ToneRules`: the one check of a file that is to become a tone (type, size,
+    length, count), with a preset per platform and the typed `ToneRefusal`.
+  - `PlayableNoticeSound.of`: what a choice plays now. A tone that is missing,
+    on its way or cannot be looked up plays the default sound, never silence.
+
 - What takes a notice's sound, all of it in `NotificationPolicy`:
   - `MessageNotifications` takes `activity` (a recording, a call; the host
     feeds a plain `NoticeActivity`) and `quietModes`, a `QuietModes` seam over
