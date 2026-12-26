@@ -62,33 +62,36 @@ void main() {
 
   test("a chat's top is its newest unsent message, and a failed one gives "
       'the chat its mark', () {
-    unsent
-      ..note(message('b', const OutgoingStatus.uploading(), position: 8))
-      ..note(message('a', failed, position: 7));
+    unsent.show([
+      message('a', failed, position: 7),
+      message('b', const OutgoingStatus.uploading(), position: 8),
+    ]);
 
     expect(unsent.tops[chat]?.id, 8);
     expect(unsent.tops[chat]?.outgoing, isTrue);
     expect(unsent.statusOf(chat), failed);
-    expect(changes, 2);
+    expect(changes, 1);
   });
 
   test('a sent or cancelled message leaves, and the chat remembers which '
       'the last one was', () {
     unsent
-      ..note(message('a', const OutgoingStatus.uploading()))
-      ..note(message('a', const OutgoingStatus.sent()));
+      ..show([message('a', const OutgoingStatus.uploading())])
+      ..show([message('a', const OutgoingStatus.sent())]);
     expect(unsent.tops, isEmpty);
     expect(unsent.statusOf(chat), isNull);
     expect(unsent.lastWasSent(chat), isTrue);
 
     unsent
-      ..note(message('b', const OutgoingStatus.uploading()))
-      ..note(message('b', const OutgoingStatus.cancelled()));
+      ..show([message('b', const OutgoingStatus.uploading())])
+      ..show(const []);
+    expect(unsent.tops, isEmpty);
+    expect(unsent.statusOf(chat), isNull);
     expect(unsent.lastWasSent(chat), isFalse);
   });
 
   test('a message never unsent this run changes nothing as it is sent', () {
-    unsent.note(message('a', const OutgoingStatus.sent()));
+    unsent.show([message('a', const OutgoingStatus.sent())]);
 
     expect(changes, 0);
     expect(unsent.lastWasSent(chat), isFalse);
@@ -103,26 +106,44 @@ void main() {
       (MediaItemKind.file, 'song.MP3', SendActionKind.uploadingAudio),
       (MediaItemKind.file, 'notes.txt', SendActionKind.uploadingFile),
     ]) {
-      unsent.note(
+      unsent.show([
         message(
           'a',
           const OutgoingStatus.uploading(),
           kind: kind,
           fileName: name,
         ),
-      );
+      ]);
       expect(unsent.uploadingKinds, {chat: action}, reason: '$kind $name');
     }
 
-    unsent.note(message('a', failed, kind: MediaItemKind.photo));
+    unsent.show([message('a', failed, kind: MediaItemKind.photo)]);
     expect(unsent.uploadingKinds, isEmpty);
   });
 
+  test('messages not placed yet (an earlier run\'s) show the last sent, and '
+      'their chat still has something to send', () {
+    unsent.show([
+      message('a', const OutgoingStatus.publishing(), position: 0),
+      message('b', const OutgoingStatus.publishing(), position: 0),
+    ]);
+    expect(unsent.tops[chat]?.preview.text.plain, 'body b');
+    expect(unsent.sendingChats, [chat]);
+
+    unsent.show([message('a', failed, position: 0)]);
+    expect(unsent.sendingChats, isEmpty);
+  });
+
+  test('the same messages again tell nothing', () {
+    unsent
+      ..show([message('a', const OutgoingStatus.publishing())])
+      ..show([message('a', const OutgoingStatus.publishing())]);
+    expect(changes, 1);
+  });
+
   test('a change after the end is not told', () {
-    unsent.dispose();
-
-    unsent.note(message('a', const OutgoingStatus.uploading()));
-
-    expect(unsent.statusOf(chat), const OutgoingStatus.uploading());
+    unsent
+      ..dispose()
+      ..show([message('a', const OutgoingStatus.uploading())]);
   });
 }

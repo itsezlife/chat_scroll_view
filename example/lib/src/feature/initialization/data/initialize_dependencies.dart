@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/feature/app/controller/frame_rate_b
 import 'package:chat_scroll_view_example/src/feature/app/controller/pre_ime_back.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/unsent_chats.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_composition.dart';
@@ -690,6 +691,20 @@ _dependencySteps = <String, _InitializationStep>{
         lastSeen: stores.lastSeen,
       ),
     };
+    // Started after the first frame: a chat opened to send what an earlier
+    // run left reads its history, ahead of the first screen's reads.
+    unawaited(
+      context.start('the unsent messages', afterFirstFrame: true, () async {
+        context.teardowns.own(
+          UnsentChats(
+            chats: chats,
+            outbox: outbox,
+            connection: connection.status,
+          ),
+          (unsent) => unsent.dispose(),
+        );
+      }),
+    );
   },
   // The message notifications beside the account's sync and presence. The
   // platform's plugin, its channels and the backend's settings read are

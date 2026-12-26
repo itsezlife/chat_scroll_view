@@ -168,7 +168,7 @@ const _asked = {
     "start the prepared files' sweep",
     "start the excerpts' sweep",
   ],
-  'Sync the account': ['store account_cache'],
+  'Sync the account': ['store account_cache', 'start the unsent messages'],
   'Show the notifications': [
     'start the notifications plugin',
     'start the notification launch',

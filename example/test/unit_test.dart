@@ -190,6 +190,8 @@ import 'feature/chat/widget/chat_edit_focus_screen_test.dart'
 import 'feature/chat/widget/chat_header_screen_test.dart'
     as chat_header_screen_test;
 import 'feature/chat/widget/chat_header_test.dart' as chat_header_test;
+import 'feature/chat/widget/chat_offline_sends_test.dart'
+    as chat_offline_sends_test;
 import 'feature/chat/widget/chat_open_screen_test.dart'
     as chat_open_screen_test;
 import 'feature/chat/widget/chat_outbox_screen_test.dart'
@@ -1284,6 +1286,10 @@ void main() {
   group(
     'feature/chat/controller/chat_session_test.dart',
     chat_session_test.main,
+  );
+  group(
+    'feature/chat/widget/chat_offline_sends_test.dart',
+    chat_offline_sends_test.main,
   );
   group(
     'feature/chat/widget/chat_open_screen_test.dart',
