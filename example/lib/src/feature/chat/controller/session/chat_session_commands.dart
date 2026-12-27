@@ -47,7 +47,8 @@ import 'package:message_media/message_media.dart';
 final class ChatSession$Commands {
   /// The commands [actions] over the groups they show in. The menu
   /// reads [panel]'s packs; [offersLogs] is whether that of one message opens
-  /// its Logs.
+  /// its Logs. [isGone] says that what a message had went once it was opened;
+  /// [isGroup] is whether the chat is more than one person.
   ChatSession$Commands(
     TeardownStack teardowns, {
     required OpenedChat chat,
@@ -63,6 +64,8 @@ final class ChatSession$Commands {
     required ChatSelectionController selection,
     required ChatSurfaces surfaces,
     required bool offersLogs,
+    required bool Function(int messageId) isGone,
+    required bool isGroup,
   }) : _chat = chat,
        _describe = panel.describe,
        _actions = actions,
@@ -99,6 +102,8 @@ final class ChatSession$Commands {
         ),
       ),
       onLogs: offersLogs ? _openLogs : null,
+      isGone: isGone,
+      isGroup: isGroup,
     );
     quickReaction = MessageQuickReaction(
       setting: quickReactionSetting,

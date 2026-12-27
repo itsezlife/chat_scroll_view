@@ -35,6 +35,7 @@ import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_at
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/controller/library_actions.dart';
+import 'package:content_model/content_model.dart' show ChatKind;
 import 'package:flutter/foundation.dart';
 import 'package:panel_presentation/panel_presentation.dart'
     show PanelPresentationPolicy;
@@ -300,6 +301,12 @@ final class ChatSession {
               composer.viewerEditOf(messageId, item),
         ),
       );
+      viewport.leaveOut(
+        teardowns,
+        isLine: media.sounds.isSpent,
+        changes: media.sounds.openedChanges,
+        source: chat.source,
+      );
       // The draft's preview is drawn as the rows are, once it is asked for.
       late final ChatSession$Bodies bodies;
       composer = group(
@@ -375,6 +382,8 @@ final class ChatSession {
           selection: viewport.selection,
           surfaces: surfaces,
           offersLogs: debugTools?.tools.isNotEmpty ?? false,
+          isGone: media.sounds.isSpent,
+          isGroup: kind.chatKind != ChatKind.direct,
         ),
       );
       final search = group(

@@ -1875,6 +1875,137 @@ void main() {
     }
   });
 
+  group('what goes once it was opened', () {
+    // One item of each kind reads the same: a voice message, a round video, a
+    // photo, a video; an own one is editable while its caption is.
+    const platforms = {
+      'android': _android,
+      'iOS': _iOS,
+      'desktop': _desktop,
+      'web touch': _webTouch,
+      'web mouse': _webMouse,
+    };
+    const goes = MessageMenuSubject(
+      hasMedia: true,
+      canSaveTone: true,
+      life: MessageMenuLife.goes,
+    );
+    const ownCaptioned = MessageMenuSubject(
+      hasText: true,
+      hasMedia: true,
+      editable: true,
+      life: MessageMenuLife.goes,
+    );
+    const gone = MessageMenuSubject(
+      hasText: true,
+      hasMedia: true,
+      editable: true,
+      editPending: true,
+      canSaveTone: true,
+      life: MessageMenuLife.gone,
+    );
+
+    void table(
+      String name,
+      MessageMenuQuery query,
+      Map<String, String> expected,
+    ) => test(name, () {
+      expect({
+        for (final MapEntry(key: platform, value: policy) in platforms.entries)
+          platform: _said(policy.answer(query)),
+      }, expected);
+    });
+
+    table('not opened yet', _q(goes), {
+      'android': 'reply pin delete',
+      'iOS': 'reply pin delete select',
+      'desktop': 'reply pin delete select',
+      'web touch': 'reply pin delete',
+      'web mouse': 'reply pin delete',
+    });
+    table('not opened yet, the own one under a caption', _q(ownCaptioned), {
+      'android': 'reply copy pin edit delete',
+      'iOS': 'reply copy edit pin delete select',
+      'desktop': 'reply edit pin copy delete select',
+      'web touch': 'reply edit copy pin delete',
+      'web mouse': 'reply edit copy pin delete',
+    });
+    table(
+      'not opened yet, a chat the user may not write in',
+      _q(goes, writeAccess: _readOnly),
+      {
+        'android': 'pin delete',
+        'iOS': 'pin delete select',
+        'desktop': 'pin delete select',
+        'web touch': 'pin delete',
+        'web mouse': 'pin delete',
+      },
+    );
+    table('a line, with one person', _q(gone), {
+      'android': 'reply delete',
+      'iOS': 'reply delete',
+      'desktop': 'reply delete',
+      'web touch': 'reply pin delete',
+      'web mouse': 'reply pin delete',
+    });
+    table(
+      'a line, in a group',
+      const MessageMenuQuery(subject: gone, isGroup: true),
+      {
+        'android': 'reply pin delete',
+        'iOS': 'reply delete',
+        'desktop': 'reply delete',
+        'web touch': 'reply pin delete',
+        'web mouse': 'reply pin delete',
+      },
+    );
+    table('a line, pressed beside it', _q(gone, point: _beside), {
+      'android': 'reply delete',
+      'iOS': 'reply delete',
+      'desktop': 'reply delete',
+      'web touch': 'reply pin delete',
+      'web mouse': 'reply pin delete',
+    });
+    table(
+      'a line, while messages are selected',
+      _q(gone, selection: MessageMenuSelection.pressedNotSelected),
+      {
+        'android': '',
+        'iOS': '',
+        'desktop': 'reply delete',
+        'web touch': '',
+        'web mouse': 'reply pin delete',
+      },
+    );
+
+    test('a line is not selected: a long press is its menu, or nothing', () {
+      MessageMenuGestureOutcome longPress(
+        MessageMenuPolicy policy,
+        MessageMenuSubject subject, {
+        MessageMenuSelection selection = MessageMenuSelection.none,
+      }) => policy.outcomeOf(
+        MessageMenuGesture.longPress,
+        _q(subject, selection: selection),
+      );
+      expect(
+        {
+          for (final MapEntry(key: platform, value: policy)
+              in platforms.entries)
+            platform: longPress(policy, gone),
+        },
+        {
+          'android': MessageMenuGestureOutcome.menu,
+          'iOS': MessageMenuGestureOutcome.menu,
+          'desktop': MessageMenuGestureOutcome.menu,
+          'web touch': MessageMenuGestureOutcome.none,
+          'web mouse': MessageMenuGestureOutcome.none,
+        },
+      );
+      expect(longPress(_android, goes), MessageMenuGestureOutcome.selection);
+      expect(longPress(_webTouch, goes), MessageMenuGestureOutcome.none);
+    });
+  });
+
   test('every cell id is unique', () {
     final ids = [for (final (id, _, _, _, _) in _cells) id];
     expect(ids.toSet(), hasLength(ids.length));

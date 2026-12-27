@@ -49,8 +49,10 @@ final class ChatProtectionBinding {
     required this.feedback,
     required this.selection,
     required this.messageProtected,
+    bool Function(int messageId)? selfDestructs,
     Future<bool> Function({required bool secure})? setSecure,
-  }) : setSecure = setSecure ?? _claimWindow(),
+  }) : selfDestructs = selfDestructs ?? _staysAlways,
+       setSecure = setSecure ?? _claimWindow(),
        _protection = capabilities.select((c) => c.protection) {
     _last = _protection.value;
     _protection.addListener(_onProtection);
@@ -69,6 +71,12 @@ final class ChatProtectionBinding {
 
   /// Whether the message with the given id is protected by its own flag.
   final bool Function(int messageId) messageProtected;
+
+  /// Whether the media of the message with the given id goes once it was
+  /// opened.
+  final bool Function(int messageId) selfDestructs;
+
+  static bool _staysAlways(int messageId) => false;
 
   /// Sets the platform's secure flag; answers whether it was applied here.
   final Future<bool> Function({required bool secure}) setSecure;
@@ -95,6 +103,7 @@ final class ChatProtectionBinding {
   /// What protection denies for the message with [messageId].
   ProtectionFlags flagsOf(int messageId) => _protection.value.forMessage(
     messageProtected: messageProtected(messageId),
+    selfDestructs: selfDestructs(messageId),
   );
 
   /// What protection denies for any of [messageIds] (a message selection).
@@ -107,7 +116,8 @@ final class ChatProtectionBinding {
       MediaItemAction.allowedItemActions(
         item,
         protection: _protection.value,
-        messageProtected: messageProtected(messageId),
+        messageProtected:
+            messageProtected(messageId) || selfDestructs(messageId),
       );
 
   /// Whether the message with [messageId] may be copied.

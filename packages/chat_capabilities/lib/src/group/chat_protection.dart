@@ -50,10 +50,20 @@ final class ChatProtection {
   /// forward and save when the message itself is protected
   /// ([messageProtected], which the caller reads from its own model).
   ///
+  /// One whose media goes once it was opened ([selfDestructs]) denies forward
+  /// and save; the words with it are words of the chat, and may be copied.
+  ///
   /// Screen capture is the chat's alone: a protected message does not block
   /// it.
-  ProtectionFlags forMessage({required bool messageProtected}) =>
-      messageProtected ? flags | _protectedMessage : flags;
+  ProtectionFlags forMessage({
+    required bool messageProtected,
+    bool selfDestructs = false,
+  }) =>
+      flags |
+      (messageProtected ? _protectedMessage : ProtectionFlags.none) |
+      (selfDestructs ? _goingMessage : ProtectionFlags.none);
+
+  static final _goingMessage = ProtectionFlags.forward | ProtectionFlags.save;
 
   static final _protectedMessage =
       ProtectionFlags.copy | ProtectionFlags.forward | ProtectionFlags.save;

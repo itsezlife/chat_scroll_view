@@ -211,6 +211,19 @@ enum MessageMenuTextSelection {
   elsewhere,
 }
 
+/// Whether what a message has stays once it was opened.
+enum MessageMenuLife {
+  /// It stays.
+  stays,
+
+  /// It goes once it was opened (at once, or some seconds later), and is
+  /// still there.
+  goes,
+
+  /// It went: the message is a line that says so.
+  gone,
+}
+
 /// The sticker or GIF a message is, for the entries that act on it.
 @immutable
 sealed class MessageMenuContent {
@@ -273,6 +286,7 @@ final class MessageMenuSubject {
     this.editPending = false,
     this.hasEmojiPacks = false,
     this.canSaveTone = false,
+    this.life = MessageMenuLife.stays,
     this.content,
   });
 
@@ -304,6 +318,9 @@ final class MessageMenuSubject {
   /// (`ToneSaver.offers`). A browser never offers it.
   final bool canSaveTone;
 
+  /// Whether what it has stays once it was opened.
+  final MessageMenuLife life;
+
   /// The sticker or GIF it is, or null.
   final MessageMenuContent? content;
 }
@@ -325,6 +342,7 @@ final class MessageMenuQuery {
     this.pressedPhoto = false,
     this.selectsByPointer = false,
     this.hasLogs = false,
+    this.isGroup = false,
   });
 
   /// The message.
@@ -363,6 +381,9 @@ final class MessageMenuQuery {
 
   /// Whether the host keeps a log of the message it can open.
   final bool hasLogs;
+
+  /// Whether the chat is a group or a channel, not one person.
+  final bool isGroup;
 }
 
 /// The policy's answer: the ordered [entries] (none: no menu opens) and
@@ -396,6 +417,8 @@ final class MessageMenuAnswer {
 /// | failed | Retry, Copy (text), Delete | badge: Retry, Delete; bubble: Copy, Delete, Select | Copy, Delete | Copy, Delete |
 /// | selection | no menu | no menu | the selection's entries | touch: no menu; mouse: the selection's entries |
 /// | reactions | sent | sent | sent, on the bubble | sent, outside a selection |
+/// | what goes once it was opened, not opened | the sent menu less Forward, the item's rows, a tone and reactions | the same | the same | the same, less Select |
+/// | the line it leaves | Reply, Pin in a group, Delete; a long press opens it too | Reply, Delete; the same | Reply, Delete | Reply, Pin, Delete; a long press does nothing |
 /// | a tone of its audio, once sent | first | first | before the item's rows | none |
 /// | last, outside a selection | the host's log; then the emoji packs of a sent message | the same | the same, the packs not beside the bubble | the same, the packs beside the bubble only under the touch selection policy |
 ///
@@ -428,16 +451,37 @@ sealed class MessageMenuPolicy {
   MessageMenuGestureOutcome outcomeOf(
     MessageMenuGesture gesture,
     MessageMenuQuery query,
-  ) => _outcomeOf(gesture, _Ask(query));
+  ) {
+    final ask = _Ask(query);
+    final outcome = _outcomeOf(gesture, ask);
+    if (outcome != MessageMenuGestureOutcome.selection ||
+        ask.inSelection ||
+        selects(ask.subject.life)) {
+      return outcome;
+    }
+    return _longPressUnselectable;
+  }
 
   MessageMenuGestureOutcome _outcomeOf(MessageMenuGesture gesture, _Ask ask);
+
+  // What a long press does on a message that is never selected.
+  MessageMenuGestureOutcome get _longPressUnselectable =>
+      MessageMenuGestureOutcome.menu;
+
+  /// Whether a message of [life] may be selected: never a line that says what
+  /// it had went.
+  bool selects(MessageMenuLife life) => life != MessageMenuLife.gone;
 
   /// The entries for [query]: the message's own, less what protection denies,
   /// then the host's. A menu with none of the message's own does not open for
   /// the host's alone.
   MessageMenuAnswer answer(MessageMenuQuery query) {
     final ask = _Ask(query);
-    final answer = _answer(ask);
+    final answer = switch (ask.subject.life) {
+      MessageMenuLife.stays => _answer(ask),
+      MessageMenuLife.goes => _answerGoes(_answer(ask)),
+      MessageMenuLife.gone => _answerGone(ask),
+    };
     final own = [
       for (final entry in answer.entries)
         if (!deniedBy(query.protection, entry)) entry,
@@ -449,6 +493,38 @@ sealed class MessageMenuPolicy {
   }
 
   MessageMenuAnswer _answer(_Ask ask);
+
+  // What goes once it was opened leaves the chat by no way, and nobody
+  // reacts to it; its caption is still words of the chat.
+  MessageMenuAnswer _answerGoes(MessageMenuAnswer answer) => MessageMenuAnswer([
+    for (final entry in answer.entries)
+      if (switch (entry) {
+        MessageMenuEntry.forward ||
+        MessageMenuEntry.forwardItem ||
+        MessageMenuEntry.media ||
+        MessageMenuEntry.saveTone ||
+        MessageMenuEntry.saveGif => false,
+        MessageMenuEntry.select ||
+        MessageMenuEntry.selectUpTo => selects(MessageMenuLife.goes),
+        _ => true,
+      })
+        entry,
+  ], reactions: false);
+
+  // A line has nothing of the message left to act on: it is answered,
+  // pinned and deleted.
+  MessageMenuAnswer _answerGone(_Ask ask) => ask.inSelection && !_opensSelecting
+      ? MessageMenuAnswer.none
+      : MessageMenuAnswer([
+          if (ask.canWrite) MessageMenuEntry.reply,
+          if (_pinsGone(ask.query)) MessageMenuEntry.pin,
+          MessageMenuEntry.delete,
+        ], reactions: false);
+
+  // Whether a menu opens while messages are selected.
+  bool get _opensSelecting => false;
+
+  bool _pinsGone(MessageMenuQuery query) => false;
 
   /// Whether protection [flags] take [entry] away: every copy of the
   /// message's content, Forward, Save GIF and saving a tone. Copy link stays: it copies an
@@ -474,6 +550,9 @@ sealed class MessageMenuPolicy {
 final class MessageMenuPolicy$Android extends MessageMenuPolicy {
   /// Android.
   const MessageMenuPolicy$Android() : super._();
+
+  @override
+  bool _pinsGone(MessageMenuQuery query) => query.isGroup;
 
   // A tap opens the menu (a secondary click, from a mouse, is taken as
   // one); a long press selects, but a failed message's is its menu.
@@ -624,6 +703,9 @@ final class MessageMenuPolicy$Desktop extends MessageMenuPolicy {
   /// A desktop app.
   const MessageMenuPolicy$Desktop() : super._();
 
+  @override
+  bool get _opensSelecting => true;
+
   // A secondary click opens the menu, on the bubble or beside it; a click
   // activates (a link, the media) and opens none, on the failed badge
   // neither. A touchscreen's long press is taken as a secondary click.
@@ -754,6 +836,20 @@ final class MessageMenuPolicy$Web extends MessageMenuPolicy {
   /// Whether a touch drives it (else a mouse).
   final bool touch;
 
+  // What goes once it was opened is a line here before it is opened, too.
+  @override
+  bool selects(MessageMenuLife life) => life == MessageMenuLife.stays;
+
+  @override
+  MessageMenuGestureOutcome get _longPressUnselectable =>
+      MessageMenuGestureOutcome.none;
+
+  @override
+  bool get _opensSelecting => !touch;
+
+  @override
+  bool _pinsGone(MessageMenuQuery query) => true;
+
   // Touch: a tap opens the menu (the failed badge is part of the bubble), a
   // long press selects. Mouse: a secondary click opens it, a click none.
   @override
@@ -865,7 +961,9 @@ final class _Ask {
   // A reply goes into another chat where this one takes none, unless the
   // message may not leave it (desktop, web).
   bool get canReplyByPointer =>
-      canWrite || !query.protection.contains(ProtectionFlags.forward);
+      canWrite ||
+      (subject.life == MessageMenuLife.stays &&
+          !query.protection.contains(ProtectionFlags.forward));
 
   // Text of its own: a sticker or a GIF has none to copy. Protection is
   // applied to the answer as a whole.

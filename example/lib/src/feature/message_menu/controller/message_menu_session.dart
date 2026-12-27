@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
@@ -25,6 +26,7 @@ import 'package:chat_ui/chat_ui.dart'
         MessageMenuGestureOutcome,
         MessageMenuInlineHit,
         MessageMenuPoint,
+        MessageMenuLife,
         MessageMenuPolicy,
         MessageMenuQuery,
         MessageMenuSelection,
@@ -74,6 +76,8 @@ final class MessageMenuSession {
     this.emojiPacks,
     MessageMenuLookup? lookup,
     this.onLogs,
+    this.isGone,
+    this.isGroup = false,
   }) : lookup = lookup ?? MessageMenuLookup(dataSource);
 
   /// The messages the menu opens on.
@@ -114,6 +118,13 @@ final class MessageMenuSession {
   /// ([MessageMenuEntry.logs]). The entry is in the menu of one message
   /// while this is set; the host sets it in debug builds only.
   final ValueChanged<int>? onLogs;
+
+  /// Whether what the message with the given id had went once it was opened;
+  /// null where nothing goes.
+  final bool Function(int messageId)? isGone;
+
+  /// Whether the chat is a group or a channel.
+  final bool isGroup;
 
   var _sessionOpen = false;
 
@@ -261,6 +272,11 @@ final class MessageMenuSession {
         hasEmojiPacks: idle && (emojiPacks?.of(id).isNotEmpty ?? false),
         content: idle ? lookup.contentOf(id) : null,
         canSaveTone: idle && actions.canSaveTone(id),
+        life: switch (dataSource.getMessage(id)) {
+          _ when isGone?.call(id) ?? false => MessageMenuLife.gone,
+          final message? when message.selfDestructs => MessageMenuLife.goes,
+          _ => MessageMenuLife.stays,
+        },
       ),
       point: switch (request.partId) {
         final part when MessageDelivery.isFailedBadge(part) =>
@@ -302,6 +318,7 @@ final class MessageMenuSession {
       },
       selectsByPointer: selectionPolicy is ChatSelectionPolicy$Desktop,
       hasLogs: onLogs != null,
+      isGroup: isGroup,
     );
   }
 

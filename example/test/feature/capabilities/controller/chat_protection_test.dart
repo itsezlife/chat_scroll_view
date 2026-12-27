@@ -30,6 +30,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:listen/listen.dart' as listen;
+import 'package:message_media/message_media.dart' show MediaItemAction;
 
 import '../../../support/chat_actions_fake.dart';
 import '../../../support/menu_surfaces.dart';
@@ -45,6 +46,9 @@ class _Source extends ChatDataSource {
           updatedAt: DateTime(2026),
           content: 'message $id',
           isProtected: id == 3,
+          media: [
+            if (id == 2) MediaItemFixtures.photo(lifetime: MediaLifetime.once),
+          ],
         ),
     ]);
   }
@@ -106,6 +110,7 @@ void main() {
       feedback: feedback,
       selection: selection,
       messageProtected: (id) => source.getMessage(id)?.isProtected ?? false,
+      selfDestructs: (id) => source.getMessage(id)?.selfDestructs ?? false,
       setSecure: ({required secure}) async {
         secureCalls.add(secure);
         return applies;
@@ -120,6 +125,17 @@ void main() {
       capabilities.value = capabilities.value.copyWith(
         protection: ChatProtection(copy: !copy, forward: !forward),
       );
+
+  test('what goes once it was opened leaves the chat by no way but its '
+      'words', () {
+    final (host, selection) = protect();
+    expect(host.flagsOf(2), ProtectionFlags.forward | ProtectionFlags.save);
+    expect(host.canCopy(2), isTrue);
+    expect(selection.isCopyAllowed(2), isTrue);
+    expect(host.itemActionsOf(2, source.getMessage(2)!.media.single), {
+      MediaItemAction.cancelDownload,
+    });
+  });
 
   test('a message protected by its own flag denies copy, forward and save', () {
     final (host, selection) = protect();
