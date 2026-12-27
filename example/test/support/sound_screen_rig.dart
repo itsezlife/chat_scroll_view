@@ -77,7 +77,7 @@ final class SoundScreenRig {
     FakeVoiceRecorder? voice,
     SoundPlatform platform = SoundPlatform.android,
     SpeechRecogniser? speech,
-    ChatDeliveryKind kind = ChatDeliveryKind.group,
+    ChatDeliveryKind kind = ChatDeliveryKind.standard,
     Duration? peerReadDelay,
   }) async {
     final engines = FakePlayerBackend();
