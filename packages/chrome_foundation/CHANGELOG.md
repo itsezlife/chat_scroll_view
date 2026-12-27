@@ -6,6 +6,10 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a spinner's colour)
+
+- `ChromeSpinner.color`, the palette's accent without one.
+
 ### Added (content that goes once it is opened)
 
 - **Breaking**: `AttachTimerStrings` requires `custom` and `customSeconds`,

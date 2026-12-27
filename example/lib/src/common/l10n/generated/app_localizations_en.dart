@@ -2653,6 +2653,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backendUnavailable => 'Backend unavailable';
 
   @override
+  String get chatOpening => 'Loading messages';
+
+  @override
   String get chatOpenFailed => 'Couldn\'t open the chat';
 
   @override

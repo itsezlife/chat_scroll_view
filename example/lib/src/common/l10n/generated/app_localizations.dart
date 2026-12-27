@@ -3608,6 +3608,12 @@ abstract class AppLocalizations {
   /// **'Сервер недоступен'**
   String get backendUnavailable;
 
+  /// No description provided for @chatOpening.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сообщения загружаются'**
+  String get chatOpening;
+
   /// No description provided for @chatOpenFailed.
   ///
   /// In ru, this message translates to:

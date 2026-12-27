@@ -4,7 +4,7 @@ import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
 import 'package:chrome_foundation/src/theme/chrome_theme_scope.dart';
 import 'package:flutter/widgets.dart';
 
-/// A busy indicator: a three-quarter arc in the accent turning once every
+/// A busy indicator: a three-quarter arc in [color] turning once every
 /// [turnPeriod], in an [extent] square.
 ///
 /// The arc is [strokeWidth] wide with round ends, inset [inset] from the
@@ -16,6 +16,7 @@ class ChromeSpinner extends StatefulWidget {
     this.extent = defaultExtent,
     this.strokeWidth = 3,
     this.inset = 4,
+    this.color,
     super.key,
   });
 
@@ -34,6 +35,9 @@ class ChromeSpinner extends StatefulWidget {
 
   /// How far the arc is inset from the square.
   final double inset;
+
+  /// The arc; the palette's accent without one.
+  final Color? color;
 
   @override
   State<ChromeSpinner> createState() => _ChromeSpinnerState();
@@ -71,7 +75,7 @@ class _ChromeSpinnerState extends State<ChromeSpinner>
       child: CustomPaint(
         painter: _ArcPainter(
           _turn,
-          ChromeThemeScope.paletteOf(context).accent,
+          widget.color ?? ChromeThemeScope.paletteOf(context).accent,
           strokeWidth: widget.strokeWidth,
           inset: widget.inset,
         ),
