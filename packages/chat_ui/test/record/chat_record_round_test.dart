@@ -251,6 +251,31 @@ void main() {
     });
   });
 
+  for (final (name, style, follows) in [
+    ('android', ChatRecordStyle.android, false),
+    ('ios', ChatRecordStyle.ios, false),
+    ('desktop', ChatRecordStyle.desktop, true),
+  ]) {
+    testWidgets('$name: a loud round video ${follows ? 'moves' : 'leaves'} '
+        'the waves of the button', (tester) async {
+      final rig = await RoundRig.pump(tester, style: style);
+      await rig.lock();
+      for (var i = 0; i < 60; i++) {
+        rig.session.record(const Duration(milliseconds: 16), level: 1);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(rig.skin.moment.level, follows ? greaterThan(.5) : 0);
+      for (final wave in rig.skin.waves) {
+        expect(
+          wave.scale,
+          follows
+              ? greaterThan(wave.spec.restScale + .1)
+              : closeTo(wave.spec.restScale, 1e-6),
+        );
+      }
+    });
+  }
+
   testWidgets('at its longest the ring is full, and the take waits', (
     tester,
   ) async {

@@ -487,6 +487,7 @@ class _MediaBubbleState extends State<MediaBubble> {
         items: _items,
         availableWidth: screen.width,
         gutter: widget.gutter,
+        textDirection: direction,
         growthWidth: math.max(
           0,
           room - besideWidth - 2 * widget.host.policy.corners.bubbleInset,

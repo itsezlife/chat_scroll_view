@@ -1100,7 +1100,8 @@ final class MediaFileStackPolicy {
       gutter: round.growth?.takesGutter ?? false ? input.gutter : 0,
       timeShift: round.growth?.timeShift ?? 0,
       growth: playing ? 1 : 0,
-      isOutgoing: input.isOutgoing,
+      standsRight:
+          input.isOutgoing == (input.textDirection == TextDirection.ltr),
       hasButton: hasButton,
     );
   }
