@@ -316,31 +316,45 @@ class _MediaBubbleState extends State<MediaBubble> {
         bubble: _onceBubble,
       );
 
-  // Where the message is now: the voice's bubble, the round video's circle.
+  // What of the bubble goes to the surface: the round video's circle, or the
+  // voice with the bubble's inset around it. The name and the caption stay.
+  Rect? _oncePart() {
+    final box = _bubbleKey.currentContext?.findRenderObject();
+    final media = box is RenderMediaBubbleBox ? box.mediaRect : null;
+    if (media == null) return null;
+    return switch (_onceCircle) {
+      final circle? => circle.shift(media.topLeft),
+      null => media.inflate(widget.host.policy.corners.bubbleInset),
+    };
+  }
+
+  Rect? get _onceCircle =>
+      _layout?.blocks.whereType<MediaBlock$Round>().firstOrNull?.circle;
+
+  // The voice's shape as it leaves the bubble. A round video has none around
+  // it.
+  RRect? _onceShape() => switch (_oncePart()) {
+    final part? when _onceCircle == null => widget.borderRadius.toRRect(part),
+    _ => null,
+  };
+
+  // Where that is now.
   ViewOnceAnchor? _onceAnchor() {
     final context = _bubbleKey.currentContext;
-    if (context == null) return null;
+    final part = _oncePart();
+    if (context == null || part == null) return null;
     RenderObject? chat;
     context.visitAncestorElements((element) {
       if (element.widget is! ChatScrollView) return true;
       chat = element.findRenderObject();
       return false;
     });
-    final at = ViewOnceAnchor.between(context.findRenderObject(), chat);
-    final circle = _layout?.blocks
-        .whereType<MediaBlock$Round>()
-        .firstOrNull
-        ?.circle;
-    return at == null || circle == null
-        ? at
-        : ViewOnceAnchor(
-            rect: circle.shift(at.rect.topLeft),
-            viewport: at.viewport,
-          );
+    return ViewOnceAnchor.between(context.findRenderObject(), chat, part: part);
   }
 
   Widget _onceBubble(BuildContext context, MessageMediaPolicy policy) {
     final input = _input!;
+    final layout = policy.layout(input);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: widget.color,
@@ -348,24 +362,30 @@ class _MediaBubbleState extends State<MediaBubble> {
       ),
       child: Stack(
         children: [
-          MessageMediaView(
-            layout: policy.layout(input),
-            items: _items,
-            policy: policy,
-            isOutgoing: widget.isOutgoing,
-            contentOpened: _isOpened,
-            fileRowColors: _fileRowColors,
-          ),
-          PositionedDirectional(
-            end: 10,
-            bottom: 8,
-            child: DeliveryMeta(
-              createdAt: widget.createdAt,
-              color: widget.metaColor,
-              delivery: widget.delivery,
-              edited: widget.edited,
+          Padding(
+            padding: EdgeInsets.all(policy.corners.bubbleInset),
+            child: MessageMediaView(
+              layout: layout,
+              items: _items,
+              policy: policy,
+              isOutgoing: widget.isOutgoing,
+              contentOpened: _isOpened,
+              fileRowColors: _fileRowColors,
             ),
           ),
+          // Under a caption the time is the caption's, and stays with it.
+          if (MediaBubbleTime.of(layout, input) ==
+              MediaBubbleTime.inLastFileRow)
+            PositionedDirectional(
+              end: 10,
+              bottom: 8,
+              child: DeliveryMeta(
+                createdAt: widget.createdAt,
+                color: widget.metaColor,
+                delivery: widget.delivery,
+                edited: widget.edited,
+              ),
+            ),
         ],
       ),
     );
@@ -728,6 +748,7 @@ class _MediaBubbleState extends State<MediaBubble> {
         final once? when _items.any(OnceOpening.takes) => ViewOnceRow(
           once: once,
           itemId: _items.first.id,
+          part: _onceShape,
           child: bubble,
         ),
         _ => bubble,

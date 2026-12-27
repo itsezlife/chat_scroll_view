@@ -34,7 +34,7 @@ typedef ViewOnceMessageBuilder =
 ///
 /// ```dart
 /// // In the chat, the row leaves its place while the item is away.
-/// ViewOnceRow(once: once, itemId: item.id, child: bubble);
+/// ViewOnceRow(once: once, itemId: item.id, part: voiceShape, child: bubble);
 ///
 /// // On a tap on the row:
 /// ViewOnceSurface.open(
@@ -42,7 +42,7 @@ typedef ViewOnceMessageBuilder =
 ///   once: once,
 ///   request: ViewOnceRequest(entry: entry, peerName: 'Ada'),
 ///   style: ViewOnceStyle.of(platform),
-///   anchor: () => ViewOnceAnchor.between(rowBox, chatBox),
+///   anchor: () => ViewOnceAnchor.between(rowBox, chatBox, part: voiceRect()),
 ///   message: (context, surface) => VoiceBubble(
 ///     message,
 ///     policy: ViewOnceMedia.over(chatPolicy, surface.style),
@@ -60,7 +60,8 @@ abstract final class ViewOnceSurface {
   /// Opens [request] by [once]; completes once the surface has gone. A second
   /// call while one is open does nothing.
   ///
-  /// [anchor] tells where the message is in the chat, or null while it is not
+  /// [anchor] tells where the message is in the chat, exactly as [message]
+  /// draws it (`ViewOnceAnchor.between(part:)`), or null while it is not
   /// on the screen; it is asked on each frame of the way back, so the message
   /// goes to where its row is then. [onRefused] hears why the item did not
   /// open, or could not go on, once the surface has gone. [overlay] lays the
@@ -190,6 +191,8 @@ class _SurfaceState extends State<_Surface> with TickerProviderStateMixin {
     if (_hasBegun) return;
     _hasBegun = true;
     _anchor = _findAnchor();
+    _open.addListener(_tellRow);
+    _tellRow();
     _open.animateTo(
       1,
       duration: _speed.scale(_motion.open),
@@ -231,6 +234,22 @@ class _SurfaceState extends State<_Surface> with TickerProviderStateMixin {
       rect: anchor.rect.shift(shift),
       viewport: anchor.viewport.shift(shift),
     );
+  }
+
+  /// The rest of the row's bubble goes along with the message.
+  void _tellRow() {
+    if (widget.once.isDisposed) return;
+    final travels = switch (_leave) {
+      null => _motion.travels,
+      final leave => leave == ViewOnceLeave.toRow,
+    };
+    widget.once.moved(switch (_anchor) {
+      final anchor? when travels => ViewOnceAway(
+        _open.value.clamp(0.0, 1.0),
+        _frameIn(_windowOf(context)).message.topLeft - anchor.rect.topLeft,
+      ),
+      _ => ViewOnceAway.gone,
+    });
   }
 
   void _look() {
@@ -296,6 +315,7 @@ class _SurfaceState extends State<_Surface> with TickerProviderStateMixin {
       _leave = leave;
       _stood = stood;
     });
+    _tellRow();
     final isBack = leave == ViewOnceLeave.toRow;
     final motion = _motion;
     if (state.isSpent && motion.spentDelay > Duration.zero && !isStill) {

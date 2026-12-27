@@ -13,18 +13,30 @@ final class ViewOnceAnchor {
 
   /// The anchor of the message drawn by [message], in the chat drawn by
   /// [chat]; null once either is gone or the message is off the screen.
-  static ViewOnceAnchor? between(RenderObject? message, RenderObject? chat) {
+  ///
+  /// [part] is what of the message goes to the surface, in its coordinates:
+  /// what else its bubble holds (the sender's name, a caption) stays in the
+  /// row. Without it the whole message goes.
+  static ViewOnceAnchor? between(
+    RenderObject? message,
+    RenderObject? chat, {
+    Rect? part,
+  }) {
     if (message is! RenderBox || !message.attached || !message.hasSize) {
       return null;
     }
     if (chat is! RenderBox || !chat.attached || !chat.hasSize) return null;
-    final rect = message.localToGlobal(Offset.zero) & message.size;
+    final rect = MatrixUtils.transformRect(
+      message.getTransformTo(null),
+      part ?? Offset.zero & message.size,
+    );
     final viewport = chat.localToGlobal(Offset.zero) & chat.size;
     if (!rect.overlaps(viewport)) return null;
     return ViewOnceAnchor(rect: rect, viewport: viewport);
   }
 
-  /// The voice message's bubble, or the round video's circle.
+  /// The voice message, with the bubble's inset around it, or the round
+  /// video's circle: exactly what flies.
   final Rect rect;
 
   /// What of the window the chat's rows show in.

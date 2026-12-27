@@ -6,6 +6,11 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Added (where a bubble's media is)
+
+- `RenderMediaBubbleBox.mediaRect`: the media in its bubble, under the name and
+  beside the caption.
+
 ### Changed (a round video seen once)
 
 - Its row does not play and is covered, sent or received, with the mark of what

@@ -239,6 +239,8 @@ import 'feature/audio/widget/chat_once_menu_test.dart' as chat_once_menu_test;
 import 'feature/audio/widget/chat_once_own_test.dart' as chat_once_own_test;
 import 'feature/audio/widget/chat_once_picture_test.dart'
     as chat_once_picture_test;
+import 'feature/audio/widget/chat_once_return_test.dart'
+    as chat_once_return_test;
 import 'feature/audio/widget/chat_once_round_test.dart' as chat_once_round_test;
 import 'feature/audio/widget/chat_once_test.dart' as chat_once_test;
 import 'feature/audio/widget/chat_once_video_test.dart' as chat_once_video_test;
@@ -2222,6 +2224,10 @@ void main() {
   group(
     'feature/audio/widget/chat_once_picture_test.dart',
     chat_once_picture_test.main,
+  );
+  group(
+    'feature/audio/widget/chat_once_return_test.dart',
+    chat_once_return_test.main,
   );
   group(
     'feature/audio/widget/chat_once_round_test.dart',

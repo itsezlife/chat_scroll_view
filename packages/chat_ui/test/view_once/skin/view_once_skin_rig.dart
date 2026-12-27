@@ -267,13 +267,16 @@ final class ViewOnceSkinRig {
   Rect get rowRect => tester.getRect(find.byKey(_row));
 
   /// Whether the row is painted.
-  bool get showsRow => tester
-      .widget<Visibility>(
+  bool get showsRow => !tester
+      .widget<IgnorePointer>(
         find
-            .ancestor(of: find.byKey(_row), matching: find.byType(Visibility))
+            .descendant(
+              of: find.byType(ViewOnceRow),
+              matching: find.byType(IgnorePointer),
+            )
             .first,
       )
-      .visible;
+      .ignoring;
 }
 
 /// Something behind the message for the blur to show.

@@ -258,6 +258,38 @@ void main() {
       expect(find.byType(ViewOnceDustView), findsNothing);
     });
 
+    testWidgets('the row hears of the way there and back, and of no other', (
+      tester,
+    ) async {
+      final rig = await ViewOnceSkinRig.pump(tester, isIncoming: false);
+      final away = rig.once.once.away;
+      final row = rig.rowRect;
+      await rig.open(settle: Duration.zero);
+      expect(away.value, ViewOnceAway.home);
+      await rig.run(const Duration(seconds: 1));
+      expect(away.value.share, 1);
+      expect(
+        away.value.shift,
+        offsetMoreOrLessEquals(rig.messageRect.topLeft - row.topLeft),
+      );
+      await tester.tap(button(strings.close));
+      await rig.run(const Duration(milliseconds: 100));
+      expect(away.value.share, inExclusiveRange(0, 1));
+      expect(
+        away.value.shift,
+        offsetMoreOrLessEquals(rig.messageRect.topLeft - row.topLeft),
+      );
+      await rig.run(const Duration(seconds: 1));
+      expect(away.value, ViewOnceAway.home);
+
+      final got = await ViewOnceSkinRig.pump(tester);
+      await got.open();
+      await tester.tap(button(strings.closeAndDelete));
+      await got.run(const Duration(milliseconds: 100));
+      expect(got.once.once.away.value, ViewOnceAway.gone);
+      await got.run(const Duration(seconds: 3));
+    });
+
     testWidgets('one whose row has gone fades', (tester) async {
       final rig = await ViewOnceSkinRig.pump(tester, isIncoming: false);
       await rig.open();

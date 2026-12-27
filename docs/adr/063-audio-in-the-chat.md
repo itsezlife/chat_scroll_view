@@ -411,3 +411,10 @@ Settled since:
   the desktop and the web, and not on iOS (`MessagePreviewPolicy`;
   MessageObject.java 6258–6261, NotificationsController.java 2442–2445,
   data_media_types.cpp 1264–1276, messageForReply.ts 156–216).
+- What of a row goes to the surface (amended 2026-12-27). The item's part:
+  the voice with its bubble's inset, the round video's circle, the cell of a
+  photo or a video. Its place is read live, also while it flies. The rest of
+  the bubble (a name, a caption) goes along by the same shift, fades as the
+  part leaves and is back when it lands. Android moves a second cell of the
+  row's size laid over the row and reads the row's place again at closing
+  (SecretVoicePlayer.java `setupTranslation`); its opened cell has no name.
