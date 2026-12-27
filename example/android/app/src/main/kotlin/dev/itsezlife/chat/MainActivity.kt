@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioManager
 import android.os.Build
 import android.os.Environment
 import android.view.KeyEvent
@@ -119,6 +120,16 @@ class MainActivity : FlutterActivity() {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     }
                     result.success(true)
+                }
+                // At the ear the keys change how loud the earpiece is; away
+                // from it, what the system says.
+                "volumeKeysAtEar" -> {
+                    volumeControlStream = if (call.arguments == true) {
+                        AudioManager.STREAM_VOICE_CALL
+                    } else {
+                        AudioManager.USE_DEFAULT_STREAM_TYPE
+                    }
+                    result.success(null)
                 }
                 else -> result.notImplemented()
             }

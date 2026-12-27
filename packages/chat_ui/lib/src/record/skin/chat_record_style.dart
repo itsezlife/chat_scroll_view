@@ -4,6 +4,7 @@ import 'package:chat_ui/src/record/skin/record_flight.dart';
 import 'package:chat_ui/src/record/skin/record_live_wave.dart';
 import 'package:chat_ui/src/record/skin/record_preview_style.dart';
 import 'package:chat_ui/src/record/skin/record_round_style.dart';
+import 'package:chat_ui/src/record/skin/record_transcript_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/widgets.dart';
@@ -1265,6 +1266,7 @@ final class ChatRecordStyle extends Equatable {
     this.hint = const RecordHintSpec(),
     this.preview = RecordPreviewSpec.android,
     this.flight = RecordFlightSpec.android,
+    this.transcript = const RecordTranscriptSpec(),
     this.comesAtStart = true,
   });
 
@@ -1732,6 +1734,9 @@ final class ChatRecordStyle extends Equatable {
   /// grows and fades where it is. A round video's is `RecordRoundMotion.flight`.
   final RecordFlightSpec? flight;
 
+  /// The words over the row, where the session writes down what is said.
+  final RecordTranscriptSpec transcript;
+
   /// Whether the control comes as soon as a recording starts, before the
   /// microphone or the camera answers; otherwise once it records. Not before
   /// `ChatRecordState.showsStart`: never under the system's question. A round
@@ -1754,6 +1759,7 @@ final class ChatRecordStyle extends Equatable {
     RecordPreviewSpec? preview,
     RecordFlightSpec? flight,
     bool withoutFlight = false,
+    RecordTranscriptSpec? transcript,
     bool? comesAtStart,
   }) => ChatRecordStyle(
     circle: circle ?? this.circle,
@@ -1765,6 +1771,7 @@ final class ChatRecordStyle extends Equatable {
     hint: hint ?? this.hint,
     preview: preview ?? this.preview,
     flight: withoutFlight ? null : flight ?? this.flight,
+    transcript: transcript ?? this.transcript,
     comesAtStart: comesAtStart ?? this.comesAtStart,
   );
 
@@ -1779,6 +1786,7 @@ final class ChatRecordStyle extends Equatable {
     hint,
     preview,
     flight,
+    transcript,
     comesAtStart,
   ];
 }

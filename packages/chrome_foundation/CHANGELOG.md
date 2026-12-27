@@ -11,6 +11,11 @@ package is pre-1.0.
 - `SpentMediaStrings`: the line in place of media that went once it was opened.
   **Breaking**: `ViewOnceStrings` and `ChatListStrings` require it as `spent`.
 
+### Added (the words of a recording)
+
+- `RecordStrings.listening`, `noWords` and `sendAsText`. **Breaking** for a host
+  that makes its own `RecordStrings`.
+
 ### Changed (audio, reviewed)
 
 - `HeaderPanelController`: a listener added twice hears once, and nothing is

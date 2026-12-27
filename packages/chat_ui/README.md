@@ -593,13 +593,14 @@ final playback = ChatItemPlayback(
   owner: chatId,
   entryOf: rows.playbackEntryOf,
   startOf: (entry) => store.positionOf(entry.key),
-  queueOf: (entry) => PlaybackSourceQueue(
+  queueOf: (entry, start) => PlaybackSourceQueue(
     ChatHistoryQueueSource(
       start: entry,
       shown: source,
       open: () => histories.open(chatId), // a ChatPlaybackHistory of its own
       entriesOf: playbackEntriesOf,
     ),
+    start: start, // a tap, a raise, a volume key
     policy: queuePolicy,
   ),
 );
@@ -611,7 +612,34 @@ MediaItemPlaybackScope(playback: playback, child: chat);
 | what a tap starts | `queueOf`: any `PlaybackQueue`; over a list of your own, `ChatListQueueSource` |
 | what counts as listened to | the `ContentOpenedPolicy` of `ContentOpened`, `ChatListenedSink.kinds` |
 | what plays, and as what | the entries you read from a message |
-| how loud an item is, its transcript | `level`, `onTranscript` |
+| how loud an item is, its transcript | `level` (the player's own by default), `onTranscript` |
+
+A phone at the ear, and the volume keys. Both are made with the open chat; set
+`isInFront` as it comes to the front and is covered, and dispose them when it
+closes:
+
+```dart
+final raise = ChatRaiseCoordinator(
+  detector: ear, // the one the sound arbiter has
+  policy: ChatRaisePolicy.of(platform),
+  record: record,
+  playback: playback,
+  entries: () => loadedOldestFirst,
+  facts: () => ChatRaiseFacts(hasText: composer.hasText),
+);
+final volumeStart = ChatVolumeKeyStart(
+  keys: volumeKeys,
+  playback: playback,
+  candidates: mediaState.startCandidates,
+  record: record,
+);
+```
+
+A raise goes on with a paused recording, plays the first voice nobody heard, or
+records one; lowering the phone turns that recording into a take that waits.
+`ChatRaisePolicy` says which of these a platform does and what is in the way
+(`copyWith`, or `off`); the user's switches are the arbiter's `SoundInputs`. A
+volume key starts the round video on screen with its sound.
 
 ### What plays once
 
@@ -835,6 +863,19 @@ sends: its icon is the host's, by `record.value.panel`.
 | one part | `deleteBuilder`, `stripBuilder`, `resumeBuilder` of `ChatRecordPreview`; `dropBuilder`, `onceBuilder`, `sideHintBuilder` of `ChatRecordButton` |
 | the questions | `confirm`; `ChatRecordAlert` is the stock one |
 | all of it | widgets of your own on `ChatRecordController`: `trim`, `playPreview`, `pausePreview`, `seekPreview`, `setViewOnce` |
+
+#### The words of a recording
+
+A session made with `RecordSpeech` writes down what is said. Then
+`ChatRecordButton` shows the words over the row as they come, for a locked
+recording and for a dictation. Once the take waits a button in that field sends
+the words in place of the voice (`ChatRecordController.sendText`), and the trim
+takes away the words it cuts. Without `RecordSpeech` nothing shows.
+
+| To change | Use |
+| --- | --- |
+| a size, a time, the number of lines | `RecordTranscriptSpec` in `ChatRecordStyle.transcript` |
+| the field | `transcriptBuilder` of `ChatRecordButton`, over `skin.transcript` |
 
 #### Round videos
 

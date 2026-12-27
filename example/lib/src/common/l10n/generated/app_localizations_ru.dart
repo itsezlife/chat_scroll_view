@@ -2926,6 +2926,24 @@ class AppLocalizationsRu extends AppLocalizations {
   String get cuesHapticsDetail => 'Долгие нажатия, свайпы, запись';
 
   @override
+  String get raiseToListen => 'Слушать у уха';
+
+  @override
+  String get raiseToListenDetail =>
+      'Поднесите телефон к уху, и голосовое сообщение зазвучит в разговорном динамике';
+
+  @override
+  String get raiseToListenBothDetail =>
+      'У уха голосовые сообщения звучат в разговорном динамике, а если слушать нечего, начинается запись';
+
+  @override
+  String get raiseToSpeak => 'Говорить у уха';
+
+  @override
+  String get raiseToSpeakDetail =>
+      'В чате телефон у уха включает первое непрослушанное голосовое сообщение или начинает запись';
+
+  @override
   String get cuesNoticeVibration => 'Вибрация уведомлений в приложении';
 
   @override
@@ -4096,6 +4114,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get recordTrimConfirm => 'ОК';
+
+  @override
+  String get recordListening => 'Слушаю…';
+
+  @override
+  String get recordNoWords => 'Текст не распознан';
+
+  @override
+  String get recordSendAsText => 'Отправить текстом';
 
   @override
   String get playerYou => 'Вы';

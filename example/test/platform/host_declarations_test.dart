@@ -3,7 +3,7 @@
 ///
 /// | Platform | Out of sight | Asked for |
 /// | --- | --- | --- |
-/// | Android | the media playback service and its permissions | the system's own words |
+/// | Android | the media playback service and its permissions, the screen's lock at the ear | the system's own words |
 /// | iOS | the `audio` background mode | the property list, a Russian text beside it |
 /// | macOS | nothing to declare | as iOS |
 ///
@@ -25,6 +25,8 @@ void main() {
       'FOREGROUND_SERVICE_MEDIA_PLAYBACK',
       // The link of a wireless headset, before Android 12.
       'MODIFY_AUDIO_SETTINGS',
+      // The screen goes dark at the ear.
+      'WAKE_LOCK',
     ]) {
       expect(manifest, contains('"android.permission.$permission"'));
     }
@@ -42,6 +44,24 @@ void main() {
     );
     // A tap on the entry comes back to the activity that is there.
     expect(manifest, contains('android:launchMode="singleTop"'));
+  });
+
+  test('Android hears which volume the keys change at the ear', () {
+    final activity = File(
+      'android/app/src/main/kotlin/dev/itsezlife/chat/MainActivity.kt',
+    ).readAsStringSync();
+    final answer = RegExp(
+      r'"volumeKeysAtEar" -> \{(.*?)\n {16}\}',
+      dotAll: true,
+    ).firstMatch(activity)?.group(1);
+    expect(
+      answer,
+      allOf(
+        contains('volumeControlStream'),
+        contains('AudioManager.STREAM_VOICE_CALL'),
+        contains('AudioManager.USE_DEFAULT_STREAM_TYPE'),
+      ),
+    );
   });
 
   test('iOS plays on in the background', () {

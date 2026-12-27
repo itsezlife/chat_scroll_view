@@ -1132,6 +1132,7 @@ _dependencySteps = <String, _InitializationStep>{
       ..chat = ChatComposition.dependencies(
         account: dependencies.account,
         notifications: dependencies.notifications,
+        audio: dependencies.audio,
         playback: dependencies.playback,
         transcription: dependencies.transcription,
         recording: dependencies.recording,

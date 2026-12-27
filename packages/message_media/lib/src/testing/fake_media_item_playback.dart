@@ -57,6 +57,12 @@ final class FakeMediaItemPlayback implements MediaItemPlayback {
   void putLevel(MediaItemId id, MediaPlaybackLevel? level) =>
       _levelOf(id).value = level;
 
+  /// Whether somebody listens to how loud [id] is.
+  bool hearsLevel(MediaItemId id) =>
+      // The fake's own notifier.
+      // ignore: invalid_use_of_protected_member
+      _levels[id]?.hasListeners ?? false;
+
   /// Moves what plays on by [time].
   void tick(Duration time) {
     for (final state in _states.values) {

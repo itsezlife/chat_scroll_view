@@ -130,6 +130,12 @@ final class ChatPlayback implements MessageSounds {
     _ => null,
   };
 
+  /// What the loaded messages have to play, the oldest first.
+  Iterable<ChatPlaybackEntry> get entries => [
+    for (final message in loaded)
+      if (message case ChatMessage$User(media: [_, ...])) message,
+  ].sorted((a, b) => a.id.compareTo(b.id)).expand(_entriesOf);
+
   /// The chat's messages that are loaded.
   Iterable<IChatMessage> get loaded => _source.loadedMessages;
 
@@ -191,14 +197,16 @@ final class ChatPlayback implements MessageSounds {
 
   // The outbox keeps the source for the app's run, so what plays reads on in
   // it when the chat is left.
-  PlaybackQueue _queueOf(ChatPlaybackEntry entry) => PlaybackSourceQueue(
-    ChatHistoryQueueSource(
-      start: entry,
-      open: () => ChatPlaybackHistory(source: _source, onClose: () {}),
-      entriesOf: _entriesOf,
-    ),
-    policy: PlaybackQueuePolicy.of(_app.platform),
-  );
+  PlaybackQueue _queueOf(ChatPlaybackEntry entry, PlaybackStart start) =>
+      PlaybackSourceQueue(
+        ChatHistoryQueueSource(
+          start: entry,
+          open: () => ChatPlaybackHistory(source: _source, onClose: () {}),
+          entriesOf: _entriesOf,
+        ),
+        policy: PlaybackQueuePolicy.of(_app.platform),
+        start: start,
+      );
 
   /// The chat's screen is gone. Idempotent.
   void close() {

@@ -27,6 +27,7 @@ class ChatRecordTrimStrip extends StatefulWidget {
   const ChatRecordTrimStrip({
     required this.take,
     required this.onTrim,
+    this.onTrimming,
     this.rules = RecordTrimRules.android,
     this.spec = const RecordTrimSpec(),
     this.frameBuilder,
@@ -50,6 +51,10 @@ class ChatRecordTrimStrip extends StatefulWidget {
   /// Hears which part is kept, null for all of it. Null where nothing can be
   /// cut: the line has no handles then.
   final ValueChanged<RecordTrim?>? onTrim;
+
+  /// Hears what a handle held by a finger would keep as it moves, and null
+  /// once it is let go.
+  final ValueChanged<({RecordTrim? range})?>? onTrimming;
 
   /// How it may be cut; null where it may not.
   final RecordTrimRules? rules;
@@ -210,6 +215,7 @@ class _ChatRecordTrimStripState extends State<ChatRecordTrimStrip>
     switch (_touch) {
       case _Touch.trims:
         setState(() => _dragged = line.moved(_held!, line.timeAt(x - _heldBy)));
+        widget.onTrimming?.call((range: _dragged));
       case _Touch.presses:
         if ((x - _downAt).abs() <= kTouchSlop / 2) return;
         if (_wasPlaying) widget.onPause?.call();
@@ -245,6 +251,7 @@ class _ChatRecordTrimStripState extends State<ChatRecordTrimStrip>
       case _Touch.trims:
         widget.bubble == null ? _over.hide() : _bubble.reverse();
         if (isDone && kept != widget.take.trim) widget.onTrim?.call(kept);
+        widget.onTrimming?.call(null);
         _afterTrim(isDone ? kept : widget.take.trim, handle!, isDone: isDone);
       case _Touch.presses:
         if (!isDone) return;

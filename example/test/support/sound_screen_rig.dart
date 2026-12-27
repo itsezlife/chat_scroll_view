@@ -28,6 +28,8 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
+import 'package:mpx_capture/mpx_capture.dart';
+import 'package:mpx_capture/testing.dart' show FakeVoiceRecorder;
 import 'package:mpx_core/mpx_core.dart'
     show RecordKind, RecordSkinPolicies, SoundPlatform;
 import 'package:mpx_core/testing.dart';
@@ -52,20 +54,27 @@ final class SoundScreenRig {
     this.keyboard,
     this._session,
     this._source,
-    this._kind,
-  );
+    this._kind, {
+    required this.ear,
+    required this.volumeKeys,
+    required this.samples,
+  });
 
   /// The chat.
   static const ChatId chat = ChatId('chat');
 
   /// Pumps the screen. Without [canPlay] no engine plays anything; without
   /// [records] the device has no recorder. With [playsOnce] the last voice is
-  /// one that is played once. The voices' words are what [speech] hears.
+  /// one that is played once, with [endsInRound] a round video. The voices'
+  /// words are what [speech] hears. A [voice] is recorded by the real session
+  /// over it instead of the fake one.
   static Future<SoundScreenRig> pump(
     WidgetTester tester, {
     bool canPlay = true,
     bool records = true,
     bool playsOnce = false,
+    bool endsInRound = false,
+    FakeVoiceRecorder? voice,
     SoundPlatform platform = SoundPlatform.android,
     SpeechRecogniser? speech,
     ChatDeliveryKind kind = ChatDeliveryKind.group,
@@ -75,6 +84,9 @@ final class SoundScreenRig {
     final toneFiles = FakeToneFiles();
     final keyboard = SoftKeyboardPort$Fake();
     addTearDown(keyboard.dispose);
+    final ear = FakeRaiseDetector();
+    final volumeKeys = FakePlaybackVolumeKeys();
+    final samples = FakeSampleHands();
     FakeRecordSession? session;
     final transfers = FakeOutboxTransfers();
     final dependencies = (await tester.runAsync(
@@ -86,7 +98,9 @@ final class SoundScreenRig {
         sound: () => SoundPorts(
           platform: platform,
           hands: FakeSoundHands(),
-          samples: null,
+          samples: samples,
+          openEar: () => ear,
+          volumeKeys: volumeKeys,
           hapticsOf: (_) => FakeHapticPlayer(),
           enginesOf: ({required library, required arbiter}) => PlayerBackends(
             table: PlayerEngineTable.$Android,
@@ -104,13 +118,27 @@ final class SoundScreenRig {
                 required lifecycle,
                 required createPath,
                 required startSound,
-              }) => session = FakeRecordSession(
-                store: takes,
-                rules: desk.rules,
-                sender: desk,
-                recordsOn: const {RecordKind.voice},
-                skin: RecordSkinPolicies.of(platform),
-              ),
+              }) {
+                if (voice != null) {
+                  return CaptureRecordSession(
+                    voice: voice,
+                    store: takes,
+                    rules: desk.rules,
+                    sender: desk,
+                    policy: RecordSessionPolicy.of(platform),
+                    createPath: createPath,
+                    lifecycle: lifecycle,
+                    startSound: startSound,
+                  );
+                }
+                return session = FakeRecordSession(
+                  store: takes,
+                  rules: desk.rules,
+                  sender: desk,
+                  recordsOn: const {RecordKind.voice},
+                  skin: RecordSkinPolicies.of(platform),
+                );
+              },
         ),
       ),
     ))!;
@@ -136,7 +164,7 @@ final class SoundScreenRig {
     source.upsertMessages([
       for (final (index, sound) in [
         BundledSounds.hello,
-        BundledSounds.answer,
+        if (endsInRound) BundledSounds.sunrise else BundledSounds.answer,
       ].indexed)
         ChatMessage.user(
           id: 58 + index,
@@ -168,6 +196,9 @@ final class SoundScreenRig {
       () => session!,
       source,
       kind,
+      ear: ear,
+      volumeKeys: volumeKeys,
+      samples: samples,
     );
     await rig.open();
     return rig;
@@ -213,6 +244,15 @@ final class SoundScreenRig {
   final FakePlayerBackend engines;
 
   final FakeOutboxTransfers _transfers;
+
+  /// The phone, which the test raises.
+  final FakeRaiseDetector ear;
+
+  /// The volume keys.
+  final FakePlaybackVolumeKeys volumeKeys;
+
+  /// What the short sounds play on.
+  final FakeSampleHands samples;
 
   /// The on-screen keyboard's height, which the test moves.
   final SoftKeyboardPort$Fake keyboard;

@@ -2959,6 +2959,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cuesHapticsDetail => 'Long presses, swipes, recording';
 
   @override
+  String get raiseToListen => 'Raise to listen';
+
+  @override
+  String get raiseToListenDetail =>
+      'At your ear, voice messages play through the earpiece';
+
+  @override
+  String get raiseToListenBothDetail =>
+      'At your ear, voice messages play through the earpiece; with nothing to hear, one is recorded';
+
+  @override
+  String get raiseToSpeak => 'Raise to speak';
+
+  @override
+  String get raiseToSpeakDetail =>
+      'In a chat, the phone at your ear plays the first unheard voice message or records one';
+
+  @override
   String get cuesNoticeVibration => 'Vibration of notices in the app';
 
   @override
@@ -4126,6 +4144,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recordTrimConfirm => 'OK';
+
+  @override
+  String get recordListening => 'Listening…';
+
+  @override
+  String get recordNoWords => 'No text recognized';
+
+  @override
+  String get recordSendAsText => 'Send as text';
 
   @override
   String get playerYou => 'You';
