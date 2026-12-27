@@ -1418,6 +1418,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
         _emitOutcome(part, MediaHitOutcome.reveal);
       case MediaPartAction.download:
         _bindings[id]?.download();
+        _emitOutcome(part, MediaHitOutcome.download);
       case MediaPartAction.cancel:
         final cross =
             (part.part == MediaPart.status || part.part == MediaPart.control) &&

@@ -50,6 +50,37 @@ List<Object?> _ns(DiagnosticsJournal journal) => [
 
 void main() {
   group('in memory', () {
+    test('tells a warning and an error to the log, not the rest', () {
+      final lines = <String>[];
+      final journal = DiagnosticsJournal(
+        store: MemoryJournalStore(),
+        onProblem: (record) => lines.add(record.logLine),
+      );
+      addTearDown(journal.dispose);
+
+      journal
+        ..addChatEvent(_event(1))
+        ..addChatEvent(_event(2, level: ChatEventLevel.error))
+        ..addMediaEvent(
+          MpxEvent(
+            time: DateTime.utc(2026),
+            level: MpxEventLevel.warning,
+            op: _MediaOp.jobStarted,
+            mediaKey: const MediaKey.remote('voice'),
+            fields: const {'failure': 'permanent'},
+            error: 'refused',
+          ),
+        );
+
+      expect(lines, [
+        'media.failed n=2',
+        allOf(
+          startsWith('transfer.jobStarted mediaKey='),
+          endsWith('failure=permanent error: refused'),
+        ),
+      ]);
+    });
+
     test('keeps the events in the order they came', () {
       final journal = DiagnosticsJournal.memory();
       addTearDown(journal.dispose);

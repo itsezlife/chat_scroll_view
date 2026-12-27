@@ -45,6 +45,7 @@ final class DiagnosticsJournal with ChangeNotifier {
     this.capBytes = defaultCapBytes,
     this.batchInterval = const Duration(seconds: 1),
     DateTime Function() clock = DateTime.now,
+    this.onProblem,
   }) : _store = store,
        _clock = clock;
 
@@ -60,6 +61,11 @@ final class DiagnosticsJournal with ChangeNotifier {
 
   /// The longest a line waits before it is written.
   final Duration batchInterval;
+
+  /// Hears each warning and each error recorded, for the host's log: what a
+  /// device's own log is read for when nobody can open the journal. Not of
+  /// what [restore] reads.
+  final void Function(JournalRecord record)? onProblem;
 
   final JournalStore _store;
   final DateTime Function() _clock;
@@ -116,6 +122,7 @@ final class DiagnosticsJournal with ChangeNotifier {
     _$pending.add(line);
     if (record.level.index >= ChatEventLevel.warning.index) {
       flush();
+      onProblem?.call(record);
     } else {
       _$batch ??= Timer(batchInterval, flush);
     }

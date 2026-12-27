@@ -8,6 +8,8 @@ this package is pre-1.0.
 
 ### Fixed (rows that play)
 
+- A press that asks for a download is told to the diagnostics
+  (`MediaHitOutcome.download`), as every other press is.
 - What plays from the device shows no wait before it sounds: the arc turns only
   while its file is on its way.
 - The transcribe button's glyph and the held thumb of a seek line keep their pace
