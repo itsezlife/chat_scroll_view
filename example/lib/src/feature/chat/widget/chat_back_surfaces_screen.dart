@@ -13,12 +13,12 @@ import 'package:flutter/widgets.dart';
 /// search and, once the chat is there, its session, the soft keyboard, the
 /// header's menu, and the page itself.
 final class ChatBackSurfaces$Screen implements ChatBackSurfaces {
-  /// The layers over [chrome] and [lead], and those of [session] where the
+  /// The layers over [chrome] and [lead], where it could be made, and those of [session] where the
   /// chat is there, on the page [context] is in.
   const ChatBackSurfaces$Screen({
     required BuildContext context,
     required ChatPageChrome chrome,
-    required ChatLead lead,
+    required ChatLead? lead,
     required ChatSession? session,
     required SoftKeyboardPort softKeyboard,
   }) : _context = context,
@@ -29,7 +29,7 @@ final class ChatBackSurfaces$Screen implements ChatBackSurfaces {
 
   final BuildContext _context;
   final ChatPageChrome _chrome;
-  final ChatLead _lead;
+  final ChatLead? _lead;
   final ChatSession? _session;
   final SoftKeyboardPort _softKeyboard;
 
@@ -38,11 +38,11 @@ final class ChatBackSurfaces$Screen implements ChatBackSurfaces {
   @override
   ChatBackState get state => ChatBackState(
     optionsMenuOpen: _chrome.isMenuOpen,
-    keyboardOpen: _lead.input.keyboardUp,
+    keyboardOpen: _lead?.input.keyboardUp ?? false,
     messageMenuOpen: _session?.commands.menu.isPresenting ?? false,
     textSelection: _selection?.isTextSelectionActive ?? false,
     selection: _selection?.isSelectionMode ?? false,
-    panelOpen: _lead.input.isPanelVisible,
+    panelOpen: _lead?.input.isPanelVisible ?? false,
     searchOpen: _chrome.search.isOpen,
   );
 
@@ -59,7 +59,7 @@ final class ChatBackSurfaces$Screen implements ChatBackSurfaces {
   void clearSelection() => _selection?.clear();
 
   @override
-  void closePanel() => unawaited(_lead.input.handleBack());
+  void closePanel() => unawaited(_lead?.input.handleBack());
 
   @override
   void endSearch() {

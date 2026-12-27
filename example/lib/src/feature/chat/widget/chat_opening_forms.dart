@@ -8,6 +8,7 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubb
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:chat_ui/chat_ui.dart'
     show ChatOpeningArea, ChatOpeningController;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:message_media/message_media.dart' show MessageMediaStateScope;
 
@@ -18,10 +19,12 @@ import 'package:message_media/message_media.dart' show MessageMediaStateScope;
 /// The messages the user sends meanwhile are among it, as the chat will show
 /// them ([ChatLead.sent]).
 class ChatOpeningForms extends StatefulWidget {
-  /// The forms [controller] says, in the chat of [lead]; [failure] is what went
-  /// wrong.
+  /// The forms [controller] says, between [topPadding] and [bottomPadding], in
+  /// the chat of [lead]; [failure] is what went wrong.
   const ChatOpeningForms({
     required this.controller,
+    required this.topPadding,
+    required this.bottomPadding,
     required this.lead,
     this.failure,
     super.key,
@@ -30,8 +33,14 @@ class ChatOpeningForms extends StatefulWidget {
   /// Says which form stands.
   final ChatOpeningController controller;
 
-  /// The composer, whose room the forms leave, and what it sent.
-  final ChatLead lead;
+  /// The room the header takes.
+  final ValueListenable<double> topPadding;
+
+  /// The room the composer takes, with the keyboard or panel under it.
+  final ValueListenable<double> bottomPadding;
+
+  /// What was sent meanwhile; null in a chat whose composer could not be made.
+  final ChatLead? lead;
 
   /// What went wrong; null once the chat is there.
   final Widget? failure;
@@ -42,9 +51,7 @@ class ChatOpeningForms extends StatefulWidget {
 
 class _ChatOpeningFormsState extends State<ChatOpeningForms> {
   // The rows' own: nothing of them is selected.
-  late final ChatSelectionController _selection = ChatSelectionController(
-    chatId: widget.lead.chatId,
-  );
+  late final ChatSelectionController _selection = ChatSelectionController();
 
   @override
   void dispose() {
@@ -54,10 +61,10 @@ class _ChatOpeningFormsState extends State<ChatOpeningForms> {
 
   // From the bottom up, as the messages they stand for: the messages sent, and
   // over them [others].
-  Widget _rows(EdgeInsets insets, {required bool others}) {
-    final sent = widget.lead.sent.value;
+  Widget _rows(ChatLead lead, EdgeInsets insets, {required bool others}) {
+    final sent = lead.sent.value;
     return MessageMediaStateScope(
-      state: widget.lead.mediaState,
+      state: lead.mediaState,
       child: ListView.builder(
         reverse: true,
         physics: const NeverScrollableScrollPhysics(),
@@ -76,7 +83,7 @@ class _ChatOpeningFormsState extends State<ChatOpeningForms> {
                   isLastInSenderRun: index == 0,
                 ),
                 selection: _selection,
-                host: widget.lead.bodies.host,
+                host: lead.bodies.host,
                 delivery: const _SentAhead(),
               ),
       ),
@@ -86,17 +93,17 @@ class _ChatOpeningFormsState extends State<ChatOpeningForms> {
   @override
   Widget build(BuildContext context) {
     final pill = MessageTokensScope.of(context).servicePill;
-    final room = widget.lead.input.insets;
+    final lead = widget.lead;
     return ListenableBuilder(
       listenable: Listenable.merge([
-        room.topPadding,
-        room.bottomPadding,
-        widget.lead.sent,
+        widget.topPadding,
+        widget.bottomPadding,
+        lead?.sent,
       ]),
       builder: (context, _) {
         final insets = EdgeInsets.only(
-          top: room.topPadding.value,
-          bottom: room.bottomPadding.value,
+          top: widget.topPadding.value,
+          bottom: widget.bottomPadding.value,
         );
         return ChatOpeningArea(
           controller: widget.controller,
@@ -104,8 +111,10 @@ class _ChatOpeningFormsState extends State<ChatOpeningForms> {
           fill: pill.fill,
           ink: pill.text,
           semanticLabel: context.l10n.chatOpening,
-          skeleton: (_) => _rows(insets, others: true),
-          sent: (_) => _rows(insets, others: false),
+          skeleton: (_) => lead == null
+              ? const SizedBox.shrink()
+              : _rows(lead, insets, others: true),
+          sent: lead == null ? null : (_) => _rows(lead, insets, others: false),
           failure: (_) => widget.failure ?? const SizedBox.shrink(),
         );
       },

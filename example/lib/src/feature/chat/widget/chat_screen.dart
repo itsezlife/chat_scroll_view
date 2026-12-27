@@ -487,6 +487,8 @@ class _ChatLayoutState extends State<_ChatLayout> {
       ChatOpeningForms(
         key: _chrome.formsKey,
         controller: _chrome.opening,
+        topPadding: _input.insets.topPadding,
+        bottomPadding: _input.insets.bottomPadding,
         lead: _session.lead,
       ),
       ViewerFlightLayer(link: _flightLink),

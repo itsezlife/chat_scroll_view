@@ -840,7 +840,8 @@ final class ComposerSession implements AttachUnderlay {
 
   void _followMessages(ChatDataSource? messages) {
     _messages?.removeMutationListener(_onMessages);
-    _messages = messages?..addMutationListener(_onMessages);
+    _messages = messages;
+    messages?.addMutationListener(_onMessages);
   }
 
   bool _editsCaption(int id) => switch (_messages?.getMessage(id)) {

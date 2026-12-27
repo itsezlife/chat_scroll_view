@@ -3,6 +3,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatSelectionController;
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/theme/glass_header_metrics.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/chat_facts_state.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/chat_record_layer.dart';
@@ -68,7 +69,8 @@ class ChatOpeningPage extends StatefulWidget {
 
 class _ChatOpeningPageState extends State<ChatOpeningPage> {
   late ChatPageChrome _chrome;
-  late ChatLead _lead;
+  // Null where it could not be made: the page has its header and says why.
+  ChatLead? _lead;
 
   // What the server says of the chat; the open asks for it too.
   late final ValueListenable<ChatFactsState> _facts = widget
@@ -110,37 +112,53 @@ class _ChatOpeningPageState extends State<ChatOpeningPage> {
         if (!_previewing) _runBack(ChatBackTrigger.system);
       },
       child: ChatPageScaffold(
-        child: ChatPageFrame(
-          key: _chrome.frameKey,
-          lead: _lead,
-          panelSpace: _chrome.panelSpace,
-          platform: widget.dependencies.playback.platform,
-          previewing: previewing,
-          child: ChatSoundBars(
-            playback: widget.dependencies.playback,
-            insets: _lead.input.insets,
-            shown: !previewing,
-            builder: (context, bar) => ListenableBuilder(
-              listenable: Listenable.merge([
-                _chrome.opening,
-                _lead.recording?.control,
-              ]),
-              builder: (context, _) => _region(bar, previewing: previewing),
+        child: switch (_lead) {
+          final lead? => ChatPageFrame(
+            key: _chrome.frameKey,
+            lead: lead,
+            panelSpace: _chrome.panelSpace,
+            platform: widget.dependencies.playback.platform,
+            previewing: previewing,
+            child: ChatSoundBars(
+              playback: widget.dependencies.playback,
+              insets: lead.input.insets,
+              shown: !previewing,
+              builder: (context, bar) => ListenableBuilder(
+                listenable: Listenable.merge([
+                  _chrome.opening,
+                  lead.recording?.control,
+                ]),
+                builder: (context, _) => _region(bar, previewing: previewing),
+              ),
             ),
           ),
-        ),
+          null => GlassSourceScope(
+            child: ListenableBuilder(
+              listenable: _chrome.opening,
+              builder: (context, _) =>
+                  _region(const SizedBox.expand(), previewing: previewing),
+            ),
+          ),
+        },
       ),
     );
   }
 
   Widget _region(Widget bar, {required bool previewing}) {
-    final insets = _lead.input.insets;
+    final lead = _lead;
+    final insets = lead?.input.insets;
+    final safe = MediaQuery.viewPaddingOf(context);
+    final top =
+        insets?.topPadding ??
+        AlwaysStoppedAnimation(safe.top + GlassHeaderMetrics.barHeight);
+    final bottom = insets?.bottomPadding ?? AlwaysStoppedAnimation(safe.bottom);
     final opening = _chrome.opening;
     // A chat that failed has nothing to write to; what was being recorded in
     // it is still the user's.
-    final hasComposer =
-        opening.has(ChatOpeningPress.field) ||
-        (_lead.recording?.holds ?? false);
+    final composed =
+        opening.has(ChatOpeningPress.field) || (lead?.recording?.holds ?? false)
+        ? lead
+        : null;
     return Stack(
       children: [
         Positioned.fill(
@@ -149,15 +167,17 @@ class _ChatOpeningPageState extends State<ChatOpeningPage> {
               child: ChatOpeningForms(
                 key: _chrome.formsKey,
                 controller: opening,
-                lead: _lead,
+                topPadding: top,
+                bottomPadding: bottom,
+                lead: lead,
                 failure: widget.failure,
               ),
             ),
           ),
         ),
-        if (!previewing && hasComposer)
+        if (!previewing && composed != null)
           _fadeAt(
-            insets.bottomPadding,
+            bottom,
             (height) => Positioned(
               left: 0,
               right: 0,
@@ -170,7 +190,7 @@ class _ChatOpeningPageState extends State<ChatOpeningPage> {
             ),
           ),
         _fadeAt(
-          insets.topPadding,
+          top,
           (height) => Positioned(
             left: 0,
             right: 0,
@@ -202,8 +222,8 @@ class _ChatOpeningPageState extends State<ChatOpeningPage> {
                 : null,
           ),
         ),
-        ChatRecordPicture(covered: insets.bottomPadding),
-        if (hasComposer)
+        if (lead != null) ChatRecordPicture(covered: bottom),
+        if (composed != null)
           Positioned(
             left: 0,
             right: 0,
@@ -211,7 +231,7 @@ class _ChatOpeningPageState extends State<ChatOpeningPage> {
             child: ChatPageComposer(
               key: _chrome.composerKey,
               chrome: _chrome,
-              lead: _lead,
+              lead: composed,
               selection: _selection,
               previewing: previewing,
             ),
@@ -238,7 +258,7 @@ class _ChatOpeningPageState extends State<ChatOpeningPage> {
       session: null,
       softKeyboard: widget.softKeyboard,
     ),
-    recording: _lead.recording,
+    recording: _lead?.recording,
   );
 
   bool _runBack(ChatBackTrigger trigger) =>

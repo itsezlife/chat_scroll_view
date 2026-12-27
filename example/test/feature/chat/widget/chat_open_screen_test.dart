@@ -152,8 +152,9 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('a send denied while the chat loads is told once the chat '
-      'shows', (tester) async {
+  testWidgets('a send denied while the chat loads is told at once, and once', (
+    tester,
+  ) async {
     await prepare(tester);
     await show(tester);
     await settle(tester);
@@ -167,13 +168,15 @@ void main() {
 
     dependencies.account.outbox.chat(_chat).sendText('not allowed');
     await settle(tester);
+    expect(find.byType(BulletinMessage), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await settle(tester);
     expect(find.byType(BulletinMessage), findsNothing);
 
     chats.gate.complete();
     await settle(tester);
-    expect(find.byType(BulletinMessage), findsOneWidget);
-
-    await tester.pump(const Duration(seconds: 6));
+    expect(find.byType(ChatScrollView), findsOneWidget);
+    expect(find.byType(BulletinMessage), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });
