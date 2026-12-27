@@ -286,13 +286,11 @@ void main() {
       );
       await _pumpOpenSettled(tester);
 
-      // Large off-screen backlog (ratio ≥ 0.75) — open sync defers prefix
-      // read-marking; baseline stays at stored last-read.
-      expect(lastSeen.value, lastRead);
-      expect(
-        _pillText(tester),
-        _expectedPillLabel(ds.newestKnownId! - lastRead),
-      );
+      // The rows on screen are read; the pill counts the ones below.
+      final last = controller.visibleRange.value!.lastRow.id;
+      expect(last, greaterThan(lastRead));
+      expect(lastSeen.value, last);
+      expect(_pillText(tester), _expectedPillLabel(ds.newestKnownId! - last));
     });
 
     testWidgets('pill tap jumps to newest', (tester) async {
@@ -416,7 +414,7 @@ void main() {
       );
       await _pumpOpenSettled(tester);
       final baselineAfterOpen = lastSeen.value!;
-      expect(baselineAfterOpen, lastRead);
+      expect(baselineAfterOpen, controller.visibleRange.value!.lastRow.id);
       expect(
         _pillText(tester),
         _expectedPillLabel(ds.newestKnownId! - baselineAfterOpen),
@@ -712,7 +710,7 @@ void main() {
     });
 
     testWidgets('open puts the separator at the open-at-bar offset above the '
-        'boundary row; pill count unchanged', (tester) async {
+        'boundary row; the pill counts what is below', (tester) async {
       const count = 151;
       const lastRead = 50;
       final ds = _PreloadedDataSource(count);
@@ -755,8 +753,10 @@ void main() {
         lessThanOrEqualTo(separatorTop),
         reason: 'the last read message sits above the separator',
       );
-      expect(lastSeen.value, lastRead);
-      expect(_pillText(tester), _expectedPillLabel(count - 1 - lastRead));
+      final last = controller.visibleRange.value!.lastRow.id;
+      expect(last, greaterThan(lastRead));
+      expect(lastSeen.value, last);
+      expect(_pillText(tester), _expectedPillLabel(count - 1 - last));
     });
 
     group('live', () {

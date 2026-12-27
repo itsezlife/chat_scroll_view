@@ -67,7 +67,7 @@ void main() {
     );
     final summaries = await summariesOf(seed);
     for (final summary in summaries) {
-      final history = await seed.histories.listedOf(
+      final history = await seed.histories.of(
         ChatId.ofAccount(summary.chat),
         at: DateTime.utc(2026),
       );

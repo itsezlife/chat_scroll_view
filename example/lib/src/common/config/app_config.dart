@@ -262,7 +262,8 @@ enum BundledMessages {
   /// Generated rows of the inline layer and the emoji-only bodies.
   showcase,
 
-  /// The comments, then one round of the showcase bodies as the newest.
+  /// The comments, one round of the showcase bodies, then each chat's own
+  /// closing messages as the newest.
   commentsWithShowcase,
 
   /// Runs of one-line, medium and long messages in every mix.
@@ -365,7 +366,8 @@ enum WallpaperArtwork {
 abstract final class _Defines {
   /// Which messages the app opens: `comments`, `showcase`,
   /// `comments+showcase` (the default), `sizes`, or `backend` for the
-  /// Supabase backend's chats.
+  /// Supabase backend's chats. Over the comments each chat of the list ends
+  /// with its own closing messages.
   static const String chatSource = String.fromEnvironment('CHAT_SOURCE');
 
   /// The page the app starts on: `list` (the default) or `chat`.

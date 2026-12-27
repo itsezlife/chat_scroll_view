@@ -324,10 +324,23 @@ final class MessageMediaPolicy {
   // the bubble's trailing edge: the media gets the width the inset leaves.
   // A card-only layout always does (its card fills the budget); pictures
   // and file rows do under a host's cap, and lay out as before without one.
+  // The card is as wide as the text beside it less that inset too; a text
+  // alone has none.
   MediaLayoutInput _frameOf(MediaLayoutInput input) {
     if (corners.bubbleInset == 0) return input;
     if (input.items.isNotEmpty && input.maxContentWidth == null) return input;
+    final cardOnly = input.items.isEmpty;
+    if (cardOnly && !LinkPreviewCardPolicy.shows(input.linkPreview)) {
+      return input;
+    }
     return input.copyWith(
+      captionWidth: switch (input.captionWidth) {
+        final text? when cardOnly => math.max(
+          0,
+          text - 2 * corners.bubbleInset,
+        ),
+        _ => null,
+      },
       maxContentWidth: math.max(
         0,
         input.contentWidth - 2 * corners.bubbleInset,

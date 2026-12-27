@@ -27,11 +27,12 @@ import 'package:flutter/foundation.dart';
 ///
 /// [baseline] is the newest message counted as seen; the badge counts the
 /// messages after it ([PageDownReadPolicy] says which rows on screen move
-/// it). It moves as rows come into view, as they leave over the top, and to
-/// the newest at the tail. `isAtTail` may flicker while tall rows settle, so
-/// the tail counts as reached once it holds for [stableTailFrames] frames,
-/// or at once where the reader was on the way to it; and it reads the chat
-/// only when the reader scrolled or flew there, never by opening near it.
+/// it). It moves as rows come into view, with a scroll or without one, as they
+/// leave over the top, and to the newest at the tail. `isAtTail` may flicker
+/// while tall rows settle, so the tail counts as reached once it holds for
+/// [stableTailFrames] frames, or at once where the reader was on the way to
+/// it; and it reads the chat only when the reader scrolled or flew there: an
+/// open near it reads the rows in view, as any open does.
 ///
 /// While `reading` is false (the app hidden, a page over the chat, a
 /// preview) nothing the list shows is read; once it turns true, what shows
@@ -102,10 +103,6 @@ final class PageDownController implements ValueListenable<PageDownState> {
   /// tail counts as reached.
   static const int stableTailFrames = 2;
 
-  /// How many times the open reads the rows in view at most: a read moves
-  /// the baseline, and the next row may then be read too.
-  static const int _openPasses = 64;
-
   /// Which rows on screen count as read.
   final PageDownReadPolicy policy;
 
@@ -161,7 +158,7 @@ final class PageDownController implements ValueListenable<PageDownState> {
 
   /// Whether the rows the chat opened or jumped to are still to be read.
   bool _openPending = true;
-  bool _openCheckScheduled = false;
+  bool _settleScheduled = false;
 
   /// Whether the reader scrolls: rows are read as they pass.
   bool _scrolling = false;
@@ -176,12 +173,8 @@ final class PageDownController implements ValueListenable<PageDownState> {
   /// on the first frame there.
   bool _towardTail = false;
 
-  // The last row and the first one seen by the last reading, and the rows
-  // already read by coming into view: a row counts once.
-  int? _lastRowId;
-  double _lastRowFraction = 0;
+  /// The first row on screen at the last reading of a scroll.
   int? _firstRowId;
-  final Set<int> _rowsRead = {};
 
   // --- Public ----------------------------------------------------------------
 
@@ -419,9 +412,8 @@ final class PageDownController implements ValueListenable<PageDownState> {
     }
     _atStableTail = true;
     if (wasStable) return;
-    // Standing at the tail does not mean the rows above it were read: a
-    // chat opened near its end may have tall unread rows mostly out of
-    // view. Going there does.
+    // Going to the tail reads the chat. One that opened there is read by its
+    // rows in view, once they stand still.
     if (_towardTail || _scrolling) {
       _write(_source.newestKnownId);
       _scrolling = false;
@@ -527,23 +519,24 @@ final class PageDownController implements ValueListenable<PageDownState> {
   void _onRangeChanged() => _run(_judgeRange);
 
   void _judgeRange() {
-    if (_openPending) {
-      if (_viewport.visibleRange.value != null) _awaitSettled();
-    } else if (_scrolling) {
+    if (_scrolling && !_openPending) {
       _readRows();
+    } else if (_viewport.visibleRange.value != null) {
+      _awaitSettled();
     }
   }
 
-  /// Reads the rows the chat opened at once the last one stood still for a
-  /// frame: while rows load, the range names rows and shares that do not
-  /// hold.
+  /// Reads the rows on screen once the last one stood still for a frame:
+  /// where the chat opened, and what came into view with no scroll (a page
+  /// that loaded, a panel that closed). While rows load, the range names rows
+  /// and shares that do not hold.
   void _awaitSettled() {
-    if (_openCheckScheduled) return;
-    _openCheckScheduled = true;
+    if (_settleScheduled) return;
+    _settleScheduled = true;
     final before = _viewport.visibleRange.value?.lastRow;
     _frames.afterFrame(() {
-      _openCheckScheduled = false;
-      if (_$disposed || !_openPending) return;
+      _settleScheduled = false;
+      if (_$disposed || (_scrolling && !_openPending)) return;
       final now = _viewport.visibleRange.value?.lastRow;
       final settled =
           now != null &&
@@ -551,7 +544,7 @@ final class PageDownController implements ValueListenable<PageDownState> {
           now.id == before.id &&
           (now.visibleFraction - before.visibleFraction).abs() < 1e-4;
       if (settled) {
-        _run(_readOpen);
+        _run(_openPending ? _readOpen : _readInView);
       } else {
         _awaitSettled();
       }
@@ -559,13 +552,15 @@ final class PageDownController implements ValueListenable<PageDownState> {
   }
 
   void _readOpen() {
-    for (var pass = 0; pass < _openPasses; pass++) {
-      final before = _baseline.value;
-      _readRows();
-      if (_baseline.value == before) break;
-    }
+    _readInView();
     _openPending = false;
     _judgeCall();
+  }
+
+  /// Reads the rows of a list that stands still. The open of a chat that says
+  /// nothing of what was read reads nothing.
+  void _readInView() {
+    if (_baseline.value != null) _readRows();
   }
 
   /// The chat can be seen again: what shows now is read. At the tail that
@@ -578,7 +573,7 @@ final class PageDownController implements ValueListenable<PageDownState> {
     } else if (_scrolling) {
       _judgeRange();
     } else if (_viewport.visibleRange.value != null) {
-      _forgetRows();
+      _firstRowId = null;
       _openPending = true;
       _readOpen();
     }
@@ -602,35 +597,13 @@ final class PageDownController implements ValueListenable<PageDownState> {
     _judgeCall();
   });
 
-  /// Reads the rows on screen now, up to one more message than before or
-  /// all of them, as [policy] says.
+  /// Reads the rows on screen now, up to the one [policy] says.
   void _readRows() {
-    if (!_openPending && !_scrolling && _viewport.isAtTail.value) return;
     final range = _viewport.visibleRange.value;
     if (range == null) return;
     if (_scrolling) _readRowsLeft(range);
-    final baseline = _baseline.value;
-    final row = policy.candidate(
-      range,
-      baseline: baseline,
-      newest: _source.newestKnownId,
-      scrolling: _scrolling,
-    );
-    if (row == null) return;
-    final fraction = range.lastRow.visibleFraction;
-    if (policy.reads(range, baseline: baseline, scrolling: _scrolling)) {
-      final cameIntoView =
-          row != _lastRowId ||
-          (_lastRowFraction < policy.visibilityThreshold &&
-              fraction >= policy.visibilityThreshold);
-      if (cameIntoView && _rowsRead.add(row)) _readUpTo(row);
-    } else if (!_scrolling && range.rowFillsBand(range.lastRow)) {
-      // A tall row at the open is not taken as seen: the first scroll then
-      // finds it coming into view.
-      return;
-    }
-    _lastRowId = row;
-    _lastRowFraction = fraction;
+    final row = policy.readUpTo(range, scrolling: _scrolling);
+    if (row != null) _readUpTo(row);
   }
 
   /// Each time the first row on screen rises, those above it left over the
@@ -645,13 +618,5 @@ final class PageDownController implements ValueListenable<PageDownState> {
     final left = first - 1;
     if (left <= baseline) return;
     _readUpTo(left);
-    _rowsRead.add(left);
-  }
-
-  void _forgetRows() {
-    _lastRowId = null;
-    _lastRowFraction = 0;
-    _firstRowId = null;
-    _rowsRead.clear();
   }
 }
