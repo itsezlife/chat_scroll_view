@@ -8,6 +8,8 @@
 library;
 
 import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ChatSelfInsertFollow;
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +21,14 @@ void main() {
     test('Android: a slide at the bottom, a fade and scale elsewhere', () {
       const policy = OutgoingAppearancePolicy.android();
       expect(policy.atBottom, OutgoingRowMotion.slideUp);
-      expect(policy.offBottom, OutgoingRowMotion.fadeScale);
+      expect(policy.offBottom, OutgoingRowMotion.none);
+      expect(
+        policy.follow,
+        const ChatSelfInsertFollow(
+          duration: Duration(milliseconds: 250),
+          curve: OutgoingAppearancePolicy.listItemCurve,
+        ),
+      );
       expect(policy.fliesFromOrigin, isFalse);
       expect(policy.slideDuration, const Duration(milliseconds: 250));
       expect(policy.slideCurve, listCurve);
@@ -34,6 +43,7 @@ void main() {
       expect(policy.fliesFromOrigin, isTrue);
       expect(policy.atBottom, OutgoingRowMotion.slideUp);
       expect(policy.offBottom, OutgoingRowMotion.fadeScale);
+      expect(policy.follow.duration, const Duration(milliseconds: 180));
       expect(policy.slideDuration, const Duration(milliseconds: 250));
       expect(policy.slideCurve, listCurve);
       expect(policy.scaleFrom, 0.9);
@@ -43,6 +53,7 @@ void main() {
       const policy = OutgoingAppearancePolicy.desktop();
       expect(policy.atBottom, OutgoingRowMotion.none);
       expect(policy.offBottom, OutgoingRowMotion.none);
+      expect(policy.follow, const ChatSelfInsertFollow.jump());
       expect(policy.fliesFromOrigin, isFalse);
     });
 
@@ -72,14 +83,19 @@ void main() {
     });
 
     test('web is not desktop: a touched compact window moves as a phone, '
-        'any other window as the desktop, whatever the system', () {
+        'any other window is still and its list goes to the end, whatever the '
+        'system', () {
       expect(
         OutgoingAppearancePolicy.web(compactTouch: true),
         const OutgoingAppearancePolicy.android(),
       );
       expect(
         OutgoingAppearancePolicy.web(compactTouch: false),
-        const OutgoingAppearancePolicy.desktop(),
+        const OutgoingAppearancePolicy(
+          atBottom: OutgoingRowMotion.none,
+          offBottom: OutgoingRowMotion.none,
+          fliesFromOrigin: false,
+        ),
       );
       // A web page never flies media in, on an iPhone's browser too.
       expect(
@@ -124,9 +140,16 @@ void main() {
       expect(form.form, OutgoingAppearanceForm.slideUp);
     });
 
-    test('Android off the bottom fades and scales the bubble in', () {
+    test('Android off the bottom has the row come with the list', () {
+      expect(
+        resolve(const OutgoingAppearancePolicy.android(), atBottom: false),
+        isA<OutgoingAppearance$None>(),
+      );
+    });
+
+    test('iOS off the bottom fades and scales the bubble in', () {
       final form = resolve(
-        const OutgoingAppearancePolicy.android(),
+        const OutgoingAppearancePolicy.ios(),
         atBottom: false,
       );
       expect(
@@ -192,7 +215,7 @@ void main() {
           atBottom: false,
           textOnly: true,
         ),
-        isA<OutgoingAppearance$FadeScale>(),
+        isA<OutgoingAppearance$None>(),
       );
     });
 

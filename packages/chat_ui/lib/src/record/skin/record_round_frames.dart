@@ -115,6 +115,7 @@ final class RecordRoundMoment {
     this.waitedFor = Duration.zero,
     this.landingFor,
     this.target,
+    this.flies = true,
     this.isMirrored = false,
   });
 
@@ -162,6 +163,10 @@ final class RecordRoundMoment {
 
   /// Where the picture of that row is.
   final Rect? target;
+
+  /// Whether one that is sent flies into its row; otherwise it leaves as any
+  /// other.
+  final bool flies;
 
   /// Whether the row of the composer runs from right to left.
   final bool isMirrored;
@@ -240,7 +245,7 @@ final class RecordRoundFrame {
     switch (moment.leaving) {
       case null:
         break;
-      case RecordLeaving.sent when fly != null:
+      case RecordLeaving.sent when fly != null && moment.flies:
         if (landing != null && target != null) {
           final share = RecordMoment.shareOf(fly.duration, landing);
           flight = fly.verticalCurve.transform(share);

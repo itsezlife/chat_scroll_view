@@ -68,7 +68,8 @@ enum ChatHighlightPhase {
 /// ## Timing
 ///
 /// Both paths use [travelDuration] + [Curves.easeOutQuint]. Caller
-/// duration/curve are hints (`duration ≤ 0` ⇒ instant jump).
+/// duration/curve are hints (`duration ≤ 0` ⇒ instant jump) unless the call
+/// keeps its timing.
 ///
 /// ## Highlight
 ///
@@ -145,6 +146,9 @@ class ChatAnimator implements ChatScrollAnimator {
     /// load-gate waits, since the known newest can move back under a flight
     /// (a fetch confirms the newest positions empty).
     int Function(int id)? clampTarget,
+
+    /// How far off its place a stitch draws the row [id] now. Render-owned.
+    double Function(int id)? stitchShiftOf,
     Duration highlightDuration = const Duration(
       milliseconds: highlightHoldDurationMs,
     ),
@@ -162,6 +166,7 @@ class ChatAnimator implements ChatScrollAnimator {
        _shouldDropPendingHighlight = shouldDropPendingHighlight,
        _isDestinationReady = isDestinationReady,
        _clampTarget = clampTarget,
+       _stitchShiftOf = stitchShiftOf,
        _requestDestinationWindow = requestDestinationWindow,
        _clearDestinationWindow = clearDestinationWindow,
        _markNeedsPaint = markNeedsPaint,
@@ -225,6 +230,7 @@ class ChatAnimator implements ChatScrollAnimator {
   final bool Function(int id) _shouldDropPendingHighlight;
   final bool Function(int id) _isDestinationReady;
   final int Function(int id)? _clampTarget;
+  final double Function(int id)? _stitchShiftOf;
   final void Function(int targetId) _requestDestinationWindow;
   final VoidCallback _clearDestinationWindow;
   final VoidCallback _markNeedsPaint;
@@ -285,6 +291,10 @@ class ChatAnimator implements ChatScrollAnimator {
 
   /// Easing curve for the active `animateTo`.
   Curve animateCurve = Curves.linear;
+
+  /// Whether the active `animateTo` keeps the time and the curve it was given,
+  /// however far it goes.
+  bool keepsTiming = false;
 
   /// Caller load policy for the in-flight animate.
   AnimateToLoadPolicy loadPolicy = AnimateToLoadPolicy.immediate;
@@ -414,6 +424,28 @@ class ChatAnimator implements ChatScrollAnimator {
   @override
   Future<void>? get animateByFuture => _byCompleter?.future;
 
+  @override
+  double get travelLeft {
+    if (isAnimatingBy) return _byApplied - _byTotal;
+    if (!isAnimating) return 0;
+    if (farAnimateActive) {
+      return _stitchShiftOf?.call(animateTargetId) ??
+          stitchScrollLength *
+              (1 - stitchProgress) *
+              (stitchTowardNewer ? 1 : -1);
+    }
+    final top = _offsetToBuiltMessage(animateTargetId);
+    final child = _childForId(animateTargetId);
+    if (top == null || child == null) return _viewportHeight();
+    return top -
+        _closePathEnd(
+          animateTargetId,
+          _heightOfChild(child),
+          animateAlignment,
+          animatePixelOffset,
+        );
+  }
+
   /// Whether any programmatic motion ([animate] or [animateBy]) is in flight;
   /// the viewport ticker must keep running while this is `true`.
   bool get isMoving => isAnimating || isAnimatingBy;
@@ -490,6 +522,7 @@ class ChatAnimator implements ChatScrollAnimator {
     AnimateToLoadPolicy loadPolicy = AnimateToLoadPolicy.immediate,
     AnimateToBusyPolicy busyPolicy = AnimateToBusyPolicy.ignore,
     double pixelOffset = 0.0,
+    bool keepsTiming = false,
   }) {
     final align = alignment.clamp(0.0, 1.0);
 
@@ -587,6 +620,7 @@ class ChatAnimator implements ChatScrollAnimator {
     animatePixelOffset = pixelOffset;
     animateDuration = duration;
     animateCurve = curve;
+    this.keepsTiming = keepsTiming;
     animateStartTime = null;
     loadGateWaiting = false;
     _pathStarted = false;
@@ -717,8 +751,13 @@ class ChatAnimator implements ChatScrollAnimator {
     stitchMeasured = true;
     _stitchMeasureLayoutAsked = false;
     stitchProgress = 0;
-    animateDuration = _stitchDuration(stitchScrollLength, stitchViewportHeight);
-    animateCurve = Curves.easeOutQuint;
+    if (!keepsTiming) {
+      animateDuration = _stitchDuration(
+        stitchScrollLength,
+        stitchViewportHeight,
+      );
+      animateCurve = Curves.easeOutQuint;
+    }
     animateStartTime = elapsed;
     _lastProgressBucket = -1;
     Log.fine(.animate, 'stitch.measure', {
@@ -739,6 +778,7 @@ class ChatAnimator implements ChatScrollAnimator {
   /// Caller [animate] duration/curve are hints only (stitch overrides the same
   /// way after measure).
   void _applyCloseTravelTiming(double travelPx) {
+    if (keepsTiming) return;
     final vh = math.max<double>(_viewportHeight(), 1);
     animateDuration = travelDuration(travelPx: travelPx, viewportHeight: vh);
     animateCurve = Curves.easeOutQuint;

@@ -1,7 +1,6 @@
 /// A fresh outgoing row appears as its platform does: on Android at the
-/// bottom the rows slide up by its height in 250 ms, off the bottom its
-/// bubble fades and scales in after a delay by its place; on iOS a media
-/// send with a send origin keeps the row still (its media flies), one
+/// bottom the rows slide up by its height in 250 ms, off the bottom it
+/// comes with the list; on iOS a media send with a send origin keeps the row still (its media flies), one
 /// without as Android; desktop and reduce motion show it at once. The
 /// outbox is asked once per row, and the row is entering while it moves.
 ///
@@ -228,37 +227,26 @@ void main() {
       await drain(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
-    testWidgets(
-      'off the bottom the bubble fades in after its delay',
-      (tester) async {
-        await pump(tester);
-        controller.jumpTo(5);
-        await tester.pump();
-        await tester.pump(const Duration(seconds: 1));
-        expect(controller.isAtTail.value, isFalse);
+    testWidgets('off the bottom the row comes with the list, with no motion of '
+        'its own', (tester) async {
+      await pump(tester);
+      controller.jumpTo(5);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(controller.isAtTail.value, isFalse);
 
-        final message = sendText();
-        await tester.pump();
-        // The self-insert follow brings the row in; wait for it to be built.
-        for (
-          var i = 0;
-          i < 30 && rowOf(message.position).evaluate().isEmpty;
-          i++
-        ) {
-          await tester.pump(const Duration(milliseconds: 16));
-        }
-
-        expect(opacityOf(tester, message.position), lessThan(1));
-        expect(enteringOf(tester, message.position), isTrue);
-        // The fade starts after the row is painted, then waits its delay.
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
+      final message = sendText();
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (rowOf(message.position).evaluate().isEmpty) continue;
         expect(opacityOf(tester, message.position), 1);
         expect(enteringOf(tester, message.position), isFalse);
-        await drain(tester);
-      },
-      variant: TargetPlatformVariant.only(TargetPlatform.android),
-    );
+      }
+      expect(rowOf(message.position), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      expect(controller.isAtTail.value, isTrue);
+      await drain(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
     testWidgets(
       'the outbox is asked once per row, however often it rebuilds',
@@ -354,6 +342,38 @@ void main() {
         // The rows jump at once: only the media flies.
         final added = rectOf(tester, message.position).height;
         expect(rectOf(tester, newest).top, closeTo(before.top - added, 0.5));
+        expect(enteringOf(tester, message.position), isFalse);
+        await drain(tester);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    testWidgets(
+      'off the bottom the bubble fades in after its delay',
+      (tester) async {
+        await pump(tester);
+        controller.jumpTo(5);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(controller.isAtTail.value, isFalse);
+
+        final message = sendText();
+        await tester.pump();
+        // The self-insert follow brings the row in; wait for it to be built.
+        for (
+          var i = 0;
+          i < 30 && rowOf(message.position).evaluate().isEmpty;
+          i++
+        ) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+
+        expect(opacityOf(tester, message.position), lessThan(1));
+        expect(enteringOf(tester, message.position), isTrue);
+        // The fade starts after the row is painted, then waits its delay.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(opacityOf(tester, message.position), 1);
         expect(enteringOf(tester, message.position), isFalse);
         await drain(tester);
       },

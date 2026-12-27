@@ -119,11 +119,11 @@ final class RecordCircleFrame {
         final split = style.circle.leaveSplit;
         final t = RecordMoment.shareOf(motion.leave, moment.leftFor);
         // Without a circle to wait for the lock goes from the start on.
-        final late = moment.isFlying
-            ? RecordMoment.shareOf(
-                style.flight?.path.duration ?? motion.leave,
-                moment.leftFor,
-              )
+        final goesIn = moment.isFlying
+            ? style.flight?.path.duration ?? motion.leave
+            : moment.goesIn;
+        final late = goesIn != null
+            ? RecordMoment.shareOf(goesIn, moment.leftFor)
             : split >= 1
             ? 0.0
             : ((t - split) / (1 - split)).clamp(0.0, 1.0);

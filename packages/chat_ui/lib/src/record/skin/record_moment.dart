@@ -38,6 +38,7 @@ final class RecordMoment {
     this.paused = 0,
     this.isResumed = false,
     this.isFlying = false,
+    this.goesIn,
     this.rowWidth = double.infinity,
     this.clock = Duration.zero,
     this.leaving,
@@ -84,6 +85,10 @@ final class RecordMoment {
   /// Whether the circle of a sent recording goes into its row: it is drawn by
   /// the flight then, and the rest leaves faster.
   final bool isFlying;
+
+  /// In what time a sent one's circle goes, from the start on: its row is there
+  /// and nothing flies. Null for the look's own way.
+  final Duration? goesIn;
 
   /// How wide the row is that the button slides over.
   final double rowWidth;

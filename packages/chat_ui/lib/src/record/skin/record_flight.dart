@@ -38,10 +38,10 @@ abstract interface class RecordFlyer implements Listenable {
   /// The row of the recording that was sent is there: [target] tells where
   /// its control or its picture is, in the window, as often as it is asked.
   ///
-  /// The first row counts; without a flight that waits nothing happens. [away]
-  /// is how far the row still has to come to its place, in heights of its own,
-  /// and [color] what the flying circle turns into.
-  void land(Rect? Function() target, {double away = 0, Color? color});
+  /// The first row counts; without a flight that waits nothing happens. Where
+  /// the row is too far to fly to ([flies]) the recording leaves by itself, at
+  /// once. [color] is what the flying circle turns into.
+  void land(Rect? Function() target, {bool flies = true, Color? color});
 
   /// Where the row's own control flies along, in the window, and how much of
   /// it there is; null where the row shows nothing until it has landed.
@@ -60,7 +60,7 @@ final class RecordFlightSpec {
     ),
     this.wait = const Duration(milliseconds: 200),
     this.wavesGone = 0.6,
-    this.reach = 3,
+    this.unflown = const Duration(milliseconds: 220),
   });
 
   /// Android.
@@ -69,6 +69,7 @@ final class RecordFlightSpec {
   /// iOS: the way every sent item takes there.
   static const RecordFlightSpec ios = RecordFlightSpec(
     path: MediaSendFlightPolicy.ios(),
+    unflown: null,
   );
 
   /// Its time, and the curves along the row and up. The size goes with the way
@@ -81,20 +82,21 @@ final class RecordFlightSpec {
   /// When the waves are gone, as a share.
   final double wavesGone;
 
-  /// A row that still has this many heights of its own to go is too far.
-  final double reach;
+  /// In what time the circle goes where its row is there but too far to fly to;
+  /// null as it goes without a flight at all.
+  final Duration? unflown;
 
   /// A copy with the given values replaced.
   RecordFlightSpec copyWith({
     MediaSendFlightPolicy? path,
     Duration? wait,
     double? wavesGone,
-    double? reach,
+    Duration? unflown,
   }) => RecordFlightSpec(
     path: path ?? this.path,
     wait: wait ?? this.wait,
     wavesGone: wavesGone ?? this.wavesGone,
-    reach: reach ?? this.reach,
+    unflown: unflown ?? this.unflown,
   );
 
   @override
@@ -103,10 +105,10 @@ final class RecordFlightSpec {
       other.path == path &&
       other.wait == wait &&
       other.wavesGone == wavesGone &&
-      other.reach == reach;
+      other.unflown == unflown;
 
   @override
-  int get hashCode => Object.hash(path, wait, wavesGone, reach);
+  int get hashCode => Object.hash(path, wait, wavesGone, unflown);
 }
 
 /// The circle at one instant of its flight.
@@ -166,12 +168,14 @@ final class RecordFlightFrame {
   Rect get rect => Rect.fromCircle(center: centre, radius: radius);
 }
 
-/// The place in the row a recording flies to, read again with every frame.
+/// The place in the row a recording flies to, read again each time it is asked
+/// for: the list may have moved it since the frame began.
 final class RecordRowTarget {
   Rect? Function()? _read;
 
-  /// The place as it was read last; null before a row is there.
-  Rect? get rect => _rect;
+  /// The place now; where it was last once the row is gone, and null before one
+  /// is there.
+  Rect? get rect => _rect = _read?.call() ?? _rect;
   Rect? _rect;
 
   /// Takes [target]; false when it has no place, and then nothing is kept.
@@ -182,9 +186,6 @@ final class RecordRowTarget {
     _rect = rect;
     return true;
   }
-
-  /// Reads it again. A row that is gone leaves it where it was.
-  void follow() => _rect = _read?.call() ?? _rect;
 
   /// Lets go of the row.
   void clear() {

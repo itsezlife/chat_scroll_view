@@ -110,6 +110,7 @@ void main() {
     MediaItemRect? sendOrigin,
     bool reduceMotion = false,
     bool removesCancelled = true,
+    SendFlightPolicy flights = const SendFlightPolicy.ios(),
   }) async {
     state = MessageMediaState(sendOrigin: sendOrigin);
     selection = ChatSelectionController(
@@ -148,42 +149,46 @@ void main() {
                   body: SizedBox(
                     width: 400,
                     height: 600,
-                    child: ChatScrollView(
-                      dataSource: source,
-                      controller: controller,
-                      selectionController: selection,
-                      messageBuilder:
-                          (context, id, message, status, runLayout) =>
-                              ValueListenableBuilder(
-                                valueListenable: items,
-                                builder: (context, list, _) => Align(
-                                  alignment: Alignment.centerRight,
-                                  child: MessageMediaTransition(
-                                    layout: recording.layout(
-                                      MediaLayoutInput(
-                                        text: MediaScopes.text,
-                                        items: list,
-                                        availableWidth: 300,
-                                        displaySize: const Size(400, 640),
+                    child: SendFlightScope(
+                      scroll: controller,
+                      policy: flights,
+                      child: ChatScrollView(
+                        dataSource: source,
+                        controller: controller,
+                        selectionController: selection,
+                        messageBuilder:
+                            (context, id, message, status, runLayout) =>
+                                ValueListenableBuilder(
+                                  valueListenable: items,
+                                  builder: (context, list, _) => Align(
+                                    alignment: Alignment.centerRight,
+                                    child: MessageMediaTransition(
+                                      layout: recording.layout(
+                                        MediaLayoutInput(
+                                          text: MediaScopes.text,
+                                          items: list,
+                                          availableWidth: 300,
+                                          displaySize: const Size(400, 640),
+                                        ),
                                       ),
+                                      items: list,
+                                      policy: recording,
+                                      selection: selection,
+                                      messageId: id,
+                                      correlation: _correlation,
+                                      sendState: sendState,
+                                      onItemCancelled: (id) {
+                                        cancelled.add(id);
+                                        if (!removesCancelled) return;
+                                        items.value = [
+                                          for (final item in items.value)
+                                            if (item.id != id) item,
+                                        ];
+                                      },
                                     ),
-                                    items: list,
-                                    policy: recording,
-                                    selection: selection,
-                                    messageId: id,
-                                    correlation: _correlation,
-                                    sendState: sendState,
-                                    onItemCancelled: (id) {
-                                      cancelled.add(id);
-                                      if (!removesCancelled) return;
-                                      items.value = [
-                                        for (final item in items.value)
-                                          if (item.id != id) item,
-                                      ];
-                                    },
                                   ),
                                 ),
-                              ),
+                      ),
                     ),
                   ),
                 ),
@@ -611,6 +616,25 @@ void main() {
       });
       expect(event.correlation.mediaItemId, '${const MediaItemId('a')}');
       expect(event.correlation.clientMessageId, 'client-1');
+    });
+
+    testWidgets('too far for the policy of the list it shows in place', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        policy: const MessageMediaPolicy.ios(),
+        flights: const SendFlightPolicy.ios().copyWith(
+          media: const SendFlightRule(SendFlightReach.atEnd()),
+        ),
+        // The list has not been laid out before: it is at no end.
+        sendOrigin: (id) => id == const MediaItemId('a') ? origin : null,
+      );
+      await tester.pump();
+      expect(flying(), findsNothing);
+      final event = diagnostics.whereOp(MediaOp.sendOriginFlight).single;
+      expect(event.fields!['outcome'], MediaFlightOutcome.skipped);
+      expect(event.fields!['reason'], MediaFlightSkip.tooFar);
     });
 
     testWidgets('a recording leaves its origin to whoever flies it', (

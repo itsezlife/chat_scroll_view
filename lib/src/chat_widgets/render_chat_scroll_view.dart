@@ -23,6 +23,7 @@ import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_common.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_controller.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_events.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_controller.dart';
+import 'package:chat_scroll_view/src/chat_scroll/chat_self_insert_follow.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_sender_run_layout.dart';
 import 'package:chat_scroll_view/src/chat_scroll/navigation_placement.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_data_source_ext.dart';
@@ -229,6 +230,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     bool Function(int messageId)? hasDoublePress,
     ValueChanged<ChatMessageDoublePress>? onDoublePress,
     bool Function(IChatMessage message)? isSelfMessage,
+    ChatSelfInsertFollow selfInsertFollow = const ChatSelfInsertFollow.scaled(),
     ViewportScrollPhysics physics = const ViewportScrollPhysics.stretch(),
   }) : _motion = ViewportScrollMotion(physics),
        _dataSource = dataSource,
@@ -241,6 +243,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
        _hasDoublePress = hasDoublePress,
        _onDoublePress = onDoublePress,
        _isSelfMessage = isSelfMessage,
+       _selfInsertFollow = selfInsertFollow,
        _cacheExtent = cacheExtent,
        _extraBuildExtent = extraBuildExtent,
        _ticking = ticking,
@@ -282,6 +285,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
       },
       isDestinationReady: (id) => _dataSource.getMessage(id) != null,
       clampTarget: _clampJumpTarget,
+      stitchShiftOf: _stitchPaintDyIfActive,
       requestDestinationWindow: (id) {
         final prev = _chunkFetchScheduler.navigationDestinationChunk;
         _chunkFetchScheduler.setNavigationDestinationId(id);
@@ -521,6 +525,12 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     if (identical(_isSelfMessage, value)) return;
     _isSelfMessage = value;
   }
+
+  /// See [ChatScrollView.selfInsertFollow].
+  ChatSelfInsertFollow _selfInsertFollow;
+  // Read as a message is added; nothing is drawn by it.
+  // ignore: avoid_setters_without_getters
+  set selfInsertFollow(ChatSelfInsertFollow value) => _selfInsertFollow = value;
 
   /// Fling and edge-effect pairing for user-driven motion. See
   /// [ChatScrollView.physics].
@@ -2040,14 +2050,18 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
   }
 
   /// Message and chunk-error children sit under [_messageLayerTransform];
-  /// the floating header and the overlay do not.
+  /// the floating header and the overlay do not. A stitch draws a message off
+  /// its place, and that is where it is told to be.
   @override
   void applyPaintTransform(RenderObject child, Matrix4 transform) {
     final pd = child.parentData! as ChatMessageParentData;
     if (!identical(child, _floatingHeader) && !identical(child, _overlay)) {
       if (_messageLayerTransform case final edge?) transform.multiply(edge);
     }
-    transform.translateByDouble(0, pd.offset, 0, 1);
+    final shift = identical(_children[pd.id], child)
+        ? _stitchPaintDyIfActive(pd.id)
+        : 0.0;
+    transform.translateByDouble(0, pd.offset + shift, 0, 1);
   }
 
   // --- Typed listeners -------------------------------------------------------
@@ -2228,22 +2242,30 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     if (newest == null || !_dataSource.reachedNewest) return;
     _userPreemptedTailSettle = false;
 
-    // Already following the bottom — new row is layout-owned.
-    if (_wasAtTailLastLayout || _controller.isAtTail.value) {
+    // Already following the bottom — new row is layout-owned. A list still on
+    // its way there may be laid out at its end already, and goes on to the new
+    // row instead.
+    if (!_animator.isAnimating &&
+        (_wasAtTailLastLayout || _controller.isAtTail.value)) {
       markNeedsLayout();
       return;
     }
 
     final gen = ++_selfInsertFollowGen;
     _deferTailAdvancedRepin = true;
+    final follow = _selfInsertFollow;
     // Fire-and-forget from mutation/microtask. highlight:false — own send
     // should not flash highlight chrome.
     unawaited(
       _controller
           .animateTo(
             newest,
+            duration: follow.duration ?? const Duration(milliseconds: 300),
+            curve: follow.curve,
+            keepsTiming: follow.duration != null,
             highlight: false,
             loadPolicy: AnimateToLoadPolicy.preferBuilt,
+            busyPolicy: AnimateToBusyPolicy.replace,
           )
           .whenComplete(() {
             if (gen != _selfInsertFollowGen) return;

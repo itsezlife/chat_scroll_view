@@ -48,6 +48,7 @@ import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_droppe
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/body_prefill.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/chat_reactor_people.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/delivery_mark_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/row_entrance.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
@@ -651,74 +652,76 @@ class _ChatLayoutState extends State<_ChatLayout> {
                                           .value,
                                       // The list alone, under the bars: the part a
                                       // viewer's policy may scale as content.
-                                      builder: (context, rowSlide) =>
-                                          ViewerBackdropZoom(
-                                            layer: ViewerBackdropLayer.content,
-                                            child: ChatScrollView(
-                                              reverse: true,
-                                              rowSlide: rowSlide,
-                                              dataSource: _session.chat.source,
-                                              controller:
-                                                  _session.viewport.scroll,
-                                              selectionController: _selection,
-                                              onIdleMessageTap: previewing
-                                                  ? null
-                                                  : _presentMenu,
-                                              onSecondaryMessageTap: previewing
-                                                  ? null
-                                                  : _presentMenu,
-                                              onMessageLongPress: previewing
-                                                  ? null
-                                                  : _takesLongPress,
-                                              hasDoublePress: _session
-                                                  .commands
-                                                  .hasDoublePress,
-                                              onDoublePress: previewing
-                                                  ? null
-                                                  : _session
-                                                        .commands
-                                                        .pressTwice,
-                                              isSelfMessage:
-                                                  _session.messages.isSelf,
-                                              bottomPadding:
-                                                  insets.bottomPadding,
-                                              topPadding: insets.topPadding,
-                                              messageBuilder: _buildMessage,
-                                              chunkErrorBuilder:
-                                                  _buildChunkError,
-                                              emptyBuilder: _buildEmpty,
-                                              loadingBuilder:
-                                                  _buildInitialSkeleton,
-                                              scrollActivityTiming:
-                                                  const ChatScrollActivityTiming(),
-                                              dayHeaderDelegate:
-                                                  const ChatPushingDayHeader(),
-                                              dateSeparatorBuilder:
-                                                  (context, bucket, date) =>
-                                                      DateSeparator(date: date),
-                                              unreadBoundary:
-                                                  _session.reading.boundary,
-                                              unreadSeparatorBuilder:
-                                                  _buildUnreadSeparator,
-                                              senderRunLayout:
-                                                  UnreadBoundarySenderRunLayout(
-                                                    boundary: _session
-                                                        .reading
-                                                        .boundary,
-                                                    delegate:
-                                                        StandaloneSenderRunLayout(
-                                                          standsAlone: _session
-                                                              .media
-                                                              .sounds
-                                                              .isLine,
-                                                          changes: _session
-                                                              .media
-                                                              .sounds
-                                                              .openedChanges,
-                                                        ),
-                                                  ),
-                                            ),
+                                      builder: (context, rowSlide) => SendFlightScope(
+                                        scroll: _session.viewport.scroll,
+                                        rowSlide: rowSlide,
+                                        child: ViewerBackdropZoom(
+                                          layer: ViewerBackdropLayer.content,
+                                          child: ChatScrollView(
+                                            reverse: true,
+                                            rowSlide: rowSlide,
+                                            dataSource: _session.chat.source,
+                                            controller:
+                                                _session.viewport.scroll,
+                                            selectionController: _selection,
+                                            onIdleMessageTap: previewing
+                                                ? null
+                                                : _presentMenu,
+                                            onSecondaryMessageTap: previewing
+                                                ? null
+                                                : _presentMenu,
+                                            onMessageLongPress: previewing
+                                                ? null
+                                                : _takesLongPress,
+                                            hasDoublePress: _session
+                                                .commands
+                                                .hasDoublePress,
+                                            onDoublePress: previewing
+                                                ? null
+                                                : _session.commands.pressTwice,
+                                            isSelfMessage:
+                                                _session.messages.isSelf,
+                                            selfInsertFollow:
+                                                OutgoingMotion.appearanceOf(
+                                                  context,
+                                                ).follow,
+                                            bottomPadding: insets.bottomPadding,
+                                            topPadding: insets.topPadding,
+                                            messageBuilder: _buildMessage,
+                                            chunkErrorBuilder: _buildChunkError,
+                                            emptyBuilder: _buildEmpty,
+                                            loadingBuilder:
+                                                _buildInitialSkeleton,
+                                            scrollActivityTiming:
+                                                const ChatScrollActivityTiming(),
+                                            dayHeaderDelegate:
+                                                const ChatPushingDayHeader(),
+                                            dateSeparatorBuilder:
+                                                (context, bucket, date) =>
+                                                    DateSeparator(date: date),
+                                            unreadBoundary:
+                                                _session.reading.boundary,
+                                            unreadSeparatorBuilder:
+                                                _buildUnreadSeparator,
+                                            senderRunLayout:
+                                                UnreadBoundarySenderRunLayout(
+                                                  boundary:
+                                                      _session.reading.boundary,
+                                                  delegate:
+                                                      StandaloneSenderRunLayout(
+                                                        standsAlone: _session
+                                                            .media
+                                                            .sounds
+                                                            .isLine,
+                                                        changes: _session
+                                                            .media
+                                                            .sounds
+                                                            .openedChanges,
+                                                      ),
+                                                ),
                                           ),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),

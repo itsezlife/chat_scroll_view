@@ -6,6 +6,7 @@ import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_common.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_controller.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_events.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_controller.dart';
+import 'package:chat_scroll_view/src/chat_scroll/chat_self_insert_follow.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_sender_run_layout.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_floating_header_marker.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_message_double_press.dart';
@@ -174,6 +175,7 @@ class ChatScrollView extends RenderObjectWidget {
     this.extraBuildExtent = 0.0,
     this.reverse = false,
     this.isSelfMessage,
+    this.selfInsertFollow = const ChatSelfInsertFollow.scaled(),
     this.physics,
     this.overscrollSink,
     this.scrollbar,
@@ -568,6 +570,10 @@ class ChatScrollView extends RenderObjectWidget {
   /// the page-down badge.
   final bool Function(IChatMessage message)? isSelfMessage;
 
+  /// How the list goes to such a message when it is scrolled up; by default
+  /// the farther it is the longer it takes.
+  final ChatSelfInsertFollow selfInsertFollow;
+
   /// Scroll physics: the fling that carries a released drag and the edge
   /// effect shown at a reached conversation boundary.
   ///
@@ -671,6 +677,7 @@ class ChatScrollView extends RenderObjectWidget {
         hasDoublePress: hasDoublePress,
         onDoublePress: onDoublePress,
         isSelfMessage: isSelfMessage,
+        selfInsertFollow: selfInsertFollow,
         physics: _effectivePhysics,
       )
       ..overscrollSink = overscrollSink
@@ -714,6 +721,7 @@ class ChatScrollView extends RenderObjectWidget {
       ..hasDoublePress = hasDoublePress
       ..onDoublePress = onDoublePress
       ..isSelfMessage = isSelfMessage
+      ..selfInsertFollow = selfInsertFollow
       ..physics = _effectivePhysics
       ..overscrollSink = overscrollSink
       ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context);

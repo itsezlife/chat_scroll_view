@@ -376,7 +376,8 @@ on the web whatever the system, and the host passes the live one to
 | | Android | iOS | Desktop |
 | --- | --- | --- | --- |
 | list at the bottom | `slideUp`: the rows translate up by the added height, 250 ms on `(0.199, 0.011, 0.279, 0.910)` | `flight` while an item holds its send origin (the media cells fly, the row stays still); otherwise as Android | `none` |
-| list scrolled up | `fadeScale`: opacity 0 → 1 and scale 0.9 → 1 around the bubble centre, 250 ms, after `(1 − rowBottom / listHeight) · 100 ms` (`delayAt`) | the same | `none` |
+| list scrolled up | `none`: the row comes with the list | `flight` or `fadeScale`: opacity 0 → 1 and scale 0.9 → 1 around the bubble centre, 250 ms, after `(1 − rowBottom / listHeight) · 100 ms` (`delayAt`) | `none` |
+| the list then (`follow`, for `ChatScrollView.selfInsertFollow`) | to its end in 250 ms on the same curve, however far | in 180 ms | at once |
 | text-only message | as media | as media, never a flight | `none` |
 
 Reduce motion answers `none`. `appearanceOf` reads the message's items and

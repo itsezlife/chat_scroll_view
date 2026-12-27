@@ -1,4 +1,6 @@
 import 'package:chat_outbox/src/appearance/outgoing_batch_pace.dart';
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ChatSelfInsertFollow;
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 
@@ -39,7 +41,8 @@ enum OutgoingRowMotion {
 /// | | Android | iOS | Desktop |
 /// | --- | --- | --- | --- |
 /// | at the bottom | [OutgoingAppearanceForm.slideUp]: 250 ms on `(0.199, 0.011, 0.279, 0.910)`, the rows at full opacity | the media flies from its send origin; without one, as Android | none |
-/// | off the bottom | [OutgoingAppearanceForm.fadeScale]: opacity 0 → 1 and scale 0.9 → 1 around the bubble centre, 250 ms, after up to 100 ms ([OutgoingAppearance$FadeScale.delayAt]) | the same flight; without an origin, as Android | none |
+/// | off the bottom | none of its own: the rows come up with the list | the same flight; without an origin [OutgoingAppearanceForm.fadeScale]: opacity 0 → 1 and scale 0.9 → 1 around the bubble centre, 250 ms, after up to 100 ms ([OutgoingAppearance$FadeScale.delayAt]) | none |
+/// | the list, off the bottom ([follow]) | to its end in 250 ms on the slide's curve, however far | in 180 ms | at once |
 /// | a text-only message | as media, never a flight | as media, never a flight | none |
 /// | a pick split into several messages ([batchPace]) | [OutgoingBatchPace.each]: one after another, each once its own previews are read | [OutgoingBatchPace.together]: all in one pass once every one's are | [OutgoingBatchPace.each] |
 ///
@@ -76,19 +79,25 @@ final class OutgoingAppearancePolicy {
     this.scaleFrom = 0.9,
     this.maxStartDelay = const Duration(milliseconds: 100),
     this.batchPace = OutgoingBatchPace.each,
+    this.follow = const ChatSelfInsertFollow.scaled(),
   });
 
-  /// Android: the rows slide up at the bottom, the bubble fades and scales
-  /// in elsewhere; a send origin is ignored.
+  /// Android: the rows slide up at the bottom, and elsewhere they come up with
+  /// the list, which takes no longer from far; a send origin is ignored.
   const OutgoingAppearancePolicy.android()
     : this(
         atBottom: OutgoingRowMotion.slideUp,
-        offBottom: OutgoingRowMotion.fadeScale,
+        offBottom: OutgoingRowMotion.none,
         fliesFromOrigin: false,
+        follow: const ChatSelfInsertFollow(
+          duration: Duration(milliseconds: 250),
+          curve: listItemCurve,
+        ),
       );
 
   /// iOS: media with a send origin flies in and the row stays still;
-  /// anything else appears as on Android. A pick of several messages goes
+  /// anything else slides up at the bottom, and fades and scales in elsewhere,
+  /// the list taking no longer from far. A pick of several messages goes
   /// in together, once all of them are ready.
   const OutgoingAppearancePolicy.ios()
     : this(
@@ -96,6 +105,10 @@ final class OutgoingAppearancePolicy {
         offBottom: OutgoingRowMotion.fadeScale,
         fliesFromOrigin: true,
         batchPace: OutgoingBatchPace.together,
+        follow: const ChatSelfInsertFollow(
+          duration: Duration(milliseconds: 180),
+          curve: Cubic(0.5, 0.33, 0, 0),
+        ),
       );
 
   /// Desktop: a sent row is there at once.
@@ -104,13 +117,14 @@ final class OutgoingAppearancePolicy {
         atBottom: OutgoingRowMotion.none,
         offBottom: OutgoingRowMotion.none,
         fliesFromOrigin: false,
+        follow: const ChatSelfInsertFollow.jump(),
       );
 
   /// The web, by its window and its input as they are now: a compact
   /// window used by touch ([compactTouch], the host's reading of the width
   /// class and the input class) moves as a phone, Android's values; any
-  /// other window is there at once, as the desktop. A page never flies
-  /// media in, whichever system's browser it runs in.
+  /// other window is there at once, as the desktop, though its list goes to a
+  /// row sent from above its end. A page never flies media in, whichever system's browser it runs in.
   ///
   /// Both classes are live (a window resized, a mouse picked up), so the
   /// host reads them as each fresh row appears and hands the result to
@@ -118,7 +132,11 @@ final class OutgoingAppearancePolicy {
   factory OutgoingAppearancePolicy.web({required bool compactTouch}) =>
       compactTouch
       ? const OutgoingAppearancePolicy.android()
-      : const OutgoingAppearancePolicy.desktop();
+      : const OutgoingAppearancePolicy(
+          atBottom: OutgoingRowMotion.none,
+          offBottom: OutgoingRowMotion.none,
+          fliesFromOrigin: false,
+        );
 
   /// The preset of [platform], the running one's by default: Android's for
   /// Android and Fuchsia, iOS's for iOS, desktop's for macOS, Windows and
@@ -182,6 +200,10 @@ final class OutgoingAppearancePolicy {
   /// another, or together.
   final OutgoingBatchPace batchPace;
 
+  /// How the list goes to its end when a message is sent while it is scrolled
+  /// up; the host gives it to its list (`ChatScrollView.selfInsertFollow`).
+  final ChatSelfInsertFollow follow;
+
   /// How a fresh outgoing row appears: with the list at its bottom
   /// ([atBottom]) or not, a send origin held for one of its items
   /// ([originPresent]), no media at all ([textOnly]), and the platform's
@@ -225,7 +247,8 @@ final class OutgoingAppearancePolicy {
       other.opacityFrom == opacityFrom &&
       other.scaleFrom == scaleFrom &&
       other.maxStartDelay == maxStartDelay &&
-      other.batchPace == batchPace;
+      other.batchPace == batchPace &&
+      other.follow == follow;
 
   @override
   int get hashCode => Object.hash(
@@ -240,6 +263,7 @@ final class OutgoingAppearancePolicy {
     scaleFrom,
     maxStartDelay,
     batchPace,
+    follow,
   );
 }
 

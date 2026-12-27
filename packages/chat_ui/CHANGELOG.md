@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- A sent recording flies into its row by where the chat is (`SendFlightScope` of `message_media`): to a row still on its way, or not at all from too far, where the control goes at once. **Breaking**: `ChatRecordLanding` takes its `kind` and no `away`, `RecordFlyer.land` takes `flies` for `away`, and `RecordFlightSpec.reach` is gone.
 - The viewer of a video seen once closes by itself at its end, where that takes its content or it went meanwhile; any other starts again (`ViewOncePictureRules.closesPlayedThrough`, `ViewOnceController(isGone:)`).
 - The player bar, the full player and the floating round video show a position moved while the item is paused: `PlayerControls.addMoveListener`, `FloatingMediaController.addMoveListener`. **Breaking** for a host's own `PlayerControls`.
 - A press on the speed, order or volume button of the player bar is no press on the row under it.
