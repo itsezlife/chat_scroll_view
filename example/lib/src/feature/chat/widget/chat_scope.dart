@@ -269,17 +269,21 @@ class _ChatScopeState extends State<ChatScope> {
       _$leading = teardowns;
     } on Object catch (error, stackTrace) {
       teardowns.dispose();
-      _report(error, stackTrace, 'while making the composer of a chat');
+      _report(
+        error,
+        stackTrace,
+        ErrorDescription('while making the composer of a chat'),
+      );
     }
   }
 
-  void _report(Object error, StackTrace stackTrace, String during) {
+  void _report(Object error, StackTrace stackTrace, DiagnosticsNode during) {
     FlutterError.reportError(
       FlutterErrorDetails(
         exception: error,
         stack: stackTrace,
         library: 'chat_scroll_view_example',
-        context: ErrorDescription(during),
+        context: during,
       ),
     );
     _error = error;
@@ -419,7 +423,11 @@ class _ChatScopeState extends State<ChatScope> {
         softKeyboard: widget.softKeyboard,
       );
     } on Object catch (error, stackTrace) {
-      _report(error, stackTrace, 'while making the session of a chat');
+      _report(
+        error,
+        stackTrace,
+        ErrorDescription('while making the session of a chat'),
+      );
       return null;
     }
   }
