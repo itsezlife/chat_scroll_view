@@ -37,6 +37,17 @@ final class ScreenFrame {
   final int _width;
   final int _height;
 
+  /// The colour at [place].
+  Color at(Offset place) {
+    final at = (place.dy.round() * _width + place.dx.round()) * 4;
+    return Color.fromARGB(
+      _pixels[at + 3],
+      _pixels[at],
+      _pixels[at + 1],
+      _pixels[at + 2],
+    );
+  }
+
   /// How much of [within] looks otherwise than in [other]: the share of its
   /// pixels one of whose colours is more than [tolerance] away.
   double changedFrom(ScreenFrame other, Rect within, {int tolerance = 24}) {

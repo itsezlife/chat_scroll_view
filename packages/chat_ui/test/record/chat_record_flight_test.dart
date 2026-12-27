@@ -146,15 +146,17 @@ void main() {
     await rig.tester.pump();
   }
 
-  // Whether the row shows its own control in its place.
-  bool showsControl(WidgetTester tester, MediaItemId id) => tester
-      .widgetList<Visibility>(
-        find.descendant(
-          of: find.byKey(ValueKey(id)),
-          matching: find.byType(Visibility),
-        ),
-      )
-      .every((widget) => widget.visible);
+  // Whether the row shows its own control in its place, not along the flight.
+  bool showsControl(WidgetTester tester, MediaItemId id) {
+    Finder inRow(Type type) => find.descendant(
+      of: find.byKey(ValueKey(id)),
+      matching: find.byType(type),
+    );
+    return inRow(Opacity).evaluate().isEmpty &&
+        tester
+            .widgetList<Visibility>(inRow(Visibility))
+            .every((widget) => widget.visible);
+  }
 
   testWidgets('it flies into the row and hands over without a jump', (
     tester,
