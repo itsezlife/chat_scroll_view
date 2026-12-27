@@ -134,7 +134,7 @@ class MediaRoundMarkPainter extends CustomPainter {
         ..translate(middle.dx, middle.dy)
         ..scale(share)
         ..translate(-middle.dx, -middle.dy);
-      for (final bar in bars.rectsAt(at.playedFor)) {
+      for (final bar in bars.rectsAt(at.playedFor, home: at.barsHome)) {
         canvas.drawRect(bar, paint);
       }
       canvas.restore();

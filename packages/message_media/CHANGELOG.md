@@ -6,6 +6,22 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Added (what is seen once, out of its row and back)
+
+- `MediaVoiceRowPolicy.once` (`MediaOnceWaveform`): the waveform of a voice
+  message heard once is all in the colour of what was played, on Android from
+  its end; it never empties. On the desktop and the web it is as any other's.
+- `MediaRoundRest` and `MediaPictureRest`: what the row of a covered item draws
+  over it, each part alone, for a surface that takes the item out and gives it
+  back. `MessageMediaView.dataOf` has the data they are made of.
+- `MediaRoundRowPolicy.veilFlame`: a flame stands in the middle of a covered
+  round video that is here, as on a photo; on iOS it is the play glyph still.
+- `MessageMediaState.setViewerCovered(landed:)`: marks that came back with the
+  picture stand at once.
+- Two covers of one item have their particles in the same places. A cover whose
+  picture the viewer has holds what it shows, so that nothing fades in as the
+  picture comes back.
+
 ### Fixed (the level in silence)
 
 - The spectrum's blobs move while an item plays in silence: their corners start

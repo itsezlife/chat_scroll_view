@@ -180,15 +180,7 @@ class MediaBoxCell extends StatelessWidget {
       )) {
         (MediaSendState.failed, _) when !keepsFailed => const SizedBox.shrink(),
         _ when veiled && state.status().icon == MediaStatusIcon.none =>
-          _ControlsFade(
-            child: Center(
-              child: MediaVeilDisc(
-                lifetime: data.item.lifetime,
-                look: slots?.veil ?? const MediaVeilLook(),
-                running: data.countdown,
-              ),
-            ),
-          ),
+          _ControlsFade(child: MediaPictureRest._discOf(data)),
         (_, AssetTransfer$Sent()) when MediaSentCheck.shownIn(data.block) =>
           _ControlsFade(
             child: guarded(
@@ -403,27 +395,94 @@ class MediaBoxCell extends StatelessWidget {
               ),
             KeyedSubtree(key: const ValueKey('picture'), child: picture),
             if (veil case final look?)
-              Align(
-                alignment: Alignment.topLeft,
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    left: MediaLoadingStyleScope.resolve(
-                      context,
-                    ).badge.offset.dx,
-                    top: MediaLoadingStyleScope.resolve(
-                      context,
-                    ).badge.offset.dy,
-                  ),
-                  child: _ControlsFade(
-                    child: MediaVeilCorner(
-                      lifetime: item.lifetime,
-                      look: look,
-                      running: running,
-                    ),
-                  ),
+              _ControlsFade(
+                child: _VeilCorner(
+                  lifetime: item.lifetime,
+                  look: look,
+                  running: running,
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The parts of a veiled item's cell as it stands at rest, each alone in a box
+/// as large as the cell: for a surface that takes the item out of its row and
+/// gives it back, so that it leaves with, and lands in, what the row draws.
+@immutable
+final class MediaPictureRest {
+  const MediaPictureRest._(this._data);
+
+  /// The parts of the cell of [data]; null for an item that is not veiled, or
+  /// no picture.
+  static MediaPictureRest? of(MediaCellData? data) => switch (data) {
+    final data? when data.item.isVeiled && data.cell.kind.isPicture =>
+      MediaPictureRest._(data),
+    _ => null,
+  };
+
+  final MediaCellData _data;
+
+  /// How large the cell is.
+  Size get size => _data.cell.rect.size;
+
+  /// The cover over its picture, without the cell's corners: the surface has
+  /// its own.
+  Widget get veil => Builder(
+    builder: (context) => MediaBoxCell.veilOf(
+      context,
+      _data,
+      cell: _data.cell.copyWith(radii: MediaCornerRadii.zero),
+    ),
+  );
+
+  /// The flame, or the time it has left, in the middle. It takes no touch.
+  Widget get control => IgnorePointer(child: _discOf(_data));
+
+  /// The mark in the corner. It takes no touch.
+  Widget get corner => IgnorePointer(
+    child: _VeilCorner(
+      lifetime: _data.item.lifetime,
+      look: _data.chrome?.veil ?? const MediaVeilLook(),
+      running: _data.countdown,
+    ),
+  );
+
+  static Widget _discOf(MediaCellData data) => Center(
+    child: MediaVeilDisc(
+      lifetime: data.item.lifetime,
+      look: data.chrome?.veil ?? const MediaVeilLook(),
+      running: data.countdown,
+    ),
+  );
+}
+
+/// The corner of a veiled item, where the badge of another would be.
+class _VeilCorner extends StatelessWidget {
+  const _VeilCorner({
+    required this.lifetime,
+    required this.look,
+    required this.running,
+  });
+
+  final MediaLifetime lifetime;
+  final MediaVeilLook look;
+  final MediaRunningCountdown? running;
+
+  @override
+  Widget build(BuildContext context) {
+    final offset = MediaLoadingStyleScope.resolve(context).badge.offset;
+    return Align(
+      alignment: Alignment.topLeft,
+      child: Padding(
+        padding: EdgeInsets.only(left: offset.dx, top: offset.dy),
+        child: MediaVeilCorner(
+          lifetime: lifetime,
+          look: look,
+          running: running,
         ),
       ),
     );

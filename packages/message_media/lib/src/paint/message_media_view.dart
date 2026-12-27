@@ -403,6 +403,17 @@ class MessageMediaView extends StatelessWidget {
         : plays && !item.isVeiled;
   }
 
+  /// What the cell of [id] is built from, or null when the layout has none:
+  /// for a surface that takes the cell's own parts along (`MediaRoundRest`).
+  MediaCellData? dataOf(MediaItemId id) {
+    for (final block in layout.blocks) {
+      for (final cell in block.cells) {
+        if (cell.itemId == id) return _dataOf(block, cell);
+      }
+    }
+    return null;
+  }
+
   MediaCellData? _dataOf(MediaBlock block, MediaCell cell) {
     final item = items[cell.itemId];
     if (item == null) return null;

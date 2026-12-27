@@ -265,6 +265,7 @@ final class MediaRoundRowPolicy {
     this.scan = const MediaRoundScan(),
     this.slots = const MediaRoundRowSlots(),
     this.veilsViewOnce = true,
+    this.veilFlame = true,
     this.timesViewOnce = true,
     this.growth,
     this.mutedMark = false,
@@ -317,6 +318,7 @@ final class MediaRoundRowPolicy {
     ),
     look: MediaRoundRowLook.ios,
     buffering: MediaRowBuffering(first: Duration(milliseconds: 750)),
+    veilFlame: false,
     timesViewOnce: false,
     growth: MediaRoundGrowth(maxSize: 404, widthMargin: 20),
     follow: MediaQueueFollow(bothVisible: true),
@@ -380,6 +382,10 @@ final class MediaRoundRowPolicy {
   /// stands still.
   final bool veilsViewOnce;
 
+  /// Whether a flame stands in the middle of a covered one that is here, as on
+  /// a photo; else it is the play glyph.
+  final bool veilFlame;
+
   /// Whether a covered one tells its length.
   final bool timesViewOnce;
 
@@ -412,6 +418,10 @@ final class MediaRoundRowPolicy {
   /// Whether a round of [lifetime] is covered.
   bool veils(MediaLifetime lifetime) => veilsViewOnce && lifetime.isLimited;
 
+  /// Whether a flame stands in the middle of a round of [lifetime] once it is
+  /// here.
+  bool flames(MediaLifetime lifetime) => veilFlame && veils(lifetime);
+
   /// This policy with some parts replaced; [growth] is cleared with
   /// [replaceGrowth], [volumeStart] with [replaceVolumeStart].
   MediaRoundRowPolicy copyWith({
@@ -422,6 +432,7 @@ final class MediaRoundRowPolicy {
     MediaRoundScan? scan,
     MediaRoundRowSlots? slots,
     bool? veilsViewOnce,
+    bool? veilFlame,
     bool? timesViewOnce,
     MediaRoundGrowth? growth,
     bool replaceGrowth = false,
@@ -440,6 +451,7 @@ final class MediaRoundRowPolicy {
     scan: scan ?? this.scan,
     slots: slots ?? this.slots,
     veilsViewOnce: veilsViewOnce ?? this.veilsViewOnce,
+    veilFlame: veilFlame ?? this.veilFlame,
     timesViewOnce: timesViewOnce ?? this.timesViewOnce,
     growth: replaceGrowth ? growth : growth ?? this.growth,
     mutedMark: mutedMark ?? this.mutedMark,

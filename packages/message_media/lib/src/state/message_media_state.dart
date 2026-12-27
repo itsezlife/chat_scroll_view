@@ -109,6 +109,7 @@ final class MediaItemState {
     this.spoilerRevealed = false,
     this.viewerHidden = false,
     this.viewerCovered = false,
+    this.overlaysLanded = false,
     this.watched,
     this.transcriptOpen = false,
   });
@@ -125,6 +126,10 @@ final class MediaItemState {
   /// control, badge, options, the host's time) are gone while the picture
   /// may stay.
   final bool viewerCovered;
+
+  /// Whether the viewer that covered the item last brought its overlays back
+  /// with the picture: they stand at once, and do not fade in.
+  final bool overlaysLanded;
 
   /// How far the item was watched in the viewer, or null when it was not
   /// (or is no video); a video's cell draws it along its bottom edge where
@@ -143,11 +148,13 @@ final class MediaItemState {
     bool? spoilerRevealed,
     bool? viewerHidden,
     bool? viewerCovered,
+    bool? overlaysLanded,
     bool? transcriptOpen,
   }) => MediaItemState(
     spoilerRevealed: spoilerRevealed ?? this.spoilerRevealed,
     viewerHidden: viewerHidden ?? this.viewerHidden,
     viewerCovered: viewerCovered ?? this.viewerCovered,
+    overlaysLanded: overlaysLanded ?? this.overlaysLanded,
     watched: watched,
     transcriptOpen: transcriptOpen ?? this.transcriptOpen,
   );
@@ -158,6 +165,7 @@ final class MediaItemState {
       other.spoilerRevealed == spoilerRevealed &&
       other.viewerHidden == viewerHidden &&
       other.viewerCovered == viewerCovered &&
+      other.overlaysLanded == overlaysLanded &&
       other.watched == watched &&
       other.transcriptOpen == transcriptOpen;
 
@@ -167,6 +175,7 @@ final class MediaItemState {
     spoilerRevealed,
     viewerHidden,
     viewerCovered,
+    overlaysLanded,
     watched,
     transcriptOpen,
   );
@@ -246,11 +255,19 @@ final class MessageMediaState {
 
   /// Marks [id] as the item the media viewer shows ([covered]) or no longer
   /// shows: the cell's overlays are gone while it is covered and fade back
-  /// in after. On a disposed state it does nothing, as [setViewerHidden].
-  void setViewerCovered(MediaItemId id, {required bool covered}) {
+  /// in after, or stand at once when the viewer [landed] them with the picture.
+  /// On a disposed state it does nothing, as [setViewerHidden].
+  void setViewerCovered(
+    MediaItemId id, {
+    required bool covered,
+    bool landed = false,
+  }) {
     if (_disposed) return;
     final notifier = _notifier(id);
-    notifier.value = notifier.value.copyWith(viewerCovered: covered);
+    notifier.value = notifier.value.copyWith(
+      viewerCovered: covered,
+      overlaysLanded: !covered && landed,
+    );
   }
 
   /// How far [id] was watched, or null when it was not.
@@ -271,6 +288,7 @@ final class MessageMediaState {
       spoilerRevealed: value.spoilerRevealed,
       viewerHidden: value.viewerHidden,
       viewerCovered: value.viewerCovered,
+      overlaysLanded: value.overlaysLanded,
       watched: watched,
       transcriptOpen: value.transcriptOpen,
     );

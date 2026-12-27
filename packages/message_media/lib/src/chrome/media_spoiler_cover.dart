@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/src/chrome/media_chrome_slots.dart';
 import 'package:message_media/src/chrome/media_spoiler_reveal.dart';
+import 'package:message_media/src/chrome/media_viewer_fade.dart';
 import 'package:message_media/src/layout/media_corner_radii.dart';
 import 'package:message_media/src/paint/media_box_cell.dart';
 import 'package:message_media/src/policy/message_media_policy.dart';
@@ -117,7 +118,8 @@ final class MediaSpoilerLook {
 ///
 /// The copy is the same cache entry as the picture under it, at the same
 /// decode, so it costs no second download or decode. The particles stand
-/// still under reduce motion and while tickers are off.
+/// still under reduce motion and while tickers are off. Two covers of one item
+/// have them in the same places.
 class MediaSpoilerCover extends StatefulWidget {
   /// A cover of [item]'s picture, [size], rounded by [radii].
   const MediaSpoilerCover({
@@ -176,9 +178,13 @@ class MediaSpoilerCover extends StatefulWidget {
 class _MediaSpoilerCoverState extends State<MediaSpoilerCover>
     with SingleTickerProviderStateMixin {
   final ValueNotifier<Duration> _elapsed = ValueNotifier(Duration.zero);
-  late final Ticker _ticker = createTicker(
-    (elapsed) => _elapsed.value = elapsed,
-  );
+  late final Ticker _ticker = createTicker((_) => _follow());
+
+  // The time of the frames, not the cover's own: another cover of the item,
+  // on a surface that takes over from its row, has its particles where this
+  // one has them.
+  void _follow() =>
+      _elapsed.value = SchedulerBinding.instance.currentFrameTimeStamp;
 
   @override
   void didChangeDependencies() {
@@ -187,6 +193,10 @@ class _MediaSpoilerCoverState extends State<MediaSpoilerCover>
     if (still && _ticker.isActive) {
       _ticker.stop();
     } else if (!still && !_ticker.isActive) {
+      if (SchedulerBinding.instance.schedulerPhase ==
+          SchedulerPhase.persistentCallbacks) {
+        _follow();
+      }
       _ticker.start();
     }
   }
@@ -202,6 +212,7 @@ class _MediaSpoilerCoverState extends State<MediaSpoilerCover>
   Widget build(BuildContext context) {
     final look = widget.look;
     final copy = MediaBoxCell(item: widget.item, size: widget.size);
+    final away = MediaViewerSourceScope.awayOf(context);
     return AnimatedBuilder(
       animation: widget.reveal,
       builder: (context, child) {
@@ -234,14 +245,18 @@ class _MediaSpoilerCoverState extends State<MediaSpoilerCover>
                 sigmaY: look.blurSigma,
                 tileMode: TileMode.mirror,
               ),
-              child: ContentAssetView(
-                content: widget.item.descriptor.key,
-                preset: copy.presetOf(
-                  AssetFit.cover,
-                  animate: false,
-                  devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+              child: TickerMode(
+                enabled: !away,
+                child: ContentAssetView(
+                  content: widget.item.descriptor.key,
+                  preset: copy.presetOf(
+                    AssetFit.cover,
+                    animate: false,
+                    devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+                  ),
+                  downloadContext: widget.downloadContext,
+                  holdsWhileTickersOff: away,
                 ),
-                downloadContext: widget.downloadContext,
               ),
             ),
             ColoredBox(color: look.dim),
