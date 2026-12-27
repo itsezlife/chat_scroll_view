@@ -361,7 +361,7 @@ final class ChatServer$Fake {
       if (_seed.chat(chatId) == null) continue;
       final int count;
       try {
-        count = await messages.startingCount(chatId);
+        count = (await messages.listed(chatId)).count;
       } on Object catch (error, stack) {
         l.w('The history $chatId starts with was not read: $error', stack);
         continue;

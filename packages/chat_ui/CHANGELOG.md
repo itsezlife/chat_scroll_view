@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- A chat opened with unread messages reads the ones on screen, however many are below them and however tall they are; so are the rows that come into view with no scroll. **Breaking**: `PageDownReadPolicy.readUpTo` takes the place of `candidate` and `reads`.
 - `ReactionChipsGeometry.of(time:)`: the row's size with the message's time after the chips.
 - A sent recording flies into its row by where the chat is (`SendFlightScope` of `message_media`): to a row still on its way, or not at all from too far, where the control goes at once. **Breaking**: `ChatRecordLanding` takes its `kind` and no `away`, `RecordFlyer.land` takes `flies` for `away`, and `RecordFlightSpec.reach` is gone.
 - A chat's page before the chat is there: `ChatOpeningPolicy` (what stands for the messages and what a press comes to, per platform), `ChatOpeningController` and `ChatOpeningArea`.

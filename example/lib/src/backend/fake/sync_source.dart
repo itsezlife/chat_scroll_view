@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
@@ -78,7 +79,7 @@ typedef _Listed = ({
 /// The server tells the user's rights in a chat with its summary. Rights that
 /// are others than the log told last (a dated ban of another run, a log of a
 /// build that told none) are in the log as the chat's summary again at the
-/// next [load].
+/// next [load]; so is a chat whose shipped history another build made longer.
 ///
 /// The server's counters are the log's: an incoming message the server
 /// stores above the user's read mark is unread; the shipped history is
@@ -130,6 +131,7 @@ final class SyncSource$Fake implements SyncSource {
        _$cleared = {...kept.cleared},
        _$seeded = kept.seeded,
        _$told = {...kept.told},
+       _$shipped = {...kept.shipped},
        _$drafts = {...drafts},
        _chats = {for (final listed in chats) listed.chat.id: listed},
        _reachable = reachable,
@@ -325,6 +327,7 @@ final class SyncSource$Fake implements SyncSource {
 
   /// The rights in each chat as the log told them last.
   final Map<ChatId, EncodedChatRights> _$told;
+  final Map<ChatId, int> _$shipped;
 
   /// The chat whose next peer message mentions the user ([postPeer]).
   ChatId? _$mentionNext;
@@ -867,6 +870,7 @@ final class SyncSource$Fake implements SyncSource {
           contacts: _$contacts,
           seeded: _$seeded,
           told: _$told,
+          shipped: _$shipped,
           notifySettings: _$notifySettings,
         ),
       ),
@@ -882,14 +886,18 @@ final class SyncSource$Fake implements SyncSource {
         );
   }
 
-  // The chats whose rights are not the ones the log told last, which are from
-  // now on: whoever has no summary of a chat yet reads it with them.
+  // The chats whose rights, or whose starting history, are not the ones the
+  // log told last, which are from now on: whoever has no summary of a chat yet
+  // reads it with them. A device that kept its cursor would otherwise count
+  // what a newer build ships as unread, and open the chat above it.
   Set<ChatId> _takeUntold() {
     final untold = <ChatId>{};
     for (final chat in _chats.keys) {
       final rights = _rightsIn(chat);
-      if (_$told[chat] == rights) continue;
+      final shipped = _shippedOf(chat);
+      if (_$told[chat] == rights && _$shipped[chat] == shipped) continue;
       _$told[chat] = rights;
+      _$shipped[chat] = shipped;
       untold.add(chat);
     }
     return untold;
@@ -900,8 +908,12 @@ final class SyncSource$Fake implements SyncSource {
 
   // --- The server's view of a chat --------------------------------------------
 
-  int _readMarkOf(ChatId chatId) =>
-      _$readMarks[chatId] ?? _shippedOf(chatId) - 1;
+  // Never before the end of the history the chat starts with, which is read:
+  // a mark kept by a build that shipped less may be.
+  int _readMarkOf(ChatId chatId) => math.max(
+    _$readMarks[chatId] ?? _shippedOf(chatId) - 1,
+    _shippedOf(chatId) - 1,
+  );
 
   int _unreadOf(ChatId chatId) {
     final mark = switch (_$cleared[chatId]) {

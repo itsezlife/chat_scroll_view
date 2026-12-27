@@ -29,6 +29,7 @@ final class SyncSourceState {
     this.contacts,
     this.seeded = false,
     this.told = const {},
+    this.shipped = const {},
     this.notifySettings = AccountNotifySettings.standard,
   });
 
@@ -70,6 +71,10 @@ final class SyncSourceState {
   /// earlier build kept, which told none.
   final Map<ChatId, EncodedChatRights> told;
 
+  /// How many messages each chat started with when the log told it last;
+  /// empty for a log an earlier build kept, which did not say.
+  final Map<ChatId, int> shipped;
+
   /// The account's notification settings.
   final AccountNotifySettings notifySettings;
 
@@ -95,6 +100,7 @@ final class SyncSourceState {
       contacts: contacts,
       seeded: seeded,
       told: told,
+      shipped: shipped,
       notifySettings: notifySettings,
     );
   }
@@ -115,6 +121,7 @@ final class SyncSourceState {
 /// | `filters` | [SyncSourceState.filters], a list of objects: `id`, `title`, `kinds` (the bits), `excludeMuted`, `excludeRead`, `excludeArchived`, and the chat ids `always`, `never`, `pinned` |
 /// | `seeded` | `true` once the seed went in; left out before |
 /// | `told` | [SyncSourceState.told], an object of texts by chat id |
+/// | `shipped` | [SyncSourceState.shipped], an object of ints by chat id |
 /// | `notify` | [SyncSourceState.notifySettings] in [NotifySettingsCodec]'s form |
 ///
 /// All but `pts` and `read` came with later builds: one that is absent, or
@@ -151,6 +158,7 @@ abstract final class _Key {
   static const String contacts = 'contacts';
   static const String seeded = 'seeded';
   static const String told = 'told';
+  static const String shipped = 'shipped';
   static const String notify = 'notify';
 }
 
@@ -184,6 +192,7 @@ final class _Encoder extends Converter<SyncSourceState, Object?> {
     if (input.contacts case final contacts?) _Key.contacts: [...contacts],
     if (input.seeded) _Key.seeded: true,
     if (input.told.isNotEmpty) _Key.told: input.told,
+    if (input.shipped.isNotEmpty) _Key.shipped: input.shipped,
     _Key.notify: const NotifySettingsCodec().encode(input.notifySettings),
   };
 
@@ -232,6 +241,7 @@ final class _Decoder extends Converter<Object?, SyncSourceState> {
               if (value case final String rights)
                 ChatId(key): EncodedChatRights(rights),
         },
+        shipped: _marks(input[_Key.shipped]),
         notifySettings: _notify(input[_Key.notify]),
       ),
     _ => throw const FormatException(

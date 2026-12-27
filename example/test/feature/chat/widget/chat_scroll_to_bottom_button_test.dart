@@ -527,10 +527,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
 
-      // 100 unread with only a viewport prefix visible — off-screen ratio
-      // exceeds 0.75, so open sync defers read marking until scroll.
-      expect(lastSeen.value, 50);
-      expect(_pillText(tester), _expectedPillLabel(ds.newestKnownId! - 50));
+      // The rows on screen are read, the rest of the 100 wait for a scroll.
+      final last = controller.visibleRange.value!.lastRow.id;
+      expect(last, inInclusiveRange(51, 70));
+      expect(lastSeen.value, last);
+      expect(_pillText(tester), _expectedPillLabel(ds.newestKnownId! - last));
     });
 
     testWidgets(
@@ -1097,11 +1098,10 @@ void main() {
     );
 
     testWidgets(
-      'initial open with twenty unread does not mark short visible prefix',
+      'initial open with twenty unread marks the short visible prefix alone',
       (tester) async {
-        // Mirrors production logs: lastRead=9990, newest=10010, only ids
-        // 9991–9992 visible as short rows with high fractions while 18 unread
-        // remain off-screen — open sync must not advance the baseline.
+        // Only the first two of the unread are on screen: they are read, the
+        // 18 below are not.
         const unreadCount = 20;
         const count = 50;
         const lastRead = count - unreadCount - 1;
@@ -1142,10 +1142,10 @@ void main() {
         final range = controller.visibleRange.value;
         expect(range, isNotNull);
         expect(controller.anchorMessageId, lastRead);
-        expect(range!.lastRow.id - lastRead, lessThan(unreadCount));
+        expect(range!.lastRow.id, lastRead + 2);
 
-        expect(lastSeen.value, lastRead);
-        expect(_pillText(tester), _expectedPillLabel(unreadCount));
+        expect(lastSeen.value, lastRead + 2);
+        expect(_pillText(tester), _expectedPillLabel(unreadCount - 2));
       },
     );
 
@@ -1228,10 +1228,9 @@ void main() {
     );
 
     testWidgets(
-      'initial open with eight unread does not mark short visible prefix',
+      'initial open with eight unread marks the short visible prefix alone',
       (tester) async {
-        // Mirrors production: 8 unread, only two visible (ratio 6/8 = 0.75).
-        // At the defer threshold open sync must not prefix-mark.
+        // 8 unread, two of them on screen.
         const unreadCount = 8;
         const count = 30;
         const lastRead = count - unreadCount - 1;
@@ -1256,8 +1255,8 @@ void main() {
           ),
         );
 
-        expect(lastSeen.value, lastRead);
-        expect(_pillText(tester), _expectedPillLabel(unreadCount));
+        expect(lastSeen.value, lastRead + 2);
+        expect(_pillText(tester), _expectedPillLabel(unreadCount - 2));
       },
     );
 

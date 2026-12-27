@@ -136,7 +136,13 @@ void main() {
       expect(rig.value, hidden());
     });
 
-    test('with tall unread rows below, it shows them all', () {
+    test('two unread rows, both in view, are read', () {
+      final rig = _Rig(at: 97)..open(range(90, 99));
+      expect(rig.baseline.value, 99);
+      expect(rig.value, hidden());
+    });
+
+    test('with tall unread rows, it reads the one that fills the screen', () {
       final rig = _Rig(at: 97)
         ..open(
           range(
@@ -146,27 +152,27 @@ void main() {
             next: (id: 98, visibleFraction: 1, height: 800),
           ),
         );
-      expect(rig.baseline.value, 97);
-      expect(rig.value, shown(count: 2));
+      expect(rig.baseline.value, 98);
+      expect(rig.value, shown(count: 1));
     });
 
-    test('at the start of a backlog it reads nothing', () {
+    test('at the start of a backlog it reads the rows in view', () {
       final rig = _Rig(at: 50)..open(range(45, 52));
-      expect(rig.baseline.value, 50);
-      expect(rig.value, shown(count: 49));
+      expect(rig.baseline.value, 52);
+      expect(rig.value, shown(count: 47));
     });
 
-    test('standing at the tail reads nothing by itself', () {
+    test('at the tail it reads the rows in view, no more', () {
       final rig = _Rig(at: 97);
       rig.viewport.isAtTail.value = true;
       rig
         ..open(range(90, 99, lastHeight: 200, lastShown: .6))
         ..frames.pump(4);
-      expect(rig.baseline.value, 97);
+      expect(rig.baseline.value, 98);
       expect(rig.value, isNot(isA<PageDownState$Shown>()));
 
       rig.viewport.isAtTail.value = false;
-      expect(rig.value, shown(count: 2), reason: 'the count comes back');
+      expect(rig.value, shown(count: 1), reason: 'the count comes back');
     });
 
     test('a jump into history settles again; one to the newest does not', () {
@@ -290,18 +296,14 @@ void main() {
       expect(rig.baseline.value, 11);
     });
 
-    test('a tall row on screen at the open is read by the first scroll', () {
-      final rig = _Rig(at: 97)
-        ..open(range(97, 98, lastHeight: 800))
-        ..drag(1);
-      expect(rig.baseline.value, 98);
-    });
-
-    test('rows that move with no scroll are not read', () {
+    test('rows that come into view with no scroll are read once they stand '
+        'still', () {
       final rig = _Rig(at: 50)
         ..open(range(40, 44))
         ..show(range(45, 55));
       expect(rig.baseline.value, 50);
+      rig.frames.pump(2);
+      expect(rig.baseline.value, 55);
     });
 
     test('the tail reads the rest at once after a scroll', () {
@@ -360,7 +362,7 @@ void main() {
       }
     });
 
-    test('a chat scrolled before reads the rows in view as a scroll does', () {
+    test('a chat scrolled before reads the rows in view once seen', () {
       final rig = _Rig(at: 50)
         ..open(range(40, 44))
         ..drag(10);
@@ -368,7 +370,7 @@ void main() {
       rig.show(range(45, 55));
       expect(rig.baseline.value, 50);
       rig.reading.value = true;
-      expect(rig.baseline.value, 50, reason: 'the row did not come into view');
+      expect(rig.baseline.value, 55);
       rig.show(range(46, 56));
       expect(rig.baseline.value, 56);
     });

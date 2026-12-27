@@ -316,6 +316,8 @@ import 'feature/chat/widget/chat_preview_expand_test.dart'
     as chat_preview_expand_test;
 import 'feature/chat/widget/chat_preview_screen_test.dart'
     as chat_preview_screen_test;
+import 'feature/chat/widget/chat_read_on_open_test.dart'
+    as chat_read_on_open_test;
 import 'feature/chat/widget/chat_read_on_visible_test.dart'
     as chat_read_on_visible_test;
 import 'feature/chat/widget/chat_rights_push_screen_test.dart'
@@ -862,6 +864,10 @@ void main() {
   group(
     'feature/chat_list/widget/chat_list_swipe_screen_test.dart',
     chat_list_swipe_screen_test.main,
+  );
+  group(
+    'feature/chat/widget/chat_read_on_open_test.dart',
+    chat_read_on_open_test.main,
   );
   group(
     'feature/chat/widget/chat_read_on_visible_test.dart',
