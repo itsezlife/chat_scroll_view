@@ -340,8 +340,8 @@ void main() {
           sum += apart;
           most = math.max(most, apart);
         }
-        expect(sum / live.length, lessThan(2));
-        expect(most, lessThan(24));
+        expect(sum / live.length, lessThan(0.25));
+        expect(most, lessThan(10));
       });
     });
 

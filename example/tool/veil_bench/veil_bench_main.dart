@@ -30,6 +30,7 @@ import 'package:mpx_player/testing.dart' show FakePlayerBackend;
 
 import 'frame_log.dart';
 import 'gallery_scene.dart';
+import 'round_scene.dart';
 import 'veil_arms.dart';
 
 void main() {
@@ -77,6 +78,10 @@ enum VeilScenario {
   /// A grid with nothing hidden scrolls by: what a cell pays for the veil it
   /// may get.
   gridBare,
+
+  /// The camera of a round video changes, again and again: only the frames with
+  /// the cover up count.
+  round,
 
   /// The preview of ten picks, all hidden; every frame is drawn.
   preview,
@@ -148,6 +153,7 @@ class _VeilBenchState extends State<VeilBench>
   final FrameLog _log = FrameLog();
   final ScrollController _scroll = ScrollController();
   final GlobalKey _row = GlobalKey();
+  GlobalKey<RoundSceneState> _scene = GlobalKey();
   final GlobalKey<NavigatorState> _navigator = GlobalKey();
 
   // Asks for every frame, so that what costs nothing still has frames to
@@ -207,6 +213,8 @@ class _VeilBenchState extends State<VeilBench>
   }
 
   Future<void> _measure(VeilScenario scenario, VeilArm arm, int round) async {
+    if (scenario == VeilScenario.round) await RoundSceneState.openCamera();
+    _scene = GlobalKey();
     setState(() {
       _scenario = scenario;
       _arm = arm;
@@ -235,6 +243,18 @@ class _VeilBenchState extends State<VeilBench>
         await _wait(widget.plan.seconds * 1000);
         _log.counting = false;
         _scrolls = false;
+        _driver.stop();
+      case VeilScenario.round:
+        final scene = _scene.currentState!;
+        await scene.begin();
+        _say({'look': await scene.look(), 'as': arm.name});
+        unawaited(_driver.start());
+        for (var i = 0; i < widget.plan.seconds * 2; i++) {
+          _log.counting = true;
+          await scene.change(opening: const Duration(milliseconds: 450));
+          _log.counting = false;
+          await _wait(500);
+        }
         _driver.stop();
       case VeilScenario.flight:
         unawaited(_driver.start());
@@ -450,6 +470,7 @@ class _VeilBenchState extends State<VeilBench>
         stride: 3,
         controller: _scroll,
       ),
+      VeilScenario.round => RoundScene(key: _scene, arm: _arm),
       VeilScenario.gridBare => GalleryScene(
         arm: _arm,
         hidden: 0,
