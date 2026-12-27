@@ -32,6 +32,7 @@ import 'package:chat_ui/src/chat_list/chat_list_archive_pull.dart';
 import 'package:chat_ui/src/chat_list/chat_list_archive_pull_op.dart';
 import 'package:chat_ui/src/chat_list/chat_list_archive_scroll.dart';
 import 'package:chat_ui/src/chat_list/chat_list_cell_style.dart';
+import 'package:chat_ui/src/chat_list/chat_list_countdown.dart';
 import 'package:chat_ui/src/chat_list/chat_list_date.dart';
 import 'package:chat_ui/src/chat_list/chat_list_media_warmup.dart';
 import 'package:chat_ui/src/chat_list/chat_list_presence.dart';
@@ -1262,27 +1263,31 @@ class _ChatListViewState extends State<ChatListView>
           BuildContext context, {
           required ChatActivityLabel? activity,
           required bool? online,
-        }) {
-          final cell = ChatListRowCell(
-            row: row,
-            now: now,
-            style: widget.style,
-            growth: growth,
-            dateText: widget.dateText,
-            avatarBuilder: widget.avatarBuilder,
-            selected: _controller.selected.contains(chat.chat),
-            reordering: _controller.selecting,
-            dropTarget: _controller.dropTarget == chat.chat,
-            saved: saved,
-            activity: activity,
-            online: online,
-            onTap: onTap,
-          );
-          return switch (widget.cellBuilder) {
-            final build? => build(context, row, onTap, cell),
-            null => cell,
-          };
-        }
+        }) => ChatListCountdown(
+          preview: row.preview,
+          now: widget.now,
+          builder: (context, now) {
+            final cell = ChatListRowCell(
+              row: row,
+              now: now,
+              style: widget.style,
+              growth: growth,
+              dateText: widget.dateText,
+              avatarBuilder: widget.avatarBuilder,
+              selected: _controller.selected.contains(chat.chat),
+              reordering: _controller.selecting,
+              dropTarget: _controller.dropTarget == chat.chat,
+              saved: saved,
+              activity: activity,
+              online: online,
+              onTap: onTap,
+            );
+            return switch (widget.cellBuilder) {
+              final build? => build(context, row, onTap, cell),
+              null => cell,
+            };
+          },
+        );
 
         final policy = _swipePolicy;
         return _ChatListRowHold(

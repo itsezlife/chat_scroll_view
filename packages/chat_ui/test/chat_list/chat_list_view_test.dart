@@ -30,6 +30,7 @@ void main() {
     bool unreachable = false,
     EdgeInsets padding = EdgeInsets.zero,
     ValueChanged<double>? onScrolled,
+    DateTime Function()? now,
   }) async {
     final rig = await ChatListRig.create(
       cached: cached,
@@ -49,7 +50,7 @@ void main() {
           cellBuilder: cellBuilder,
           deliveryOf: deliveryOf,
           avatarBuilder: avatarBuilder,
-          now: () => chatListNow,
+          now: now ?? () => chatListNow,
           padding: padding,
           onScrolled: onScrolled,
         ),
@@ -84,6 +85,53 @@ void main() {
       };
 
   Finder rowOf(int n) => find.byKey(ValueKey<Object>(chatId(n)));
+
+  group('what stays for some seconds once opened', () {
+    // A photo opened for ten seconds, four of them gone.
+    ChatSummary counting() => chat(
+      1,
+      kind: ChatKind.group,
+      content: MessagePreview(
+        kind: MessagePreviewKind.photo,
+        viewOnce: true,
+        staysFor: const Duration(seconds: 10),
+        goesAt: chatListNow.add(const Duration(seconds: 6)),
+      ),
+    );
+
+    testWidgets('its line turns at the end of its time by itself', (
+      tester,
+    ) async {
+      var now = chatListNow;
+      await pumpList(tester, width: 600, cached: [counting()], now: () => now);
+      expect(previewText('Ann: Self-destructing photo'), findsOneWidget);
+      now = now.add(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 5));
+      expect(previewText('Ann: Self-destructing photo'), findsOneWidget);
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(previewText('Photo has expired'), findsOneWidget);
+    });
+
+    testWidgets('a list opened after its time reads it as gone', (
+      tester,
+    ) async {
+      await pumpList(
+        tester,
+        cached: [counting()],
+        now: () => chatListNow.add(const Duration(minutes: 1)),
+      );
+      expect(previewText('Photo has expired'), findsOneWidget);
+    });
+
+    testWidgets('a list closed before its time leaves no timer', (
+      tester,
+    ) async {
+      await pumpList(tester, cached: [counting()]);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
 
   group('row variants', () {
     testWidgets('a direct chat: title, preview, time, no prefix', (

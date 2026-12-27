@@ -50,9 +50,17 @@ final class ChatListPreviewLine {
     required this.media,
   });
 
-  /// The line of [row] in [strings]' words.
-  factory ChatListPreviewLine.of(ChatListRow row, ChatListStrings strings) {
-    final preview = row.preview;
+  /// The line of [row] in [strings]' words, [now] for a message that stays
+  /// for some seconds once it was opened (null: as the row has it).
+  factory ChatListPreviewLine.of(
+    ChatListRow row,
+    ChatListStrings strings, {
+    DateTime? now,
+  }) {
+    final preview = switch (now) {
+      final now? => row.preview.at(now),
+      null => row.preview,
+    };
     final (prefix, kind) = switch ((row.draft, row.sender)) {
       (true, _) => (strings.draft, ChatListPrefixKind.draft),
       (false, ChatRowSender$You()) => (strings.you, ChatListPrefixKind.sender),

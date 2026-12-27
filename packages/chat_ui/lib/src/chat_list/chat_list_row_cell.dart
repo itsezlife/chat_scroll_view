@@ -64,7 +64,8 @@ class ChatListRowCell extends StatelessWidget {
   /// What the row shows.
   final ChatListRow row;
 
-  /// The present, for the date's form.
+  /// The present, for the date's form and for what stays for some seconds
+  /// once it was opened.
   final DateTime now;
 
   /// The look.
@@ -109,7 +110,7 @@ class ChatListRowCell extends StatelessWidget {
       ChromeTypography.of(context),
       tokens.preview,
     );
-    final line = ChatListPreviewLine.of(row, strings);
+    final line = ChatListPreviewLine.of(row, strings, now: now);
     final use24h = MediaQuery.alwaysUse24HourFormatOf(context);
     final date = switch (row.date) {
       final date? => dateText(strings, date, now, use24h: use24h),
