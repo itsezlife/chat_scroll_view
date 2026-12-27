@@ -64,7 +64,11 @@ final class _Tape {
     }
     final press = await tester.startGesture(tester.getCenter(button));
     // It is held by the wall clock too.
-    for (var i = 0; i < 20 && rig.session.phase.value is RecordPhase$Idle; i++) {
+    for (
+      var i = 0;
+      i < 20 && rig.session.phase.value is RecordPhase$Idle;
+      i++
+    ) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );

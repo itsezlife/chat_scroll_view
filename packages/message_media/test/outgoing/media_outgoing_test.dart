@@ -633,8 +633,8 @@ void main() {
       await tester.pump();
       expect(flying(), findsNothing);
       final event = diagnostics.whereOp(MediaOp.sendOriginFlight).single;
-      expect(event.fields!['outcome'], MediaFlightOutcome.skipped);
-      expect(event.fields!['reason'], MediaFlightSkip.tooFar);
+      expect(event.fields['outcome'], MediaFlightOutcome.skipped);
+      expect(event.fields['reason'], MediaFlightSkip.tooFar);
     });
 
     testWidgets('a recording leaves its origin to whoever flies it', (
