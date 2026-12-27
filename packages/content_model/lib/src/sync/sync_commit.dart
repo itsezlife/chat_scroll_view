@@ -79,7 +79,7 @@ final class SyncChatChanges {
     Set<int> upserted = const {},
     Set<int> deleted = const {},
     Set<int> reacted = const {},
-    Set<int> opened = const {},
+    Map<int, DateTime?> opened = const {},
     this.newestId,
     this.readInboxMaxId,
     this.stillUnread,
@@ -89,7 +89,7 @@ final class SyncChatChanges {
   }) : upserted = Set.unmodifiable(upserted),
        deleted = Set.unmodifiable(deleted),
        reacted = Set.unmodifiable(reacted),
-       opened = Set.unmodifiable(opened);
+       opened = Map.unmodifiable(opened);
 
   /// The chat.
   final CachedChatId chat;
@@ -107,8 +107,9 @@ final class SyncChatChanges {
 
   /// The messages whose content was opened, here or on another device: like
   /// [reacted], not an edit and never among [upserted] or [deleted]; one id
-  /// may be in both. A row's dot and a playing queue follow it.
-  final Set<int> opened;
+  /// may be in both. Each has when, by the server's clock, or null when it did
+  /// not say. A row's dot and a playing queue follow it.
+  final Map<int, DateTime?> opened;
 
   /// The newest message that arrived, or null when none did.
   final int? newestId;
@@ -136,7 +137,7 @@ final class SyncChatChanges {
       _sameSet(other.upserted, upserted) &&
       _sameSet(other.deleted, deleted) &&
       _sameSet(other.reacted, reacted) &&
-      _sameSet(other.opened, opened) &&
+      ValueEquality.maps(other.opened, opened) &&
       other.newestId == newestId &&
       other.readInboxMaxId == readInboxMaxId &&
       other.stillUnread == stillUnread &&
@@ -150,7 +151,7 @@ final class SyncChatChanges {
     Object.hashAllUnordered(upserted),
     Object.hashAllUnordered(deleted),
     Object.hashAllUnordered(reacted),
-    Object.hashAllUnordered(opened),
+    Object.hashAllUnordered(opened.keys),
     newestId,
     readInboxMaxId,
     stillUnread,

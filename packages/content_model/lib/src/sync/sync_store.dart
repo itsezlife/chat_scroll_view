@@ -32,7 +32,7 @@ final class SyncApplication {
     Map<CachedChatId, List<CachedMessage>> puts = const {},
     Map<CachedChatId, Set<int>> deletes = const {},
     Map<CachedChatId, Map<int, MessageReactions?>> reactions = const {},
-    Map<CachedChatId, Set<int>> opened = const {},
+    Map<CachedChatId, Map<int, DateTime?>> opened = const {},
     List<ChatSummary> chats = const [],
     Set<CachedChatId> removedChats = const {},
     this.filters,
@@ -51,7 +51,7 @@ final class SyncApplication {
        }),
        opened = Map.unmodifiable({
          for (final MapEntry(:key, :value) in opened.entries)
-           if (value.isNotEmpty) key: Set<int>.unmodifiable(value),
+           if (value.isNotEmpty) key: Map<int, DateTime?>.unmodifiable(value),
        }),
        chats = List.unmodifiable(chats),
        removedChats = Set.unmodifiable(removedChats) {
@@ -72,7 +72,7 @@ final class SyncApplication {
           'Reactions of a message of $chat that is put: its row carries them',
         );
       }
-      if (this.opened[chat]?.any(ids.contains) ?? false) {
+      if (this.opened[chat]?.keys.any(ids.contains) ?? false) {
         throw ArgumentError(
           'An opened message of $chat that is put: its row carries the flag',
         );
@@ -82,7 +82,7 @@ final class SyncApplication {
       if (this.reactions[chat]?.keys.any(ids.contains) ?? false) {
         throw ArgumentError('Reactions of a message of $chat that is deleted');
       }
-      if (this.opened[chat]?.any(ids.contains) ?? false) {
+      if (this.opened[chat]?.keys.any(ids.contains) ?? false) {
         throw ArgumentError('An opened message of $chat that is deleted');
       }
     }
@@ -123,9 +123,10 @@ final class SyncApplication {
   final Map<CachedChatId, Map<int, MessageReactions?>> reactions;
 
   /// The messages held already whose content was opened, per chat: each
-  /// row's flag is set and the rest of the row left as it is. A message the
+  /// row's flag is set, with when, and the rest of the row left as it is; the
+  /// first opening counts. A message the
   /// cache does not hold, or holds as a tombstone, is skipped.
-  final Map<CachedChatId, Set<int>> opened;
+  final Map<CachedChatId, Map<int, DateTime?>> opened;
 
   /// Chat summaries stored, each replacing the chat's earlier one.
   final List<ChatSummary> chats;
@@ -144,7 +145,7 @@ final class SyncApplication {
       '${puts.values.fold(0, (n, list) => n + list.length)} put, '
       '${deletes.values.fold(0, (n, set) => n + set.length)} deleted, '
       '${reactions.values.fold(0, (n, map) => n + map.length)} reacted, '
-      '${opened.values.fold(0, (n, set) => n + set.length)} opened, '
+      '${opened.values.fold(0, (n, map) => n + map.length)} opened, '
       '${chats.length} chats, ${removedChats.length} removed'
       '${filters == null ? '' : ', ${filters!.length} filters'})';
 }
@@ -198,7 +199,7 @@ abstract interface class SyncStore {
   ///
   /// Marked by id in the storage, never as a row read and put back: a write
   /// of account sync in between would be undone.
-  Future<void> markOpened(CachedChatId chat, Set<int> ids);
+  Future<void> markOpened(CachedChatId chat, Set<int> ids, {DateTime? at});
 
   /// Drops the state, the chat list, the filters and the messages together.
   Future<void> reset();

@@ -115,7 +115,7 @@ void main() {
               a: [message(1)],
             },
             opened: const {
-              a: {1},
+              a: {1: null},
             },
           ),
         ),
@@ -127,7 +127,7 @@ void main() {
               a: {1},
             },
             opened: const {
-              a: {1},
+              a: {1: null},
             },
           ),
         ),
@@ -136,7 +136,7 @@ void main() {
           () => SyncApplication(
             state: state,
             opened: const {
-              a: {1},
+              a: {1: null},
             },
             removedChats: const {a},
           ),

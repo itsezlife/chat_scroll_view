@@ -16,7 +16,8 @@ extension type const CachedChatId(String value) implements String {}
 final class CachedMessage {
   /// A message [id] of its chat, by [sender], made at [createdAt] and last
   /// changed at [updatedAt], whose other fields are [body], with its
-  /// [reactions] and whether its content was opened ([contentOpened]).
+  /// [reactions] and whether its content was opened ([contentOpened]), and
+  /// when ([contentOpenedAt]).
   const CachedMessage({
     required this.id,
     required this.sender,
@@ -25,6 +26,7 @@ final class CachedMessage {
     required this.body,
     this.reactions,
     this.contentOpened = false,
+    this.contentOpenedAt,
   });
 
   /// The message's id in its chat (sequential per chat).
@@ -57,8 +59,14 @@ final class CachedMessage {
   /// row always carries the flag the server gave with it.
   final bool contentOpened;
 
-  /// This message with its content opened.
-  CachedMessage withContentOpened() => CachedMessage(
+  /// When its content was opened, by the server's clock, or null while it was
+  /// not or when nobody said when. What stays for some seconds after it was
+  /// opened goes that long after this time, and at once without one.
+  final DateTime? contentOpenedAt;
+
+  /// This message with its content opened [at] a time. The first opening
+  /// counts: one opened already stays as it is.
+  CachedMessage withContentOpened({DateTime? at}) => CachedMessage(
     id: id,
     sender: sender,
     createdAt: createdAt,
@@ -66,6 +74,7 @@ final class CachedMessage {
     body: body,
     reactions: reactions,
     contentOpened: true,
+    contentOpenedAt: contentOpened ? contentOpenedAt : at,
   );
 
   /// This message with [reactions] in place of its own.
@@ -77,6 +86,7 @@ final class CachedMessage {
     body: body,
     reactions: reactions,
     contentOpened: contentOpened,
+    contentOpenedAt: contentOpenedAt,
   );
 
   // Equal instants are equal whatever their time zone: a cache gives back
@@ -92,7 +102,9 @@ final class CachedMessage {
           updatedAt.microsecondsSinceEpoch &&
       other.body == body &&
       other.reactions == reactions &&
-      other.contentOpened == contentOpened;
+      other.contentOpened == contentOpened &&
+      other.contentOpenedAt?.microsecondsSinceEpoch ==
+          contentOpenedAt?.microsecondsSinceEpoch;
 
   @override
   int get hashCode => Object.hash(
@@ -103,6 +115,7 @@ final class CachedMessage {
     body,
     reactions,
     contentOpened,
+    contentOpenedAt?.microsecondsSinceEpoch,
   );
 
   // The body and the sender are user content: they stay out of logs.

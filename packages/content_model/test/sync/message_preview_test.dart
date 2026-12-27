@@ -341,4 +341,90 @@ void main() {
     expect(stays.text.plain, 'a caption');
     expect(stays.toSpent(), same(stays));
   });
+
+  group('media that stays for some seconds once opened', () {
+    final openedAt = DateTime.utc(2026, 1, 1, 12);
+    MessagePreview of(
+      MediaItemKind kind, {
+      bool opened = false,
+      DateTime? at,
+    }) => MessagePreview.of(
+      RichText.empty,
+      media: [
+        MediaItem(
+          id: const MediaItemId('1.0'),
+          descriptor: const ContentDescriptor(key: ContentKey.document('p')),
+          kind: kind,
+          lifetime: const MediaLifetime.seconds(10),
+        ),
+      ],
+      opened: opened,
+      openedAt: at,
+    );
+    const veiled = MessagePreview(
+      kind: MessagePreviewKind.photo,
+      viewOnce: true,
+      staysFor: Duration(seconds: 10),
+    );
+    const spent = MessagePreview(
+      kind: MessagePreviewKind.photo,
+      viewOnce: true,
+      spent: true,
+    );
+    final counting = MessagePreview(
+      kind: MessagePreviewKind.photo,
+      viewOnce: true,
+      staysFor: const Duration(seconds: 10),
+      goesAt: openedAt.add(const Duration(seconds: 10)),
+    );
+
+    // Rows: whether it was opened, and when, as the message says; the
+    // preview; the same read 9.999 s and 10 s after the opening.
+    for (final (name, preview, told, before, after) in [
+      ('not opened', of(MediaItemKind.photo), veiled, veiled, veiled),
+      (
+        'opened at a time',
+        of(MediaItemKind.photo, opened: true, at: openedAt),
+        counting,
+        counting,
+        spent,
+      ),
+      (
+        'opened, nobody knows when',
+        of(MediaItemKind.photo, opened: true),
+        spent,
+        spent,
+        spent,
+      ),
+      (
+        'opened by a word that came apart',
+        veiled.toOpened(at: openedAt),
+        counting,
+        counting,
+        spent,
+      ),
+      (
+        'opened twice: the first time counts',
+        counting.toOpened(at: openedAt.add(const Duration(minutes: 1))),
+        counting,
+        counting,
+        spent,
+      ),
+      ('gone already', spent.toOpened(at: openedAt), spent, spent, spent),
+    ]) {
+      test(name, () {
+        expect(preview, told);
+        expect(
+          preview.at(openedAt.add(const Duration(milliseconds: 9999))),
+          before,
+        );
+        expect(preview.at(openedAt.add(const Duration(seconds: 10))), after);
+      });
+    }
+
+    test('while it is counted down it is still told as not to be shown', () {
+      expect(counting.isVeiled, isTrue);
+      expect(counting.thumbs, isEmpty);
+    });
+  });
 }

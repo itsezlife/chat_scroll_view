@@ -4,6 +4,7 @@ import 'package:content_model/src/identity/content_key.dart';
 import 'package:content_model/src/media/audio_details.dart';
 import 'package:content_model/src/media/media_item.dart';
 import 'package:content_model/src/media/media_item_kind.dart';
+import 'package:content_model/src/media/media_lifetime.dart';
 import 'package:content_model/src/rich_text/entity.dart';
 import 'package:content_model/src/rich_text/entity_kind.dart';
 import 'package:content_model/src/rich_text/rich_text.dart';
@@ -164,6 +165,8 @@ final class MessagePreview {
     this.fileName,
     this.emoji,
     this.viewOnce = false,
+    this.staysFor,
+    this.goesAt,
     this.spent = false,
   }) : assert(count >= 1, 'A preview names at least one item.');
 
@@ -182,8 +185,8 @@ final class MessagePreview {
   /// | a song, or several | [MessagePreviewKind.music]; the text is the first one's performer and title as [form] puts them, else its file name | the covers, when [form] shows them |
   /// | several of more than one kind | [MessagePreviewKind.media] | each picture, up to [maxThumbs] |
   ///
-  /// Once [opened], a message with an item that goes after it was opened is
-  /// [toSpent], its caption with it.
+  /// Once [opened], at [openedAt] when that is known, a message with an item
+  /// that goes after it was opened is [toOpened], its caption with it.
   ///
   /// A picture that goes once it was opened ([MediaItem.isVeiled]) is told by
   /// its kind alone: no thumb and no caption.
@@ -202,6 +205,7 @@ final class MessagePreview {
     ContentDescriptor? Function(ContentKey key)? describe,
     bool service = false,
     bool opened = false,
+    DateTime? openedAt,
     MessagePreviewForm form = MessagePreviewForm.standard,
     SongWords? songWords,
   }) {
@@ -218,16 +222,22 @@ final class MessagePreview {
     final viewOnce = media.any((item) => item.lifetime.isLimited);
     final kinds = {for (final item in media) _kindOf(item.kind)};
     final kind = kinds.length == 1 ? kinds.single : MessagePreviewKind.media;
+    final staysFor = _staysFor(media);
     if (opened && viewOnce) {
       return MessagePreview(
         kind: kind,
         count: media.length,
         viewOnce: true,
-        spent: true,
-      );
+        staysFor: staysFor,
+      ).toOpened(at: openedAt);
     }
     if (media.any((item) => item.isVeiled)) {
-      return MessagePreview(kind: kind, count: media.length, viewOnce: true);
+      return MessagePreview(
+        kind: kind,
+        count: media.length,
+        viewOnce: true,
+        staysFor: staysFor,
+      );
     }
     final names =
         kind == MessagePreviewKind.music &&
@@ -246,7 +256,23 @@ final class MessagePreview {
       ].take(maxThumbs).toList(growable: false),
       fileName: media.first.descriptor.fileName,
       viewOnce: viewOnce,
+      staysFor: staysFor,
     );
+  }
+
+  // How long what [media] holds stays once opened, when that is a time.
+  static Duration? _staysFor(List<MediaItem> media) {
+    for (final item in media) {
+      switch (item.lifetime) {
+        case MediaLifetime$Seconds(:final seconds):
+          return Duration(seconds: seconds);
+        case MediaLifetime$Once():
+          return null;
+        case MediaLifetime$None():
+          break;
+      }
+    }
+    return null;
   }
 
   /// What the message is.
@@ -272,6 +298,14 @@ final class MessagePreview {
   /// of its own.
   final bool viewOnce;
 
+  /// How long that item stays once it is opened; null when it goes with the
+  /// one opening, or never.
+  final Duration? staysFor;
+
+  /// When that item goes, once it was opened; null while it was not, and for
+  /// one that goes at once. A place reads the preview [at] the time it draws.
+  final DateTime? goesAt;
+
   /// Whether that item was opened and is gone: a place says only so, by
   /// [kind], and there is nothing else to show.
   final bool spent;
@@ -288,8 +322,30 @@ final class MessagePreview {
         _ => false,
       };
 
-  /// The preview once the message was opened: what it had is gone when it was
-  /// [viewOnce], and any other one is as it was.
+  /// The preview once the message was opened [at] a time: what stays for a
+  /// while goes that much later, what stays for none of it (or was opened
+  /// nobody knows when) is gone, and one that is not [viewOnce] is as it was.
+  /// The first opening counts.
+  MessagePreview toOpened({DateTime? at}) {
+    if (!viewOnce || spent || goesAt != null) return this;
+    final staysFor = this.staysFor;
+    if (staysFor == null || at == null) return toSpent();
+    return MessagePreview(
+      kind: kind,
+      count: count,
+      viewOnce: true,
+      staysFor: staysFor,
+      goesAt: at.add(staysFor),
+    );
+  }
+
+  /// The preview as it is told [now]: gone once its time is over.
+  MessagePreview at(DateTime now) => switch (goesAt) {
+    final goesAt? when !now.isBefore(goesAt) => toSpent(),
+    _ => this,
+  };
+
+  /// The preview with what goes once opened gone; any other one is as it was.
   MessagePreview toSpent() => !viewOnce || spent
       ? this
       : MessagePreview(kind: kind, count: count, viewOnce: true, spent: true);
@@ -431,6 +487,8 @@ final class MessagePreview {
       other.fileName == fileName &&
       other.emoji == emoji &&
       other.viewOnce == viewOnce &&
+      other.staysFor == staysFor &&
+      other.goesAt?.microsecondsSinceEpoch == goesAt?.microsecondsSinceEpoch &&
       other.spent == spent;
 
   @override
@@ -442,6 +500,8 @@ final class MessagePreview {
     fileName,
     emoji,
     viewOnce,
+    staysFor,
+    goesAt?.microsecondsSinceEpoch,
     spent,
   );
 

@@ -65,10 +65,13 @@ sealed class SyncUpdate {
   ) = SyncUpdate$MessageReactions;
 
   /// The media of the messages [ids] of [chat] was played or viewed, on some
-  /// device. A message the device does not hold is skipped: its flag comes
-  /// with its row.
-  const factory SyncUpdate.contentOpened(CachedChatId chat, List<int> ids) =
-      SyncUpdate$ContentOpened;
+  /// device, [at] a time of the server's clock (null when it did not say). A
+  /// message the device does not hold is skipped: its flag comes with its row.
+  const factory SyncUpdate.contentOpened(
+    CachedChatId chat,
+    List<int> ids, {
+    DateTime? at,
+  }) = SyncUpdate$ContentOpened;
 
   /// The user read [chat] up to [maxId] (on some device): [stillUnread]
   /// incoming messages remain unread, by the server's count.
@@ -313,7 +316,7 @@ final class SyncUpdate$MessageReactions extends SyncUpdate {
 /// [SyncUpdate.contentOpened].
 final class SyncUpdate$ContentOpened extends SyncUpdate {
   /// See [SyncUpdate.contentOpened].
-  const SyncUpdate$ContentOpened(this.chat, this.ids) : super._();
+  const SyncUpdate$ContentOpened(this.chat, this.ids, {this.at}) : super._();
 
   /// The chat.
   final CachedChatId chat;
@@ -321,15 +324,23 @@ final class SyncUpdate$ContentOpened extends SyncUpdate {
   /// The messages opened.
   final List<int> ids;
 
+  /// When, by the server's clock; null when it did not say.
+  final DateTime? at;
+
   @override
   bool operator ==(Object other) =>
       other is SyncUpdate$ContentOpened &&
       other.chat == chat &&
-      ValueEquality.lists(other.ids, ids);
+      ValueEquality.lists(other.ids, ids) &&
+      other.at?.microsecondsSinceEpoch == at?.microsecondsSinceEpoch;
 
   @override
-  int get hashCode =>
-      Object.hash(SyncUpdate$ContentOpened, chat, Object.hashAll(ids));
+  int get hashCode => Object.hash(
+    SyncUpdate$ContentOpened,
+    chat,
+    Object.hashAll(ids),
+    at?.microsecondsSinceEpoch,
+  );
 
   @override
   String toString() => 'SyncUpdate.contentOpened($chat, ${ids.length} ids)';

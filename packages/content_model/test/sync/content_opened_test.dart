@@ -10,27 +10,38 @@ void main() {
 
   late FakeContentOpenedReport report;
   late List<(CachedChatId, Set<int>)> marked;
+  late List<DateTime> markedAt;
   Exception? markFailure;
 
   setUp(() {
     report = FakeContentOpenedReport();
     marked = [];
+    markedAt = [];
     markFailure = null;
   });
 
   ContentOpened opening(ContentOpenedPolicy policy) => ContentOpened(
     policy: policy,
-    mark: (chat, ids) async {
+    mark: (chat, ids, at) async {
       if (markFailure case final failure?) throw failure;
       marked.add((chat, ids));
+      markedAt.add(at);
     },
     report: report,
+    now: () => DateTime.utc(2026, 1, 1, 12),
   );
 
   Set<OpenedMessage> flat(List<(CachedChatId, Set<int>)> calls) => {
     for (final (chat, ids) in calls)
       for (final id in ids) (chat: chat, id: id),
   };
+
+  test('it is marked with the time it was opened at', () async {
+    await opening(
+      ContentOpenedPolicy.android,
+    ).reached(ContentOpenedMoment.asked, voice, incoming: true, opened: false);
+    expect(markedAt, [DateTime.utc(2026, 1, 1, 12)]);
+  });
 
   group('V-24, P-30 and P-31: when it is sent, and when it is shown', () {
     const asked = ContentOpenedMoment.asked;

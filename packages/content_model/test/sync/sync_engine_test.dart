@@ -11,6 +11,8 @@ const _c = CachedChatId('chat.c');
 
 DateTime _at(int minute) => DateTime.utc(2026, 1, 1, 0, minute);
 
+final _openedAt = DateTime.utc(2026, 1, 1, 12, 0, 0, 3, 7);
+
 CachedMessage _row(int id) => CachedMessage(
   id: id,
   sender: 'peer',
@@ -1213,6 +1215,34 @@ void main() {
         _row(5).withContentOpened(),
       ),
       (
+        'a row held keeps when',
+        _row(5),
+        [
+          SyncUpdate.contentOpened(_a, const [5], at: _openedAt),
+        ],
+        _row(5).withContentOpened(at: _openedAt),
+      ),
+      (
+        'a message new in the same batch keeps when',
+        null,
+        [
+          _new(5),
+          SyncUpdate.contentOpened(_a, const [5], at: _openedAt),
+        ],
+        _row(5).withContentOpened(at: _openedAt),
+      ),
+      (
+        'opened twice in a batch: the first time counts',
+        _row(5),
+        [
+          SyncUpdate.contentOpened(_a, const [5], at: _openedAt),
+          SyncUpdate.contentOpened(_a, const [
+            5,
+          ], at: _openedAt.add(const Duration(minutes: 1))),
+        ],
+        _row(5).withContentOpened(at: _openedAt),
+      ),
+      (
         'reactions beside it do not clear it',
         _row(5),
         const [opened, SyncUpdate.messageReactions(_a, 5, null)],
@@ -1294,7 +1324,7 @@ void main() {
 
         expect(h.store.applied.last.state, batch.state);
         expect(h.store.applied.last.opened, {
-          _a: {5},
+          _a: {5: null},
         });
         expect(h.store.applied.last.chats, isEmpty);
         expect(h.commits.last.chats, isEmpty);
@@ -1325,7 +1355,11 @@ void main() {
         h.flush();
 
         expect(heard, [
-          SyncChatChanges(_a, reacted: const {5}, opened: const {5, 6}),
+          SyncChatChanges(
+            _a,
+            reacted: const {5},
+            opened: const {5: null, 6: null},
+          ),
           SyncChatChanges(_a, upserted: const {9}, newestId: 9),
           SyncChatChanges(_a, deleted: const {5}),
         ]);
@@ -1344,12 +1378,13 @@ void main() {
         final heard = <SyncChatChanges>[];
         h.engine.followChat(_a, heard.add);
 
-        unawaited(h.engine.openedHere(_a, const {5}));
+        unawaited(h.engine.openedHere(_a, const {5}, at: _openedAt));
         h.flush();
 
-        expect(cached(h), [_row(5).withContentOpened(), _row(6)]);
+        expect(cached(h), [_row(5).withContentOpened(at: _openedAt), _row(6)]);
+        expect(cached(h).first.contentOpenedAt, _openedAt);
         expect(heard, [
-          SyncChatChanges(_a, opened: const {5}),
+          SyncChatChanges(_a, opened: {5: _openedAt}),
         ]);
         expect(h.local, before);
       });

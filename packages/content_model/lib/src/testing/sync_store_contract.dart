@@ -234,8 +234,8 @@ abstract final class SyncStoreContract {
           SyncApplication(
             state: state(1),
             opened: const {
-              a: {1, 3, 4},
-              b: {1},
+              a: {1: null, 3: null, 4: null},
+              b: {1: null},
             },
           ),
         );
@@ -265,7 +265,7 @@ abstract final class SyncStoreContract {
               SyncApplication(
                 state: state(2),
                 opened: const {
-                  a: {1},
+                  a: {1: null},
                 },
               ),
             ),
@@ -302,6 +302,51 @@ abstract final class SyncStoreContract {
         ]);
         expect(await messageIds(b), isEmpty);
         expect(await store.readState(), state(1));
+      });
+
+      test('an opened message keeps when, and the first time counts', () async {
+        final first = DateTime.utc(2026, 1, 1, 12, 0, 0, 0, 7);
+        final later = first.add(const Duration(minutes: 1));
+        await store.apply(
+          SyncApplication(
+            state: state(1),
+            puts: {
+              a: [message(1), message(2), message(3)],
+            },
+          ),
+        );
+
+        await store.apply(
+          SyncApplication(
+            state: state(2),
+            opened: {
+              a: {1: first, 3: null},
+            },
+          ),
+        );
+        await store.markOpened(a, const {2}, at: first);
+        // The server's word comes back later than the device's own.
+        await store.apply(
+          SyncApplication(
+            state: state(3),
+            opened: {
+              a: {1: later, 2: later, 3: later},
+            },
+          ),
+        );
+
+        expect(await contentOf(store.messages), [
+          message(1).withContentOpened(at: first),
+          message(2).withContentOpened(at: first),
+          message(3).withContentOpened(),
+        ]);
+        expect(
+          [
+            for (final read in await contentOf(store.messages))
+              read.contentOpenedAt,
+          ],
+          [first, first, null],
+        );
       });
 
       test('a removed chat loses its summary and its messages', () async {

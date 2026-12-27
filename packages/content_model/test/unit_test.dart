@@ -33,6 +33,7 @@ import 'markdown/markdown_list_test.dart' as markdown_list_test;
 import 'markdown/markdown_round_trip_test.dart' as markdown_round_trip_test;
 import 'markdown/markdown_username_hashtag_test.dart'
     as markdown_username_hashtag_test;
+import 'media/media_countdown_test.dart' as media_countdown_test;
 import 'media/media_item_codec_test.dart' as media_item_codec_test;
 import 'media/media_item_test.dart' as media_item_test;
 import 'media/music_policy_test.dart' as music_policy_test;
@@ -163,6 +164,7 @@ void main() {
     'markdown/markdown_username_hashtag_test.dart',
     markdown_username_hashtag_test.main,
   );
+  group('media/media_countdown_test.dart', media_countdown_test.main);
   group('media/media_item_codec_test.dart', media_item_codec_test.main);
   group('media/media_item_test.dart', media_item_test.main);
   group('media/music_policy_test.dart', music_policy_test.main);

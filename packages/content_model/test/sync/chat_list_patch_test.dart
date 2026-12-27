@@ -572,6 +572,34 @@ void main() {
       expect([for (final s in patch.upserted) s.chat], [_a]);
     });
 
+    test(
+      'a top message that stays for some seconds goes when they are over',
+      () {
+        const timed = MessagePreview(
+          kind: MessagePreviewKind.photo,
+          viewOnce: true,
+          staysFor: Duration(seconds: 3),
+        );
+        final patch = ChatListPatch({
+          _a: _summary(
+            _a,
+            top: ChatTopMessage(
+              id: 5,
+              sender: 'peer',
+              date: _at(5),
+              preview: timed,
+              outgoing: false,
+            ),
+          ),
+        })..apply(SyncUpdate.contentOpened(_a, const [5], at: _at(6)));
+
+        final preview = patch.chats[_a]!.topMessage!.preview;
+        expect(preview.spent, isFalse);
+        expect(preview.goesAt, _at(6).add(const Duration(seconds: 3)));
+        expect([for (final s in patch.upserted) s.chat], [_a]);
+      },
+    );
+
     test('removed then added again in one write: upserted, not removed', () {
       final patch = ChatListPatch({_a: _summary(_a)})
         ..apply(const SyncUpdate.chatRemoved(_a))

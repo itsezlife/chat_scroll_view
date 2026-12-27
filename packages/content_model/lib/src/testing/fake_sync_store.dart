@@ -73,8 +73,11 @@ final class FakeSyncStore implements SyncStore {
         ]);
       }
     }
-    for (final MapEntry(key: chat, value: ids) in application.opened.entries) {
-      await _markOpened(chat, ids);
+    for (final MapEntry(key: chat, value: times)
+        in application.opened.entries) {
+      for (final MapEntry(key: id, value: at) in times.entries) {
+        await _markOpened(chat, {id}, at);
+      }
     }
     for (final chat in application.removedChats) {
       _$chats.remove(chat);
@@ -89,17 +92,25 @@ final class FakeSyncStore implements SyncStore {
   }
 
   @override
-  Future<void> markOpened(CachedChatId chat, Set<int> ids) async {
+  Future<void> markOpened(
+    CachedChatId chat,
+    Set<int> ids, {
+    DateTime? at,
+  }) async {
     await gate.turn();
     _fail();
-    await _markOpened(chat, ids);
+    await _markOpened(chat, ids, at);
   }
 
-  Future<void> _markOpened(CachedChatId chat, Set<int> ids) async {
+  Future<void> _markOpened(
+    CachedChatId chat,
+    Set<int> ids,
+    DateTime? at,
+  ) async {
     for (final id in ids) {
       final span = await messages.read(chat, id, id);
       await messages.put(chat, [
-        for (final row in span.messages) row.withContentOpened(),
+        for (final row in span.messages) row.withContentOpened(at: at),
       ]);
     }
   }

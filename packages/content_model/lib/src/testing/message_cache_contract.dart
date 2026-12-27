@@ -126,6 +126,19 @@ abstract final class MessageCacheContract {
         );
       });
 
+      test('keeps when the content was opened, to the microsecond', () async {
+        final at = DateTime.utc(2026, 1, 1, 12, 0, 0, 1, 7);
+        await cache.write(chat, 0, 63, [
+          message(1).withContentOpened(at: at),
+          message(2).withContentOpened(),
+        ]);
+
+        final [timed, untimed] = (await cache.read(chat, 0, 63)).messages;
+        expect(timed.contentOpenedAt?.isAtSameMomentAs(at), isTrue);
+        expect(untimed.contentOpened, isTrue);
+        expect(untimed.contentOpenedAt, isNull);
+      });
+
       test('a sub-span of a written span is complete', () async {
         await cache.write(chat, 0, 127, [message(3), message(70)]);
 

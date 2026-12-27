@@ -38,6 +38,7 @@ export 'src/link_preview/link_preview_resolver.dart';
 export 'src/link_preview/link_preview_state.dart';
 export 'src/link_preview/link_preview_wire.dart';
 export 'src/media/audio_details.dart';
+export 'src/media/media_countdown.dart';
 export 'src/media/media_item.dart';
 export 'src/media/media_item_codec.dart';
 export 'src/media/media_item_id.dart';

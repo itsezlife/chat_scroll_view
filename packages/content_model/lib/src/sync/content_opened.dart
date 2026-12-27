@@ -33,17 +33,23 @@ typedef OpenedMessage = ({CachedChatId chat, int id});
 /// | a message whose report could not be kept | told again by the next play |
 final class ContentOpened {
   /// Applies [policy], writing the flag with [mark] (the sync engine's
-  /// `openedHere`) and telling [report].
+  /// `openedHere`), which gets when it was, by [now] (the server's clock as
+  /// the device knows it), and telling [report].
   ContentOpened({
     required ContentOpenedPolicy policy,
-    required Future<void> Function(CachedChatId chat, Set<int> ids) mark,
+    required Future<void> Function(CachedChatId chat, Set<int> ids, DateTime at)
+    mark,
     required ContentOpenedReport report,
+    DateTime Function() now = DateTime.now,
   }) : _policy = policy,
        _mark = mark,
-       _report = report;
+       _report = report,
+       _now = now;
 
   final ContentOpenedPolicy _policy;
-  final Future<void> Function(CachedChatId chat, Set<int> ids) _mark;
+  final Future<void> Function(CachedChatId chat, Set<int> ids, DateTime at)
+  _mark;
+  final DateTime Function() _now;
   final ContentOpenedReport _report;
   final Set<OpenedMessage> _$told = {};
 
@@ -78,7 +84,7 @@ final class ContentOpened {
   Future<void> _open(CachedChatId chat, Set<int> ids) async {
     if (_policy.showsAtOnce) {
       try {
-        await _mark(chat, ids);
+        await _mark(chat, ids, _now());
       } on Object catch (error, stackTrace) {
         _warn(ContentOpenedOp.markFailed, ids, error, stackTrace);
       }

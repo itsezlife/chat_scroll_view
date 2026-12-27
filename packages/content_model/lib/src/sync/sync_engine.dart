@@ -301,7 +301,8 @@ final class SyncEngine
 
   // --- This device ------------------------------------------------------------
 
-  /// The user opened the messages [ids] of [chat] on this device: marks them
+  /// The user opened the messages [ids] of [chat] on this device [at] a time
+  /// (the server's clock as the device knows it): marks them
   /// in the account cache and tells the chat's followers, before the update
   /// that will say the same comes back through the log. The chat's summary
   /// follows in its turn among the engine's writes, when its last message had
@@ -310,16 +311,20 @@ final class SyncEngine
   /// Does not wait for a difference that runs, and does not tell the server:
   /// that is the content opened report's. The future fails when the store
   /// could not be written; nothing is told then.
-  Future<void> openedHere(CachedChatId chat, Set<int> ids) async {
+  Future<void> openedHere(
+    CachedChatId chat,
+    Set<int> ids, {
+    DateTime? at,
+  }) async {
     if (_$disposed || ids.isEmpty) return;
-    await _store.markOpened(chat, ids);
+    await _store.markOpened(chat, ids, at: at);
     if (_$disposed) return;
-    _tellChat(SyncChatChanges(chat, opened: ids));
+    _tellChat(SyncChatChanges(chat, opened: {for (final id in ids) id: at}));
     _enqueue(() async {
       final state = _$state;
       if (state == null) return;
       final patch = ChatListPatch(_$chats)
-        ..apply(SyncUpdate.contentOpened(chat, ids.toList()));
+        ..apply(SyncUpdate.contentOpened(chat, ids.toList(), at: at));
       final changed = patch.upserted.toList();
       if (changed.isEmpty) return;
       await _storeChats(state, changed);
@@ -602,7 +607,7 @@ final class SyncEngine
     final puts = <CachedChatId, Map<int, CachedMessage>>{};
     final deletes = <CachedChatId, Set<int>>{};
     final reactions = <CachedChatId, Map<int, MessageReactions?>>{};
-    final opened = <CachedChatId, Set<int>>{};
+    final opened = <CachedChatId, Map<int, DateTime?>>{};
     final removed = <CachedChatId>{};
     final tooLong = <CachedChatId>{};
     ChatFilters? filters;
@@ -620,7 +625,7 @@ final class SyncEngine
           removed.remove(chat);
           if (puts[chat] case final rows?) ids.forEach(rows.remove);
           if (reactions[chat] case final rows?) ids.forEach(rows.remove);
-          opened[chat]?.removeAll(ids);
+          if (opened[chat] case final rows?) ids.forEach(rows.remove);
           deletes.putIfAbsent(chat, () => {}).addAll(ids);
         case SyncUpdate$MessageReactions(
           :final chat,
@@ -635,14 +640,14 @@ final class SyncEngine
               !(deletes[chat]?.contains(message) ?? false)) {
             reactions.putIfAbsent(chat, () => {})[message] = next;
           }
-        case SyncUpdate$ContentOpened(:final chat, :final ids):
+        case SyncUpdate$ContentOpened(:final chat, :final ids, :final at):
           // As with reactions: a row of this write takes the flag.
           for (final id in ids) {
             if (puts[chat]?[id] case final row?) {
-              puts[chat]![id] = row.withContentOpened();
+              puts[chat]![id] = row.withContentOpened(at: at);
             } else if (!removed.contains(chat) &&
                 !(deletes[chat]?.contains(id) ?? false)) {
-              opened.putIfAbsent(chat, () => {}).add(id);
+              opened.putIfAbsent(chat, () => {}).putIfAbsent(id, () => at);
             }
           }
         case SyncUpdate$ChatRemoved(:final chat):
@@ -812,8 +817,10 @@ final class SyncEngine
           ids.forEach(of(chat).delete);
         case SyncUpdate$MessageReactions(:final chat, :final message):
           of(chat).react(message);
-        case SyncUpdate$ContentOpened(:final chat, :final ids):
-          ids.forEach(of(chat).open);
+        case SyncUpdate$ContentOpened(:final chat, :final ids, :final at):
+          for (final id in ids) {
+            of(chat).open(id, at);
+          }
         case SyncUpdate$ReadInbox(
           :final chat,
           :final maxId,
@@ -1016,7 +1023,7 @@ final class _ChatChanges {
   final Set<int> _upserted = {};
   final Set<int> _deleted = {};
   final Set<int> _reacted = {};
-  final Set<int> _opened = {};
+  final Map<int, DateTime?> _opened = {};
   int? _newestId;
   int? readInboxMaxId;
   int? stillUnread;
@@ -1043,9 +1050,9 @@ final class _ChatChanges {
     _reacted.add(id);
   }
 
-  void open(int id) {
+  void open(int id, DateTime? at) {
     if (_upserted.contains(id) || _deleted.contains(id)) return;
-    _opened.add(id);
+    _opened.putIfAbsent(id, () => at);
   }
 
   void arrived(int id) {

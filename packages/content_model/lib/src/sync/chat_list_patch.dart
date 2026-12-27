@@ -12,7 +12,7 @@ import 'package:content_model/src/sync/sync_update.dart';
 /// | `editMessage` | the top's preview when it is the top | fetched |
 /// | `deleteMessages` | top = the server's new one when the top went; the server's counts when given | fetched |
 /// | `messageReactions` | nothing: a reaction is no top message and moves no chat | nothing |
-/// | `contentOpened` | the top's preview is spent when it is among them and goes once opened | nothing |
+/// | `contentOpened` | the top's preview is opened when it is among them: gone, or counted down, when it goes once opened | nothing |
 /// | `readInbox` | read mark raised; unread = the server's count; mentions no more than that; the manual unread mark cleared when nothing is unread; the unread reactions stay (they are read by message, not by a mark) | fetched |
 /// | `readOutbox` | read outbox mark raised | fetched |
 /// | `chatSummary` | replaced | added |
@@ -137,9 +137,9 @@ final class ChatListPatch {
         _patch(chat, (summary) => _copy(summary, draft: () => draft));
       case SyncUpdate$ChatTooLong(:final chat):
         _$toFetch.add(chat);
-      case SyncUpdate$ContentOpened(:final chat, :final ids):
+      case SyncUpdate$ContentOpened(:final chat, :final ids, :final at):
         if (_$chats[chat] case final summary?) {
-          final spent = _opened(summary, ids);
+          final spent = _opened(summary, ids, at);
           if (spent != summary) _put(spent);
         }
       // Not the list's: the engine writes a message's reactions to its row
@@ -153,10 +153,14 @@ final class ChatListPatch {
     }
   }
 
-  static ChatSummary _opened(ChatSummary summary, Iterable<int> ids) {
+  static ChatSummary _opened(
+    ChatSummary summary,
+    Iterable<int> ids,
+    DateTime? at,
+  ) {
     final top = summary.topMessage;
     if (top == null || !ids.contains(top.id)) return summary;
-    final preview = top.preview.toSpent();
+    final preview = top.preview.toOpened(at: at);
     if (identical(preview, top.preview)) return summary;
     return _copy(
       summary,
