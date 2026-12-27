@@ -7,6 +7,9 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- A stored top message keeps `MessagePreview.spent`, left out when false; one
+  written before it reads as false.
+
 - `cached_messages.content_opened` (`NOT NULL DEFAULT FALSE`, the table's
   last column): `CachedMessage.contentOpened` stored and read back.
   `DriftSyncStore.apply` marks the opened messages an application carries in

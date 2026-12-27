@@ -682,12 +682,28 @@ app's navigator for the blurred chat; without one the chat is dimmed.
 | To change | Give |
 | --- | --- |
 | when it opens, closes, asks and is spent | `ViewOncePolicy` |
+| whose messages being played here opens | `ViewOncePolicy.counts` (received ones; the user's own stay until the receiver opened them) |
 | whether screenshots and recordings are blocked | `ViewOncePolicy.hidesFromScreenshots` (on for Android and the desktop); it needs a `ViewOnceDevice`, whose `guard` says what each platform can do |
 | which other sounds make room | `ViewOncePolicy.voiceSound`, `roundSound` |
 | a size, a colour, a curve, the sparks, the flame, the dust | `ViewOnceStyle` |
 | one part | `ViewOnceSlots`: backdrop, round, ring, waveform, control, hint, close |
 | the bubble | `message`; it is the host's |
 | all of it | your own widgets over `ViewOnceController`; call `left` once they have gone |
+
+Once a message is opened its content is gone, for both sides, and its row is a
+line ("Expired voice message"). It turns into it on the screen:
+
+```dart
+SpentMediaRow(
+  form: MessageRowForm.of(message.media, isGone: isGone(message)),
+  style: SpentMediaStyle(fill: pill.fill, text: pill.text),
+  child: wholeRow, // the bubble, in its ViewOnceRow, with its avatar
+);
+```
+
+The line stands alone among the sender runs: give the viewport a
+`StandaloneSenderRunLayout`. `lineBuilder` draws another line. The chat list
+says the same words for a `MessagePreview.spent`.
 
 ### Recording
 

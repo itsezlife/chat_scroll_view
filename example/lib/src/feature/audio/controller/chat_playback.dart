@@ -100,16 +100,16 @@ final class ChatPlayback implements MessageSounds {
   }
 
   @override
-  late final Listenable openedChanges = Listenable.merge([
-    _app.openedContent,
-    _app.spent,
-  ]);
+  Listenable get openedChanges => _app.goneChanges;
 
   @override
   bool isSpent(int messageId) => switch (_source.getMessage(messageId)) {
     final ChatMessage$User message => _app.isGone(chat, message),
-    _ => _app.spent.has(chat, messageId),
+    _ => false,
   };
+
+  /// Whether [message] is a line that its content is gone, which stands alone.
+  bool isLine(IChatMessage message) => isSpent(message.id);
 
   @override
   SoundPlatform get platform => _app.platform;

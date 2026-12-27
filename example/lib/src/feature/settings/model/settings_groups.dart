@@ -4,6 +4,7 @@ import 'package:chat_scroll_view_example/src/common/model/available_reactions.da
 import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_audio.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/once_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/controller/app_pictures.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/quick_reaction_setting.dart';
@@ -26,6 +27,7 @@ final class SettingsGroups {
     this.lastSeen,
     this.notifications,
     this.audio,
+    this.once,
     this.language,
     this.pictures,
     this.data = const DataSettingsGroup(),
@@ -45,6 +47,9 @@ final class SettingsGroups {
 
   /// The app's short sounds and haptics.
   final AppAudio? audio;
+
+  /// What is opened once.
+  final OnceSettings? once;
 
   /// The app's language.
   final StoredSetting<AppLanguage>? language;

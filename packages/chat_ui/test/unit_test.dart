@@ -283,6 +283,7 @@ import 'sound_picker/sound_picker_controller_test.dart'
 import 'sound_picker/sound_picker_policy_test.dart' as sound_picker_policy_test;
 import 'sound_picker/sound_picker_scope_test.dart' as sound_picker_scope_test;
 import 'sound_picker/tone_saver_test.dart' as sound_picker_tone_saver_test;
+import 'view_once/skin/spent_media_row_test.dart' as spent_media_row_test;
 import 'view_once/skin/view_once_motion_test.dart' as view_once_motion_test;
 import 'view_once/skin/view_once_parts_test.dart' as view_once_parts_test;
 import 'view_once/skin/view_once_surface_test.dart' as view_once_surface_test;
@@ -791,6 +792,7 @@ void main() {
   group('sound_picker_policy_test', sound_picker_policy_test.main);
   group('sound_picker_scope_test', sound_picker_scope_test.main);
   group('sound_picker_tone_saver_test', sound_picker_tone_saver_test.main);
+  group('spent_media_row_test', spent_media_row_test.main);
   group('view_once_motion_test', view_once_motion_test.main);
   group('view_once_parts_test', view_once_parts_test.main);
   group('view_once_surface_test', view_once_surface_test.main);

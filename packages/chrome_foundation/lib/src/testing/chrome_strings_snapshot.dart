@@ -553,6 +553,10 @@ abstract final class ChromeStringsSnapshot {
         'viewOnce.screenRecorded': once.screenRecorded,
         'viewOnce.voiceElsewhere[Ada]': once.voiceElsewhere('Ada'),
         'viewOnce.roundElsewhere[Ada]': once.roundElsewhere('Ada'),
+        'viewOnce.spent[photo]': once.spent.photo,
+        'viewOnce.spent[video]': once.spent.video,
+        'viewOnce.spent[voice]': once.spent.voice,
+        'viewOnce.spent[round]': once.spent.round,
       },
       if (tones != null) ...{
         'soundPicker.title': tones.title,

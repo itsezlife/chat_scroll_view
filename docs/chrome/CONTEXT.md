@@ -327,7 +327,7 @@ The route a **view once** item plays on, over the chat (in the chat's UI package
 _Avoid_: One-time viewer, secret player
 
 **Spent**:
-Said of a **view once** message its receiver has played: its content goes, its row stays. An item that never sounded is not spent, nor is one its sender plays.
+Said of a **view once** message its receiver has played: its content goes, its row stays as a service line, on the sender's side too once the receiver opened it. An item that never sounded is not spent, nor is one its sender plays.
 _Avoid_: Consumed, expired (a timer's word)
 
 **Float policy**:

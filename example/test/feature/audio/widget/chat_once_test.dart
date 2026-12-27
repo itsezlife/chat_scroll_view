@@ -4,6 +4,8 @@
 /// **Seam:** `ChatScreen` over the composed dependencies with fake engines.
 library;
 
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/media_bubble.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,7 +15,7 @@ import '../../../support/sound_screen_rig.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const gone = 'Voice message expired';
+  const gone = 'Expired voice message';
 
   testWidgets('it opens on its surface, not in the bar, and is over once it '
       'is closed', (tester) async {
@@ -37,12 +39,46 @@ void main() {
     await rig.settle(40);
     expect(find.byKey(ViewOnceSurface.closeKey), findsNothing);
     expect(rig.engines.live, isEmpty);
+    // A line of the chat in the middle of it, in no bubble.
     expect(find.text(gone), findsOneWidget);
+    expect(rig.row(59), findsNothing);
+    expect(
+      tester.getCenter(find.text(gone)).dx,
+      moreOrLessEquals(
+        tester.getCenter(find.byType(ChatScreen)).dx,
+        epsilon: 1,
+      ),
+    );
     // The other voice is as it was.
     expect(rig.row(58), findsOneWidget);
     expect(
       rig.dependencies.playback.spent.has(SoundScreenRig.chat, 59),
       isTrue,
+    );
+    await rig.leave();
+  });
+
+  testWidgets('a round video leaves the same line, with no circle and no '
+      'bubble around it', (tester) async {
+    final rig = await SoundScreenRig.pump(
+      tester,
+      playsOnce: true,
+      endsInRound: true,
+    );
+    expect(rig.row(59), findsOneWidget);
+    await rig.elsewhere(
+      (server) => server.openContent(SoundScreenRig.chat, [59]),
+    );
+
+    expect(rig.row(59), findsNothing);
+    final line = find.byType(SpentMediaLine);
+    expect(
+      find.descendant(of: line, matching: find.text('Expired video message')),
+      findsOneWidget,
+    );
+    expect(
+      find.ancestor(of: line, matching: find.byType(MediaBubble)),
+      findsNothing,
     );
     await rig.leave();
   });

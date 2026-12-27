@@ -287,6 +287,42 @@ void main() {
     });
   });
 
+  test('what goes once opened is opened by whom it was sent to only when '
+      'asked for', () {
+    fakeAsync((async) {
+      final server = ChatServer$Fake(
+        seed: TestAccount.seed,
+        readDelay: const Duration(seconds: 2),
+      )..open(chat, nextId: 0);
+      unawaited(
+        server.send(
+          ChatServerSend(
+            chatId: chat,
+            clientMessageId: 'once',
+            sender: 'me',
+            body: '',
+            media: {
+              'item:a': const OutgoingMediaItemCodec().encode(
+                const OutgoingMediaItem(
+                  mediaKey: MediaKey.remote('once'),
+                  kind: MediaItemKind.voice,
+                  lifetime: MediaLifetime.once,
+                ),
+              ),
+            },
+          ),
+        ),
+      );
+      async.elapse(const Duration(minutes: 1));
+      expect(server.readUpTo(chat).value, 0);
+      expect(server.openedIn(chat), isEmpty);
+
+      server.peerOpensOnce(chat);
+      expect(server.openedIn(chat), {0});
+      server.dispose();
+    });
+  });
+
   test('two messages whose extras differ only in key order are equal', () {
     ChatServerMessage at(Map<String, Object?> extras) => ChatServerMessage(
       id: 4,

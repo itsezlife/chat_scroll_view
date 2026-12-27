@@ -22,7 +22,13 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/message_reac
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_row_frame.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/row_entrance.dart';
-import 'package:chat_ui/chat_ui.dart' show ReactionChips, ReactionsBelow;
+import 'package:chat_ui/chat_ui.dart'
+    show
+        MessageRowForm,
+        ReactionChips,
+        ReactionsBelow,
+        SpentMediaRow,
+        SpentMediaStyle;
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTypography;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart'
@@ -129,11 +135,35 @@ class MessageBubble extends StatelessWidget {
   final bool registersMedia;
 
   @override
-  Widget build(BuildContext context) => MessageReactionsBuilder(
-    message: message,
-    chat: host?.reactions.chat,
-    builder: _content,
-  );
+  Widget build(BuildContext context) {
+    final row = MessageReactionsBuilder(
+      message: message,
+      chat: host?.reactions.chat,
+      builder: _content,
+    );
+    final sounds = host?.media?.sounds;
+    if (sounds == null || !message.media.any((it) => it.lifetime.isLimited)) {
+      return row;
+    }
+    final pill = MessageTokensScope.of(context).servicePill;
+    final style = SpentMediaStyle(
+      fill: pill.fill,
+      text: pill.text,
+      radius: pill.radius,
+    );
+    return ListenableBuilder(
+      listenable: sounds.openedChanges,
+      builder: (context, row) => SpentMediaRow(
+        form: MessageRowForm.of(
+          message.media,
+          isGone: sounds.isSpent(message.id),
+        ),
+        style: style,
+        child: row!,
+      ),
+      child: row,
+    );
+  }
 
   Widget _content(BuildContext context, MessageReactions reactions) {
     // The pill of the user's own message follows its status, which may

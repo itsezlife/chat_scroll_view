@@ -22,6 +22,7 @@ import 'package:chrome_foundation/src/strings/reaction_strings.dart';
 import 'package:chrome_foundation/src/strings/record_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 import 'package:chrome_foundation/src/strings/sound_picker_strings.dart';
+import 'package:chrome_foundation/src/strings/spent_media_strings.dart';
 import 'package:chrome_foundation/src/strings/view_once_strings.dart';
 
 /// English and Russian [ChromeStrings] for tests and demos.
@@ -473,6 +474,12 @@ abstract final class ChromeStringsPresets {
       album: 'Album',
       photos: (count) => count == 1 ? '1 photo' : '$count photos',
       media: (count) => '$count media',
+      spent: const SpentMediaStrings(
+        photo: 'Photo has expired',
+        video: 'Video has expired',
+        voice: 'Expired voice message',
+        round: 'Expired video message',
+      ),
       header: const ChatListHeaderStrings(
         title: 'Chats',
         search: 'Search',
@@ -827,6 +834,12 @@ abstract final class ChromeStringsPresets {
       roundElsewhere: (name) =>
           '$name sent you a video message that plays once. Please open it on '
           'your phone.',
+      spent: const SpentMediaStrings(
+        photo: 'Photo has expired',
+        video: 'Video has expired',
+        voice: 'Expired voice message',
+        round: 'Expired video message',
+      ),
     ),
     playerControls: PlayerControlStrings(
       play: 'Play',
@@ -1319,6 +1332,12 @@ abstract final class ChromeStringsPresets {
       photos: (count) =>
           '$count ${_ru(count, 'фотография', 'фотографии', 'фотографий')}',
       media: (count) => '$count медиа',
+      spent: const SpentMediaStrings(
+        photo: 'Истёкшая фотография',
+        video: 'Истёкшее видео',
+        voice: 'Истёкшее голосовое сообщение',
+        round: 'Истёкшее видеосообщение',
+      ),
       header: const ChatListHeaderStrings(
         title: 'Чаты',
         search: 'Поиск',
@@ -1673,6 +1692,12 @@ abstract final class ChromeStringsPresets {
       roundElsewhere: (name) =>
           'Одноразовое видеосообщение. Отправитель: $name. Откройте его на '
           'телефоне.',
+      spent: const SpentMediaStrings(
+        photo: 'Истёкшая фотография',
+        video: 'Истёкшее видео',
+        voice: 'Истёкшее голосовое сообщение',
+        round: 'Истёкшее видеосообщение',
+      ),
     ),
     playerControls: PlayerControlStrings(
       play: 'Воспроизвести',

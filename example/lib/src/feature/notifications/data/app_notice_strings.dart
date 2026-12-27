@@ -50,6 +50,9 @@ final class AppNoticeStrings implements NoticeStrings {
       _words.previewWord(kind, count);
 
   @override
+  String spentWord(MessagePreviewKind kind) => _words.spentWord(kind);
+
+  @override
   String senderInChat(String sender, String chat) =>
       _words.senderInChat(sender, chat);
 

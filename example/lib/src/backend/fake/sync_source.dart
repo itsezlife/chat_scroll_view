@@ -667,7 +667,7 @@ final class SyncSource$Fake implements SyncSource {
       ChatServerChange$Edited(:final message) => SyncUpdate.editMessage(
         chat,
         _rowOf(change.chatId, message),
-        preview: _previewOf(message),
+        preview: _previewOf(chat, message),
       ),
       ChatServerChange$Deleted(:final chatId, :final ids) => _deleted(
         chatId,
@@ -706,7 +706,7 @@ final class SyncSource$Fake implements SyncSource {
     return SyncUpdate.newMessage(
       chatId,
       _rowOf(chatId, message),
-      preview: _previewOf(message),
+      preview: _previewOf(chatId, message),
       outgoing: outgoing,
       clientMessageId: outgoing ? message.clientMessageId : null,
       mentionsMe: !outgoing && _$mentionNext == chatId,
@@ -926,7 +926,7 @@ final class SyncSource$Fake implements SyncSource {
           id: message.id,
           sender: message.sender,
           date: message.sentAt,
-          preview: _previewOf(message),
+          preview: _previewOf(chatId, message),
           outgoing: message.senderId == self.id,
         ),
         null => switch (shipped) {
@@ -934,7 +934,11 @@ final class SyncSource$Fake implements SyncSource {
             id: newest.id,
             sender: newest.sender,
             date: date,
-            preview: ChatMessagePreview.of(newest, describe: _describe),
+            preview: ChatMessagePreview.of(
+              newest,
+              describe: _describe,
+              opened: _server.marksOf(chatId, newest.id).contentOpened,
+            ),
             outgoing: newest.isFrom(self.id),
           ),
           _ => null,
@@ -981,11 +985,12 @@ final class SyncSource$Fake implements SyncSource {
     );
   }
 
-  MessagePreview _previewOf(ChatServerMessage message) =>
+  MessagePreview _previewOf(ChatId chatId, ChatServerMessage message) =>
       ChatMessagePreview.ofStored(
         message.body,
         media: message.media,
         describe: _describe,
+        opened: _server.marksOf(chatId, message.id).contentOpened,
       );
 
   // --- SyncSource -------------------------------------------------------------

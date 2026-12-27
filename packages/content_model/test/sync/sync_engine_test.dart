@@ -1355,6 +1355,41 @@ void main() {
       });
     });
 
+    test('opened here: the chat list says at once that what went is gone', () {
+      fakeAsync((async) {
+        final h = _H(async)..synced();
+        final once = _summary(_c, top: 7).copyWith(
+          topMessage: () => ChatTopMessage(
+            id: 7,
+            sender: 'peer',
+            date: DateTime.utc(2026),
+            preview: const MessagePreview(
+              kind: MessagePreviewKind.voice,
+              viewOnce: true,
+            ),
+            outgoing: false,
+          ),
+        );
+        unawaited(h.engine.addChats([once]));
+        h.flush();
+        final before = h.local;
+        final told = h.commits.length;
+
+        unawaited(h.engine.openedHere(_c, const {6}));
+        h.flush();
+        expect(h.commits, hasLength(told));
+
+        unawaited(h.engine.openedHere(_c, const {7}));
+        h.flush();
+        expect(
+          h.commits.last.chats.single.topMessage?.preview,
+          once.topMessage!.preview.toSpent(),
+        );
+        expect(h.store.applied.last.chats, h.commits.last.chats);
+        expect(h.local, before);
+      });
+    });
+
     test('opened here: a store that fails tells nobody', () {
       fakeAsync((async) {
         final h = _H(async)..synced();

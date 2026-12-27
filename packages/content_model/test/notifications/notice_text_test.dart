@@ -109,6 +109,14 @@ void main() {
         const MessagePreview(kind: MessagePreviewKind.voice),
         'Voice message',
       ),
+      'voice gone once it was opened': (
+        const MessagePreview(
+          kind: MessagePreviewKind.voice,
+          text: RichText.plain('listen'),
+          viewOnce: true,
+        ).toSpent(),
+        'Expired voice message',
+      ),
       'poll question': (
         const MessagePreview(
           kind: MessagePreviewKind.poll,

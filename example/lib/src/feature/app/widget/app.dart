@@ -328,6 +328,7 @@ class _AppState extends State<App> {
       NotificationsGroup$Unsynced() => null,
     },
     audio: _dependencies.audio,
+    once: _dependencies.playback.onceSettings,
     language: _dependencies.language,
     pictures: PicturesSettingsGroup(
       pictures: _dependencies.pictures,

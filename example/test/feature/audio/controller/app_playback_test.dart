@@ -15,6 +15,7 @@ import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/chat_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/hint_counts.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/once_settings.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/spent_content.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:content_model/content_model.dart';
@@ -45,7 +46,11 @@ void main() {
 
   MediaItemId idOf(int message) => MediaItemId('$message.0');
 
-  void open(SoundPlatform platform, List<ChatMessage> messages) {
+  void open(
+    SoundPlatform platform,
+    List<ChatMessage> messages, {
+    int? Function(CachedChatId chat, int message)? serverIdOf,
+  }) {
     engines = FakePlayerBackend();
     system = FakeNowPlayingSurface();
     marked = [];
@@ -61,6 +66,8 @@ void main() {
       memory: ChatPlaybackStore(namespace: 'playback'),
       places: FloatingMediaPlacesStore(namespace: 'floating_media'),
       spent: SpentContent(account: AccountCacheOwner.demo),
+      onceSettings: OnceSettings(),
+      serverIdOf: serverIdOf,
       hints: hints,
       self: () => me,
       mark: (chat, ids) async => marked.add((chat, ids)),
@@ -285,7 +292,13 @@ void main() {
       playback.spent
         ..add(chat, 1)
         ..add(chat, 2);
-      final next = _message(1, MediaItemKind.voice, sentAt, opened: true);
+      final next = _message(
+        1,
+        MediaItemKind.voice,
+        sentAt,
+        opened: true,
+        lifetime: MediaLifetime.once,
+      );
       expect(playback.entriesOf(chat, next), isEmpty);
       await pumpEventQueue();
       final later = SpentContent(account: AccountCacheOwner.demo);
@@ -294,6 +307,22 @@ void main() {
       expect([later.has(chat, 1), later.has(chat, 2)], [false, true]);
     },
   );
+
+  test("what was spent is known by the server's id: a row numbered as it, not "
+      'sent yet, is not gone', () {
+    ChatMessage once(int id) =>
+        _message(id, MediaItemKind.voice, sentAt, lifetime: MediaLifetime.once);
+    close();
+    // The row 1 waits to be sent, and the row 2 is the server's 1.
+    open(SoundPlatform.android, [
+      once(1),
+      once(2),
+    ], serverIdOf: (_, row) => row == 1 ? null : row - 1);
+    playback.spent.add(chat, 1);
+    bool isGone(ChatMessage message) =>
+        playback.isGone(chat, message as ChatMessage$User);
+    expect([isGone(once(1)), isGone(once(2))], [false, true]);
+  });
 
   test('an open chat may refuse to let what plays be closed', () async {
     await read();
@@ -320,6 +349,7 @@ ChatMessage _message(
   UserId? sender,
   String? sound,
   bool opened = false,
+  MediaLifetime lifetime = MediaLifetime.none,
 }) {
   final message = ChatMessage$User(
     id: id,
@@ -333,6 +363,7 @@ ChatMessage _message(
       MediaItem(
         id: MediaItemId('$id.0'),
         kind: kind,
+        lifetime: lifetime,
         descriptor: ContentDescriptor(
           key: ContentKey.document(sound ?? 'sound-$id'),
           duration: const Duration(seconds: 60),

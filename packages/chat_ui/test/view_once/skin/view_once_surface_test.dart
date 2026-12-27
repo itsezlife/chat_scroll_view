@@ -223,14 +223,14 @@ void main() {
   });
 
   group('closes', () {
-    testWidgets('P-67 the button: a got message crumbles, its row is there at '
-        'once', (tester) async {
+    testWidgets('P-67 the button: a got message crumbles, and its bubble does '
+        'not come back under it', (tester) async {
       final rig = await ViewOnceSkinRig.pump(tester);
       await rig.open();
       await tester.tap(button(strings.closeAndDelete));
       await tester.pump();
       expect(rig.once.spent, [rig.request]);
-      expect(rig.showsRow, isTrue);
+      expect(rig.showsRow, isFalse);
       expect(find.byType(ViewOnceDustView), findsOneWidget);
       await rig.run(const Duration(milliseconds: 700));
       // The chat is back under the dust, and takes a touch.

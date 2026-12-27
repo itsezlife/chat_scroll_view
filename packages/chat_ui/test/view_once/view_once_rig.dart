@@ -11,7 +11,8 @@ import 'package:message_media/message_media.dart';
 import 'package:mpx_core/testing.dart' show FakeSoundArbiter, FakeSoundHandle;
 import 'package:mpx_player/testing.dart';
 
-/// The controller of [policy] and everything it asks.
+/// The controller of [policy] and everything it asks. An item's message says
+/// ten seconds; its file is `length` long.
 final class ViewOnceRig {
   ViewOnceRig({
     this.policy = ViewOncePolicy.android,
@@ -20,10 +21,11 @@ final class ViewOnceRig {
     bool autoFirstFrame = true,
     ViewOnceHintStore? hints,
     ValueListenable<MediaPlaybackLevel?>? level,
+    Duration length = const Duration(seconds: 10),
   }) : backend = FakePlayerBackend(
          autoPrepare: autoPrepare,
          autoFirstFrame: autoFirstFrame,
-         duration: const Duration(seconds: 10),
+         duration: length,
          videoSize: const Size(240, 240),
        ) {
     once = ViewOnceController(

@@ -2946,6 +2946,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cuesHaptics => 'Haptics';
 
   @override
+  String get viewOnceSection => 'View once';
+
+  @override
+  String get viewOnceOwnCounts => 'My own view counts';
+
+  @override
+  String get viewOnceOwnCountsDetail =>
+      'For testing: what I sent to be opened once is gone after I open it';
+
+  @override
   String get cuesHapticsDetail => 'Long presses, swipes, recording';
 
   @override
@@ -4388,10 +4398,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get onceVoiceGone => 'Voice message expired';
+  String get spentPhoto => 'Photo has expired';
 
   @override
-  String get onceRoundGone => 'Video message expired';
+  String get spentVideo => 'Video has expired';
+
+  @override
+  String get spentVoice => 'Expired voice message';
+
+  @override
+  String get spentRound => 'Expired video message';
 
   @override
   String get soundRefusedCall => 'You can\'t play this during a call.';

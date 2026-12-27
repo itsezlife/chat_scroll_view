@@ -392,6 +392,7 @@ abstract final class ChromeStringsL10n {
       album: l10n.chatListAlbum,
       photos: l10n.chatListPhotos,
       media: l10n.chatListMedia,
+      spent: _spentMedia(l10n),
       header: ChatListHeaderStrings(
         title: l10n.chatListHeaderTitle,
         search: l10n.chatListHeaderSearch,
@@ -752,10 +753,19 @@ abstract final class ChromeStringsL10n {
       screenRecorded: l10n.viewOnceScreenRecorded,
       voiceElsewhere: l10n.viewOnceVoiceElsewhere,
       roundElsewhere: l10n.viewOnceRoundElsewhere,
+      spent: _spentMedia(l10n),
     ),
   );
 
   // The Files page's own texts.
+  static SpentMediaStrings _spentMedia(AppLocalizations l10n) =>
+      SpentMediaStrings(
+        photo: l10n.spentPhoto,
+        video: l10n.spentVideo,
+        voice: l10n.spentVoice,
+        round: l10n.spentRound,
+      );
+
   static AttachFilesStrings _filesOf(AppLocalizations l10n) =>
       AttachFilesStrings(
         title: l10n.attachFilesTitle,

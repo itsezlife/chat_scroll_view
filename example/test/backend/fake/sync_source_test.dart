@@ -15,11 +15,13 @@ import 'package:chat_scroll_view_example/src/common/model/chat_facts.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_rights.dart';
+import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/common/storage/chat_rights_codec.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_core/mpx_core.dart' show MediaKey;
 
 import '../../support/test_account.dart';
 
@@ -189,6 +191,38 @@ void main() {
       );
       expect(summary.unreadCount, 1);
       expect(summary.topMessage?.preview, MessagePreview.text('two'));
+    });
+
+    test('a last message whose voice went once it was opened is summed up '
+        'as gone', () async {
+      const ada = ChatId('ada');
+      final (server, log) = await _logOver();
+      server.open(ada, nextId: _shipped);
+      await server.send(
+        ChatServerSend(
+          chatId: ada,
+          clientMessageId: 'once',
+          sender: _user,
+          body: 'listen',
+          media: {
+            'item:a': const OutgoingMediaItemCodec().encode(
+              const OutgoingMediaItem(
+                mediaKey: MediaKey.remote('once'),
+                kind: MediaItemKind.voice,
+                lifetime: MediaLifetime.once,
+              ),
+            ),
+          },
+        ),
+      );
+      Future<MessagePreview> last() async => (await log.chatsById([
+        const CachedChatId('ada'),
+      ])).single.topMessage!.preview;
+      final before = await last();
+      expect((before.viewOnce, before.spent), (true, false));
+
+      server.peerOpens(ada, server.history(ada).last.id);
+      expect(await last(), before.toSpent());
     });
 
     test("a direct chat's summary names its peer", () async {

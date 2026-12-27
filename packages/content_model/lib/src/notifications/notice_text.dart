@@ -31,6 +31,10 @@ abstract interface class NoticeStrings {
   /// "Voice message".
   String previewWord(MessagePreviewKind kind, int count);
 
+  /// A message of [kind] whose media went once it was opened: "Expired voice
+  /// message".
+  String spentWord(MessagePreviewKind kind);
+
   /// A group's sender before the chat: "Anna @ Team".
   String senderInChat(String sender, String chat);
 
@@ -105,6 +109,7 @@ final class NoticeText {
   /// The words of [preview] (null: hidden), worded by [strings].
   static String bodyOf(MessagePreview? preview, NoticeStrings strings) {
     if (preview == null) return strings.newMessage;
+    if (preview.spent) return strings.spentWord(preview.kind);
     final text = preview.text.plain.trim();
     String word() => strings.previewWord(preview.kind, preview.count);
     final words = switch (preview.kind) {

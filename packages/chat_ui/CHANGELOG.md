@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 - A row that plays is told of its position every frame, not twenty times a second (`ChatItemPlayback(interval:)`).
+- What is left of a message whose media went once it was opened: `MessageRowForm` says what its row is, `SpentMediaRow` turns the row into the line on the screen, and `StandaloneSenderRunLayout` takes it out of the sender runs. The chat list and a notice say it in the same words. A bubble in a `ViewOnceRow` stays away until the surface has left, also when the message is spent.
+- `ViewOncePolicy.counts`: whose messages playing them here opens; received ones by default.
+- The view-once surface does not cut the last sounds of a message that has ended.
 - The words of a recording or a dictation show over its row as they are said, where the session writes them down: `ChatRecordTranscript`, `RecordTranscriptSpec` in `ChatRecordStyle.transcript`, `ChatRecordButton.transcriptBuilder`, `ChatRecordSkin.transcript`. The take that waits can be sent as text (`ChatRecordController.sendText`), and `ChatRecordTrimStrip.onTrimming` tells what a held handle would keep.
 - Raising the phone to the ear in a chat plays the first voice nobody heard or records one, and lowering it ends that: `ChatRaiseCoordinator` by a `ChatRaisePolicy` per platform. `ChatRecordController` has `start(raised:)`, `resumeRaised`, `lowered`, `isRaised` and `mayRecordVoice`.
 - A volume key starts the round video on screen with its sound: `ChatVolumeKeyStart`.

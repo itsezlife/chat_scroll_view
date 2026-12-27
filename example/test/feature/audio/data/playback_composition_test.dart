@@ -88,6 +88,7 @@ void main() {
     expect(started.keys, {
       'the playback memory',
       'the spent content',
+      'the view once settings',
       'the hint counts',
       'the floating places',
       'what was opened',
