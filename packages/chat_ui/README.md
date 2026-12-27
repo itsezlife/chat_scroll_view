@@ -226,6 +226,44 @@ HeldOpenScope.ready(context);
 `HeldOpenPolicy` holds the table. A route mixing in `HeldOpenRoute` but
 pushed another way (a deep link, a restored route) opens at once.
 
+### While the chat is not there yet
+
+The header and the composer never wait for the messages: a host builds them
+from what it knows of the chat, and only the message area has a loading form.
+`ChatOpeningController` says which, and what a press comes to meanwhile;
+`ChatOpeningArea` draws it.
+
+```dart
+final opening = ChatOpeningController(
+  policy: ChatOpeningPolicy.forPlatform(defaultTargetPlatform, isWeb: kIsWeb),
+  kind: ChatKind.group,
+);
+
+ChatOpeningArea(controller: opening, skeleton: ..., failure: ..., ...);
+
+// Search pressed early is remembered; the back and the menu run at once.
+if (opening.press(ChatOpeningPress.search) == ChatOpeningAnswer.run) { ... }
+
+final early = opening.land(); // the chat is there: do what was pressed
+opening.fail();               // or it could not be read; open() reads again
+```
+
+| Preset | Private chat | Group, channel | The same in a wide window |
+| --- | --- | --- | --- |
+| `android` | spinner | shapes of messages | spinner |
+| `iOS` | spinner | shapes of messages | shapes of messages |
+| `desktop` | nothing | nothing | nothing |
+| `web` | spinner | spinner | spinner |
+
+| Press | Opening | Failed |
+| --- | --- | --- |
+| back, menu | runs | runs |
+| search, field, panel, attach | remembered, the last one alone | the control is absent |
+
+A form shows once `ChatOpeningPolicy.delay` has passed, by default the time
+`HeldOpen` waits; `copyWith` changes it. `ChatOpeningStyle` holds each
+platform's sizes and motion.
+
 ## Sounds and haptics of messages
 
 ```dart

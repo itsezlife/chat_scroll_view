@@ -9,10 +9,11 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_page.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_card.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatOpeningArea;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -78,8 +79,8 @@ void main() {
     );
     await show(tester);
     await pass(tester, const Duration(seconds: 2));
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.byType(ChatOpenFailedPage), findsNothing);
+    expect(find.byKey(ChatOpeningArea.spinnerKey), findsOneWidget);
+    expect(find.byType(ChatOpenFailedCard), findsNothing);
 
     await pass(tester, const Duration(seconds: 5));
     expect(find.byType(ChatScrollView), findsOneWidget);
@@ -124,7 +125,7 @@ void main() {
     requests.refusals[ChatServerRequest.history] = 'not_now';
     await show(tester);
     await until(tester, find.byType(ChunkErrorTile));
-    expect(find.byType(ChatOpenFailedPage), findsNothing);
+    expect(find.byType(ChatOpenFailedCard), findsNothing);
     expect(find.byType(ChunkErrorTile), findsWidgets);
     expect(find.textContaining('not_now'), findsNothing);
 

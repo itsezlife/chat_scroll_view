@@ -13,13 +13,14 @@ import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dar
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_history.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_page.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_card.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatOpeningArea;
 import 'package:content_model/content_model.dart'
     show Entity, EntityKind, MessageCache, RichText;
 import 'package:content_model/testing.dart'
@@ -80,8 +81,8 @@ void main() {
   testWidgets('shows the generated messages without a backend', (tester) async {
     await pumpApp(tester);
 
-    expect(find.byType(ChatOpenFailedPage), findsNothing);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(ChatOpenFailedCard), findsNothing);
+    expect(find.byKey(ChatOpeningArea.spinnerKey), findsNothing);
     expect(find.byType(ChatScrollView), findsOneWidget);
     expect(find.byType(MessageBubble), findsWidgets);
   });
@@ -193,10 +194,9 @@ void main() {
     expect(find.byType(PanelCatalogViewport), findsOneWidget);
   });
 
-  testWidgets('a chat whose messages take a moment to read opens with no '
-      'spinner; one shows only once the read outlasts the grace', (
-    tester,
-  ) async {
+  testWidgets('a chat whose messages take a moment to read opens with '
+      'nothing in their place; what stands for them shows only once the read '
+      'takes long', (tester) async {
     dependencies = (await tester.runAsync(createTestDependencies))!;
     addTearDown(dependencies.dispose);
     final read = Completer<ChatDataSource>();
@@ -211,17 +211,17 @@ void main() {
         ),
       ),
     );
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(ChatOpeningArea.spinnerKey), findsNothing);
 
-    await tester.pump(ChatOpenController.spinnerGrace);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.pump(ChatScope.openingDelay);
+    expect(find.byKey(ChatOpeningArea.spinnerKey), findsOneWidget);
 
     read.complete(source);
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byKey(ChatOpeningArea.spinnerKey), findsNothing);
     expect(find.byType(MessageBubble), findsWidgets);
   });
 
@@ -498,7 +498,7 @@ void main() {
       );
       for (var i = 0; i < 12; i++) {
         await tester.pump(const Duration(milliseconds: 50));
-        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.byKey(ChatOpeningArea.spinnerKey), findsNothing);
       }
 
       expect(source!.openedFromCache, isTrue);

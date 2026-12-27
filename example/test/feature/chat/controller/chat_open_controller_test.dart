@@ -1,4 +1,4 @@
-/// Opening a chat as a process: its states, its grace, what fails it, and
+/// Opening a chat as a process: its states, what fails it, and
 /// what it keeps of a chat nobody shows yet.
 ///
 /// **Seam:** `ChatOpenController` over a repository the test answers and the
@@ -160,8 +160,7 @@ void main() {
         });
       });
 
-  run('opens with the chat, never long when it is ready within the '
-      'grace', (time, rig) {
+  run('opens with the chat', (time, rig) {
     unawaited(rig.controller.open());
     time.elapse(const Duration(milliseconds: 599));
     final chat = rig.opened();
@@ -170,29 +169,6 @@ void main() {
 
     expect(rig.controller.state, isA<ChatOpenState$Opened>());
     expect((rig.controller.state as ChatOpenState$Opened).chat, same(chat));
-    expect(
-      rig.states.whereType<ChatOpenState$Opening>().map((s) => s.isLong),
-      everyElement(isFalse),
-    );
-  });
-
-  run('an open that outlasts the grace is long, and opens all the '
-      'same', (time, rig) {
-    unawaited(rig.controller.open());
-    time.elapse(const Duration(milliseconds: 599));
-    expect(
-      rig.controller.state,
-      isA<ChatOpenState$Opening>().having((s) => s.isLong, 'isLong', isFalse),
-    );
-    time.elapse(const Duration(milliseconds: 1));
-    expect(
-      rig.controller.state,
-      isA<ChatOpenState$Opening>().having((s) => s.isLong, 'isLong', isTrue),
-    );
-
-    rig.chats.asked.single.complete(rig.opened());
-    time.flushMicrotasks();
-    expect(rig.controller.state.isOpened, isTrue);
   });
 
   run('waits for the rows it opens at, but not past their '
@@ -218,7 +194,7 @@ void main() {
   });
 
   run('a chat that cannot be read fails with its error, and opens when asked '
-      'again, its grace anew', (time, rig) {
+      'again', (time, rig) {
     final refused = StateError('refused');
     unawaited(rig.controller.open());
     time.elapse(const Duration(seconds: 1));
@@ -232,10 +208,7 @@ void main() {
     expect(rig.controller.state.isFailed, isTrue);
 
     unawaited(rig.controller.open());
-    expect(
-      rig.controller.state,
-      isA<ChatOpenState$Opening>().having((s) => s.isLong, 'isLong', isFalse),
-    );
+    expect(rig.controller.state, isA<ChatOpenState$Opening>());
     rig.chats.asked.last.complete(rig.opened());
     time.flushMicrotasks();
     expect(rig.controller.state.isOpened, isTrue);

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - What is seen once leaves the row from where it is drawn there and comes back to it, under a sender's name or over a caption: `ViewOnceAnchor.between(part:)` is what travels, `ViewOnceRow.part` its shape. The rest of the bubble goes along and fades (`ViewOnceController.away`).
+- A chat's page before the chat is there: `ChatOpeningPolicy` (what stands for the messages and what a press comes to, per platform), `ChatOpeningController` and `ChatOpeningArea`.
 - The viewer of a video seen once closes by itself at its end, where that takes its content or it went meanwhile; any other starts again (`ViewOncePictureRules.closesPlayedThrough`, `ViewOnceController(isGone:)`).
 - The player bar, the full player and the floating round video show a position moved while the item is paused: `PlayerControls.addMoveListener`, `FloatingMediaController.addMoveListener`. **Breaking** for a host's own `PlayerControls`.
 - A press on the speed, order or volume button of the player bar is no press on the row under it.

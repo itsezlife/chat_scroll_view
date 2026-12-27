@@ -105,6 +105,10 @@ import 'media_viewer/scanning_chat_media_history_test.dart'
     as media_viewer_scanning_chat_media_history_test;
 import 'message_menu/message_menu_policy_test.dart' as message_menu_policy_test;
 import 'notice/in_app_notice_test.dart' as notice_in_app_notice_test;
+import 'open/chat_opening_area_test.dart' as open_chat_opening_area_test;
+import 'open/chat_opening_controller_test.dart'
+    as open_chat_opening_controller_test;
+import 'open/chat_opening_policy_test.dart' as open_chat_opening_policy_test;
 import 'open/chat_preview_test.dart' as open_chat_preview_test;
 import 'open/chat_read_tracker_test.dart' as open_chat_read_tracker_test;
 import 'open/chat_reading_position_test.dart'
@@ -414,6 +418,12 @@ void main() {
   );
   group('notice_in_app_notice_test', notice_in_app_notice_test.main);
   group('open_held_open_policy_test', open_held_open_policy_test.main);
+  group('open_chat_opening_area_test', open_chat_opening_area_test.main);
+  group(
+    'open_chat_opening_controller_test',
+    open_chat_opening_controller_test.main,
+  );
+  group('open_chat_opening_policy_test', open_chat_opening_policy_test.main);
   group('open_chat_preview_test', open_chat_preview_test.main);
   group('open_held_open_test', open_held_open_test.main);
   group(
