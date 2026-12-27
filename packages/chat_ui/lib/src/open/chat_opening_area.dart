@@ -108,6 +108,7 @@ class ChatOpeningArea extends StatefulWidget {
     required this.ink,
     required this.skeleton,
     required this.failure,
+    this.sent,
     this.insets = EdgeInsets.zero,
     this.style,
     this.semanticLabel,
@@ -123,8 +124,13 @@ class ChatOpeningArea extends StatefulWidget {
   /// The spinner on it.
   final Color ink;
 
-  /// The shapes of messages, over the whole area.
+  /// The shapes of messages, over the whole area; the messages sent
+  /// meanwhile under them where the policy keeps both
+  /// ([ChatOpeningSent.underSkeleton]).
   final WidgetBuilder skeleton;
+
+  /// The messages sent meanwhile, over the whole area; nothing without one.
+  final WidgetBuilder? sent;
 
   /// What went wrong, in the middle.
   final WidgetBuilder failure;
@@ -217,6 +223,8 @@ class _ChatOpeningAreaState extends State<ChatOpeningArea>
       final leave = switch (_form) {
         ChatOpeningForm.spinner => _style.leave,
         ChatOpeningForm.skeleton => _style.skeletonLeave,
+        // The chat's own rows stand where these stood.
+        ChatOpeningForm.sent ||
         ChatOpeningForm.failure ||
         ChatOpeningForm.none => const MotionSpec(Duration.zero, Curves.linear),
       };
@@ -254,6 +262,9 @@ class _ChatOpeningAreaState extends State<ChatOpeningArea>
     ChatOpeningForm.failure => Padding(
       padding: widget.insets,
       child: Center(child: widget.failure(context)),
+    ),
+    ChatOpeningForm.sent => IgnorePointer(
+      child: widget.sent?.call(context) ?? const SizedBox.shrink(),
     ),
     ChatOpeningForm.skeleton => _waiting(
       FadeTransition(

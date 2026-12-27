@@ -49,31 +49,29 @@ void main() {
     expect(form(), ChatOpeningForm.failure);
   });
 
-  test('the last press that needs the chat is given once as it lands', () {
+  testWidgets('a message sent takes the form\'s place at once, over a failure '
+      'and its retry too', (tester) async {
     make();
-    expect(opening.press(ChatOpeningPress.back), ChatOpeningAnswer.run);
-    expect(opening.kept, isNull);
-    for (var i = 0; i < 4; i++) {
-      expect(
-        opening.press(ChatOpeningPress.search),
-        ChatOpeningAnswer.remember,
-      );
-    }
-    opening.press(ChatOpeningPress.field);
-    expect(opening.land(), ChatOpeningPress.field);
-    expect(opening.land(), isNull);
-    expect(opening.press(ChatOpeningPress.search), ChatOpeningAnswer.run);
-    expect(opening.kept, isNull);
-  });
-
-  test('a failure forgets the press', () {
-    make().press(ChatOpeningPress.search);
+    var heard = 0;
+    opening.addListener(() => heard++);
+    opening
+      ..send()
+      ..send();
+    expect(heard, 1);
+    expect(form(), ChatOpeningForm.sent);
+    await tester.pump(HeldOpenPolicy.timeout);
+    expect(form(), ChatOpeningForm.sent);
     opening.fail();
-    expect(opening.has(ChatOpeningPress.search), isFalse);
+    expect(form(), ChatOpeningForm.failure);
+    expect(opening.has(ChatOpeningPress.field), isFalse);
     expect(opening.has(ChatOpeningPress.back), isTrue);
-    expect(opening.press(ChatOpeningPress.search), ChatOpeningAnswer.absent);
     opening.open();
-    expect(opening.land(), isNull);
+    expect(form(), ChatOpeningForm.sent);
+    opening.land();
+    expect(form(), ChatOpeningForm.none);
+    heard = 0;
+    opening.send();
+    expect(heard, 0);
   });
 
   test('a listener added twice hears once, and nothing after dispose', () {
@@ -88,9 +86,9 @@ void main() {
     opening
       ..dispose()
       ..open()
+      ..send()
       ..land();
     expect(heard, 1);
-    expect(opening.press(ChatOpeningPress.back), ChatOpeningAnswer.absent);
   });
 
   group('the area', () {

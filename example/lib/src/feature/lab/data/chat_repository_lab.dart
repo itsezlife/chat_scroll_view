@@ -34,6 +34,7 @@ final class ChatRepository$Lab implements ChatRepository {
   final ChatFixtureLoader source;
 
   /// Whether the chats keep their place and unsent text on the device.
+  @override
   final bool outlivesLaunch;
 
   @override

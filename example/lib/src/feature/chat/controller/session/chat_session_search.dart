@@ -4,15 +4,22 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search
 
 /// The search in the open chat.
 final class ChatSession$Search {
-  /// Searches [source]; hits show in the list [scroll] moves.
+  /// Searches [source]; hits show in the list [scroll] moves. [shown] is the
+  /// search already on the page, which outlives the chat; without one it has
+  /// its own.
   ChatSession$Search(
     TeardownStack teardowns, {
     required ChatDataSource source,
     required ChatScrollController scroll,
-  }) : controller = teardowns.own(
-         ChatSearchController(dataSource: source, scroll: scroll),
-         (controller) => controller.dispose(),
-       );
+    ChatSearchController? shown,
+  }) : controller =
+           shown ??
+           teardowns.own(
+             ChatSearchController(),
+             (controller) => controller.dispose(),
+           ) {
+    teardowns.add(controller.join(dataSource: source, scroll: scroll));
+  }
 
   /// The search's state and commands.
   final ChatSearchController controller;

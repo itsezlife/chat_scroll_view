@@ -2,7 +2,6 @@ import 'dart:ui' show FlutterView;
 
 import 'package:bulletins/bulletins.dart' show BulletinSurfaces;
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
-import 'package:chat_scroll_view_example/src/common/theme/glass_header_metrics.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
@@ -10,7 +9,9 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_action
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_state.dart'
     show ChatOpenMissed;
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_reader.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_lead.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_bodies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_commands.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_composer.dart';
@@ -25,7 +26,6 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/session/cha
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_search.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_viewport.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_header_action.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_session_environment.dart';
@@ -35,7 +35,6 @@ import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_at
     show AttachPicker;
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
-import 'package:chat_scroll_view_example/src/feature/packs/controller/library_actions.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatHeaderController;
 import 'package:content_model/content_model.dart' show ChatKind;
 import 'package:flutter/foundation.dart';
@@ -48,14 +47,15 @@ import 'package:panel_presentation/panel_presentation.dart'
 /// The order is a contract: a group reads only the groups before it, and is
 /// freed while they still live.
 enum ChatSessionGroup {
-  /// The bulletins and notices: everything after it tells something, and
-  /// freed last they commit an Undo still showing.
+  /// What is older than the chat's messages ([ChatLead]): the bulletins and
+  /// notices, which freed last commit an Undo still showing, the rights and
+  /// the composer.
   feedback,
 
   /// The scroll, the selection and the laid-out bodies.
   viewport,
 
-  /// The capabilities and the protection, which is hooked into the selection.
+  /// The protection, which is hooked into the selection.
   rights,
 
   /// The chat's hold on the outbox; a send follows the rights.
@@ -75,8 +75,8 @@ enum ChatSessionGroup {
   /// are commands.
   media,
 
-  /// The composer and its panel, which send through the commands and look
-  /// links up with the media.
+  /// The composer meets the messages: their edits, their media, their
+  /// selection.
   composer,
 
   /// What the rows are drawn with, held still while the panel covers them.
@@ -130,7 +130,9 @@ final class ChatSession {
   /// goes to [reader], older than the session and still there after it.
   /// Feedback goes to [bulletinSurfaces], questions and
   /// sheets to [surfaces]. [header] is the header already on the page, which
-  /// outlives the session; the session makes its own without one. [watch] hears each group made and freed.
+  /// outlives the session, and so do [lead], the composer already on it, and
+  /// [search]; the session makes its own without one. [watch] hears each group
+  /// made and freed.
   factory ChatSession({
     required ChatDependencies dependencies,
     required OpenedChat chat,
@@ -146,6 +148,8 @@ final class ChatSession {
     PanelPresentationPolicy? presentationPolicy,
     AttachPicker? attachPicker,
     ChatHeaderController<ChatHeaderAction>? header,
+    ChatLead? lead,
+    ChatSearchController? search,
     @visibleForTesting ChatSessionWatch? watch,
   }) {
     final ChatDependencies(:account, :stores, :assets) = dependencies;
@@ -165,15 +169,30 @@ final class ChatSession {
     }
 
     try {
-      final feedback = group(
+      final leading = group(
         ChatSessionGroup.feedback,
-        (teardowns) => ChatSession$Feedback(
-          teardowns,
-          bulletinSurfaces: bulletinSurfaces,
-          surfaces: surfaces,
-          libraryLimits: panel.packs.library.limits,
-        ),
+        (teardowns) =>
+            lead ??
+            ChatLead(
+              teardowns,
+              dependencies: dependencies,
+              chatId: chat.chatId,
+              kind: kind,
+              title: title,
+              outbox: chat.outbox,
+              rights: chat.rights,
+              facts: chat.facts,
+              keepsDraft: chat.outlivesLaunch,
+              surfaces: surfaces,
+              bulletinSurfaces: bulletinSurfaces,
+              environment: environment,
+              view: view,
+              softKeyboard: softKeyboard,
+              presentationPolicy: presentationPolicy,
+              attachPicker: attachPicker,
+            ),
       );
+      final feedback = leading.feedback;
       // The calls that go up the order, each from a callback of the running
       // chat: what the user does in the viewport, an item's options, and what
       // a command run below came to.
@@ -194,10 +213,8 @@ final class ChatSession {
         ChatSessionGroup.rights,
         (teardowns) => ChatSession$Rights(
           teardowns,
+          host: leading.host,
           chat: chat,
-          kind: kind,
-          messageLength: dependencies.messageLengthMax,
-          feedback: feedback,
           selection: viewport.selection,
         ),
       );
@@ -242,17 +259,9 @@ final class ChatSession {
         ),
       );
       late final ChatSession$Media media;
-      final actions = group(ChatSessionGroup.actions, (teardowns) {
-        final library = teardowns.own(
-          LibraryActions(
-            packs: panel.packs.source,
-            library: panel.packs.library,
-            shown: panel.packs.libraryShown,
-            canPickStickers: () => rights.host.value.sending.stickers.isAllowed,
-          ),
-          (library) => library.dispose(),
-        );
-        return teardowns.own(
+      final actions = group(
+        ChatSessionGroup.actions,
+        (teardowns) => teardowns.own(
           ChatActions(
             source: chat.source,
             outbox: chat.outbox,
@@ -265,7 +274,8 @@ final class ChatSession {
             scroll: viewport.scroll,
             clipboard: clipboard,
             reactions: reactions.choice,
-            library: library,
+            library: leading.commands.library,
+            sends: leading.sends,
             describe: panel.describe,
             isSelf: messages.isSelf,
             editPolicy: AppPlatformPolicy.current().messageEditPolicy,
@@ -277,10 +287,8 @@ final class ChatSession {
             },
           ),
           (actions) => actions.dispose(),
-        );
-      });
-      Future<void> carryOut(ChatActionOutcome outcome) =>
-          commands.carryOut(outcome);
+        ),
+      );
       media = group(
         ChatSessionGroup.media,
         (teardowns) => ChatSession$Media(
@@ -288,6 +296,8 @@ final class ChatSession {
           chat: chat,
           kind: kind,
           title: title,
+          linkPreviews: leading.linkPreviews,
+          policy: leading.mediaPolicy,
           library: dependencies.attach.library,
           playback: dependencies.playback,
           transcription: dependencies.transcription,
@@ -297,7 +307,7 @@ final class ChatSession {
           rights: rights,
           files: files,
           actions: actions,
-          onOutcome: carryOut,
+          onOutcome: leading.outcomes.carryOut,
           surfaces: surfaces,
           openItemMenu: (context, messageId, part, rect) =>
               commands.openItemMenu(context, messageId, part, rect),
@@ -317,40 +327,26 @@ final class ChatSession {
         ChatSessionGroup.composer,
         (teardowns) => ChatSession$Composer(
           teardowns,
+          lead: leading,
           chat: chat,
-          title: title,
-          kind: kind,
           dependencies: dependencies,
-          view: view,
-          softKeyboard: softKeyboard,
-          presentationPolicy: presentationPolicy,
-          attachPicker: attachPicker,
-          feedback: feedback,
-          rights: rights,
           actions: actions,
-          onOutcome: carryOut,
           media: media,
           selection: viewport.selection,
-          surfaces: surfaces,
-          draftBubble: (context, preview) => surfaces.draftBubble(
-            preview,
-            bodies: bodies.host,
-            sender: account.backend.session.user?.name ?? '',
-            chatId: chat.chatId,
-          ),
+          bodies: () => bodies.host,
         ),
       );
       bodies = group(
         ChatSessionGroup.bodies,
         (teardowns) => ChatSession$Bodies(
           teardowns,
-          chat: chat,
+          facts: chat.facts,
           kind: kind,
           dependencies: dependencies,
           feedback: feedback,
-          rights: rights,
-          media: media,
-          reactions: reactions,
+          stickers: rights.stickers,
+          media: media.host,
+          reactions: reactions.binding,
           held: composer.input.chatPlaybackHeld,
           stages: environment.stages,
           documentStyle: environment.documentStyle,
@@ -377,6 +373,7 @@ final class ChatSession {
           panel: panel,
           actions: actions,
           feedback: feedback,
+          outcomes: leading.outcomes,
           rights: rights,
           composer: composer,
           bodies: bodies,
@@ -390,12 +387,13 @@ final class ChatSession {
           isGroup: kind.chatKind != ChatKind.direct,
         ),
       );
-      final search = group(
+      final searching = group(
         ChatSessionGroup.search,
         (teardowns) => ChatSession$Search(
           teardowns,
           source: chat.source,
           scroll: viewport.scroll,
+          shown: search,
         ),
       );
       final headerGroup = group(
@@ -403,7 +401,7 @@ final class ChatSession {
         (teardowns) => ChatSession$Header(
           teardowns,
           commands: commands,
-          search: search,
+          search: searching,
           shown: header,
         ),
       );
@@ -417,7 +415,7 @@ final class ChatSession {
           media: media,
           composer: composer,
           commands: commands,
-          search: search,
+          search: searching,
           header: headerGroup,
         ),
       );
@@ -438,7 +436,7 @@ final class ChatSession {
       final session = ChatSession._(
         teardowns: teardowns,
         chat: chat,
-        feedback: feedback,
+        lead: leading,
         viewport: viewport,
         rights: rights,
         messages: messages,
@@ -450,7 +448,7 @@ final class ChatSession {
         bodies: bodies,
         debugTools: debugTools,
         commands: commands,
-        search: search,
+        search: searching,
         header: headerGroup,
         reading: readingGroup,
       )..environment = environment;
@@ -466,7 +464,7 @@ final class ChatSession {
   ChatSession._({
     required TeardownStack teardowns,
     required this.chat,
-    required this.feedback,
+    required this.lead,
     required this.viewport,
     required this.rights,
     required this.messages,
@@ -488,8 +486,12 @@ final class ChatSession {
   /// The chat as it opened.
   final OpenedChat chat;
 
-  /// See [ChatSessionGroup.feedback].
-  final ChatSession$Feedback feedback;
+  /// What of the chat is older than the session; see
+  /// [ChatSessionGroup.feedback].
+  final ChatLead lead;
+
+  /// The bulletins and notices.
+  ChatSession$Feedback get feedback => lead.feedback;
 
   /// See [ChatSessionGroup.viewport].
   final ChatSession$Viewport viewport;
@@ -546,20 +548,8 @@ final class ChatSession {
     // The particle colour follows the hidden text; the engine takes no other.
     viewport.spoilers.animate = next.spoilersMove;
     reactions.safeBottom = next.safeBottom;
-    // A preview is a card below the status bar with nothing to type into:
-    // its header is not under the status bar and the viewport keeps no
-    // room for a composer.
+    lead.environment = next;
     final previewing = next.previewing;
-    final input = composer.input
-      ..updateEnvironment(
-        size: next.size,
-        safeTop: previewing ? 0 : next.safeTop,
-        safeBottom: next.safeBottom,
-      )
-      ..applyTheme(next.composer);
-    input.insets
-      ..setHeaderBar(GlassHeaderMetrics.barHeight)
-      ..setComposerShown(shown: !previewing);
     if (previewing != wasPreviewing) {
       viewport.setSelectable(selectable: !previewing);
     }

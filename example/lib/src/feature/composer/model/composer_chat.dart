@@ -8,8 +8,8 @@ import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.d
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:listen/listen.dart' as listen;
 
-/// The chat a composer writes to, as the composer needs it. All of it is
-/// known when the composer is made.
+/// The chat a composer writes to, as the composer needs it. What takes a read
+/// may come after the composer: its messages, its selection and its draft.
 @immutable
 final class ComposerChat {
   /// The chat [id].

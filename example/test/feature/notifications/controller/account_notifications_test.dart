@@ -183,6 +183,9 @@ void main() {
 /// Chats whose server cannot be reached.
 final class _Unreadable implements ChatRepository {
   @override
+  bool get outlivesLaunch => true;
+
+  @override
   Future<OpenedChat> open(
     ChatId chatId, {
     ChatDeliveryKind kind = ChatDeliveryKind.standard,

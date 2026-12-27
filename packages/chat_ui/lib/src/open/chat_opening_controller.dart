@@ -5,16 +5,19 @@ import 'package:chrome_foundation/chrome_foundation.dart' show ChromeWidthClass;
 import 'package:content_model/content_model.dart' show ChatKind;
 import 'package:flutter/foundation.dart';
 
-/// Where the open of a chat stands: its [phase], and whether it has run past
-/// the policy's delay.
-typedef ChatOpeningState = ({ChatOpeningPhase phase, bool hasWaited});
+/// Where the open of a chat stands: its phase, whether it has run past the
+/// policy's delay, and whether a message was sent meanwhile.
+typedef ChatOpeningState = ({
+  ChatOpeningPhase phase,
+  bool hasWaited,
+  bool hasSent,
+});
 
 /// A chat's page before the chat is there, with no widget: what stands for
-/// the messages, and what was pressed meanwhile.
+/// the messages, and which of its controls are there.
 ///
-/// The host tells it how the open goes ([open], [fail], [land]) and asks it
-/// at each press ([press]). A press that needs the chat is kept, the last one
-/// alone, and [land] hands it over to be done. A failure forgets it.
+/// The host tells it how the open goes ([open], [fail], [land]) and that a
+/// message was sent before the chat was there ([send]).
 ///
 /// A listener added twice hears once; after [dispose] every call is a no-op.
 final class ChatOpeningController implements ValueListenable<ChatOpeningState> {
@@ -32,62 +35,56 @@ final class ChatOpeningController implements ValueListenable<ChatOpeningState> {
   ChatOpeningState _$value = (
     phase: ChatOpeningPhase.opening,
     hasWaited: false,
+    hasSent: false,
   );
   final List<VoidCallback> _$listeners = [];
   Timer? _$delay;
-  ChatOpeningPress? _$kept;
   bool _$disposed = false;
 
   @override
   ChatOpeningState get value => _$value;
-
-  /// The press that waits for the chat; null for none.
-  ChatOpeningPress? get kept => _$kept;
 
   /// What stands where the messages go, in a window of [width].
   ChatOpeningForm formIn(ChromeWidthClass width) => policy.formOf(
     _$value.phase,
     kind: kind,
     hasWaited: _$value.hasWaited,
+    hasSent: _$value.hasSent,
     width: width,
   );
 
+  /// Whether the messages sent meanwhile show before the chat is there.
+  bool get showsSent => policy.sent != ChatOpeningSent.withChat;
+
   /// Whether the page has the control of [press] now.
-  bool has(ChatOpeningPress press) =>
-      policy.answerTo(press, _$value.phase) != ChatOpeningAnswer.absent;
+  bool has(ChatOpeningPress press) => policy.has(press, _$value.phase);
 
   /// The chat is read, again after a failure. Nothing while it already is, or
   /// once it is there.
   void open() {
     if (_$disposed || _$value.phase != ChatOpeningPhase.failed) return;
     _wait();
-    _set((phase: ChatOpeningPhase.opening, hasWaited: false));
+    _go(ChatOpeningPhase.opening);
+  }
+
+  /// A message was sent while the chat opens. Nothing once it is there.
+  void send() {
+    if (_$value.phase == ChatOpeningPhase.opened) return;
+    _set((phase: _$value.phase, hasWaited: _$value.hasWaited, hasSent: true));
   }
 
   /// The chat could not be read.
   void fail() {
     if (_$disposed) return;
     _$delay?.cancel();
-    _$kept = null;
-    _set((phase: ChatOpeningPhase.failed, hasWaited: false));
+    _go(ChatOpeningPhase.failed);
   }
 
-  /// The chat is there: gives the press that waited for it, once.
-  ChatOpeningPress? land() {
-    if (_$disposed) return null;
+  /// The chat is there.
+  void land() {
+    if (_$disposed) return;
     _$delay?.cancel();
-    final kept = _$kept;
-    _$kept = null;
-    _set((phase: ChatOpeningPhase.opened, hasWaited: false));
-    return kept;
-  }
-
-  /// What [press] comes to now; one that is to be remembered is.
-  ChatOpeningAnswer press(ChatOpeningPress press) {
-    if (_$disposed) return ChatOpeningAnswer.absent;
-    final answer = policy.answerTo(press, _$value.phase);
-    if (answer == ChatOpeningAnswer.remember) _$kept = press;
-    return answer;
+    _go(ChatOpeningPhase.opened);
   }
 
   @override
@@ -110,9 +107,12 @@ final class ChatOpeningController implements ValueListenable<ChatOpeningState> {
     _$delay?.cancel();
     _$delay = Timer(
       policy.delay,
-      () => _set((phase: ChatOpeningPhase.opening, hasWaited: true)),
+      () => _go(ChatOpeningPhase.opening, hasWaited: true),
     );
   }
+
+  void _go(ChatOpeningPhase phase, {bool hasWaited = false}) =>
+      _set((phase: phase, hasWaited: hasWaited, hasSent: _$value.hasSent));
 
   void _set(ChatOpeningState next) {
     if (_$disposed || next == _$value) return;

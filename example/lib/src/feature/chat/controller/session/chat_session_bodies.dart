@@ -1,3 +1,4 @@
+import 'package:chat_capabilities/chat_capabilities.dart' show Capability;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatStickerActivated;
 import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
@@ -5,50 +6,51 @@ import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dar
 import 'package:chat_scroll_view_example/src/common/model/chat_document.dart';
 import 'package:chat_scroll_view_example/src/common/util/mapped_value_listenable.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
+import 'package:chat_scroll_view_example/src/feature/account/model/chat_facts_state.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_feedback.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_media.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_reactions.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/document_embed.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_body_context.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/message/model/message_reactions_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
 import 'package:chat_ui/chat_ui.dart'
     show EmojiInteractionBatch, EmojiInteractionBatcher, EmojiInteractionSink;
 import 'package:content_model/content_model.dart' show ContentKey;
 import 'package:flutter/foundation.dart';
+import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart' show MediaStageStyle;
 
 /// What the open chat's message bodies are drawn with: the embeds over the
 /// app's asset cache, the large emoji and the stickers already played.
 final class ChatSession$Bodies {
-  /// The bodies of [chat], a chat of [kind]: its media are [media]'s, its reactions
-  /// [reactions]', its embeds rest
+  /// The bodies of a chat of [kind], whose [facts] name documents and whose
+  /// [stickers] right gates the large emoji: its media are [media]'s, its
+  /// reactions [reactions]', its embeds rest
   /// while [held] is true (a popup panel over the chat), and start in [stages]
   /// and [documentStyle].
   ChatSession$Bodies(
     TeardownStack teardowns, {
-    required OpenedChat chat,
+    required ValueListenable<ChatFactsState> facts,
     required ChatDeliveryKind kind,
     required ChatDependencies dependencies,
     required ChatSession$Feedback feedback,
-    required ChatSession$Rights rights,
-    required ChatSession$Media media,
-    required ChatSession$Reactions reactions,
+    required listen.ValueListenable<Capability> stickers,
+    required MessageMediaBinding media,
     required ValueListenable<bool> held,
     required MediaStageStyle stages,
     required DocumentRowStyle documentStyle,
+    MessageReactionsBinding reactions = const MessageReactionsBinding(),
   }) : _settings = dependencies.stores.messages,
-       _rights = rights {
+       _stickers = stickers {
     // A `ValueNotifier` tells only when the policy (a value) really changed.
     final emojiPolicy = teardowns.own(
       ValueNotifier(_emojiPolicy()),
       (policy) => policy.dispose(),
     );
     void refresh() => emojiPolicy.value = _emojiPolicy();
-    final stickers = rights.stickers..addListener(refresh);
+    stickers.addListener(refresh);
     teardowns.add(() => stickers.removeListener(refresh));
     for (final setting in <Listenable>[
       _settings.largeEmoji.value,
@@ -74,7 +76,7 @@ final class ChatSession$Bodies {
     );
     // The documents may come after the bodies that name them.
     final documents = teardowns.own(
-      chat.facts.map(
+      facts.map(
         (state) => state.facts.documents,
         equals: mapEquals<String, ChatDocument>,
       ),
@@ -92,8 +94,8 @@ final class ChatSession$Bodies {
       documentsVersion: documents,
       documentStyle: _$documentStyle,
       stickerFor: known.animatedOf,
-      media: media.host,
-      reactions: reactions.binding,
+      media: media,
+      reactions: reactions,
       plainText: dependencies.lab.tuning.plainText,
       trace: dependencies.lab.trace,
     );
@@ -104,7 +106,7 @@ final class ChatSession$Bodies {
   static const bool _isChatAdmin = false;
 
   final MessageSettingsGroup _settings;
-  final ChatSession$Rights _rights;
+  final listen.ValueListenable<Capability> _stickers;
 
   /// What the message bodies take from the chat.
   late final MessageBodyContext host;
@@ -122,7 +124,7 @@ final class ChatSession$Bodies {
   // own facts.
   LargeEmojiPolicy _emojiPolicy() => LargeEmojiPolicy(
     enabled: _settings.largeEmoji.value.value,
-    stickers: _rights.stickers.value,
+    stickers: _stickers.value,
     isAdmin: _isChatAdmin,
     desktopRegularLimit: _settings.largeEmojiDesktopLimit.value.value,
   );

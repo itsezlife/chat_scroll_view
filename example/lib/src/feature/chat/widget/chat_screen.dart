@@ -1,21 +1,18 @@
 import 'dart:async';
 
 import 'package:attach_sheet/attach_sheet.dart' show AttachDropOverlay;
-import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart' show ComposerBottomFade;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
-import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
-import 'package:chat_scroll_view_example/src/common/model/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/controller/chat_recording.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/chat_float_area.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/chat_record_layer.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/chat_sound_bars.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_header_commands.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_page_back.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_page_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_session.dart';
@@ -30,6 +27,8 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_back_surfa
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_card.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_opening_forms.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_opening_page.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_page_composer.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_page_frame.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_page_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_page_scaffold.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_scope.dart';
@@ -41,12 +40,9 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/scroll_to_botto
 import 'package:chat_scroll_view_example/src/feature/chat/widget/side_controls/chat_side_controls.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/unread_separator.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_record_input.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_session.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_drop_zones.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_bottom_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_dropped_files.dart';
-import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/body_prefill.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/chat_reactor_people.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
@@ -130,7 +126,7 @@ class ChatScreen extends StatelessWidget {
       chatId: chatId,
       kind: kind,
       title: title,
-      presentationPolicy: presentationPolicy,
+      softKeyboard: softKeyboard,
       failure: error == null
           ? null
           : ChatOpenFailedCard(
@@ -173,8 +169,6 @@ class _ChatLayoutState extends State<_ChatLayout> {
   /// What of the page is older than the chat, the scope's too.
   late ChatPageChrome _chrome;
 
-  final GlobalKey _composerGlassKey = GlobalKey(debugLabel: 'ComposerGlass');
-  final GlobalKey _presentationSpace = GlobalKey(debugLabel: 'PanelSpace');
   // The box the chat's list fills, under its header and composer.
   final GlobalKey _history = GlobalKey(debugLabel: 'History');
   // The media viewer's flight layer, over the list and under the bars.
@@ -227,28 +221,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _session.media.sounds.arrived();
-        _doLanded();
       });
-    }
-  }
-
-  // What was pressed before the chat was there to do it; not over a page or
-  // a menu that has been opened over it since.
-  void _doLanded() {
-    final landed = _chrome.takeLanded();
-    if (landed == null || _previewing.value || _chrome.isMenuOpen) return;
-    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-    switch (landed) {
-      case ChatOpeningPress.search:
-        _session.search.controller.open();
-      case ChatOpeningPress.field:
-        _input.composer.requestKeyboard();
-      case ChatOpeningPress.panel:
-        _input.togglePanel();
-      case ChatOpeningPress.attach:
-        unawaited(_session.composer.attach.open(context));
-      case ChatOpeningPress.back || ChatOpeningPress.menu:
-        break;
     }
   }
 
@@ -401,8 +374,6 @@ class _ChatLayoutState extends State<_ChatLayout> {
   Widget _buildChat(BuildContext context) {
     final chatScrollTheme = ChatScrollTheme.of(context);
     final messageTheme = chatScrollTheme.message;
-    final search = _session.search.controller;
-    final mobilePanel = _input.panelInKeyboardPlace;
 
     // In a preview the back is the preview's own: the chat claims none
     // (it would see the list's route under the card).
@@ -456,68 +427,17 @@ class _ChatLayoutState extends State<_ChatLayout> {
                   ? null
                   : _input.composer.focusNode,
               refocusOn: _selection,
-              child: _buildScreenBody(search: search, mobilePanel: mobilePanel),
+              child: ChatPageFrame(
+                key: _chrome.frameKey,
+                lead: _session.lead,
+                panelSpace: _chrome.panelSpace,
+                platform: widget.dependencies.playback.platform,
+                previewing: _previewing.value,
+                child: _buildChatRegion(),
+              ),
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  /// The chat region with its bulletins, and the popup or docked panel over
-  /// it.
-  Widget _buildScreenBody({
-    required ChatSearchController search,
-    required bool mobilePanel,
-  }) {
-    final input = _input;
-    final insets = input.insets;
-    return GlassSourceScope(
-      child: Stack(
-        key: _presentationSpace,
-        children: <Widget>[
-          // A docked panel takes width from the chat region; the
-          // popup and the dock draw above it.
-          Positioned.fill(
-            child: ValueListenableBuilder<double>(
-              valueListenable: insets.inlineEnd,
-              builder: (context, inlineEnd, child) => Padding(
-                padding: EdgeInsetsDirectional.only(end: inlineEnd),
-                child: child,
-              ),
-              // The bulletins over the chat, above the
-              // composer and its keyboard or panel. They sit
-              // at the chat's bottom padding on the frame it
-              // changes, so they move with the composer.
-              child: ChromeIconScope(
-                icons: const {
-                  ...ChatBulletins.icons,
-                  ...ChatSaveFeedback.icons,
-                },
-                child: BulletinHost(
-                  controller: _session.feedback.bulletins,
-                  obstruction: _session.composer.bulletinObstruction,
-                  tracksObstruction: true,
-                  builders: _session.feedback.builders,
-                  child: ChatRecordLayer(
-                    recording: _session.composer.recording,
-                    enabled: !_previewing.value,
-                    platform: widget.dependencies.playback.platform,
-                    input: ComposerRecordInput(_input),
-                    child: _buildChatRegion(
-                      search: search,
-                      mobilePanel: mobilePanel,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          if (!mobilePanel)
-            Positioned.fill(
-              child: PanelPresentationView(controller: input.presentation),
-            ),
-        ],
       ),
     );
   }
@@ -563,7 +483,11 @@ class _ChatLayoutState extends State<_ChatLayout> {
     children: [
       history,
       // What stood here until now leaves over the rows.
-      ChatOpeningForms(key: _chrome.formsKey, controller: _chrome.opening),
+      ChatOpeningForms(
+        key: _chrome.formsKey,
+        controller: _chrome.opening,
+        lead: _session.lead,
+      ),
       ViewerFlightLayer(link: _flightLink),
     ],
   );
@@ -606,12 +530,8 @@ class _ChatLayoutState extends State<_ChatLayout> {
 
   /// The chat, its chrome and the composer, in the box the docked panel
   /// leaves.
-  Widget _buildChatRegion({
-    required ChatSearchController search,
-    required bool mobilePanel,
-  }) {
-    final input = _input;
-    final insets = input.insets;
+  Widget _buildChatRegion() {
+    final insets = _input.insets;
     final previewing = _previewing.value;
     return ChatViewerStageScope(
       stage: _viewerStage,
@@ -833,43 +753,21 @@ class _ChatLayoutState extends State<_ChatLayout> {
             // The occupancy holds the live soft keyboard or the panel, whichever
             // is taller, bottom safe area included; the composer's own pad is
             // the part of the band the occupancy has not covered.
-            // In a preview the composer is laid out offstage (not painted, no
-            // input, no focus, no tickers) and the viewport keeps no room for
-            // it (only the preview's gap): its extent is known, so the expand
-            // reserves its true room in
-            // the frame the card snaps, and no row moves a frame later.
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
-              child: Offstage(
-                offstage: previewing,
-                child: TickerMode(
-                  enabled: !previewing,
-                  child: ExcludeFocus(
-                    excluding: previewing,
-                    child: ChatRecordBox(
-                      child: ChatBottomChrome(
-                        input: input,
-                        selection: _selection,
-                        islandKey: _composerGlassKey,
-                        anchorSpace: _presentationSpace,
-                        bulletins: _session.feedback.bulletins,
-                        onAttachPressed: () =>
-                            unawaited(_session.composer.attach.open(context)),
-                        onVoicePressed: () =>
-                            _session.feedback.showNotBuilt(NotBuilt.voice),
-                        mediaEdit: _session.composer.mediaEdit,
-                        onOpenMessage: _session.commands.showMessage,
-                        onEditLast: AppPlatformPolicy.current().arrowUpEditsLast
-                            ? _session.commands.editLast
-                            : null,
-                        searching: search.select((s) => !s.isClosed),
-                        searchPanel: const ChatSearchPanel(),
-                      ),
-                    ),
-                  ),
-                ),
+              child: ChatPageComposer(
+                key: _chrome.composerKey,
+                chrome: _chrome,
+                lead: _session.lead,
+                selection: _selection,
+                previewing: previewing,
+                mediaEdit: _session.composer.mediaEdit,
+                onOpenMessage: _session.commands.showMessage,
+                onEditLast: AppPlatformPolicy.current().arrowUpEditsLast
+                    ? _session.commands.editLast
+                    : null,
               ),
             ),
           ],
@@ -880,36 +778,23 @@ class _ChatLayoutState extends State<_ChatLayout> {
 
   /// One back from [trigger]: closes the chat's innermost layer, or leaves
   /// the chat; returns whether it left.
-  ///
-  /// A recording is asked about before the chat is left.
-  bool _runBack(ChatBackTrigger trigger) {
-    if (_session.composer.recording case final recording?
-        when recording.holds &&
-            ChatBackPolicy.resolve(_backSurfaces.state, trigger) ==
-                ChatBackStep.leave) {
-      unawaited(_leaveRecording(recording));
-      return false;
-    }
-    return ChatBackLadder(_backSurfaces).run(trigger);
-  }
+  bool _runBack(ChatBackTrigger trigger) =>
+      _back.run(trigger, isThere: () => mounted);
 
-  Future<void> _leaveRecording(ChatRecording recording) async {
-    if (await recording.letGo() && mounted) _backSurfaces.leave();
-  }
-
-  /// Whether the system's back would leave the chat now: none of its layers
-  /// is open to close first, and there is a page under it.
+  /// Whether the system's back would leave the chat now, and there is a page
+  /// under it.
   bool get _backLeaves =>
-      !(ModalRoute.of(context)?.isFirst ?? true) &&
-      !(_session.composer.recording?.holds ?? false) &&
-      ChatBackPolicy.resolve(_backSurfaces.state, ChatBackTrigger.system) ==
-          ChatBackStep.leave;
+      !(ModalRoute.of(context)?.isFirst ?? true) && _back.leaves;
 
-  ChatBackSurfaces$Screen get _backSurfaces => ChatBackSurfaces$Screen(
-    context: context,
-    session: _session,
-    softKeyboard: widget.softKeyboard,
-    optionsMenuOpen: _session.header.isMenuOpen,
+  ChatPageBack get _back => ChatPageBack(
+    surfaces: ChatBackSurfaces$Screen(
+      context: context,
+      chrome: _chrome,
+      lead: _session.lead,
+      session: _session,
+      softKeyboard: widget.softKeyboard,
+    ),
+    recording: _session.composer.recording,
   );
 
   // What the header's buttons do here.

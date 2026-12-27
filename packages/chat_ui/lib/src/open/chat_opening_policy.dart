@@ -26,6 +26,9 @@ enum ChatOpeningForm {
   /// The shapes of messages.
   skeleton,
 
+  /// The messages sent meanwhile, alone.
+  sent,
+
   /// What went wrong, with a way to try again.
   failure,
 }
@@ -51,43 +54,47 @@ enum ChatOpeningPress {
   attach,
 }
 
-/// What a press on a [ChatOpeningPress] comes to.
-enum ChatOpeningAnswer {
-  /// It does what it always does.
-  run,
+/// Where a message sent before the chat is there shows meanwhile.
+enum ChatOpeningSent {
+  /// Nowhere: its row comes with the chat's others.
+  withChat,
 
-  /// It needs the chat: it is kept, and done as the chat lands.
-  remember,
+  /// Over the composer at once, alone: the form gives way to it.
+  alone,
 
-  /// The control is not on the page.
-  absent,
+  /// Over the composer at once. A spinner gives way to it; the shapes of
+  /// messages stay, above it.
+  underSkeleton,
 }
 
 /// What a chat's page shows and takes before the chat is there.
 ///
-/// The page's chrome never waits for the messages: the header is whole, its
-/// back and its menu work, and only the message area has a form of its own.
+/// The page's chrome never waits for the messages: the header and the composer
+/// are whole and do at once what they always do, and only the message area
+/// has a form of its own.
 ///
 /// | Phase | Message area | Back, menu | Search, field, panel, attach |
 /// | --- | --- | --- | --- |
-/// | opening | [direct] or [many], once [delay] has passed | run | remembered |
-/// | failed | what went wrong | run | absent |
-/// | opened | the messages | run | run |
+/// | opening | [direct] or [many], once [delay] has passed | there | there |
+/// | failed | what went wrong | there | absent |
+/// | opened | the messages | there | there |
 ///
-/// | Preset | A chat of two | A group or channel |
-/// | --- | --- | --- |
-/// | Android | spinner | skeleton; a spinner in a wide window |
-/// | iOS | spinner | skeleton |
-/// | desktop | wallpaper | wallpaper |
-/// | web | spinner | spinner |
+/// | Preset | A chat of two | A group or channel | A message sent meanwhile |
+/// | --- | --- | --- | --- |
+/// | Android | spinner | skeleton; a spinner in a wide window | at once, under the skeleton or in the spinner's place |
+/// | iOS | spinner | skeleton | at once, in the form's place |
+/// | desktop | wallpaper | wallpaper | with the chat |
+/// | web | spinner | spinner | with the chat |
 @immutable
 class ChatOpeningPolicy {
   /// A policy of [direct] in a chat of two and [many] in the others,
-  /// [manyWide] where the window is not a phone's ([many] when null).
+  /// [manyWide] where the window is not a phone's ([many] when null). A
+  /// message sent meanwhile shows as [sent] says.
   const ChatOpeningPolicy({
     required this.direct,
     required this.many,
     this.manyWide,
+    this.sent = ChatOpeningSent.withChat,
     this.delay = HeldOpenPolicy.timeout,
   });
 
@@ -96,12 +103,14 @@ class ChatOpeningPolicy {
     direct: ChatOpeningForm.spinner,
     many: ChatOpeningForm.skeleton,
     manyWide: ChatOpeningForm.spinner,
+    sent: ChatOpeningSent.underSkeleton,
   );
 
   /// An iPhone or iPad.
   static const ChatOpeningPolicy iOS = ChatOpeningPolicy(
     direct: ChatOpeningForm.spinner,
     many: ChatOpeningForm.skeleton,
+    sent: ChatOpeningSent.alone,
   );
 
   /// A desktop app.
@@ -141,6 +150,9 @@ class ChatOpeningPolicy {
   /// [many] in a window wider than a phone's; null for the same.
   final ChatOpeningForm? manyWide;
 
+  /// Where a message sent meanwhile shows.
+  final ChatOpeningSent sent;
+
   /// How long an open runs before its form shows. The presets take the
   /// longest a page is held ([HeldOpenPolicy.timeout]): a chat read within it
   /// shows no form, and one that slides in without its rows has it at once. A
@@ -153,39 +165,55 @@ class ChatOpeningPolicy {
     ChatOpeningForm? direct,
     ChatOpeningForm? many,
     ChatOpeningForm? manyWide,
+    ChatOpeningSent? sent,
     Duration? delay,
   }) => ChatOpeningPolicy(
     direct: direct ?? this.direct,
     many: many ?? this.many,
     manyWide: manyWide ?? this.manyWide,
+    sent: sent ?? this.sent,
     delay: delay ?? this.delay,
   );
 
   /// What stands where the messages go in [phase], in a chat of [kind] and a
-  /// window of [width]; [hasWaited] once [delay] has passed.
+  /// window of [width]; [hasWaited] once [delay] has passed, [hasSent] once
+  /// a message was sent.
   ChatOpeningForm formOf(
     ChatOpeningPhase phase, {
     required ChatKind kind,
     required bool hasWaited,
+    bool hasSent = false,
     ChromeWidthClass width = ChromeWidthClass.compact,
-  }) => switch ((phase, kind)) {
-    (ChatOpeningPhase.opened, _) => ChatOpeningForm.none,
-    (ChatOpeningPhase.failed, _) => ChatOpeningForm.failure,
-    (ChatOpeningPhase.opening, _) when !hasWaited => ChatOpeningForm.none,
-    (ChatOpeningPhase.opening, ChatKind.direct) => direct,
-    (ChatOpeningPhase.opening, ChatKind.group || ChatKind.channel) =>
-      width == ChromeWidthClass.compact ? many : manyWide ?? many,
-  };
+  }) {
+    final waiting = switch (kind) {
+      _ when !hasWaited => ChatOpeningForm.none,
+      ChatKind.direct => direct,
+      ChatKind.group || ChatKind.channel =>
+        width == ChromeWidthClass.compact ? many : manyWide ?? many,
+    };
+    return switch (phase) {
+      ChatOpeningPhase.opened => ChatOpeningForm.none,
+      ChatOpeningPhase.failed => ChatOpeningForm.failure,
+      ChatOpeningPhase.opening when !hasSent => waiting,
+      ChatOpeningPhase.opening => switch (sent) {
+        ChatOpeningSent.withChat => waiting,
+        ChatOpeningSent.underSkeleton
+            when waiting == ChatOpeningForm.skeleton =>
+          waiting,
+        ChatOpeningSent.alone ||
+        ChatOpeningSent.underSkeleton => ChatOpeningForm.sent,
+      },
+    };
+  }
 
-  /// What [press] comes to in [phase].
-  ChatOpeningAnswer answerTo(ChatOpeningPress press, ChatOpeningPhase phase) =>
-      switch ((phase, press)) {
-        (ChatOpeningPhase.opened, _) ||
-        (
-          _,
-          ChatOpeningPress.back || ChatOpeningPress.menu,
-        ) => ChatOpeningAnswer.run,
-        (ChatOpeningPhase.opening, _) => ChatOpeningAnswer.remember,
-        (ChatOpeningPhase.failed, _) => ChatOpeningAnswer.absent,
+  /// Whether the page has the control of [press] in [phase].
+  bool has(ChatOpeningPress press, ChatOpeningPhase phase) =>
+      phase != ChatOpeningPhase.failed ||
+      switch (press) {
+        ChatOpeningPress.back || ChatOpeningPress.menu => true,
+        ChatOpeningPress.search ||
+        ChatOpeningPress.field ||
+        ChatOpeningPress.panel ||
+        ChatOpeningPress.attach => false,
       };
 }

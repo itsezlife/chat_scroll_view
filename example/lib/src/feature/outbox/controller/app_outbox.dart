@@ -76,7 +76,8 @@ final class AppOutbox {
           _chatOf(message.chatId).binding.undecodableRowOf(message),
       // The engine may tell of a chat this run has not opened: nothing of it
       // shows, and only a screen opening it hears.
-      capabilitiesOf: (chatId) => _bindingOf(chatId)?.capabilities,
+      capabilitiesOf: (chatId) =>
+          _$chats[ChatId.ofOutbox(chatId)]?.capabilities,
       feedbackOf: (chatId) =>
           _$chats[ChatId.ofOutbox(chatId)]?.feedback ?? CapabilityFeedback.none,
       onSent: (sent) {
@@ -245,6 +246,13 @@ final class AppOutbox {
       lostSources: _lostSources,
       sentEdits: () => sentEdits,
       ownReceipts: () => _ownReceipts,
+      outbox: outbox,
+      clock: clock,
+      rows: OutboxRowAdapter$ChatMessage(
+        session: _session,
+        media: media,
+        keptOf: (row) => chat(chatId).keptMediaAt(row),
+      ),
       holdFiles: holdFiles,
     ),
   );
@@ -270,11 +278,7 @@ final class AppOutbox {
       actions: actions,
       receipts: _$synced?.receipts ?? _ownReceipts!,
       clock: clock,
-      rows: OutboxRowAdapter$ChatMessage(
-        session: _session,
-        media: media,
-        keptOf: chat(chatId).keptMediaAt,
-      ),
+      rows: chat(chatId).rows,
       numbering: _messages.numbering,
       sync: _$synced?.engine,
       delivery: delivery,

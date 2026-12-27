@@ -5,7 +5,12 @@ import 'package:attach_sheet/attach_sheet.dart' show AttachLog;
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
-    show ChatMutation, ChatPreImeBackClaim, RemoveBatchMutation;
+    show
+        ChatDataSource,
+        ChatMutation,
+        ChatPreImeBackClaim,
+        ChatSelectionController,
+        RemoveBatchMutation;
 import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
@@ -13,7 +18,6 @@ import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/model/chat_moments.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_panel_availability.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewport_insets.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
@@ -24,6 +28,7 @@ import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_dr
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_draft_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_format_offer.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_link_preview.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_commands.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_keyboard_intent_host.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_media.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_panel_field.dart';
@@ -154,8 +159,8 @@ final class ChatEditTarget {
 /// - **Back.** While the panel is on screen the set holds a pre-IME back claim
 ///   so back closes search, then the panel.
 final class ComposerSession implements AttachUnderlay {
-  /// Creates the set for one chat screen: everything [chat] is known by is
-  /// given here, and nothing is bound later.
+  /// Creates the set for one chat screen by what [chat] is known by. Its
+  /// messages and its draft may come later ([join], [takeDrafts]).
   ///
   /// [view] is the screen's view (the atlas bakes on its frames), [keyboard]
   /// the soft keyboard's readings and commands. What it sends, edits and
@@ -170,7 +175,7 @@ final class ComposerSession implements AttachUnderlay {
     required ComposerDependencies dependencies,
     required FlutterView view,
     required ComposerChat chat,
-    required ChatActions actions,
+    required ComposerCommands actions,
     required ChatSurfaces surfaces,
     required Future<void> Function(ChatActionOutcome outcome) onOutcome,
     SoftKeyboardPort keyboard = const PlatformSoftKeyboard(),
@@ -351,7 +356,7 @@ final class ComposerSession implements AttachUnderlay {
     required ComposerDependencies dependencies,
     required SoftKeyboardPort keyboardPort,
     required ComposerChat chat,
-    required ChatActions actions,
+    required ComposerCommands actions,
     required ChatSurfaces surfaces,
     required Future<void> Function(ChatActionOutcome outcome) onOutcome,
     required int? messageLengthLimit,
@@ -371,6 +376,7 @@ final class ComposerSession implements AttachUnderlay {
   }) : _teardowns = teardowns,
        _dependencies = dependencies,
        _chat = chat,
+       _selection = chat.selection,
        _actions = actions,
        _messageLengthLimit = messageLengthLimit,
        _playbackHold = playbackHold,
@@ -473,12 +479,10 @@ final class ComposerSession implements AttachUnderlay {
     teardowns.add(() => composer.text.removeListener(_onComposerText));
     composer.text.addListener(_onComposerText);
     // Before the draft, whose edit may be of a message with a caption.
-    if (chat.messages case final messages?) {
-      teardowns.add(() => messages.removeMutationListener(_onMessages));
-      messages.addMutationListener(_onMessages);
-    }
+    teardowns.add(() => _followMessages(null));
+    _followMessages(chat.messages);
     teardowns.add(() => _draftSync?.dispose());
-    if (chat.drafts case final drafts?) _keepDrafts(drafts);
+    if (chat.drafts case final drafts?) takeDrafts(drafts);
     // While the panel stands in the keyboard's place the composer keeps its
     // focus with no keyboard: a surface opened over the panel (a pack sheet,
     // a dialog from it) leaves that focus to the panel, which gives the
@@ -496,9 +500,12 @@ final class ComposerSession implements AttachUnderlay {
   final TeardownStack _teardowns;
   final ComposerDependencies _dependencies;
   final ComposerChat _chat;
+  // The chat's messages and selection, which may come after the set ([join]).
+  ChatDataSource? _messages;
+  ChatSelectionController? _selection;
   // The chat's commands: what the composer and its panel send, edit and
   // change in the user's lists goes through them.
-  final ChatActions _actions;
+  final ComposerCommands _actions;
 
   PanelContent get _panel => _dependencies.panel;
 
@@ -806,12 +813,57 @@ final class ComposerSession implements AttachUnderlay {
     });
   }
 
-  // Puts the saved draft back in the composer (a draft that was an edit, into
-  // edit mode for the same message) and keeps the chat's record from here on:
-  // every change is saved after a pause (see [ChatDraftSync]), a send clears
-  // the record, and [dispose] saves what is pending.
-  void _keepDrafts(ComposerDrafts drafts) {
-    if (drafts.saved case final saved?) _restoreDraft(saved);
+  /// The chat's messages are there, for a set made before them
+  /// ([ComposerChat]): an edit follows [messages], and back clears
+  /// [selection] first. The answer parts them again.
+  VoidCallback join({
+    required ChatDataSource messages,
+    required ChatSelectionController selection,
+  }) {
+    _followMessages(messages);
+    _selection = selection;
+    // A draft that was an edit came back before its message was known.
+    if (_editing.value case final target?) {
+      _editing.value = ChatEditTarget(
+        id: target.id,
+        preview: target.preview,
+        caption: _editsCaption(target.id),
+        item: target.item,
+      );
+    }
+    return () {
+      if (!identical(_messages, messages)) return;
+      _followMessages(null);
+      _selection = null;
+    };
+  }
+
+  void _followMessages(ChatDataSource? messages) {
+    _messages?.removeMutationListener(_onMessages);
+    _messages = messages?..addMutationListener(_onMessages);
+  }
+
+  bool _editsCaption(int id) => switch (_messages?.getMessage(id)) {
+    final message? => MessageEditability.editsCaption(message),
+    null => false,
+  };
+
+  /// Whether the chat's draft is in the field and kept from there.
+  bool get keepsDraft => _draftSync != null;
+
+  /// Puts the saved draft back in the composer (a draft that was an edit, into
+  /// edit mode for the same message) and keeps the chat's record from here on:
+  /// every change is saved after a pause (see [ChatDraftSync]), a send clears
+  /// the record, and [dispose] saves what is pending.
+  ///
+  /// What was typed before the record was read stays, and is the draft. Once:
+  /// a record given later is not taken.
+  void takeDrafts(ComposerDrafts drafts) {
+    if (_disposed || keepsDraft) return;
+    if (drafts.saved case final saved?
+        when composer.richText.isEmpty && _editing.value == null) {
+      _restoreDraft(saved);
+    }
     _draftSync = ChatDraftSync(
       store: drafts.store,
       chatId: _chat.id,
@@ -851,10 +903,7 @@ final class ComposerSession implements AttachUnderlay {
       _editing.value = ChatEditTarget(
         id: id,
         preview: text.plain,
-        caption: switch (_chat.messages?.getMessage(id)) {
-          final message? => MessageEditability.editsCaption(message),
-          null => false,
-        },
+        caption: _editsCaption(id),
         item: draft.editingItem,
       );
     }
@@ -906,7 +955,7 @@ final class ComposerSession implements AttachUnderlay {
   // Whether [body] is what the message has already, as the composer would
   // save it.
   bool _isUnchanged(int id, String body) =>
-      switch (_chat.messages?.getMessage(id)?.text) {
+      switch (_messages?.getMessage(id)?.text) {
         final text? =>
           body == ChatBodyMarkdown.send(ChatBodyMarkdown.decodeForEdit(text)),
         null => false,
@@ -1154,7 +1203,7 @@ final class ComposerSession implements AttachUnderlay {
     if (_disposed) return false;
     // A content preview over the panel goes first, menu and all.
     if (_panel.packs.previews.dismiss()) return true;
-    if (_chat.selection case final selection?) {
+    if (_selection case final selection?) {
       if (selection.isTextSelectionActive) {
         selection.clearTextSelection();
         return true;

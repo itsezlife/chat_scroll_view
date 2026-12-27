@@ -43,6 +43,9 @@ final class _Signal extends ChangeNotifier {
 
 /// Answers each open when the test completes it.
 final class _Chats implements ChatRepository {
+  @override
+  bool get outlivesLaunch => true;
+
   final List<Completer<OpenedChat>> asked = [];
 
   /// What the next open answers instead: a read the app began before.

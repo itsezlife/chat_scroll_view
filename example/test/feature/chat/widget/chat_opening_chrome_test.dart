@@ -5,6 +5,7 @@ library;
 
 import 'dart:async';
 
+import 'package:attach_sheet/attach_sheet.dart' show AttachSheet;
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
@@ -12,18 +13,26 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_accou
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_controller.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_state.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_search_field.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
 import 'package:chat_ui/chat_ui.dart'
     show ChatAvatar, ChatOpeningArea, HeldOpenPolicy;
 import 'package:chrome_foundation/chrome_foundation.dart' show PeekTiming;
 import 'package:chrome_foundation/testing.dart' show expectChromeText;
 import 'package:content_model/content_model.dart' show CachedChatId;
+import 'package:control/control.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
@@ -39,6 +48,7 @@ void main() {
 
   late SoftKeyboardPort$Fake keyboard;
   late Dependencies dependencies;
+  late FakeOutboxTransfers transfers;
 
   setUp(() => keyboard = SoftKeyboardPort$Fake());
   tearDown(() async => keyboard.dispose());
@@ -83,7 +93,7 @@ void main() {
     dependencies = (await tester.runAsync(
       () => createTestDependencies(
         config: const AppConfig(bundledMessages: BundledMessages.comments),
-        outboxTransfers: FakeOutboxTransfers(),
+        outboxTransfers: transfers = FakeOutboxTransfers(),
       ),
     ))!;
     addTearDown(dependencies.dispose);
@@ -320,44 +330,50 @@ void main() {
       expect(chat, findsOneWidget);
     });
 
-    testWidgets('a burst on search opens it once the chat lands', (
-      tester,
-    ) async {
+    testWidgets('a burst on search opens it once, and what was looked for is '
+        'found as the chat lands', (tester) async {
       final read = Completer<ChatDataSource>();
       await pumpList(tester, () => read.future);
       await tester.tap(SyncedChatList.row(first.id));
       await settle(tester);
       for (var i = 0; i < 4; i++) {
-        await tester.tap(search);
+        await tester.tap(search, warnIfMissed: false);
       }
       await settle(tester);
-      expect(find.byType(ChatSearchField), findsNothing);
+      final field = find.byType(ChatSearchField);
+      expect(field, findsOneWidget);
+      await tester.enterText(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+        'lorem',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await settle(tester);
 
       read.complete(GeneratedChatDataSource(messageCount: 200));
       await settle(tester);
-      expect(find.byType(ChatSearchField), findsOneWidget);
+      final controller = tester
+          .element(field)
+          .controllerOf<ChatSearchController>();
+      expect(controller.state, isA<ChatSearchState$Populated>());
       // One layer: a back ends the search, the next leaves.
       await tester.tap(back);
       await settle(tester);
-      expect(find.byType(ChatSearchField), findsNothing);
+      expect(field, findsNothing);
       await tester.tap(back);
       await settle(tester);
       expect(chat, findsNothing);
     });
 
-    testWidgets('a press on the message field gives it the keyboard as the '
-        'chat lands', (tester) async {
-      final read = Completer<ChatDataSource>();
-      await pumpList(tester, () => read.future);
+    testWidgets('a back ends the search first', (tester) async {
+      await pumpList(tester, never);
       await tester.tap(SyncedChatList.row(first.id));
       await settle(tester);
-      await tester.tap(find.byType(ComposerView));
+      await tester.tap(search);
       await settle(tester);
-      expect(tester.testTextInput.isVisible, isFalse);
-
-      read.complete(GeneratedChatDataSource(messageCount: 200));
+      await tester.binding.handlePopRoute();
       await settle(tester);
-      expect(tester.testTextInput.isVisible, isTrue);
+      expect(find.byType(ChatSearchField), findsNothing);
+      expect(chat, findsOneWidget);
     });
 
     testWidgets('a channel read alone has no message field, before it is there '
@@ -418,6 +434,224 @@ void main() {
       expect(find.byType(ComposerView), findsNothing);
       await press.up();
       await settle(tester);
+    });
+  });
+
+  group('the composer while the chat opens', () {
+    final field = find.descendant(
+      of: find.byType(ComposerView),
+      matching: find.byWidgetPredicate(
+        (widget) => '${widget.runtimeType}' == 'ExtendedEditableText',
+      ),
+    );
+    Finder button(String id) => find.byKey(ValueKey<String>(id));
+    String typed(WidgetTester tester) => tester
+        .widget<ComposerView>(find.byType(ComposerView))
+        .controller
+        .text
+        .text;
+
+    // Where the panel stands in the keyboard's place.
+    void phone(WidgetTester tester) {
+      tester.view
+        ..physicalSize = const Size(400, 850)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    // Types as a user does: a press on the field, then the keyboard's text.
+    Future<void> type(WidgetTester tester, String text) async {
+      await tester.tap(field);
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue);
+      tester.testTextInput.enterText(text);
+      await tester.pump();
+    }
+
+    testWidgets('a burst on the field raises the keyboard at once, and what is '
+        'typed stays with it as the chat lands', (tester) async {
+      final read = Completer<ChatDataSource>();
+      await pumpList(tester, () => read.future);
+      await tester.tap(SyncedChatList.row(first.id));
+      await settle(tester);
+      for (var i = 0; i < 4; i++) {
+        await tester.tap(field);
+      }
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue);
+      tester.testTextInput.enterText('half a tho');
+      await tester.pump();
+      final before = tester.state(field);
+
+      read.complete(GeneratedChatDataSource(messageCount: 200));
+      await settle(tester);
+      expect(find.byType(ChatScrollView), findsOneWidget);
+      expect(tester.state(field), same(before));
+      expect(typed(tester), 'half a tho');
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(tester.testTextInput.hasAnyClients, isTrue);
+    });
+
+    testWidgets('has the draft on the first frame it is seen in', (
+      tester,
+    ) async {
+      await pumpList(tester, never);
+      await dependencies.chat.stores.drafts.write(
+        ChatId(first.id.value),
+        const ComposerDraft(markdown: 'left here'),
+      );
+      await tester.tap(SyncedChatList.row(first.id));
+      await untilShown(tester);
+      expect(typed(tester), 'left here');
+      await settle(tester);
+    });
+
+    testWidgets('keeps what is typed in a chat left before it lands', (
+      tester,
+    ) async {
+      await pumpList(tester, never);
+      await tester.tap(SyncedChatList.row(first.id));
+      await settle(tester);
+      await type(tester, 'for later');
+      await tester.tap(back);
+      await settle(tester);
+      expect(
+        await dependencies.chat.stores.drafts.read(ChatId(first.id.value)),
+        const ComposerDraft(markdown: 'for later'),
+      );
+    });
+
+    for (final (platform, atOnce) in [
+      (TargetPlatform.android, true),
+      (TargetPlatform.iOS, true),
+      (TargetPlatform.macOS, false),
+    ]) {
+      testWidgets(
+        'a burst on send sends once, its row ${atOnce ? 'there at '
+                  'once' : 'there with the chat'}, as ${platform.name} has it',
+        (tester) async {
+          debugDefaultTargetPlatformOverride = platform;
+          final read = Completer<ChatDataSource>();
+          await pumpChat(tester, () => read.future);
+          await settle(tester);
+          await type(tester, 'sent early');
+          final send = tester.getCenter(button(ChatComposerActions.primary));
+          for (var i = 0; i < 3; i++) {
+            await tester.tapAt(send);
+          }
+          await settle(tester);
+          expect(typed(tester), isEmpty);
+          expect(transfers.requests, hasLength(1));
+          final bubble = find.byType(MessageBubble);
+          expect(bubble, atOnce ? findsOneWidget : findsNothing);
+          expect(spinner, findsNothing);
+          final place = atOnce ? tester.getRect(bubble) : null;
+
+          read.complete(GeneratedChatDataSource(messageCount: 200));
+          await settle(tester);
+          expect(find.byType(ChatScrollView), findsOneWidget);
+          expect(transfers.requests, hasLength(1));
+          final landed = find.byWidgetPredicate(
+            (widget) =>
+                widget is MessageBubble && widget.message.text == 'sent early',
+          );
+          expect(landed, findsOneWidget);
+          if (place != null) expect(tester.getRect(landed), place);
+          await tester.pumpWidget(const SizedBox());
+          await tester.pump(const Duration(seconds: 1));
+          debugDefaultTargetPlatformOverride = null;
+        },
+      );
+    }
+
+    testWidgets('its panel opens at once, once for a burst, and stays as the '
+        'chat lands', (tester) async {
+      phone(tester);
+      final read = Completer<ChatDataSource>();
+      await pumpList(tester, () => read.future);
+      await tester.tap(SyncedChatList.row(first.id));
+      await settle(tester);
+      final toggle = button(ChatComposerActions.panel);
+      final low = tester.getRect(toggle).top;
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(toggle, warnIfMissed: false);
+      }
+      await settle(tester);
+      final raised = tester.getRect(toggle).top;
+      expect(raised, lessThan(low));
+
+      read.complete(GeneratedChatDataSource(messageCount: 200));
+      await settle(tester);
+      expect(tester.getRect(toggle).top, raised);
+      // One layer: a back closes the panel, the next leaves.
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(tester.getRect(toggle).top, low);
+      expect(chat, findsOneWidget);
+    });
+
+    testWidgets('a back closes its panel first', (tester) async {
+      phone(tester);
+      await pumpList(tester, never);
+      await tester.tap(SyncedChatList.row(first.id));
+      await settle(tester);
+      final toggle = button(ChatComposerActions.panel);
+      final low = tester.getRect(toggle).top;
+      await tester.tap(toggle);
+      await settle(tester);
+      expect(tester.getRect(toggle).top, lessThan(low));
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(tester.getRect(toggle).top, low);
+      expect(chat, findsOneWidget);
+    });
+
+    testWidgets('a burst on attach opens one sheet, there still as the chat '
+        'lands', (tester) async {
+      final read = Completer<ChatDataSource>();
+      await pumpList(tester, () => read.future);
+      await tester.tap(SyncedChatList.row(first.id));
+      await settle(tester);
+      final attach = tester.getCenter(button(ChatComposerActions.attach));
+      for (var i = 0; i < 3; i++) {
+        await tester.tapAt(attach);
+      }
+      // The sheet makes its folder on the disk first.
+      for (
+        var i = 0;
+        i < 20 && find.byType(AttachSheet).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      await settle(tester);
+      expect(find.byType(AttachSheet), findsOneWidget);
+      read.complete(GeneratedChatDataSource(messageCount: 200));
+      await settle(tester);
+      expect(find.byType(AttachSheet), findsOneWidget);
+    });
+
+    testWidgets('keeps its text over a chat that fails and is opened again', (
+      tester,
+    ) async {
+      final reads = [Completer<ChatDataSource>(), Completer<ChatDataSource>()];
+      var at = 0;
+      await pumpList(tester, () => reads[at++].future);
+      await tester.tap(SyncedChatList.row(first.id));
+      await settle(tester);
+      await type(tester, 'still mine');
+      reads[0].completeError(StateError('refused'));
+      await settle(tester);
+      expect(find.byType(ComposerView), findsNothing);
+      await tester.tap(find.text(TestL10n.en.actionRetry));
+      await settle(tester);
+      expect(typed(tester), 'still mine');
+      reads[1].complete(GeneratedChatDataSource(messageCount: 200));
+      await settle(tester);
+      expect(typed(tester), 'still mine');
     });
   });
 

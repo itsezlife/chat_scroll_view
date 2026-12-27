@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:attach_model/attach_model.dart' show PlannedSend;
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
@@ -126,6 +127,59 @@ void main() {
           ?.position,
       102,
     );
+  });
+
+  group('a send ahead of the restore', () {
+    const chat = ChatId('c1');
+
+    OutgoingMessage ahead(String text) => outbox.send(
+      chat,
+      PlannedSend.text(RichText.plain(text)),
+      payload: Note(text: text),
+      ahead: true,
+    )!;
+
+    test('makes its job now and its row once the chat is restored, after what '
+        'an earlier run left', () async {
+      seed(const ClientMessageId('old'), state: failedNetwork);
+      final first = ahead('one');
+      final second = ahead('two');
+      expect(first.position, 0);
+      expect(tail.provisional, isEmpty);
+      expect(outbox.sendInFlight(chat).value, isTrue);
+      expect(transfers.requests, hasLength(3));
+
+      final pending = await outbox.pendingFor(chat);
+      expect(
+        [for (final m in pending) (m.clientMessageId, m.position)],
+        [
+          ('old', 101),
+          (first.clientMessageId, 102),
+          (second.clientMessageId, 103),
+        ],
+      );
+      expect(outbox.isFreshOutgoing(chat, first.clientMessageId), isFalse);
+      // Restored: the next one has its row at once.
+      expect(ahead('three').position, 104);
+    });
+
+    test('made while the chat restores is placed by that restore', () async {
+      final restored = outbox.pendingFor(chat);
+      final sent = ahead('one');
+      expect(tail.provisional, isEmpty);
+      expect((await restored).single.clientMessageId, sent.clientMessageId);
+      expect(tail.provisional, [sent.clientMessageId]);
+    });
+
+    test('goes to the server once its row is there', () async {
+      outbox.registerSender(sender);
+      final sent = ahead('one');
+      await pumpEventQueue();
+      expect(sender.requests, isEmpty);
+      await outbox.pendingFor(chat);
+      await pumpEventQueue();
+      expect(sender.requests.single.clientMessageId, sent.clientMessageId);
+    });
   });
 
   test(

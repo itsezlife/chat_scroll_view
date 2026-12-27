@@ -36,6 +36,9 @@ const ChatId _chat = ChatId('chat');
 /// Chats of [inner], each open held until [gate] completes, and failed with
 /// [failure] where one is set.
 final class _GatedChats implements ChatRepository {
+  @override
+  bool get outlivesLaunch => true;
+
   _GatedChats(this.inner);
 
   final ChatRepository inner;

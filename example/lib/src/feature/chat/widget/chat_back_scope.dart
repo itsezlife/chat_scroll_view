@@ -47,10 +47,14 @@ class _ChatBackScopeState extends State<ChatBackScope>
     _route = route?..registerPopEntry(this);
   }
 
+  // Before another page of the chat takes its place in the same frame: a page
+  // on its way out is not asked. One that only moved registers again as its
+  // dependencies change.
   @override
-  void dispose() {
+  void deactivate() {
     _route?.unregisterPopEntry(this);
-    super.dispose();
+    _route = null;
+    super.deactivate();
   }
 
   @override
