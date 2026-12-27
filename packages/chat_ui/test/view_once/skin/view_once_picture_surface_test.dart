@@ -1,0 +1,278 @@
+/// The viewer a photo or a video opened once is looked at in: what it says,
+/// its mark and hint, how it goes.
+///
+/// **Seam:** `ViewOncePictureSurface.open` over a page with an
+/// `AssetCacheProvider` of a `FakeAssetProducer`, and the rig's controller.
+library;
+
+import 'dart:async';
+
+import 'package:chat_ui/chat_ui.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:chrome_foundation/testing.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:message_media/message_media.dart';
+import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_core/testing.dart' show FakeAssetProducer;
+import 'package:mpx_ui/mpx_ui.dart';
+
+import '../view_once_rig.dart';
+
+final class _Rig {
+  _Rig(this.tester, this.platform, this.request)
+    : once = ViewOnceRig(policy: ViewOncePolicy.of(platform));
+
+  static Future<_Rig> pump(
+    WidgetTester tester, {
+    SoundPlatform platform = SoundPlatform.android,
+    ViewOnceKind kind = ViewOnceKind.photo,
+    bool isIncoming = true,
+    bool opens = true,
+  }) async {
+    tester.view
+      ..physicalSize = const Size(400, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final rig = _Rig(
+      tester,
+      platform,
+      ViewOnceRig.request(kind: kind, isIncoming: isIncoming),
+    );
+    addTearDown(rig.once.once.dispose);
+    addTearDown(rig._cache.dispose);
+    addTearDown(rig.field.dispose);
+    await tester.pumpWidget(
+      ChromeStringsScope(
+        strings: ChromeStringsPresets.english,
+        child: ChromeThemeScope(
+          palette: const ChromePalette.light(),
+          child: AssetCacheProvider(
+            scope: rig._cache,
+            child: MaterialApp(
+              navigatorKey: rig.navigator,
+              home: Focus(
+                focusNode: rig.field,
+                autofocus: true,
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (opens) await rig.open();
+    return rig;
+  }
+
+  final WidgetTester tester;
+  final SoundPlatform platform;
+  final ViewOnceRig once;
+  final ViewOnceRequest request;
+  final GlobalKey<NavigatorState> navigator = GlobalKey();
+  final FocusNode field = FocusNode();
+  final AssetCacheScope _cache = AssetCacheScope(producer: FakeAssetProducer());
+  final List<ViewOnceRefusal> refused = [];
+
+  Future<void> open() async {
+    final item = request.entry.item;
+    unawaited(
+      ViewOncePictureSurface.open(
+        navigator.currentState!.overlay!.context,
+        once: once.once,
+        request: request,
+        style: ViewOnceStyle.of(platform),
+        tap: MediaViewerRequest(
+          messageId: request.entry.messageId,
+          items: [item.id],
+          index: 0,
+          originRect: const Rect.fromLTWH(10, 300, 100, 100),
+          rectOf: (_) => null,
+        ),
+        chat: ChatMediaViewerContext(
+          chatId: 'chat-1',
+          entriesOf: (id) => [
+            ChatMediaEntry(
+              messageId: id,
+              item: item,
+              sender: 'Ada',
+              date: DateTime(2026),
+              caption: 'By the lake',
+            ),
+          ],
+        ),
+        onRefused: refused.add,
+      ),
+    );
+    await run(const Duration(seconds: 1));
+  }
+
+  Future<void> run(Duration time) async {
+    const step = Duration(milliseconds: 20);
+    for (var left = time; left > Duration.zero; left -= step) {
+      await tester.pump(step);
+    }
+  }
+
+  MediaViewer get viewer => tester.widget(find.byType(MediaViewer));
+  Finder get mark => find.byKey(ViewOncePictureSurface.markKey);
+}
+
+void main() {
+  final strings = ChromeStringsPresets.english.viewOnce!;
+
+  for (final (kind, title, hint) in [
+    (ViewOnceKind.photo, strings.veiled.photo, strings.photoHint),
+    (ViewOnceKind.video, strings.veiled.video, strings.videoHint),
+  ]) {
+    testWidgets('${kind.name}: it says what it is, never whose, with its '
+        'caption, and offers nothing to do with it', (tester) async {
+      await _Rig.pump(tester, kind: kind);
+      expect(find.byType(MediaViewer), findsOneWidget);
+      expect(find.text(title), findsOneWidget);
+      expect(find.text('Ada'), findsNothing);
+      expect(find.text('By the lake'), findsOneWidget);
+      expect(find.byKey(const ValueKey('mpx-viewer-more')), findsNothing);
+      expect(find.byKey(const ValueKey('mpx-viewer-strip')), findsNothing);
+      expectChromeText(tester, within: find.byType(MediaViewer));
+    });
+
+    testWidgets('${kind.name}: the hint points at the mark, from under it', (
+      tester,
+    ) async {
+      final rig = await _Rig.pump(tester, kind: kind);
+      final words = find.textContaining(hint, findRichText: true);
+      expect(words, findsOneWidget);
+      final mark = tester.getRect(rig.mark);
+      expect(mark.right, greaterThan(300));
+      expect(tester.getRect(words).top, greaterThan(mark.bottom));
+      await rig.run(const Duration(seconds: 4));
+      expect(words, findsNothing);
+    });
+
+    testWidgets('${kind.name}: it is opened as it is seen, and spent as the '
+        'viewer closes', (tester) async {
+      final rig = await _Rig.pump(tester, kind: kind);
+      expect(rig.once.phase, ViewOncePhase.playing);
+      expect(rig.once.marked, [1]);
+      expect(rig.once.spent, isEmpty);
+      expect(rig.once.device.guarded?.isHidden, isTrue);
+      await tester.tap(find.byKey(const ValueKey('mpx-viewer-back')));
+      await tester.pump();
+      expect(rig.once.spent, [rig.request]);
+      await rig.run(const Duration(seconds: 1));
+      expect(find.byType(MediaViewer), findsNothing);
+      expect(rig.once.once.value, isA<ViewOnceState$Closed>());
+      expect(rig.once.device.guarded, isNull);
+      expect(rig.once.spent, hasLength(1));
+    });
+  }
+
+  testWidgets('a system back closes it without a question', (tester) async {
+    final rig = await _Rig.pump(tester);
+    await tester.binding.handlePopRoute();
+    await rig.run(const Duration(seconds: 1));
+    expect(find.byType(ChromeAlert), findsNothing);
+    expect(find.byType(MediaViewer), findsNothing);
+    expect(rig.once.spent, hasLength(1));
+  });
+
+  testWidgets('a spent picture does not go back to its row, the sender\'s '
+      'does', (tester) async {
+    final got = await _Rig.pump(tester);
+    expect(got.viewer.bridge!.originOf(0), isNull);
+    await tester.pumpWidget(const SizedBox());
+    final sent = await _Rig.pump(tester, isIncoming: false);
+    expect(sent.viewer.bridge!.originOf(0), isNotNull);
+    await tester.tap(find.byKey(const ValueKey('mpx-viewer-back')));
+    await sent.run(const Duration(seconds: 1));
+    expect(sent.once.spent, isEmpty);
+    expect(sent.once.marked, isEmpty);
+  });
+
+  testWidgets('a burst of presses on the mark ends as its last one says', (
+    tester,
+  ) async {
+    final rig = await _Rig.pump(tester);
+    await rig.run(const Duration(seconds: 4));
+    bool tells() => switch (rig.once.once.value) {
+      ViewOnceState$Shown(:final isHintShown) => isHintShown,
+      _ => false,
+    };
+    expect(tells(), isFalse);
+    for (var press = 1; press <= 5; press++) {
+      await tester.tap(rig.mark);
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(tells(), press.isOdd);
+    }
+    await rig.run(const Duration(milliseconds: 500));
+    expect(find.byType(ViewOnceHint), findsOneWidget);
+    await rig.run(const Duration(seconds: 4));
+    expect(tells(), isFalse);
+  });
+
+  testWidgets('the hint hides with the viewer\'s controls', (tester) async {
+    final rig = await _Rig.pump(tester, platform: SoundPlatform.desktop);
+    double shown() => tester
+        .widget<AnimatedOpacity>(
+          find.ancestor(
+            of: find.byType(ViewOnceHint),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        )
+        .opacity;
+    expect(shown(), 1);
+    rig.viewer.controller!.controlsVisible = false;
+    await tester.pump();
+    expect(shown(), 0);
+  });
+
+  testWidgets('a video starts again at its end, however long', (tester) async {
+    final rig = await _Rig.pump(tester, kind: ViewOnceKind.video);
+    expect(
+      rig.viewer.policy!.video.loops(
+        const Duration(minutes: 10),
+        hasAudio: true,
+      ),
+      isTrue,
+    );
+  });
+
+  testWidgets('it closes the keyboard and does not bring it back', (
+    tester,
+  ) async {
+    final rig = await _Rig.pump(tester, opens: false);
+    await tester.pump();
+    expect(rig.field.hasPrimaryFocus, isTrue);
+    await rig.open();
+    expect(rig.field.hasFocus, isFalse);
+    await tester.tap(find.byKey(const ValueKey('mpx-viewer-back')));
+    await rig.run(const Duration(seconds: 1));
+    expect(rig.field.hasPrimaryFocus, isFalse);
+  });
+
+  testWidgets('a route that goes by itself takes the item with it', (
+    tester,
+  ) async {
+    final rig = await _Rig.pump(tester);
+    rig.navigator.currentState!.popUntil((route) => route.isFirst);
+    await rig.run(const Duration(seconds: 1));
+    expect(rig.once.once.value, isA<ViewOnceState$Closed>());
+    expect(rig.once.spent, hasLength(1));
+    expect(rig.once.device.guarded, isNull);
+  });
+
+  testWidgets('it closes when the controller does', (tester) async {
+    final rig = await _Rig.pump(tester);
+    rig.once.once.close();
+    await rig.run(const Duration(seconds: 1));
+    expect(find.byType(MediaViewer), findsNothing);
+    expect(rig.once.once.value, isA<ViewOnceState$Closed>());
+  });
+
+  testWidgets('web: the host hears why it does not open', (tester) async {
+    final rig = await _Rig.pump(tester, platform: SoundPlatform.web);
+    expect(rig.refused, [ViewOnceRefusal.elsewhereOnly]);
+    expect(find.byType(MediaViewer), findsNothing);
+  });
+}

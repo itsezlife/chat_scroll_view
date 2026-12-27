@@ -133,6 +133,13 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
     _ => null,
   };
 
+  /// Whether closing it now takes the content of its message, or already has:
+  /// the picture has no row to go back to.
+  bool get spendsAtClose => switch (_play) {
+    final play? => play.counts && play.hasStarted,
+    null => false,
+  };
+
   /// What the small player tells, its picture with it; null while the surface
   /// is closed, and for a photo or a video.
   ValueListenable<PlayerState>? get player => _play?.engine?.state;

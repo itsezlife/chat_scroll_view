@@ -2,36 +2,53 @@ import 'dart:math' as math;
 
 import 'package:chat_ui/src/view_once/skin/view_once_scope.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_style.dart';
+import 'package:chat_ui/src/view_once/view_once_request.dart';
 import 'package:chat_ui/src/view_once/view_once_state.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 
-/// The words over a view-once message: that it plays once, or that it goes
-/// once its receiver has played it. A tap takes them away.
+/// The words at a view-once message, or at the mark of its viewer: that it
+/// plays or is seen once, or that it goes once its receiver has opened it. A
+/// tap takes them away.
 class ViewOnceHint extends StatelessWidget {
-  /// The words over a message at [target], in a window [width] wide.
-  const ViewOnceHint({required this.target, required this.width, super.key});
+  /// The words over a message at [target], in a window [width] wide; under a
+  /// mark there with [isBelow].
+  const ViewOnceHint({
+    required this.target,
+    required this.width,
+    this.isBelow = false,
+    super.key,
+  });
 
-  /// Where the message is.
+  /// Where the message, or the mark, is.
   final Rect target;
+
+  /// Whether they are under it, pointing at its middle.
+  final bool isBelow;
 
   /// How wide the window is.
   final double width;
 
   /// The words, and the receiver's name in them.
-  static (String, String?) wordsOf(BuildContext context, ViewOnceScope once) {
-    final strings = ChromeStringsScope.viewOnceOf(context);
-    final request = once.request;
-    if (request.isIncoming) {
-      return (request.isRound ? strings.roundHint : strings.voiceHint, null);
-    }
+  static (String, String?) wordsOf(BuildContext context, ViewOnceScope once) =>
+      (
+        textOf(ChromeStringsScope.viewOnceOf(context), once.request),
+        once.request.isIncoming ? null : once.request.peerName,
+      );
+
+  /// What [strings] say of the item of [request].
+  static String textOf(ViewOnceStrings strings, ViewOnceRequest request) {
     final name = request.peerName;
-    return (
-      request.isRound
-          ? strings.sentRoundHint(name)
-          : strings.sentVoiceHint(name),
-      name,
-    );
+    return switch ((request.kind, isIncoming: request.isIncoming)) {
+      (ViewOnceKind.voice, isIncoming: true) => strings.voiceHint,
+      (ViewOnceKind.round, isIncoming: true) => strings.roundHint,
+      (ViewOnceKind.photo, isIncoming: true) => strings.photoHint,
+      (ViewOnceKind.video, isIncoming: true) => strings.videoHint,
+      (ViewOnceKind.voice, isIncoming: false) => strings.sentVoiceHint(name),
+      (ViewOnceKind.round, isIncoming: false) => strings.sentRoundHint(name),
+      (ViewOnceKind.photo, isIncoming: false) => strings.sentPhotoHint(name),
+      (ViewOnceKind.video, isIncoming: false) => strings.sentVideoHint(name),
+    };
   }
 
   static TextSpan _spanOf(
@@ -96,7 +113,7 @@ class ViewOnceHint extends StatelessWidget {
       text.width + look.padding.horizontal,
       text.height + look.padding.vertical + look.arrow.height,
     );
-    final isCentred = look.isCentred || once.request.isRound;
+    final isCentred = look.isCentred || once.request.isRound || isBelow;
     final isRtl = direction == TextDirection.rtl;
     // Where it points.
     final tip = isCentred
@@ -119,12 +136,13 @@ class ViewOnceHint extends StatelessWidget {
             fromEnd: left + box.width - tip,
             width: look.arrow.width,
             height: look.arrow.height,
+            pointsUp: isBelow,
           );
     return Stack(
       children: [
         Positioned(
           left: left,
-          top: target.top - gap - box.height,
+          top: isBelow ? target.bottom + gap : target.top - gap - box.height,
           width: box.width,
           height: box.height,
           child: ValueListenableBuilder(
@@ -154,7 +172,7 @@ class ViewOnceHint extends StatelessWidget {
                                 -1.0,
                                 1.0,
                               ),
-                              1,
+                              isBelow ? -1 : 1,
                             ),
                             child: child,
                           ),
@@ -170,7 +188,10 @@ class ViewOnceHint extends StatelessWidget {
                 painter: _BoxPainter(look: look, arrow: arrow),
                 child: Padding(
                   padding:
-                      look.padding + EdgeInsets.only(bottom: look.arrow.height),
+                      look.padding +
+                      (isBelow
+                          ? EdgeInsets.only(top: look.arrow.height)
+                          : EdgeInsets.only(bottom: look.arrow.height)),
                   child: Semantics(
                     liveRegion: true,
                     child: Text.rich(

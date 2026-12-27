@@ -286,6 +286,8 @@ import 'sound_picker/tone_saver_test.dart' as sound_picker_tone_saver_test;
 import 'view_once/skin/spent_media_row_test.dart' as spent_media_row_test;
 import 'view_once/skin/view_once_motion_test.dart' as view_once_motion_test;
 import 'view_once/skin/view_once_parts_test.dart' as view_once_parts_test;
+import 'view_once/skin/view_once_picture_surface_test.dart'
+    as view_once_picture_surface_test;
 import 'view_once/skin/view_once_surface_test.dart' as view_once_surface_test;
 import 'view_once/view_once_controller_test.dart' as view_once_controller_test;
 import 'view_once/view_once_device_test.dart' as view_once_device_test;
@@ -796,6 +798,10 @@ void main() {
   group('spent_media_row_test', spent_media_row_test.main);
   group('view_once_motion_test', view_once_motion_test.main);
   group('view_once_parts_test', view_once_parts_test.main);
+  group(
+    'view_once_picture_surface_test',
+    view_once_picture_surface_test.main,
+  );
   group('view_once_surface_test', view_once_surface_test.main);
   group('view_once_controller_test', view_once_controller_test.main);
   group('view_once_device_test', view_once_device_test.main);

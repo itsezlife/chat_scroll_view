@@ -1,3 +1,4 @@
+import 'package:chat_ui/src/view_once/view_once_policy.dart';
 import 'package:chat_ui/src/view_once/view_once_state.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/animation.dart';
@@ -36,6 +37,7 @@ final class ViewOnceStyle {
     this.round = const ViewOnceRoundLook(),
     this.voice = const ViewOnceVoiceLook(),
     this.hint = const ViewOnceHintLook(),
+    this.seal = const ViewOnceSealLook(),
     this.button = const ViewOnceButtonLook(),
     this.dust = const ViewOnceDustLook(),
     this.dropsStartedSecond = false,
@@ -119,6 +121,7 @@ final class ViewOnceStyle {
         ),
       ),
     ),
+    seal: ViewOnceSealLook(sparksFor: ViewOnceSide.incoming),
     hint: ViewOnceHintLook(
       textAlign: TextAlign.center,
       fill: Color(0xFF18181A),
@@ -189,6 +192,7 @@ final class ViewOnceStyle {
         ),
       ),
     ),
+    seal: ViewOnceSealLook(sparksFor: ViewOnceSide.none),
     hint: ViewOnceHintLook(
       textAlign: TextAlign.center,
       radius: 4,
@@ -232,6 +236,9 @@ final class ViewOnceStyle {
   /// The words that say it plays once.
   final ViewOnceHintLook hint;
 
+  /// The mark in the viewer of a photo or a video.
+  final ViewOnceSealLook seal;
+
   /// The button that closes it.
   final ViewOnceButtonLook button;
 
@@ -251,6 +258,7 @@ final class ViewOnceStyle {
     ViewOnceRoundLook? round,
     ViewOnceVoiceLook? voice,
     ViewOnceHintLook? hint,
+    ViewOnceSealLook? seal,
     ViewOnceButtonLook? button,
     ViewOnceDustLook? dust,
     bool? dropsStartedSecond,
@@ -261,6 +269,7 @@ final class ViewOnceStyle {
     round: round ?? this.round,
     voice: voice ?? this.voice,
     hint: hint ?? this.hint,
+    seal: seal ?? this.seal,
     button: button ?? this.button,
     dust: dust ?? this.dust,
     dropsStartedSecond: dropsStartedSecond ?? this.dropsStartedSecond,
@@ -843,6 +852,40 @@ final class ViewOnceHintLook {
 
   /// The size it comes from, about the arrow's tip.
   final double showScale;
+}
+
+/// The mark in the bar of a photo's or a video's viewer: a one in a ring, half
+/// of it broken.
+@immutable
+final class ViewOnceSealLook {
+  /// A mark [size] wide in [color].
+  const ViewOnceSealLook({
+    this.size = 26.25,
+    this.ringShare = 0.8,
+    this.color = const Color(0xFFFFFFFF),
+    this.sparks = ViewOnceSparkLook.desktopRing,
+    this.sparksFor = ViewOnceSide.both,
+    this.hides = const Duration(milliseconds: 200),
+  });
+
+  /// The side of the mark's box.
+  final double size;
+
+  /// How much of it the ring is wide.
+  final double ringShare;
+
+  /// The mark and its sparks.
+  final Color color;
+
+  /// The sparks off the ring's top.
+  final ViewOnceSparkLook sparks;
+
+  /// Whose items have them.
+  final ViewOnceSide sparksFor;
+
+  /// How long the words at it take to go with the viewer's bar, and to come
+  /// back.
+  final Duration hides;
 }
 
 /// The button that closes the surface.
