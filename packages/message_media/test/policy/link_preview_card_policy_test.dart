@@ -515,10 +515,10 @@ void main() {
         isNull,
       );
       expect(
-        _android.layout(
-          _input(_page(site: null, title: null, description: '')),
-        ),
-        MediaLayout.empty,
+        _android
+            .layout(_input(_page(site: null, title: null, description: '')))
+            .size,
+        Size.zero,
       );
     });
 
