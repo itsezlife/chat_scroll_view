@@ -427,5 +427,27 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       expect(gone, made);
     });
+
+    testWidgets('fade through a reveal without a layer', (tester) async {
+      await show(tester, policy: const MessageMediaPolicy.desktop());
+      state.revealSpoiler(photos().first.id);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final cover = find.byType(MediaSpoilerCover).first;
+      expect(
+        tester
+            .widget<MediaBakedBlur>(
+              find.descendant(of: cover, matching: find.byType(MediaBakedBlur)),
+            )
+            .opacity
+            .value,
+        closeTo(0.5, 0.01),
+      );
+      expect(
+        find.descendant(of: cover, matching: find.byType(Opacity)),
+        findsNothing,
+      );
+      await tester.pump(const Duration(milliseconds: 150));
+    });
   });
 }

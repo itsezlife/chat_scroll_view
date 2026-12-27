@@ -37,6 +37,7 @@ export 'src/chrome/media_baked_blur.dart';
 export 'src/chrome/media_cell_chrome.dart' show MediaControlsScope;
 export 'src/chrome/media_chrome_slots.dart';
 export 'src/chrome/media_countdown_ring.dart';
+export 'src/chrome/media_cover_fade.dart';
 export 'src/chrome/media_options_affordance.dart';
 export 'src/chrome/media_sparks.dart';
 export 'src/chrome/media_spoiler_cover.dart';

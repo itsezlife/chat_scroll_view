@@ -6,6 +6,19 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Changed (what a spoiler's cover costs)
+
+- Hidden pictures no longer slow down a chat, nor a photo opened once on its
+  way out of its row and back. The cover's copy is blurred once
+  (`MediaBakedBlur`, also behind a picture that does not fill its box), its
+  particles are one draw, and it fades without a layer.
+- **Behaviour**: the covers of a chat move by the content scope's clock. They
+  stand still while a host pauses it and while a viewer has their picture.
+- `MediaSpoilerQuality`: a budget for the particles, with a preset for a fast,
+  a middling and a slow device (`MediaSpoilerCover.builderOf`).
+- `MediaCoverFade` and `MediaCoverFadeScope`: a surface that flies a cover lets
+  it draw itself faded.
+
 ### Fixed (a round video's transcribe button)
 
 - The round video stands still as its transcribe button comes or goes: the

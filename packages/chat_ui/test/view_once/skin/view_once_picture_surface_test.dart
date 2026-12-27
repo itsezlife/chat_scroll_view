@@ -14,6 +14,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OpacityLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -607,6 +608,33 @@ void main() {
       expect(rig.once.spent, isEmpty);
     });
 
+    testWidgets('a cover that fades itself flies without a layer to fade it; '
+        'any other is faded by one', (tester) async {
+      Future<List<int?>> layersWith(Widget veil) async {
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: ViewOncePictureCover(
+              row: ViewOncePictureRow(size: const Size(100, 100), veil: veil),
+              away: const AlwaysStoppedAnimation(0.25),
+            ),
+          ),
+        );
+        return [
+          for (final layer in tester.layers.whereType<OpacityLayer>())
+            layer.alpha,
+        ];
+      }
+
+      expect(await layersWith(const _SelfFading()), isEmpty);
+      expect(
+        await layersWith(
+          const ColoredBox(key: ValueKey('host'), color: Color(0xFF123456)),
+        ),
+        [191],
+      );
+    });
+
     testWidgets('its marks keep their corners and their shape', (tester) async {
       final rig = await _Rig.pump(
         tester,
@@ -699,4 +727,34 @@ void main() {
     expect(rig.refused, [ViewOnceRefusal.elsewhereOnly]);
     expect(find.byType(MediaViewer), findsNothing);
   });
+}
+
+class _SelfFading extends StatefulWidget {
+  const _SelfFading();
+
+  @override
+  State<_SelfFading> createState() => _SelfFadingState();
+}
+
+class _SelfFadingState extends State<_SelfFading> {
+  MediaCoverFade? _fade;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _fade?.leave();
+    _fade = MediaCoverFade.maybeOf(context)?..take();
+    expect(_fade?.opacity.value, 0.75);
+  }
+
+  @override
+  void deactivate() {
+    _fade?.leave();
+    _fade = null;
+    super.deactivate();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      const ColoredBox(color: Color(0xFF123456));
 }

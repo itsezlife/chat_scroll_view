@@ -224,6 +224,86 @@ void main() {
     });
   });
 
+  group('a surface that flies it offers its fade', () {
+    final item = MediaItemFixtures.photo(lifetime: MediaLifetime.once);
+
+    Future<MediaCoverFade> fly(
+      WidgetTester tester,
+      MessageMediaPolicy policy,
+    ) async {
+      await show(tester, item, policy: policy);
+      final rest = MediaPictureRest.of(
+        tester
+            .widget<MessageMediaView>(find.byType(MessageMediaView))
+            .dataOf(item.id),
+      )!;
+      final fade = MediaCoverFade(const AlwaysStoppedAnimation(0.25));
+      await tester.pumpWidget(
+        MediaScopes.wrap(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: ContentAssetProvider(
+              scope: scope,
+              child: Center(
+                child: SizedBox.fromSize(
+                  size: rest.size,
+                  child: MediaCoverFadeScope(fade: fade, child: rest.veil),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return fade;
+    }
+
+    testWidgets('the cover takes it: all of it is drawn at it', (tester) async {
+      final fade = await fly(tester, const MessageMediaPolicy.android());
+      expect(fade.isTaken, isTrue);
+      expect(
+        tester
+            .widget<MediaBakedBlur>(find.byType(MediaBakedBlur))
+            .opacity
+            .value,
+        0.25,
+      );
+      expect(
+        tester
+            .widget<MediaSpoilerParticles>(find.byType(MediaSpoilerParticles))
+            .opacity
+            .value,
+        0.25,
+      );
+    });
+
+    testWidgets('one of the host with something beside the cover leaves it', (
+      tester,
+    ) async {
+      const policy = MessageMediaPolicy.android();
+      final fade = await fly(
+        tester,
+        policy.copyWith(
+          chrome: policy.chrome.copyWith(
+            spoiler: (context, data) => Stack(
+              children: [
+                MediaSpoilerCover.builder(context, data),
+                const SizedBox.square(dimension: 10),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(fade.isTaken, isFalse);
+      expect(
+        tester
+            .widget<MediaBakedBlur>(find.byType(MediaBakedBlur))
+            .opacity
+            .value,
+        1,
+      );
+    });
+  });
+
   group('its time runs', () {
     final opened = DateTime.utc(2026, 5, 4, 12);
     const lifetime = MediaLifetime.seconds(10);

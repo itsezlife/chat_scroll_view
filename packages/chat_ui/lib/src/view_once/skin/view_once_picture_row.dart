@@ -1,5 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:message_media/message_media.dart'
+    show MediaCoverFade, MediaCoverFadeScope;
 
 /// What the cell of a photo or a video that goes once it is opened draws over
 /// its picture. Its viewer takes that along: the picture leaves its cell with
@@ -22,7 +24,9 @@ final class ViewOncePictureRow {
   /// How large the cell is.
   final Size size;
 
-  /// The cover over the picture. It is drawn out to the flying picture.
+  /// The cover over the picture. It is drawn out to the flying picture, and
+  /// may fade itself ([MediaCoverFade]): it is as large as the screen on the
+  /// way, so a layer to fade it costs much.
   final Widget? veil;
 
   /// What stands in the middle, and stays there.
@@ -37,7 +41,7 @@ final class ViewOncePictureRow {
 
 /// The parts of [row] over a flying picture as opaque as it is near its cell.
 /// It fills the picture inside the box that fits it.
-class ViewOncePictureCover extends StatelessWidget {
+class ViewOncePictureCover extends StatefulWidget {
   /// The cover of a picture [away] of the way from its cell, 0 to 1.
   const ViewOncePictureCover({
     required this.row,
@@ -52,26 +56,47 @@ class ViewOncePictureCover extends StatelessWidget {
   final Animation<double> away;
 
   @override
+  State<ViewOncePictureCover> createState() => _ViewOncePictureCoverState();
+}
+
+class _ViewOncePictureCoverState extends State<ViewOncePictureCover> {
+  late MediaCoverFade _fade = MediaCoverFade(ReverseAnimation(widget.away));
+
+  @override
+  void didUpdateWidget(ViewOncePictureCover oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.away == widget.away) return;
+    _fade = MediaCoverFade(ReverseAnimation(widget.away));
+  }
+
+  @override
   Widget build(BuildContext context) => IgnorePointer(
     child: ExcludeSemantics(
       child: AnimatedBuilder(
-        animation: away,
+        animation: widget.away,
         // Nothing in it moves while none of it shows.
         builder: (context, child) =>
-            TickerMode(enabled: away.value < 1, child: child!),
+            TickerMode(enabled: widget.away.value < 1, child: child!),
         child: Stack(
           fit: StackFit.expand,
           children: [
+            if (widget.row.veil case final veil?)
+              _Riding(
+                away: widget.away,
+                cell: widget.row.size,
+                alignment: null,
+                fade: _fade,
+                child: MediaCoverFadeScope(fade: _fade, child: veil),
+              ),
             for (final (alignment, part) in [
-              (null, row.veil),
-              (Alignment.center, row.control),
-              (Alignment.topLeft, row.corner),
-              (Alignment.bottomRight, row.time),
+              (Alignment.center, widget.row.control),
+              (Alignment.topLeft, widget.row.corner),
+              (Alignment.bottomRight, widget.row.time),
             ])
               if (part != null)
                 _Riding(
-                  away: away,
-                  cell: row.size,
+                  away: widget.away,
+                  cell: widget.row.size,
                   alignment: alignment,
                   child: part,
                 ),
@@ -91,26 +116,31 @@ class _Riding extends SingleChildRenderObjectWidget {
     required this.cell,
     required this.alignment,
     required Widget super.child,
+    this.fade,
   });
 
   final Animation<double> away;
   final Size cell;
   final Alignment? alignment;
 
+  /// The fade the child may have taken over.
+  final MediaCoverFade? fade;
+
   @override
   _RenderRiding createRenderObject(BuildContext context) =>
-      _RenderRiding(away, cell, alignment);
+      _RenderRiding(away, cell, alignment, fade);
 
   @override
   void updateRenderObject(BuildContext context, _RenderRiding renderObject) =>
       renderObject
         ..away = away
         ..cell = cell
-        ..alignment = alignment;
+        ..alignment = alignment
+        ..fade = fade;
 }
 
 class _RenderRiding extends RenderProxyBox {
-  _RenderRiding(this._away, this._cell, this._alignment);
+  _RenderRiding(this._away, this._cell, this._alignment, this._fade);
 
   final LayerHandle<OpacityLayer> _opacity = LayerHandle();
   final LayerHandle<TransformLayer> _transform = LayerHandle();
@@ -135,6 +165,13 @@ class _RenderRiding extends RenderProxyBox {
   set alignment(Alignment? value) {
     if (value == _alignment) return;
     _alignment = value;
+    markNeedsPaint();
+  }
+
+  MediaCoverFade? _fade;
+  set fade(MediaCoverFade? value) {
+    if (value == _fade) return;
+    _fade = value;
     markNeedsPaint();
   }
 
@@ -207,17 +244,25 @@ class _RenderRiding extends RenderProxyBox {
       _transform.layer = null;
       return;
     }
+    if (_fade?.isTaken ?? false) {
+      _opacity.layer = null;
+      _place(context, offset);
+      return;
+    }
     _opacity.layer = context.pushOpacity(
       offset,
       alpha,
-      (context, offset) => _transform.layer = context.pushTransform(
+      _place,
+      oldLayer: _opacity.layer,
+    );
+  }
+
+  void _place(PaintingContext context, Offset offset) =>
+      _transform.layer = context.pushTransform(
         true,
         offset,
         _placed,
         super.paint,
         oldLayer: _transform.layer,
-      ),
-      oldLayer: _opacity.layer,
-    );
-  }
+      );
 }

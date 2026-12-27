@@ -427,11 +427,15 @@ final class MediaPictureRest {
   /// The cover over its picture, without the cell's corners: the surface has
   /// its own.
   Widget get veil => Builder(
-    builder: (context) => MediaBoxCell.veilOf(
+    builder: (context) => switch (MediaBoxCell.veilOf(
       context,
       _data,
       cell: _data.cell.copyWith(radii: MediaCornerRadii.zero),
-    ),
+    )) {
+      final MediaSpoilerCover cover => MediaSpoilerCover.fading(cover),
+      // One of the host's is the surface's to fade.
+      final cover => cover,
+    },
   );
 
   /// The flame, or the time it has left, in the middle. It takes no touch.

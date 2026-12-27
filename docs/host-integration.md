@@ -1442,8 +1442,8 @@ with no fetcher (unicode glyphs only) has nothing to retry.
 
 Create one `PlaybackActivity` per asset cache scope and dispose it with the
 shell. It is the one seam through which the app's state reaches the clock the
-chat's animated emoji, the panel and the spoiler dust all share; no widget
-takes a pause flag of its own.
+chat's animated emoji, the panel, the spoiler dust and the covers of hidden
+media all share; no widget takes a pause flag of its own.
 
 ```dart
 final lifecycle = WidgetsPlaybackLifecycleSource();   // the platform's state
