@@ -85,6 +85,28 @@ void main() {
             media: false,
           ),
           (
+            name: 'a photo to be opened once',
+            content: const MessagePreview(
+              kind: MessagePreviewKind.photo,
+              viewOnce: true,
+            ),
+            kind: ChatKind.direct,
+            outgoing: false,
+            expected: 'Self-destructing photo',
+            media: true,
+          ),
+          (
+            name: 'a video to be opened once',
+            content: const MessagePreview(
+              kind: MessagePreviewKind.video,
+              viewOnce: true,
+            ),
+            kind: ChatKind.group,
+            outgoing: true,
+            expected: 'You: Self-destructing video',
+            media: true,
+          ),
+          (
             name: 'a photo',
             content: media(MessagePreviewKind.photo),
             kind: ChatKind.direct,

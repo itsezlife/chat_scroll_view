@@ -109,6 +109,18 @@ void main() {
         const MessagePreview(kind: MessagePreviewKind.voice),
         'Voice message',
       ),
+      'photo to be opened once': (
+        const MessagePreview(kind: MessagePreviewKind.photo, viewOnce: true),
+        'Self-destructing photo',
+      ),
+      'video to be opened once': (
+        const MessagePreview(kind: MessagePreviewKind.video, viewOnce: true),
+        'Self-destructing video',
+      ),
+      'voice to be opened once': (
+        const MessagePreview(kind: MessagePreviewKind.voice, viewOnce: true),
+        'Voice message',
+      ),
       'voice gone once it was opened': (
         const MessagePreview(
           kind: MessagePreviewKind.voice,

@@ -4599,4 +4599,91 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nowPlayingRepeat => 'Repeat';
+
+  @override
+  String get veiledPhoto => 'Self-destructing photo';
+
+  @override
+  String get veiledVideo => 'Self-destructing video';
+
+  @override
+  String get viewOncePhotoHint => 'This photo can only be viewed once.';
+
+  @override
+  String get viewOnceVideoHint => 'This video can only be viewed once.';
+
+  @override
+  String viewOnceSentPhotoHint(String name) {
+    return 'This photo will disappear after $name views it once.';
+  }
+
+  @override
+  String viewOnceSentVideoHint(String name) {
+    return 'This video will disappear after $name views it once.';
+  }
+
+  @override
+  String viewOncePhotoElsewhere(String name) {
+    return '$name sent you a self-destructing photo. Please view it on your phone.';
+  }
+
+  @override
+  String viewOnceVideoElsewhere(String name) {
+    return '$name sent you a self-destructing video. Please view it on your phone.';
+  }
+
+  @override
+  String get attachTimerAbout =>
+      'Choose how long the media will be kept after opening.';
+
+  @override
+  String get attachTimerOnce => 'View once';
+
+  @override
+  String attachTimerSeconds(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: '$seconds seconds',
+      one: '$seconds second',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get attachTimerNever => 'Do not delete';
+
+  @override
+  String get attachTimerPhotoOnce => 'Photo set to view once.';
+
+  @override
+  String get attachTimerVideoOnce => 'Video set to view once.';
+
+  @override
+  String attachTimerPhotoSeconds(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'Photo will be deleted $seconds seconds after opening.',
+      one: 'Photo will be deleted $seconds second after opening.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String attachTimerVideoSeconds(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'Video will be deleted $seconds seconds after opening.',
+      one: 'Video will be deleted $seconds second after opening.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get attachTimerPhotoKept => 'Photo will be kept.';
+
+  @override
+  String get attachTimerVideoKept => 'Video will be kept.';
 }

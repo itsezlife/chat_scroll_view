@@ -1,4 +1,5 @@
 import 'package:chrome_foundation/src/strings/spent_media_strings.dart';
+import 'package:chrome_foundation/src/strings/veiled_media_strings.dart';
 
 /// Strings of the chat list: its rows' prefixes and dates, the archive row,
 /// a page that failed, and what assistive technology reads of a row.
@@ -40,6 +41,7 @@ final class ChatListStrings {
     required this.album,
     required this.photos,
     required this.media,
+    required this.veiled,
     required this.spent,
     required this.actions,
     required this.archive,
@@ -151,6 +153,9 @@ final class ChatListStrings {
 
   /// A last message whose media went once it was opened.
   final SpentMediaStrings spent;
+
+  /// A photo or a video that goes after it is opened, not opened yet.
+  final VeiledMediaStrings veiled;
 
   /// What the user does to whole chats: the actions, the delete's
   /// question, the notices after.

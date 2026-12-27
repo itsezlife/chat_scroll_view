@@ -4577,4 +4577,98 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get nowPlayingRepeat => 'Повтор';
+
+  @override
+  String get veiledPhoto => 'Исчезающая фотография';
+
+  @override
+  String get veiledVideo => 'Исчезающее видео';
+
+  @override
+  String get viewOncePhotoHint =>
+      'Эту фотографию можно посмотреть только один раз.';
+
+  @override
+  String get viewOnceVideoHint => 'Это видео можно посмотреть только один раз.';
+
+  @override
+  String viewOnceSentPhotoHint(String name) {
+    return 'Фотография исчезнет, как только $name её посмотрит.';
+  }
+
+  @override
+  String viewOnceSentVideoHint(String name) {
+    return 'Видео исчезнет, как только $name его посмотрит.';
+  }
+
+  @override
+  String viewOncePhotoElsewhere(String name) {
+    return 'Исчезающая фотография. Отправитель: $name. Откройте её на телефоне.';
+  }
+
+  @override
+  String viewOnceVideoElsewhere(String name) {
+    return 'Исчезающее видео. Отправитель: $name. Откройте его на телефоне.';
+  }
+
+  @override
+  String get attachTimerAbout =>
+      'Выберите, через какое время после открытия медиафайл исчезнет.';
+
+  @override
+  String get attachTimerOnce => 'Один просмотр';
+
+  @override
+  String attachTimerSeconds(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: '$seconds секунды',
+      many: '$seconds секунд',
+      few: '$seconds секунды',
+      one: '$seconds секунда',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get attachTimerNever => 'Не удалять';
+
+  @override
+  String get attachTimerPhotoOnce => 'Фотография исчезнет после просмотра.';
+
+  @override
+  String get attachTimerVideoOnce => 'Видео исчезнет после просмотра.';
+
+  @override
+  String attachTimerPhotoSeconds(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'Фотография исчезнет через $seconds секунды после открытия.',
+      many: 'Фотография исчезнет через $seconds секунд после открытия.',
+      few: 'Фотография исчезнет через $seconds секунды после открытия.',
+      one: 'Фотография исчезнет через $seconds секунду после открытия.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String attachTimerVideoSeconds(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'Видео исчезнет через $seconds секунды после открытия.',
+      many: 'Видео исчезнет через $seconds секунд после открытия.',
+      few: 'Видео исчезнет через $seconds секунды после открытия.',
+      one: 'Видео исчезнет через $seconds секунду после открытия.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get attachTimerPhotoKept => 'Фотография не будет удалена.';
+
+  @override
+  String get attachTimerVideoKept => 'Видео не будет удалено.';
 }

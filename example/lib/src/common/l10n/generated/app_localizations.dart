@@ -6937,6 +6937,114 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Повтор'**
   String get nowPlayingRepeat;
+
+  /// No description provided for @veiledPhoto.
+  ///
+  /// In ru, this message translates to:
+  /// **'Исчезающая фотография'**
+  String get veiledPhoto;
+
+  /// No description provided for @veiledVideo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Исчезающее видео'**
+  String get veiledVideo;
+
+  /// No description provided for @viewOncePhotoHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Эту фотографию можно посмотреть только один раз.'**
+  String get viewOncePhotoHint;
+
+  /// No description provided for @viewOnceVideoHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это видео можно посмотреть только один раз.'**
+  String get viewOnceVideoHint;
+
+  /// A person by name.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фотография исчезнет, как только {name} её посмотрит.'**
+  String viewOnceSentPhotoHint(String name);
+
+  /// A person by name.
+  ///
+  /// In ru, this message translates to:
+  /// **'Видео исчезнет, как только {name} его посмотрит.'**
+  String viewOnceSentVideoHint(String name);
+
+  /// A person by name.
+  ///
+  /// In ru, this message translates to:
+  /// **'Исчезающая фотография. Отправитель: {name}. Откройте её на телефоне.'**
+  String viewOncePhotoElsewhere(String name);
+
+  /// A person by name.
+  ///
+  /// In ru, this message translates to:
+  /// **'Исчезающее видео. Отправитель: {name}. Откройте его на телефоне.'**
+  String viewOnceVideoElsewhere(String name);
+
+  /// No description provided for @attachTimerAbout.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите, через какое время после открытия медиафайл исчезнет.'**
+  String get attachTimerAbout;
+
+  /// No description provided for @attachTimerOnce.
+  ///
+  /// In ru, this message translates to:
+  /// **'Один просмотр'**
+  String get attachTimerOnce;
+
+  /// How many seconds.
+  ///
+  /// In ru, this message translates to:
+  /// **'{seconds, plural, one{{seconds} секунда} few{{seconds} секунды} many{{seconds} секунд} other{{seconds} секунды}}'**
+  String attachTimerSeconds(int seconds);
+
+  /// No description provided for @attachTimerNever.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалять'**
+  String get attachTimerNever;
+
+  /// No description provided for @attachTimerPhotoOnce.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фотография исчезнет после просмотра.'**
+  String get attachTimerPhotoOnce;
+
+  /// No description provided for @attachTimerVideoOnce.
+  ///
+  /// In ru, this message translates to:
+  /// **'Видео исчезнет после просмотра.'**
+  String get attachTimerVideoOnce;
+
+  /// How many seconds.
+  ///
+  /// In ru, this message translates to:
+  /// **'{seconds, plural, one{Фотография исчезнет через {seconds} секунду после открытия.} few{Фотография исчезнет через {seconds} секунды после открытия.} many{Фотография исчезнет через {seconds} секунд после открытия.} other{Фотография исчезнет через {seconds} секунды после открытия.}}'**
+  String attachTimerPhotoSeconds(int seconds);
+
+  /// How many seconds.
+  ///
+  /// In ru, this message translates to:
+  /// **'{seconds, plural, one{Видео исчезнет через {seconds} секунду после открытия.} few{Видео исчезнет через {seconds} секунды после открытия.} many{Видео исчезнет через {seconds} секунд после открытия.} other{Видео исчезнет через {seconds} секунды после открытия.}}'**
+  String attachTimerVideoSeconds(int seconds);
+
+  /// No description provided for @attachTimerPhotoKept.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фотография не будет удалена.'**
+  String get attachTimerPhotoKept;
+
+  /// No description provided for @attachTimerVideoKept.
+  ///
+  /// In ru, this message translates to:
+  /// **'Видео не будет удалено.'**
+  String get attachTimerVideoKept;
 }
 
 class _AppLocalizationsDelegate

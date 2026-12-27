@@ -28,6 +28,7 @@ enum ChatListPrefixKind {
 /// | Message | Body | Media colour |
 /// | --- | --- | --- |
 /// | media that went once it was opened | that it did ("Expired voice message"), never a prefix or a thumb | yes |
+/// | a photo or a video that goes after it is opened | only that ("Self-destructing photo"): no caption, no thumb | yes |
 /// | words | the words, with their inline styles, spoilers and inline emoji | no |
 /// | media with a caption | the caption, after an emoji naming the kind when no thumb shows it (🖼 photo, 📹 video, 🎤 voice, 🎧 music, 📎 else) | no |
 /// | a photo, a video, a GIF, voice, a round video, a location, a contact | its name ("Photo") | yes |
@@ -95,6 +96,14 @@ final class ChatListPreviewLine {
     MessagePreview preview,
     ChatListStrings strings,
   ) {
+    if (preview.isVeiled) {
+      return (
+        RichText.plain(
+          VeiledMediaWords.ofPreview(preview.kind, strings.veiled),
+        ),
+        true,
+      );
+    }
     final text = preview.text;
     final words = text.plain.isNotEmpty;
     switch (preview.kind) {

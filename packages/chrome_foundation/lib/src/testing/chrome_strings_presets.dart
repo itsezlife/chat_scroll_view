@@ -2,6 +2,7 @@ import 'package:chrome_foundation/src/strings/attach_box_strings.dart';
 import 'package:chrome_foundation/src/strings/attach_drop_strings.dart';
 import 'package:chrome_foundation/src/strings/attach_files_strings.dart';
 import 'package:chrome_foundation/src/strings/attach_strings.dart';
+import 'package:chrome_foundation/src/strings/attach_timer_strings.dart';
 import 'package:chrome_foundation/src/strings/bulletin_strings.dart';
 import 'package:chrome_foundation/src/strings/chat_list_strings.dart';
 import 'package:chrome_foundation/src/strings/chrome_strings.dart';
@@ -23,6 +24,7 @@ import 'package:chrome_foundation/src/strings/record_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 import 'package:chrome_foundation/src/strings/sound_picker_strings.dart';
 import 'package:chrome_foundation/src/strings/spent_media_strings.dart';
+import 'package:chrome_foundation/src/strings/veiled_media_strings.dart';
 import 'package:chrome_foundation/src/strings/view_once_strings.dart';
 
 /// English and Russian [ChromeStrings] for tests and demos.
@@ -325,6 +327,20 @@ abstract final class ChromeStringsPresets {
       replaceItem: 'Replace',
       editItem: 'Edit',
       setTimer: 'Self-destruct timer',
+      timer: AttachTimerStrings(
+        about: 'Choose how long the media will be kept after opening.',
+        once: 'View once',
+        seconds: (seconds) => '$seconds seconds',
+        never: 'Do not delete',
+        photoOnce: 'Photo set to view once.',
+        videoOnce: 'Video set to view once.',
+        photoSeconds: (seconds) =>
+            'Photo will be deleted $seconds seconds after opening.',
+        videoSeconds: (seconds) =>
+            'Video will be deleted $seconds seconds after opening.',
+        photoKept: 'Photo will be kept.',
+        videoKept: 'Video will be kept.',
+      ),
       sendAsMedia: 'Send as media',
       groupAll: 'Group all media',
       ungroupAll: 'Ungroup all media',
@@ -474,6 +490,10 @@ abstract final class ChromeStringsPresets {
       album: 'Album',
       photos: (count) => count == 1 ? '1 photo' : '$count photos',
       media: (count) => '$count media',
+      veiled: const VeiledMediaStrings(
+        photo: 'Self-destructing photo',
+        video: 'Self-destructing video',
+      ),
       spent: const SpentMediaStrings(
         photo: 'Photo has expired',
         video: 'Video has expired',
@@ -811,10 +831,16 @@ abstract final class ChromeStringsPresets {
     viewOnce: ViewOnceStrings(
       voiceHint: 'This voice message can only be played once.',
       roundHint: 'This video message can only be played once.',
+      photoHint: 'This photo can only be viewed once.',
+      videoHint: 'This video can only be viewed once.',
       sentVoiceHint: (name) =>
           'This message will disappear once $name plays it once.',
       sentRoundHint: (name) =>
           'This video message will disappear once $name plays it once.',
+      sentPhotoHint: (name) =>
+          'This photo will disappear after $name views it once.',
+      sentVideoHint: (name) =>
+          'This video will disappear after $name views it once.',
       close: 'Close',
       closeAndDelete: 'Delete and Close',
       closeVoiceTitle: 'Close Voice Message',
@@ -834,6 +860,14 @@ abstract final class ChromeStringsPresets {
       roundElsewhere: (name) =>
           '$name sent you a video message that plays once. Please open it on '
           'your phone.',
+      photoElsewhere: (name) =>
+          '$name sent you a self-destructing photo. Please view it on your phone.',
+      videoElsewhere: (name) =>
+          '$name sent you a self-destructing video. Please view it on your phone.',
+      veiled: const VeiledMediaStrings(
+        photo: 'Self-destructing photo',
+        video: 'Self-destructing video',
+      ),
       spent: const SpentMediaStrings(
         photo: 'Photo has expired',
         video: 'Video has expired',
@@ -1184,6 +1218,21 @@ abstract final class ChromeStringsPresets {
       replaceItem: 'Заменить',
       editItem: 'Изменить',
       setTimer: 'Таймер удаления',
+      timer: AttachTimerStrings(
+        about: 'Выберите, через какое время после открытия медиафайл исчезнет.',
+        once: 'Один просмотр',
+        seconds: (seconds) =>
+            '$seconds ${_ru(seconds, 'секунда', 'секунды', 'секунд')}',
+        never: 'Не удалять',
+        photoOnce: 'Фотография исчезнет после просмотра.',
+        videoOnce: 'Видео исчезнет после просмотра.',
+        photoSeconds: (seconds) =>
+            'Фотография исчезнет через $seconds ${_ru(seconds, 'секунду', 'секунды', 'секунд')} после открытия.',
+        videoSeconds: (seconds) =>
+            'Видео исчезнет через $seconds ${_ru(seconds, 'секунду', 'секунды', 'секунд')} после открытия.',
+        photoKept: 'Фотография не будет удалена.',
+        videoKept: 'Видео не будет удалено.',
+      ),
       sendAsMedia: 'Отправить как медиа',
       groupAll: 'Группировать все',
       ungroupAll: 'Разгруппировать все',
@@ -1332,6 +1381,10 @@ abstract final class ChromeStringsPresets {
       photos: (count) =>
           '$count ${_ru(count, 'фотография', 'фотографии', 'фотографий')}',
       media: (count) => '$count медиа',
+      veiled: const VeiledMediaStrings(
+        photo: 'Исчезающая фотография',
+        video: 'Исчезающее видео',
+      ),
       spent: const SpentMediaStrings(
         photo: 'Истёкшая фотография',
         video: 'Истёкшее видео',
@@ -1671,10 +1724,16 @@ abstract final class ChromeStringsPresets {
     viewOnce: ViewOnceStrings(
       voiceHint: 'Это голосовое сообщение можно прослушать только один раз.',
       roundHint: 'Это видеосообщение можно посмотреть только один раз.',
+      photoHint: 'Эту фотографию можно посмотреть только один раз.',
+      videoHint: 'Это видео можно посмотреть только один раз.',
       sentVoiceHint: (name) =>
           'Сообщение исчезнет, как только $name его прослушает.',
       sentRoundHint: (name) =>
           'Видеосообщение исчезнет, как только $name его посмотрит.',
+      sentPhotoHint: (name) =>
+          'Фотография исчезнет, как только $name её посмотрит.',
+      sentVideoHint: (name) =>
+          'Видео исчезнет, как только $name его посмотрит.',
       close: 'Закрыть',
       closeAndDelete: 'Удалить и закрыть',
       closeVoiceTitle: 'Закрыть голосовое сообщение',
@@ -1692,6 +1751,14 @@ abstract final class ChromeStringsPresets {
       roundElsewhere: (name) =>
           'Одноразовое видеосообщение. Отправитель: $name. Откройте его на '
           'телефоне.',
+      photoElsewhere: (name) =>
+          'Исчезающая фотография. Отправитель: $name. Откройте её на телефоне.',
+      videoElsewhere: (name) =>
+          'Исчезающее видео. Отправитель: $name. Откройте его на телефоне.',
+      veiled: const VeiledMediaStrings(
+        photo: 'Исчезающая фотография',
+        video: 'Исчезающее видео',
+      ),
       spent: const SpentMediaStrings(
         photo: 'Истёкшая фотография',
         video: 'Истёкшее видео',

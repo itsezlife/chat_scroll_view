@@ -331,7 +331,10 @@ void main() {
       spent: true,
     );
     final whole = of(MediaLifetime.once, opened: false);
-    expect(whole.thumbs, hasLength(1));
+    expect(whole.isVeiled, isTrue);
+    expect(whole.thumbs, isEmpty);
+    expect(whole.text.plain, isEmpty);
+    expect(spent.isVeiled, isFalse);
     expect(of(MediaLifetime.once, opened: true), spent);
     expect(whole.toSpent(), spent);
     final stays = of(MediaLifetime.none, opened: true);

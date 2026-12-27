@@ -63,6 +63,11 @@ final class MediaItem {
   /// How long the item can be seen or heard once opened.
   final MediaLifetime lifetime;
 
+  /// Whether the item is a picture nobody sees until they open it: it goes
+  /// after that. No place shows it or its caption beside its own row, and
+  /// the row shows it veiled.
+  bool get isVeiled => lifetime.isLimited && kind.isPicture;
+
   /// What only audio has (a waveform, or a title and a performer); null for
   /// an item that is not audio, and for audio nothing more is known of.
   final AudioDetails? audio;

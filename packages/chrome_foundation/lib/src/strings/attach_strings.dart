@@ -1,4 +1,5 @@
 import 'package:chrome_foundation/src/strings/attach_box_strings.dart';
+import 'package:chrome_foundation/src/strings/attach_timer_strings.dart';
 import 'package:chrome_foundation/src/strings/attach_drop_strings.dart';
 import 'package:chrome_foundation/src/strings/attach_files_strings.dart';
 
@@ -72,6 +73,7 @@ final class AttachStrings {
     required this.replaceItem,
     required this.editItem,
     required this.setTimer,
+    required this.timer,
     required this.sendAsMedia,
     required this.groupAll,
     required this.ungroupAll,
@@ -301,6 +303,9 @@ final class AttachStrings {
 
   /// An item action that sets a self-destruct timer.
   final String setTimer;
+
+  /// The words of the choice [setTimer] opens.
+  final AttachTimerStrings timer;
 
   /// The More menu entry that sends files as media.
   final String sendAsMedia;

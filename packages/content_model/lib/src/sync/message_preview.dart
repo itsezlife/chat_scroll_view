@@ -185,6 +185,9 @@ final class MessagePreview {
   /// Once [opened], a message with an item that goes after it was opened is
   /// [toSpent], its caption with it.
   ///
+  /// A picture that goes once it was opened ([MediaItem.isVeiled]) is told by
+  /// its kind alone: no thumb and no caption.
+  ///
   /// A file or a voice message has no thumb. [fileName] is the first item's
   /// name, so an album of files reads as its first file, as one of a single
   /// file does. [service] makes the body a service line
@@ -222,6 +225,9 @@ final class MessagePreview {
         viewOnce: true,
         spent: true,
       );
+    }
+    if (media.any((item) => item.isVeiled)) {
+      return MessagePreview(kind: kind, count: media.length, viewOnce: true);
     }
     final names =
         kind == MessagePreviewKind.music &&
@@ -269,6 +275,18 @@ final class MessagePreview {
   /// Whether that item was opened and is gone: a place says only so, by
   /// [kind], and there is nothing else to show.
   final bool spent;
+
+  /// Whether it is a picture nobody sees until they open it, so it is told by
+  /// a word of its own.
+  bool get isVeiled =>
+      viewOnce &&
+      !spent &&
+      switch (kind) {
+        MessagePreviewKind.photo ||
+        MessagePreviewKind.video ||
+        MessagePreviewKind.gif => true,
+        _ => false,
+      };
 
   /// The preview once the message was opened: what it had is gone when it was
   /// [viewOnce], and any other one is as it was.

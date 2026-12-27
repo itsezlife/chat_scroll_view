@@ -1,5 +1,5 @@
 import 'package:chrome_foundation/chrome_foundation.dart'
-    show SpentMediaStrings;
+    show SpentMediaStrings, VeiledMediaStrings;
 import 'package:content_model/content_model.dart'
     show MediaItemKind, MessagePreviewKind;
 
@@ -23,4 +23,17 @@ abstract final class SpentMediaWords {
         MessagePreviewKind.video || MessagePreviewKind.gif => strings.video,
         _ => strings.photo,
       };
+}
+
+/// Which of the [VeiledMediaStrings] a picture not opened yet reads.
+abstract final class VeiledMediaWords {
+  /// The word for an item of [kind].
+  static String ofItem(MediaItemKind kind, VeiledMediaStrings strings) =>
+      kind == MediaItemKind.photo ? strings.photo : strings.video;
+
+  /// The word for a preview of [kind].
+  static String ofPreview(
+    MessagePreviewKind kind,
+    VeiledMediaStrings strings,
+  ) => kind == MessagePreviewKind.photo ? strings.photo : strings.video;
 }

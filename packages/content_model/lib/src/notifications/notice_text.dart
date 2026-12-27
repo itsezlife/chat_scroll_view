@@ -31,6 +31,10 @@ abstract interface class NoticeStrings {
   /// "Voice message".
   String previewWord(MessagePreviewKind kind, int count);
 
+  /// A photo or a video that goes after it is opened, not opened yet:
+  /// "Self-destructing photo".
+  String veiledWord(MessagePreviewKind kind);
+
   /// A message of [kind] whose media went once it was opened: "Expired voice
   /// message".
   String spentWord(MessagePreviewKind kind);
@@ -110,6 +114,7 @@ final class NoticeText {
   static String bodyOf(MessagePreview? preview, NoticeStrings strings) {
     if (preview == null) return strings.newMessage;
     if (preview.spent) return strings.spentWord(preview.kind);
+    if (preview.isVeiled) return strings.veiledWord(preview.kind);
     final text = preview.text.plain.trim();
     String word() => strings.previewWord(preview.kind, preview.count);
     final words = switch (preview.kind) {

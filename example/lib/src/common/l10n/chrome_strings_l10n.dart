@@ -244,6 +244,18 @@ abstract final class ChromeStringsL10n {
       replaceItem: l10n.attachReplaceItem,
       editItem: l10n.attachEditItem,
       setTimer: l10n.attachSetTimer,
+      timer: AttachTimerStrings(
+        about: l10n.attachTimerAbout,
+        once: l10n.attachTimerOnce,
+        seconds: l10n.attachTimerSeconds,
+        never: l10n.attachTimerNever,
+        photoOnce: l10n.attachTimerPhotoOnce,
+        videoOnce: l10n.attachTimerVideoOnce,
+        photoSeconds: l10n.attachTimerPhotoSeconds,
+        videoSeconds: l10n.attachTimerVideoSeconds,
+        photoKept: l10n.attachTimerPhotoKept,
+        videoKept: l10n.attachTimerVideoKept,
+      ),
       sendAsMedia: l10n.attachSendAsMedia,
       groupAll: l10n.attachGroupAll,
       ungroupAll: l10n.attachUngroupAll,
@@ -392,6 +404,10 @@ abstract final class ChromeStringsL10n {
       album: l10n.chatListAlbum,
       photos: l10n.chatListPhotos,
       media: l10n.chatListMedia,
+      veiled: VeiledMediaStrings(
+        photo: l10n.veiledPhoto,
+        video: l10n.veiledVideo,
+      ),
       spent: _spentMedia(l10n),
       header: ChatListHeaderStrings(
         title: l10n.chatListHeaderTitle,
@@ -739,6 +755,12 @@ abstract final class ChromeStringsL10n {
     viewOnce: ViewOnceStrings(
       voiceHint: l10n.viewOnceVoiceHint,
       roundHint: l10n.viewOnceRoundHint,
+      photoHint: l10n.viewOncePhotoHint,
+      videoHint: l10n.viewOnceVideoHint,
+      sentPhotoHint: l10n.viewOnceSentPhotoHint,
+      sentVideoHint: l10n.viewOnceSentVideoHint,
+      photoElsewhere: l10n.viewOncePhotoElsewhere,
+      videoElsewhere: l10n.viewOnceVideoElsewhere,
       sentVoiceHint: l10n.viewOnceSentVoiceHint,
       sentRoundHint: l10n.viewOnceSentRoundHint,
       close: l10n.viewOnceClose,
@@ -753,6 +775,10 @@ abstract final class ChromeStringsL10n {
       screenRecorded: l10n.viewOnceScreenRecorded,
       voiceElsewhere: l10n.viewOnceVoiceElsewhere,
       roundElsewhere: l10n.viewOnceRoundElsewhere,
+      veiled: VeiledMediaStrings(
+        photo: l10n.veiledPhoto,
+        video: l10n.veiledVideo,
+      ),
       spent: _spentMedia(l10n),
     ),
   );

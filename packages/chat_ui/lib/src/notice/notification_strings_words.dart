@@ -64,6 +64,10 @@ final class NotificationStringsWords implements NoticeStrings {
   };
 
   @override
+  String veiledWord(MessagePreviewKind kind) =>
+      VeiledMediaWords.ofPreview(kind, chatList.veiled);
+
+  @override
   String spentWord(MessagePreviewKind kind) =>
       SpentMediaWords.ofPreview(kind, chatList.spent);
 

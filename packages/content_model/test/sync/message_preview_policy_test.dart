@@ -110,6 +110,24 @@ void main() {
     });
   });
 
+  test('a picture seen once or for a while is told by its kind alone', () {
+    for (final forms in [lists, replies]) {
+      for (final lifetime in const [
+        MediaLifetime.once,
+        MediaLifetime.seconds(10),
+      ]) {
+        for (final item in [
+          MediaItemFixtures.photo(lifetime: lifetime),
+          MediaItemFixtures.video(lifetime: lifetime),
+        ]) {
+          expect(texts(forms, item, body: caption), List.filled(4, ''));
+          expect(thumbs(forms, item), [0, 0, 0, 0]);
+          expect(MessagePreview.of(caption, media: [item]).viewOnce, isTrue);
+        }
+      }
+    }
+  });
+
   test('V-58, P-71: a voice not listened to is marked on the desktop', () {
     for (final forms in [lists, replies]) {
       expect(

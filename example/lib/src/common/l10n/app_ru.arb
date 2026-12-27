@@ -2680,5 +2680,79 @@
   "nowPlayingRepeat": "Повтор",
   "@nowPlayingRepeat": {
     "description": "A button of the system entry of what plays: what repeats."
-  }
+  },
+  "veiledPhoto": "Исчезающая фотография",
+  "veiledVideo": "Исчезающее видео",
+  "viewOncePhotoHint": "Эту фотографию можно посмотреть только один раз.",
+  "viewOnceVideoHint": "Это видео можно посмотреть только один раз.",
+  "viewOnceSentPhotoHint": "Фотография исчезнет, как только {name} её посмотрит.",
+  "@viewOnceSentPhotoHint": {
+    "description": "A person by name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "viewOnceSentVideoHint": "Видео исчезнет, как только {name} его посмотрит.",
+  "@viewOnceSentVideoHint": {
+    "description": "A person by name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "viewOncePhotoElsewhere": "Исчезающая фотография. Отправитель: {name}. Откройте её на телефоне.",
+  "@viewOncePhotoElsewhere": {
+    "description": "A person by name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "viewOnceVideoElsewhere": "Исчезающее видео. Отправитель: {name}. Откройте его на телефоне.",
+  "@viewOnceVideoElsewhere": {
+    "description": "A person by name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "attachTimerAbout": "Выберите, через какое время после открытия медиафайл исчезнет.",
+  "attachTimerOnce": "Один просмотр",
+  "attachTimerSeconds": "{seconds, plural, one{{seconds} секунда} few{{seconds} секунды} many{{seconds} секунд} other{{seconds} секунды}}",
+  "@attachTimerSeconds": {
+    "description": "How many seconds.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "attachTimerNever": "Не удалять",
+  "attachTimerPhotoOnce": "Фотография исчезнет после просмотра.",
+  "attachTimerVideoOnce": "Видео исчезнет после просмотра.",
+  "attachTimerPhotoSeconds": "{seconds, plural, one{Фотография исчезнет через {seconds} секунду после открытия.} few{Фотография исчезнет через {seconds} секунды после открытия.} many{Фотография исчезнет через {seconds} секунд после открытия.} other{Фотография исчезнет через {seconds} секунды после открытия.}}",
+  "@attachTimerPhotoSeconds": {
+    "description": "How many seconds.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "attachTimerVideoSeconds": "{seconds, plural, one{Видео исчезнет через {seconds} секунду после открытия.} few{Видео исчезнет через {seconds} секунды после открытия.} many{Видео исчезнет через {seconds} секунд после открытия.} other{Видео исчезнет через {seconds} секунды после открытия.}}",
+  "@attachTimerVideoSeconds": {
+    "description": "How many seconds.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "attachTimerPhotoKept": "Фотография не будет удалена.",
+  "attachTimerVideoKept": "Видео не будет удалено."
 }

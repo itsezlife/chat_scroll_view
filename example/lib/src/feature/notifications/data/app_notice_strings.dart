@@ -50,6 +50,9 @@ final class AppNoticeStrings implements NoticeStrings {
       _words.previewWord(kind, count);
 
   @override
+  String veiledWord(MessagePreviewKind kind) => _words.veiledWord(kind);
+
+  @override
   String spentWord(MessagePreviewKind kind) => _words.spentWord(kind);
 
   @override

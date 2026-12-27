@@ -44,6 +44,13 @@ final class EnglishNoticeStrings implements NoticeStrings {
   }
 
   @override
+  String veiledWord(MessagePreviewKind kind) => switch (kind) {
+    MessagePreviewKind.video ||
+    MessagePreviewKind.gif => 'Self-destructing video',
+    _ => 'Self-destructing photo',
+  };
+
+  @override
   String spentWord(MessagePreviewKind kind) => switch (kind) {
     MessagePreviewKind.voice => 'Expired voice message',
     MessagePreviewKind.roundVideo => 'Expired video message',

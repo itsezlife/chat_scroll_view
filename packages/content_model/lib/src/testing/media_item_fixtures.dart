@@ -60,6 +60,46 @@ abstract final class MediaItemFixtures {
     ),
   );
 
+  /// A photo.
+  static MediaItem photo({
+    String id = 'photo',
+    MediaLifetime lifetime = MediaLifetime.none,
+    bool spoiler = false,
+  }) => MediaItem(
+    id: MediaItemId(id),
+    kind: MediaItemKind.photo,
+    lifetime: lifetime,
+    spoiler: spoiler,
+    descriptor: ContentDescriptor(
+      key: ContentKey.document(id),
+      mediaForm: MediaForm.still,
+      mimeType: 'image/jpeg',
+      byteSize: 240000,
+      size: const ContentSize(1200, 800),
+      thumbnail: ThumbnailRef('thumb:$id'),
+    ),
+  );
+
+  /// A video with sound.
+  static MediaItem video({
+    String id = 'video',
+    Duration duration = const Duration(seconds: 14),
+    MediaLifetime lifetime = MediaLifetime.none,
+  }) => MediaItem(
+    id: MediaItemId(id),
+    kind: MediaItemKind.video,
+    lifetime: lifetime,
+    descriptor: ContentDescriptor(
+      key: ContentKey.document(id),
+      mediaForm: MediaForm.video,
+      mimeType: 'video/mp4',
+      byteSize: 5200000,
+      size: const ContentSize(1280, 720),
+      duration: duration,
+      thumbnail: ThumbnailRef('thumb:$id'),
+    ),
+  );
+
   /// A round video message.
   static MediaItem round({
     String id = 'round',
