@@ -4585,6 +4585,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get veiledVideo => 'Исчезающее видео';
 
   @override
+  String get veiledVoice => 'Одноразовое голосовое сообщение';
+
+  @override
+  String get veiledRound => 'Одноразовое видеосообщение';
+
+  @override
   String veiledSeconds(int seconds) {
     return '$seconds с';
   }

@@ -6950,6 +6950,18 @@ abstract class AppLocalizations {
   /// **'Исчезающее видео'**
   String get veiledVideo;
 
+  /// No description provided for @veiledVoice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Одноразовое голосовое сообщение'**
+  String get veiledVoice;
+
+  /// No description provided for @veiledRound.
+  ///
+  /// In ru, this message translates to:
+  /// **'Одноразовое видеосообщение'**
+  String get veiledRound;
+
   /// How many seconds a photo or a video stays once opened, over its picture.
   ///
   /// In ru, this message translates to:

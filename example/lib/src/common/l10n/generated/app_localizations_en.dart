@@ -4607,6 +4607,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get veiledVideo => 'Self-destructing video';
 
   @override
+  String get veiledVoice => 'One-time voice message';
+
+  @override
+  String get veiledRound => 'One-time video message';
+
+  @override
   String veiledSeconds(int seconds) {
     return '${seconds}s';
   }

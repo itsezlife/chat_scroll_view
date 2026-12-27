@@ -25,15 +25,25 @@ abstract final class SpentMediaWords {
       };
 }
 
-/// Which of the [VeiledMediaStrings] a picture not opened yet reads.
+/// Which of the [VeiledMediaStrings] media not opened yet reads.
 abstract final class VeiledMediaWords {
   /// The word for an item of [kind].
   static String ofItem(MediaItemKind kind, VeiledMediaStrings strings) =>
-      kind == MediaItemKind.photo ? strings.photo : strings.video;
+      switch (kind) {
+        MediaItemKind.photo => strings.photo,
+        MediaItemKind.voice => strings.voice,
+        MediaItemKind.round => strings.round,
+        _ => strings.video,
+      };
 
   /// The word for a preview of [kind].
   static String ofPreview(
     MessagePreviewKind kind,
     VeiledMediaStrings strings,
-  ) => kind == MessagePreviewKind.photo ? strings.photo : strings.video;
+  ) => switch (kind) {
+    MessagePreviewKind.photo => strings.photo,
+    MessagePreviewKind.voice => strings.voice,
+    MessagePreviewKind.roundVideo => strings.round,
+    _ => strings.video,
+  };
 }

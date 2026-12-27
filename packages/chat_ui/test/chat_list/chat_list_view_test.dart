@@ -133,6 +133,44 @@ void main() {
     });
   });
 
+  group('a recording to be opened once', () {
+    List<ChatSummary> recordings() => [
+      for (final (n, kind) in const [
+        (1, MessagePreviewKind.voice),
+        (2, MessagePreviewKind.roundVideo),
+      ])
+        chat(
+          n,
+          ago: n,
+          content: MessagePreview(kind: kind, viewOnce: true),
+        ),
+    ];
+
+    for (final MapEntry(key: platform, value: words)
+        in const <TargetPlatform, List<String>>{
+          TargetPlatform.android: [
+            'One-time voice message',
+            'One-time video message',
+          ],
+          TargetPlatform.iOS: ['Voice message', 'Video message'],
+          TargetPlatform.macOS: [
+            'One-time voice message',
+            'One-time video message',
+          ],
+        }.entries) {
+      testWidgets(
+        'is named by the words of ${platform.name}',
+        (tester) async {
+          await pumpList(tester, width: 600, cached: recordings());
+          for (final text in words) {
+            expect(previewText(text), findsOneWidget);
+          }
+        },
+        variant: TargetPlatformVariant.only(platform),
+      );
+    }
+  });
+
   group('row variants', () {
     testWidgets('a direct chat: title, preview, time, no prefix', (
       tester,

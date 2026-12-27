@@ -147,7 +147,7 @@ final class MessagePreviewForm {
 /// | A song | "performer - title", missing ones named | "title — performer" | "performer – title", a missing title named | "title - performer" |
 /// | A song's cover | no | yes | no | no |
 /// | A round video's picture | yes | not when seen once | yes | yes |
-/// | A word for one opened once | no | no | yes | no |
+/// | A word for one opened once | yes | no | yes | yes |
 /// | A dot when not listened to | no | no | yes | no |
 ///
 /// A reply differs in:
@@ -178,8 +178,12 @@ final class MessagePreviewPolicy {
       namesMissingPerformer: true,
       recordingCaption: RecordingCaption.afterGlyph,
       glyphs: {MessagePreviewKind.music},
+      namesViewOnce: true,
     ),
-    reply: MessagePreviewForm(song: SongPreviewText.caption),
+    reply: MessagePreviewForm(
+      song: SongPreviewText.caption,
+      namesViewOnce: true,
+    ),
   );
 
   /// See the tables.
@@ -230,6 +234,7 @@ final class MessagePreviewPolicy {
     separator: ' - ',
     recordingCaption: RecordingCaption.afterWord,
     glyphs: {MessagePreviewKind.music},
+    namesViewOnce: true,
   );
 
   /// A chat list row's.

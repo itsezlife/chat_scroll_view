@@ -409,6 +409,8 @@ abstract final class ChromeStringsL10n {
       veiled: VeiledMediaStrings(
         photo: l10n.veiledPhoto,
         video: l10n.veiledVideo,
+        voice: l10n.veiledVoice,
+        round: l10n.veiledRound,
         seconds: l10n.veiledSeconds,
       ),
       spent: _spentMedia(l10n),
@@ -781,6 +783,8 @@ abstract final class ChromeStringsL10n {
       veiled: VeiledMediaStrings(
         photo: l10n.veiledPhoto,
         video: l10n.veiledVideo,
+        voice: l10n.veiledVoice,
+        round: l10n.veiledRound,
         seconds: l10n.veiledSeconds,
       ),
       spent: _spentMedia(l10n),

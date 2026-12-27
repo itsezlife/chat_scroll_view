@@ -45,10 +45,15 @@ class ChatListRowCell extends StatelessWidget {
     this.reordering = false,
     this.dropTarget = false,
     this.saved = false,
+    this.namesViewOnce = true,
     this.activity,
     this.online,
     super.key,
   });
+
+  /// Whether a voice message or a round video that can be opened once is
+  /// named as such.
+  final bool namesViewOnce;
 
   /// The send action shown in the preview's place; null for none.
   final ChatActivityLabel? activity;
@@ -110,7 +115,12 @@ class ChatListRowCell extends StatelessWidget {
       ChromeTypography.of(context),
       tokens.preview,
     );
-    final line = ChatListPreviewLine.of(row, strings, now: now);
+    final line = ChatListPreviewLine.of(
+      row,
+      strings,
+      now: now,
+      namesViewOnce: namesViewOnce,
+    );
     final use24h = MediaQuery.alwaysUse24HourFormatOf(context);
     final date = switch (row.date) {
       final date? => dateText(strings, date, now, use24h: use24h),

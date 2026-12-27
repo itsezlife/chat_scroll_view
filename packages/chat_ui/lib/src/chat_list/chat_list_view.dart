@@ -180,8 +180,14 @@ class ChatListView extends StatefulWidget {
     this.swipeStyle = ChatListSwipeStyle.$Android,
     this.onScrolled,
     this.collapseExtent = 0,
+    this.namesViewOnce,
     super.key,
   });
+
+  /// Whether a voice message or a round video that can be opened once is
+  /// named as such in its row ("One-time voice message"); null for the
+  /// platform's ([MessagePreviewPolicy.chatList]).
+  final bool? namesViewOnce;
 
   /// How rows swipe; null for the platform's preset
   /// ([ChatListSwipePolicy.forPlatform], on the web by the window's width
@@ -1155,6 +1161,18 @@ class _ChatListViewState extends State<ChatListView>
     });
   }
 
+  bool get _namesViewOnce =>
+      widget.namesViewOnce ??
+      switch (defaultTargetPlatform) {
+        _ when kIsWeb => MessagePreviewPolicy.web,
+        TargetPlatform.android ||
+        TargetPlatform.fuchsia => MessagePreviewPolicy.android,
+        TargetPlatform.iOS => MessagePreviewPolicy.ios,
+        TargetPlatform.macOS ||
+        TargetPlatform.windows ||
+        TargetPlatform.linux => MessagePreviewPolicy.desktop,
+      }.chatList.namesViewOnce;
+
   ChatListSwipePolicy get _swipePolicy =>
       widget.swipePolicy ??
       ChatListSwipePolicy.forPlatform(
@@ -1269,6 +1287,7 @@ class _ChatListViewState extends State<ChatListView>
           builder: (context, now) {
             final cell = ChatListRowCell(
               row: row,
+              namesViewOnce: _namesViewOnce,
               now: now,
               style: widget.style,
               growth: growth,

@@ -495,6 +495,8 @@ abstract final class ChromeStringsPresets {
       veiled: VeiledMediaStrings(
         photo: 'Self-destructing photo',
         video: 'Self-destructing video',
+        voice: 'One-time voice message',
+        round: 'One-time video message',
         seconds: (seconds) => '${seconds}s',
       ),
       spent: const SpentMediaStrings(
@@ -870,6 +872,8 @@ abstract final class ChromeStringsPresets {
       veiled: VeiledMediaStrings(
         photo: 'Self-destructing photo',
         video: 'Self-destructing video',
+        voice: 'One-time voice message',
+        round: 'One-time video message',
         seconds: (seconds) => '${seconds}s',
       ),
       spent: const SpentMediaStrings(
@@ -1390,6 +1394,8 @@ abstract final class ChromeStringsPresets {
       veiled: VeiledMediaStrings(
         photo: 'Исчезающая фотография',
         video: 'Исчезающее видео',
+        voice: 'Одноразовое голосовое сообщение',
+        round: 'Одноразовое видеосообщение',
         seconds: (seconds) => '$seconds с',
       ),
       spent: const SpentMediaStrings(
@@ -1765,6 +1771,8 @@ abstract final class ChromeStringsPresets {
       veiled: VeiledMediaStrings(
         photo: 'Исчезающая фотография',
         video: 'Исчезающее видео',
+        voice: 'Одноразовое голосовое сообщение',
+        round: 'Одноразовое видеосообщение',
         seconds: (seconds) => '$seconds с',
       ),
       spent: const SpentMediaStrings(

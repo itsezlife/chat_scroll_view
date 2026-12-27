@@ -2683,6 +2683,8 @@
   },
   "veiledPhoto": "Исчезающая фотография",
   "veiledVideo": "Исчезающее видео",
+  "veiledVoice": "Одноразовое голосовое сообщение",
+  "veiledRound": "Одноразовое видеосообщение",
   "veiledSeconds": "{seconds} с",
   "@veiledSeconds": {
     "description": "How many seconds a photo or a video stays once opened, over its picture.",

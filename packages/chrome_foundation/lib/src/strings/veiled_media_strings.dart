@@ -8,6 +8,8 @@ final class VeiledMediaStrings {
   const VeiledMediaStrings({
     required this.photo,
     required this.video,
+    required this.voice,
+    required this.round,
     required this.seconds,
   });
 
@@ -16,6 +18,13 @@ final class VeiledMediaStrings {
 
   /// A video.
   final String video;
+
+  /// A voice message that can be listened to once ("One-time voice
+  /// message").
+  final String voice;
+
+  /// A round video that can be watched once.
+  final String round;
 
   /// How many seconds it stays, over its picture ("10s").
   final String Function(int seconds) seconds;

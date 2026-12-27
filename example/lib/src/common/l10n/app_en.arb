@@ -1142,6 +1142,8 @@
   "nowPlayingRepeat": "Repeat",
   "veiledPhoto": "Self-destructing photo",
   "veiledVideo": "Self-destructing video",
+  "veiledVoice": "One-time voice message",
+  "veiledRound": "One-time video message",
   "veiledSeconds": "{seconds}s",
   "viewOncePhotoHint": "This photo can only be viewed once.",
   "viewOnceVideoHint": "This video can only be viewed once.",

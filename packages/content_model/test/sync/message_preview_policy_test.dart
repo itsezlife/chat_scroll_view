@@ -80,7 +80,11 @@ void main() {
     test('a word for one opened once', () {
       expect(
         [for (final form in lists) form.namesViewOnce],
-        [false, false, true, false],
+        [true, false, true, true],
+      );
+      expect(
+        [for (final form in replies) form.namesViewOnce],
+        [true, false, true, true],
       );
     });
   });

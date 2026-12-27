@@ -310,6 +310,15 @@ final class MessagePreview {
   /// [kind], and there is nothing else to show.
   final bool spent;
 
+  /// Whether it is a voice message or a round video that can be opened once
+  /// and was not yet: a place may name it so
+  /// ([MessagePreviewForm.namesViewOnce]).
+  bool get isRecordingOnce =>
+      viewOnce &&
+      !spent &&
+      (kind == MessagePreviewKind.voice ||
+          kind == MessagePreviewKind.roundVideo);
+
   /// Whether it is a picture nobody sees until they open it, so it is told by
   /// a word of its own.
   bool get isVeiled =>

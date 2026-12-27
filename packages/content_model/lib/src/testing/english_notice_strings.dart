@@ -47,6 +47,8 @@ final class EnglishNoticeStrings implements NoticeStrings {
   String veiledWord(MessagePreviewKind kind) => switch (kind) {
     MessagePreviewKind.video ||
     MessagePreviewKind.gif => 'Self-destructing video',
+    MessagePreviewKind.voice => 'One-time voice message',
+    MessagePreviewKind.roundVideo => 'One-time video message',
     _ => 'Self-destructing photo',
   };
 
