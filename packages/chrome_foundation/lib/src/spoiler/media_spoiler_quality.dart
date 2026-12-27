@@ -1,3 +1,4 @@
+import 'package:chrome_foundation/src/motion/spoiler_particle_motion.dart';
 import 'package:flutter/foundation.dart';
 
 /// How much hiding a picture may cost: a budget over what its look asks for.
@@ -24,21 +25,21 @@ final class MediaSpoilerQuality {
   const MediaSpoilerQuality.high()
     : this(
         maxParticles: 900,
-        frameInterval: const Duration(microseconds: 16667),
+        frameInterval: SpoilerParticleMotion.sixtyPerSecond,
       );
 
   /// For a device of the middle.
   const MediaSpoilerQuality.average()
     : this(
         maxParticles: 600,
-        frameInterval: const Duration(microseconds: 33333),
+        frameInterval: SpoilerParticleMotion.thirtyPerSecond,
       );
 
   /// For a slow device.
   const MediaSpoilerQuality.low()
     : this(
         maxParticles: 300,
-        frameInterval: const Duration(microseconds: 33333),
+        frameInterval: SpoilerParticleMotion.thirtyPerSecond,
         density: 0.5,
       );
 

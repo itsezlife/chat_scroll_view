@@ -605,6 +605,9 @@ void main() {
       final rig = await ConfirmBoxRig.open(
         tester,
         files: [photo('a.jpg')],
+        // Without the particles of a hidden picture, which never settle.
+        wrap: (app) =>
+            ChromeMotionScope(speed: ChromeMotionSpeed.instant, child: app),
         slots: ConfirmBoxSlots(
           header: (_) => const SizedBox(key: ValueKey('reply'), height: 20),
           itemEntries: (context, item) => [
