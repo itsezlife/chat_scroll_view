@@ -68,7 +68,9 @@ final class AccountFeed$Fake implements AccountFeed {
   // Whether its media was opened is the row's own, not its body's.
   CachedMessage _rowOf(CachedMessage row) {
     final told = _rows.encode(_history.rowOf(row));
-    return row.contentOpened ? told.withContentOpened() : told;
+    return row.contentOpened
+        ? told.withContentOpened(at: row.contentOpenedAt)
+        : told;
   }
 
   @override

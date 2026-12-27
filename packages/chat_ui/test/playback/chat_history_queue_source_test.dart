@@ -179,7 +179,7 @@ void main() {
     source.addListener(told.add);
     await newer(source, 1);
     expect(told, isEmpty);
-    server.tell(SyncChatChanges(testChat, opened: const {2, 77}));
+    server.tell(SyncChatChanges(testChat, opened: const {2: null, 77: null}));
     expect(
       told.single,
       isA<PlaybackSourceChange$Put>()

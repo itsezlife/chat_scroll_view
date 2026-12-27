@@ -25,9 +25,9 @@ import 'package:mpx_core/mpx_core.dart'
 import 'package:mpx_player/mpx_player.dart';
 
 /// Has the device's copy of the account say that the messages of a chat, by
-/// their rows, were opened here.
+/// their rows, were opened here, and when.
 typedef MarkContentOpened =
-    Future<void> Function(CachedChatId chat, Set<int> ids);
+    Future<void> Function(CachedChatId chat, Set<int> ids, DateTime at);
 
 /// The one player of the app and everything that stands over it: the bar, the
 /// full player, the floating round video and the system's own controls.
@@ -67,6 +67,7 @@ final class AppPlayback {
     void Function(MediaItem item)? know,
     ViewOnceDevice device = const ViewOnceDevice$None(),
     TrackedTransfers? transfers,
+    DateTime Function() now = DateTime.now,
   }) : _hasTouch = hasTouch,
        _arbiter = arbiter,
        _places = places,
@@ -80,7 +81,8 @@ final class AppPlayback {
        _words = words,
        _know = know,
        _device = device,
-       _transfers = transfers {
+       _transfers = transfers,
+       _now = now {
     onceSettings.addListener(_onOnceSettings);
   }
 
@@ -100,6 +102,7 @@ final class AppPlayback {
   final void Function(MediaItem item)? _know;
   final TrackedTransfers? _transfers;
   final ViewOnceDevice _device;
+  final DateTime Function() _now;
 
   // Made with the first screen that reads any of it, not by the app's start.
   _Players? _$players;
@@ -111,11 +114,12 @@ final class AppPlayback {
   _Players _make() {
     final opened = ContentOpened(
       policy: ChatListenedSink.policyOf(platform),
-      mark: (chat, ids) {
+      mark: (chat, ids, at) {
         openedContent.add(chat, ids);
-        return _mark(chat, ids);
+        return _mark(chat, ids, at);
       },
       report: _report,
+      now: _now,
     );
     final player = PolicySharedPlayer(
       backends: backends,

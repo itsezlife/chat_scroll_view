@@ -788,25 +788,31 @@ final class ChatServer$Fake {
 
   void _open(_ChatLog chat, List<int> messages) {
     final fresh = [
-      for (final id in messages)
-        if (chat.opened.add(id)) id,
+      for (final id in {...messages})
+        if (!chat.opened.containsKey(id)) id,
     ]..sort();
     if (fresh.isEmpty) return;
+    final at = _serverNow();
+    for (final id in fresh) {
+      chat.opened[id] = at;
+    }
     _persist();
-    _changed(ChatServerChange.contentOpened(chat.id, fresh));
+    _changed(ChatServerChange.contentOpened(chat.id, fresh, at: at));
   }
 
   /// Whether the message [id] of [chatId] was opened, as the user is told it.
   bool isContentOpened(ChatId chatId, int id) =>
-      _$chats[chatId]?.opened.contains(id) ?? false;
+      _$chats[chatId]?.opened.containsKey(id) ?? false;
 
-  /// The messages of [chatId] that were opened.
-  Iterable<int> openedIn(ChatId chatId) => _$chats[chatId]?.opened ?? const {};
+  /// The messages of [chatId] that were opened, and when.
+  Map<int, DateTime?> openedIn(ChatId chatId) =>
+      _$chats[chatId]?.opened ?? const {};
 
   /// What the server keeps of the message [id] of [chatId] apart from it.
   ChatServerMarks marksOf(ChatId chatId, int id) => (
     reactions: reactionsOf(chatId, id),
     contentOpened: isContentOpened(chatId, id),
+    contentOpenedAt: _$chats[chatId]?.opened[id],
   );
 
   /// The id [chatId] stores the message sent under [clientMessageId] at,
@@ -1077,7 +1083,7 @@ final class _ChatLog {
     int? readUpTo,
     HistoryChanges? changes,
     ChatServerReactions? reactions,
-    Set<int> opened = const {},
+    Map<int, DateTime?> opened = const {},
   }) : readUpTo = ValueNotifier(readUpTo),
        changes = changes ?? HistoryChanges(),
        reactions = reactions ?? ChatServerReactions(),
@@ -1121,8 +1127,8 @@ final class _ChatLog {
   /// The reactions of every message, stored or not.
   final ChatServerReactions reactions;
 
-  /// The messages opened, stored or not.
-  final Set<int> opened;
+  /// The messages opened, stored or not, and when.
+  final Map<int, DateTime?> opened;
   ChatServerScript? armed;
 
   /// Stores [message] at its id, the counter after it.

@@ -27,7 +27,7 @@ void main() {
   }) {
     final opened = ContentOpened(
       policy: policy,
-      mark: (chat, ids) async =>
+      mark: (chat, ids, at) async =>
           marked.addAll([for (final id in ids) (chat, id)]),
       report: report,
     );

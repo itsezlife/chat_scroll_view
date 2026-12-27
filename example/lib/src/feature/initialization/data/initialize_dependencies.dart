@@ -908,12 +908,12 @@ _dependencySteps = <String, _InitializationStep>{
       // it was recorded, which the engine alone does not know.
       transfers: context.localTransfers,
       self: () => account.backend.session.user?.id,
+      now: account.outbox.clock.now,
       mark: switch (account) {
-        Account$Synced(:final sync) => (chat, rows) => sync.engine.openedHere(
-          chat,
-          serverIdsOf(chat, rows),
-        ),
-        Account$Unsynced() => (_, _) async {},
+        Account$Synced(:final sync) =>
+          (chat, rows, at) =>
+              sync.engine.openedHere(chat, serverIdsOf(chat, rows), at: at),
+        Account$Unsynced() => (_, _, _) async {},
       },
       report: OpenedContentReport(
         server: account.backend.openedContent,

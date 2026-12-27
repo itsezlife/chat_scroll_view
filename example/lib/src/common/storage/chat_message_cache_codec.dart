@@ -94,6 +94,10 @@ final class _Encoder extends Converter<IChatMessage, CachedMessage> {
       ChatMessage$User(:final contentOpened) => contentOpened,
       _ => false,
     },
+    contentOpenedAt: switch (input) {
+      ChatMessage$User(:final contentOpenedAt) => contentOpenedAt,
+      _ => null,
+    },
     body: jsonEncode(switch (input) {
       ChatMessage$User(
         :final content,
@@ -209,6 +213,7 @@ final class _Decoder extends Converter<CachedMessage, IChatMessage> {
             : _media(body[_Key.media]),
         reactions: input.reactions,
         contentOpened: input.contentOpened,
+        contentOpenedAt: input.contentOpenedAt,
       ),
       _Kind.system => ChatMessage$System(
         id: input.id,

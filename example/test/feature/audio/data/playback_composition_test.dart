@@ -65,7 +65,7 @@ void main() {
     account: AccountCacheOwner.demo,
     hints: HintCounts(),
     self: () => null,
-    mark: (_, _) async {},
+    mark: (_, _, _) async {},
     report: OpenedContentReport(
       server: _NoServer(),
       reachable: ValueNotifier(false),

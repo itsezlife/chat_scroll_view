@@ -13,11 +13,13 @@ import 'package:content_model/content_model.dart';
 /// the same whichever wrote it.
 abstract final class ChatMessagePreview {
   /// The preview of [message]; a system message is a service line. Once
-  /// [opened], media that goes by it is gone from the preview too.
+  /// [opened] ([openedAt] a time, when it is known), media that goes by it is
+  /// gone from the preview too, or counted down.
   static MessagePreview of(
     IChatMessage message, {
     required DescribeContent describe,
     bool opened = false,
+    DateTime? openedAt,
   }) => switch (message) {
     ChatMessage$System(:final content) => MessagePreview.of(
       ChatBodyMarkdown.decode(content),
@@ -28,6 +30,10 @@ abstract final class ChatMessagePreview {
       media: message.media,
       describe: describe,
       opened: opened || message is ChatMessage$User && message.contentOpened,
+      openedAt: switch (message) {
+        ChatMessage$User(:final contentOpenedAt?) => contentOpenedAt,
+        _ => openedAt,
+      },
     ),
   };
 
@@ -39,6 +45,7 @@ abstract final class ChatMessagePreview {
     required DescribeContent describe,
     Map<String, Map<String, Object?>> media = const {},
     bool opened = false,
+    DateTime? openedAt,
   }) {
     final items = <MediaItem>[];
     for (final MapEntry(:key, :value) in media.entries) {
@@ -60,6 +67,7 @@ abstract final class ChatMessagePreview {
       media: items,
       describe: describe,
       opened: opened,
+      openedAt: openedAt,
     );
   }
 

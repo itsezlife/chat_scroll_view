@@ -38,8 +38,9 @@ final class ChatServerLog {
   /// The reactions, the shipped messages' too ([ChatServerReactions.toJson]).
   final Map<String, Object?> reactions;
 
-  /// The messages whose content was opened, the shipped ones too.
-  final Set<int> opened;
+  /// The messages whose content was opened, the shipped ones too, and when;
+  /// null for one kept from before the time was.
+  final Map<int, DateTime?> opened;
 
   @override
   bool operator ==(Object other) =>
@@ -49,7 +50,7 @@ final class ChatServerLog {
       listEquals(other.messages, messages) &&
       mapEquals(other.changes, changes) &&
       _$json.equals(other.reactions, reactions) &&
-      setEquals(other.opened, opened);
+      mapEquals(other.opened, opened);
 
   @override
   int get hashCode => Object.hash(
@@ -60,7 +61,7 @@ final class ChatServerLog {
       changes.entries.map((entry) => Object.hash(entry.key, entry.value)),
     ),
     _$json.hash(reactions),
-    Object.hashAllUnordered(opened),
+    Object.hashAllUnordered(opened.keys),
   );
 
   // The reactions are a JSON value: nested maps and lists compare by value.
@@ -81,7 +82,7 @@ final class ChatServerLog {
 /// | `messages` | [ChatServerLog.messages], a list of [ChatServerMessageCodec] objects |
 /// | `changes` | [ChatServerLog.changes], an object of [HistoryChangeCodec] objects by message id; left out when empty |
 /// | `reactions` | [ChatServerLog.reactions], [ChatServerReactions]' form; left out when empty |
-/// | `opened` | [ChatServerLog.opened], a list of ints, ascending; left out when empty |
+/// | `opened` | [ChatServerLog.opened], a list, ascending: `[id, µs]`, or an int without a time; left out when empty |
 ///
 /// Text that is not JSON, or not that shape, throws a [FormatException], the
 /// latter naming the field.
@@ -137,7 +138,13 @@ final class _StateEncoder
           },
         if (value.reactions.isNotEmpty) _LogKey.reactions: value.reactions,
         if (value.opened.isNotEmpty)
-          _LogKey.opened: value.opened.toList()..sort(),
+          _LogKey.opened: [
+            for (final id in value.opened.keys.toList()..sort())
+              switch (value.opened[id]) {
+                final at? => [id, at.microsecondsSinceEpoch],
+                null => id,
+              },
+          ],
       },
   };
 }
@@ -178,11 +185,22 @@ final class _StateDecoder
           value[_LogKey.reactions],
         ).toJson(),
         opened: switch (value[_LogKey.opened]) {
-          null => const {},
-          final List<Object?> ids when ids.every((id) => id is int) =>
-            ids.cast<int>().toSet(),
+          null => const <int, DateTime?>{},
+          final List<Object?> messages => {
+            for (final message in messages)
+              ...switch (message) {
+                final int id => {id: null},
+                [final int id, final int at] => {
+                  id: DateTime.fromMicrosecondsSinceEpoch(at, isUtc: true),
+                },
+                _ => throw FormatException(
+                  'Server chat $chatId "${_LogKey.opened}" is not a list of '
+                  'messages',
+                ),
+              },
+          },
           _ => throw FormatException(
-            'Server chat $chatId "${_LogKey.opened}" is not a list of ints',
+            'Server chat $chatId "${_LogKey.opened}" is not a list',
           ),
         },
       ),

@@ -31,7 +31,8 @@ abstract final class PlaybackComposition {
   /// [files] is where the messages' are read; [transfers] lend what must be
   /// here whole before it plays, and [hints] counts the hints shown.
   /// [mark] has the device's copy of the account say what [self], the user,
-  /// opened, and [report], owned here, tells the server. What was played once
+  /// opened and when, by the server's clock that [now] reckons, and [report],
+  /// owned here, tells the server. What was played once
   /// is kept for [account] by the ids of [serverIdOf]. [l10n] says what the system's own controls show.
   static AppPlayback compose({
     required TeardownStack teardowns,
@@ -48,6 +49,7 @@ abstract final class PlaybackComposition {
     required OpenedContentReport report,
     required AppLocalizations Function() l10n,
     int? Function(CachedChatId chat, int message)? serverIdOf,
+    DateTime Function() now = DateTime.now,
     MessageSoundFiles? files,
   }) {
     final memory = ChatPlaybackStore(namespace: 'playback');
@@ -72,6 +74,7 @@ abstract final class PlaybackComposition {
         hints: hints,
         self: self,
         mark: mark,
+        now: now,
         report: report,
         surface: () => ports.systemControls?.call(l10n()),
         words: () => ChromeStringsL10n.of(l10n()).player!,

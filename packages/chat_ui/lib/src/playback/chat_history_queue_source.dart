@@ -359,7 +359,7 @@ final class ChatHistoryQueueSource extends PlaybackSourceListeners {
       if (_newest == null || id > _newest!) _newest = id;
     }
     _take({
-      for (final id in changes.opened)
+      for (final id in changes.opened.keys)
         if (_known[id] case final known?) id: _opened(known),
     }, tellsNew: false);
     _readSoon();

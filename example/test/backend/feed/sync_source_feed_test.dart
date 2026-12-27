@@ -17,6 +17,7 @@ import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/backend/feed/account_feed.dart';
 import 'package:chat_scroll_view_example/src/backend/feed/sync_source_feed.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -53,6 +54,10 @@ void main() {
       ..openContent(chat, [0])
       ..editMessage(chat, 0, body: 'edited');
 
+    final openedAt = server.server
+        .marksOf(ChatId.ofAccount(chat), 0)
+        .contentOpenedAt;
+    expect(openedAt, isNotNull);
     expect(
       [
         for (final update in told)
@@ -71,7 +76,7 @@ void main() {
       [
         (0, silent: true),
         (1, silent: false),
-        SyncUpdate.contentOpened(chat, const [0]),
+        SyncUpdate.contentOpened(chat, const [0], at: openedAt),
         (0, opened: true),
       ],
     );

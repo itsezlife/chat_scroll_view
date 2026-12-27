@@ -70,7 +70,7 @@ void main() {
       serverIdOf: serverIdOf,
       hints: hints,
       self: () => me,
-      mark: (chat, ids) async => marked.add((chat, ids)),
+      mark: (chat, ids, at) async => marked.add((chat, ids)),
       report: FakeContentOpenedReport(),
       surface: () => system,
       words: () => ChromeStringsL10n.of(

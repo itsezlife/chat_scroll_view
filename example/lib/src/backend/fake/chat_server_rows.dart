@@ -35,6 +35,7 @@ final class ChatServerRows {
       media: mediaOf(message),
       reactions: marks.reactions,
       contentOpened: marks.contentOpened,
+      contentOpenedAt: marks.contentOpenedAt,
     );
   }
 

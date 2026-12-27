@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_change.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_log.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_script.dart';
@@ -282,7 +283,7 @@ void main() {
       expect(server.openedIn(chat), isEmpty);
 
       async.elapse(const Duration(seconds: 2));
-      expect(server.openedIn(chat), {0, 2});
+      expect(server.openedIn(chat).keys, {0, 2});
       server.dispose();
     });
   });
@@ -318,7 +319,7 @@ void main() {
       expect(server.openedIn(chat), isEmpty);
 
       server.peerOpensOnce(chat);
-      expect(server.openedIn(chat), {0});
+      expect(server.openedIn(chat).keys, {0});
       server.dispose();
     });
   });
@@ -539,7 +540,8 @@ void main() {
       addTearDown(second.dispose);
 
       expect(second.isContentOpened(chat, 3), isTrue);
-      expect(second.openedIn(chat), {3});
+      expect(second.openedIn(chat), first.openedIn(chat));
+      expect(second.openedIn(chat).keys, {3});
     });
 
     test('deletes and edits outlive the server: a stored message changes '
@@ -645,16 +647,49 @@ void main() {
       expect(codec.decode(kept)[const ChatId('ada')].hashCode, ada.hashCode);
     });
 
+    test('what was opened is told with when, by the server\'s clock', () async {
+      final now = DateTime.utc(2026, 1, 1, 12);
+      final server = ChatServer$Fake(seed: TestAccount.seed, now: () => now)
+        ..open(chat, nextId: 10);
+      addTearDown(server.dispose);
+      server.clockOffset.value = const Duration(hours: 1);
+      final told = <ChatServerChange>[];
+      final telling = server.changes.listen(told.add);
+      addTearDown(telling.cancel);
+      server
+        ..openContent(chat, [3])
+        ..openContent(chat, [3]);
+      await pumpEventQueue();
+
+      final at = now.add(const Duration(hours: 1));
+      expect(
+        told.single,
+        isA<ChatServerChange$ContentOpened>()
+            .having((change) => change.ids, 'ids', [3])
+            .having((change) => change.at, 'at', at),
+      );
+      expect(server.marksOf(chat, 3).contentOpenedAt, at);
+    });
+
     test('what was opened is kept in order, and a bad value is named', () {
       const codec = ChatServerStateCodec();
       final text = codec.encode({
-        chat: const ChatServerLog(nextId: 3, opened: {2, 1}),
+        chat: ChatServerLog(
+          nextId: 3,
+          opened: {2: DateTime.utc(1970, 1, 1, 0, 0, 1), 1: null},
+        ),
       });
 
-      expect(text, '{"$chat":{"nextId":3,"messages":[],"opened":[1,2]}}');
-      expect(codec.decode(text)[chat]!.opened, {1, 2});
       expect(
-        () => codec.decode(text.replaceFirst('[1,2]', '["1"]')),
+        text,
+        '{"$chat":{"nextId":3,"messages":[],"opened":[1,[2,1000000]]}}',
+      );
+      expect(codec.decode(text)[chat]!.opened, {
+        1: null,
+        2: DateTime.utc(1970, 1, 1, 0, 0, 1),
+      });
+      expect(
+        () => codec.decode(text.replaceFirst('[1,[2,1000000]]', '["1"]')),
         throwsA(
           isA<FormatException>().having(
             (error) => error.message,

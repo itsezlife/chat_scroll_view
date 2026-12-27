@@ -12,6 +12,7 @@ import 'generated/schema_v4.dart' as v4;
 import 'generated/schema_v5.dart' as v5;
 import 'generated/schema_v6.dart' as v6;
 import 'generated/schema_v7.dart' as v7;
+import 'generated/schema_v8.dart' as v8;
 
 void main() {
   late SchemaVerifier verifier;
@@ -354,6 +355,77 @@ void main() {
     final schema = await verifier.schemaAt(6);
     schema.rawDatabase
       ..execute('ALTER TABLE cached_messages ADD COLUMN content_opened INTEGER')
+      ..execute("INSERT INTO kv (k, vstring) VALUES ('k', 'v')")
+      ..execute(
+        'INSERT INTO cached_messages '
+        '(chat_id, id, sender, created_at, updated_at, body) '
+        "VALUES ('c', 1, 's', 5, 5, 'b')",
+      );
+    final database = Database.connect(
+      schema.newConnection(),
+      onAccountCacheDropped: (_, _, error, _) => dropped.add(error),
+    );
+    addTearDown(database.close);
+
+    await verifier.migrateAndValidate(database, database.schemaVersion);
+
+    expect(dropped, [isNotNull]);
+    expect(await database.select(database.cachedMessages).get(), isEmpty);
+    expect(await database.select(database.kv).get(), hasLength(1));
+  });
+
+  test('7 to 8 keeps the cached messages, their opened ones opened nobody '
+      'knows when', () async {
+    final dropped = <Object?>[];
+    await verifier.testWithDataIntegrity(
+      oldVersion: 7,
+      newVersion: 8,
+      createOld: v7.DatabaseAtV7.new,
+      createNew: v8.DatabaseAtV8.new,
+      openTestedDatabase: (executor) => Database.connect(
+        executor,
+        onAccountCacheDropped: (_, _, error, _) => dropped.add(error),
+      ),
+      createItems: (batch, old) {
+        batch
+          ..insertAll(old.cachedMessages, [
+            for (final (id, opened) in const [(1, 0), (2, 1)])
+              v7.CachedMessagesCompanion.insert(
+                chatId: 'c',
+                id: id,
+                sender: 's',
+                createdAt: 5,
+                updatedAt: 5,
+                body: 'b',
+                contentOpened: Value(opened),
+              ),
+          ])
+          ..insert(old.kv, v7.KvCompanion.insert(k: 'k'));
+      },
+      validateItems: (database) async {
+        final messages = await database.select(database.cachedMessages).get();
+        expect(
+          [
+            for (final row in messages)
+              (row.id, row.contentOpened, row.contentOpenedAt),
+          ],
+          [(1, 0, null), (2, 1, null)],
+        );
+        expect(await database.select(database.kv).get(), hasLength(1));
+      },
+    );
+
+    expect(dropped, isEmpty);
+  });
+
+  test('7 to 8 on messages its step cannot change drops the account cache '
+      'alone', () async {
+    final dropped = <Object?>[];
+    final schema = await verifier.schemaAt(7);
+    schema.rawDatabase
+      ..execute(
+        'ALTER TABLE cached_messages ADD COLUMN content_opened_at INTEGER',
+      )
       ..execute("INSERT INTO kv (k, vstring) VALUES ('k', 'v')")
       ..execute(
         'INSERT INTO cached_messages '

@@ -297,7 +297,7 @@ abstract interface class OpenChatFeed {
   MessageReactions? reactionsOf(int serverId);
 
   /// The messages whose voice or round video was opened, by server id.
-  Iterable<int> get opened;
+  Map<int, DateTime?> get opened;
 }
 
 /// The server's side of reactions beside a message's own: its counts and the

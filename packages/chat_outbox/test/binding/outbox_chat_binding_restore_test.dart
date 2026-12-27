@@ -337,19 +337,23 @@ void main() {
         ..store(95, 'x')
         ..append(95, 'x');
       await pumpEventQueue();
-      final heard = <(int, int?)>[];
-      void listener(Set<int> messages) {
-        for (final id in messages) {
-          heard.add((id, host.binding.rowOfServer(id)));
+      final at = DateTime.utc(2026, 1, 1, 12);
+      final heard = <(int, int?, DateTime?)>[];
+      void listener(Map<int, DateTime?> messages) {
+        for (final MapEntry(key: id, value: at) in messages.entries) {
+          heard.add((id, host.binding.rowOfServer(id), at));
         }
       }
 
       host.binding.addOpenedListener(listener);
       host.server.append([
-        const SyncUpdate.contentOpened(CachedChatId('c1'), [95, 3]),
+        SyncUpdate.contentOpened(const CachedChatId('c1'), const [
+          95,
+          3,
+        ], at: at),
       ]);
       await pumpEventQueue();
-      expect(heard, unorderedEquals([(95, 3), (3, null)]));
+      expect(heard, unorderedEquals([(95, 3, at), (3, null, at)]));
 
       heard.clear();
       host.binding.removeOpenedListener(listener);

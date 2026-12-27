@@ -42,8 +42,11 @@ sealed class ChatServerChange {
 
   /// The messages [ids] of [chatId] were opened: received ones by the user, or
   /// the user's own by someone they were sent to.
-  const factory ChatServerChange.contentOpened(ChatId chatId, List<int> ids) =
-      ChatServerChange$ContentOpened;
+  const factory ChatServerChange.contentOpened(
+    ChatId chatId,
+    List<int> ids, {
+    required DateTime at,
+  }) = ChatServerChange$ContentOpened;
 
   /// What the server says of [chatId] beside its messages changed.
   const factory ChatServerChange.facts(ChatId chatId) = ChatServerChange$Facts;
@@ -119,10 +122,17 @@ final class ChatServerChange$Reacted extends ChatServerChange {
 /// [ChatServerChange.contentOpened].
 final class ChatServerChange$ContentOpened extends ChatServerChange {
   /// See [ChatServerChange.contentOpened].
-  const ChatServerChange$ContentOpened(super.chatId, this.ids) : super._();
+  const ChatServerChange$ContentOpened(
+    super.chatId,
+    this.ids, {
+    required this.at,
+  }) : super._();
 
   /// The messages opened, in ascending id.
   final List<int> ids;
+
+  /// When, by the server's clock.
+  final DateTime at;
 }
 
 /// [ChatServerChange.facts].

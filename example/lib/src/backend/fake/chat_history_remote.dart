@@ -82,6 +82,7 @@ final class ChatHistoryRemote$Fake implements ChatHistoryRemote {
         final stored? => _rows.rowOf(stored, (
           reactions: row.reactions,
           contentOpened: row.contentOpened,
+          contentOpenedAt: row.contentOpenedAt,
         )),
         null => const ChatMessageCacheCodec().decode(row),
       };

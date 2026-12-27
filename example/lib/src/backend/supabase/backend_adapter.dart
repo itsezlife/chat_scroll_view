@@ -130,6 +130,7 @@ final class BackendAdapter {
       BackendPayloadDto$ContentOpened(:final ids) => SyncUpdate.contentOpened(
         chat(),
         ids,
+        at: dto.at.toUtc(),
       ),
       BackendPayloadDto$DeleteMessages(
         :final ids,

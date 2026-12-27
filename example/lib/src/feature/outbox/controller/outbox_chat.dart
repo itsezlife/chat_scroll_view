@@ -274,19 +274,19 @@ final class OutboxChat {
 
   void _showServerMarks() {
     _showServerReactions();
-    if (_$feed case final remote?) _showOpened({...remote.opened});
+    if (_$feed case final remote?) _showOpened(remote.opened);
   }
 
   // The rows of the server's [messages] say that their content was opened:
   // nothing closes one again.
-  void _showOpened(Set<int> messages) {
+  void _showOpened(Map<int, DateTime?> messages) {
     final binding = _$binding;
     if (binding == null) return;
-    for (final serverId in messages) {
+    for (final MapEntry(key: serverId, value: at) in messages.entries) {
       if (binding.rowOfServer(serverId) case final id?) {
         if (_$source?.getMessage(id) case final ChatMessage$User row
             when !row.contentOpened) {
-          binding.replaceRow(row.withContentOpened(), reason: 'opened');
+          binding.replaceRow(row.withContentOpened(at: at), reason: 'opened');
         }
       }
     }

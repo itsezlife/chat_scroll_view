@@ -370,13 +370,13 @@ void main() {
           ),
           (
             name: 'an opened loaded row is refetched',
-            changes: SyncChatChanges(chat, opened: const {1}),
+            changes: SyncChatChanges(chat, opened: const {1: null}),
             stale: 1,
             newest: 70,
           ),
           (
             name: 'an opened row not loaded is left',
-            changes: SyncChatChanges(chat, opened: const {40}),
+            changes: SyncChatChanges(chat, opened: const {40: null}),
             stale: 0,
             newest: 70,
           ),
@@ -702,7 +702,7 @@ void main() {
         await cache.put(chat, [
           const _MessageCodec().encode(_Message(1, 'a', isOpened: true)),
         ]);
-        source.applyUpdates(SyncChatChanges(chat, opened: const {1}));
+        source.applyUpdates(SyncChatChanges(chat, opened: const {1: null}));
       });
 
       expect(rows, {1: 'a', 2: 'b'});

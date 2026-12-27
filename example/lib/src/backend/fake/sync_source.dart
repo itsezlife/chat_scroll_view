@@ -681,10 +681,8 @@ final class SyncSource$Fake implements SyncSource {
         chatId,
         upTo,
       ),
-      ChatServerChange$ContentOpened(:final ids) => SyncUpdate.contentOpened(
-        chat,
-        ids,
-      ),
+      ChatServerChange$ContentOpened(:final ids, :final at) =>
+        SyncUpdate.contentOpened(chat, ids, at: at),
       // Told as the chat again, with the rights in it: a device that shows the
       // rest of its facts asks for them.
       ChatServerChange$Facts() when _chats.containsKey(chat) =>
@@ -938,6 +936,7 @@ final class SyncSource$Fake implements SyncSource {
               newest,
               describe: _describe,
               opened: _server.marksOf(chatId, newest.id).contentOpened,
+              openedAt: _server.marksOf(chatId, newest.id).contentOpenedAt,
             ),
             outgoing: newest.isFrom(self.id),
           ),
@@ -982,16 +981,20 @@ final class SyncSource$Fake implements SyncSource {
       body: _server.bodies.codec.encode(message),
       reactions: marks.reactions,
       contentOpened: marks.contentOpened,
+      contentOpenedAt: marks.contentOpenedAt,
     );
   }
 
-  MessagePreview _previewOf(ChatId chatId, ChatServerMessage message) =>
-      ChatMessagePreview.ofStored(
-        message.body,
-        media: message.media,
-        describe: _describe,
-        opened: _server.marksOf(chatId, message.id).contentOpened,
-      );
+  MessagePreview _previewOf(ChatId chatId, ChatServerMessage message) {
+    final marks = _server.marksOf(chatId, message.id);
+    return ChatMessagePreview.ofStored(
+      message.body,
+      media: message.media,
+      describe: _describe,
+      opened: marks.contentOpened,
+      openedAt: marks.contentOpenedAt,
+    );
+  }
 
   // --- SyncSource -------------------------------------------------------------
 

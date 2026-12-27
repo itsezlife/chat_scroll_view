@@ -4,6 +4,7 @@ import 'package:content_model/content_model.dart'
         EmojiOnly,
         EmojiOnlyText,
         LinkPreviewWire,
+        MediaCountdown,
         MediaItem,
         MessageReactions,
         UserId;
@@ -105,6 +106,7 @@ class ChatMessage$User extends ChatMessage {
     Map<String, Object?> payload = const {},
     this.reactions,
     this.contentOpened = false,
+    this.contentOpenedAt,
   }) : body = Markdown.fromString(content),
        emojiOnly = _emojiOnlyOf(content),
        media = List.unmodifiable(media),
@@ -126,6 +128,7 @@ class ChatMessage$User extends ChatMessage {
     Map<String, Object?> payload = const {},
     this.reactions,
     this.contentOpened = false,
+    this.contentOpenedAt,
   }) : emojiOnly = _emojiOnlyOf(body.markdown),
        media = List.unmodifiable(media),
        payload = Map.unmodifiable(payload),
@@ -171,6 +174,29 @@ class ChatMessage$User extends ChatMessage {
   /// to.
   final bool contentOpened;
 
+  /// When it was, by the server's clock; null while it was not, or when
+  /// nobody said. What stays some seconds goes that long after this.
+  final DateTime? contentOpenedAt;
+
+  /// The time the message's media still has, once it was opened: null before
+  /// that, and for media that goes at once or never.
+  MediaCountdown? get countdown {
+    if (!contentOpened) return null;
+    for (final item in media) {
+      if (MediaCountdown.of(item.lifetime, openedAt: contentOpenedAt)
+          case final countdown?) {
+        return countdown;
+      }
+    }
+    return null;
+  }
+
+  /// Whether the message's media goes once it is opened and is gone [now].
+  bool isGoneAt(DateTime now) =>
+      contentOpened &&
+      media.any((item) => item.lifetime.isLimited) &&
+      (countdown?.isOverAt(now) ?? true);
+
   /// Whether the message puts its media above its text (and its link
   /// preview card above the text): the payload's `invertMedia`.
   bool get invertMedia =>
@@ -203,13 +229,16 @@ class ChatMessage$User extends ChatMessage {
   ChatMessage$User withReactions(MessageReactions? reactions) =>
       _copy(reactions: reactions);
 
-  /// A copy whose content was opened; nothing closes it again.
-  ChatMessage$User withContentOpened() =>
-      _copy(reactions: reactions, contentOpened: true);
+  /// A copy whose content was opened [at] a time; nothing closes it again,
+  /// and the first time counts.
+  ChatMessage$User withContentOpened({DateTime? at}) => contentOpened
+      ? this
+      : _copy(reactions: reactions, contentOpened: true, contentOpenedAt: at);
 
   ChatMessage$User _copy({
     required MessageReactions? reactions,
     bool? contentOpened,
+    DateTime? contentOpenedAt,
     DateTime? createdAt,
     DateTime? updatedAt,
     String? content,
@@ -232,6 +261,7 @@ class ChatMessage$User extends ChatMessage {
     payload: payload,
     reactions: reactions,
     contentOpened: contentOpened ?? this.contentOpened,
+    contentOpenedAt: contentOpenedAt ?? this.contentOpenedAt,
   );
 
   static bool _carriesMedia(

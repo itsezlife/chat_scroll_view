@@ -96,12 +96,13 @@ final class ChatServerHistory {
           chatId,
           message.id,
         )) {
-          (:final reactions, :final contentOpened)
+          (:final reactions, :final contentOpened, :final contentOpenedAt)
               when contentOpened || message.isFrom(_server.self.id) =>
-            message.withReactions(reactions).withContentOpened(),
-          (:final reactions, contentOpened: _) => message.withReactions(
-            reactions,
-          ),
+            message
+                .withReactions(reactions)
+                .withContentOpened(at: contentOpenedAt),
+          (:final reactions, contentOpened: _, contentOpenedAt: _) =>
+            message.withReactions(reactions),
         },
         _ => message,
       };

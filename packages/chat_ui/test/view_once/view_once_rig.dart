@@ -34,7 +34,7 @@ final class ViewOnceRig {
       policy: policy,
       opened: ContentOpened(
         policy: opened,
-        mark: (chat, ids) async => marked.addAll(ids),
+        mark: (chat, ids, at) async => marked.addAll(ids),
         report: report,
       ),
       onSpent: spent.add,

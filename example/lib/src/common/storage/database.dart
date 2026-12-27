@@ -60,6 +60,7 @@ abstract interface class IKeyValueStorage {
 /// | 5 | `cached_messages.reactions`: a message's reactions |
 /// | 6 | `chat_summaries.saved` and `.rights`: the user's own saved chat, and what the user may do in a chat |
 /// | 7 | `cached_messages.content_opened`: whether a message's media was played or viewed |
+/// | 8 | `cached_messages.content_opened_at`: when it was |
 ///
 /// A new version raises [schemaVersion] and adds its step (see [migration]);
 /// `dart run drift_dev make-migrations` writes the version's snapshot under
@@ -132,7 +133,7 @@ final class Database extends $Database
   Future<void>? _$closing;
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   /// Made whole on the first open; moved one version at a time on an
   /// upgrade, in one transaction.
@@ -199,6 +200,12 @@ final class Database extends $Database
       () => m.addColumn(
         schema.cachedMessages,
         schema.cachedMessages.contentOpened,
+      ),
+    ),
+    from7To8: (m, schema) => account.step(
+      () => m.addColumn(
+        schema.cachedMessages,
+        schema.cachedMessages.contentOpenedAt,
       ),
     ),
   )(m, from, to);

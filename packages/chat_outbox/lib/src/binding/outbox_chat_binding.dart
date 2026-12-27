@@ -63,8 +63,9 @@ typedef OutboxReadElsewhereListener = void Function(int upTo);
 typedef OutboxReactedListener = void Function(Set<int> messages);
 
 /// Told of the messages, by server id, whose content was opened: a voice
-/// heard, a round video seen, on this device or another.
-typedef OutboxOpenedListener = void Function(Set<int> messages);
+/// heard, a round video seen, on this device or another; and when, by the
+/// server's clock (null when it did not say).
+typedef OutboxOpenedListener = void Function(Map<int, DateTime?> messages);
 
 /// Binds one chat's [ChatDataSource] to the account's outbox: the outgoing
 /// rows and what they become, the user's edits and deletes over the rows
