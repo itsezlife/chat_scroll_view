@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:attach_model/attach_model.dart' show AttachItem;
 import 'package:attach_sheet/src/host/attach_caption_dock.dart';
 import 'package:attach_sheet/src/panel/attach_send_controller.dart';
+import 'package:attach_sheet/src/panel/attach_timer_button.dart';
 import 'package:attach_sheet/src/policy/attach_panel_style.dart';
 import 'package:attach_sheet/src/policy/attach_selection_header_style.dart';
 import 'package:attach_sheet/src/sheet/attach_sheet.dart';
@@ -31,8 +33,13 @@ class AttachCaptionBar extends StatefulWidget {
     this.caption,
     this.addMore,
     this.showsCount = true,
+    this.timerFor,
     super.key,
   });
+
+  /// The photo or video whose time after opening is set in this bar, before
+  /// Send; null for no such control. It gives way while the keyboard is up.
+  final AttachItem? timerFor;
 
   /// Whether Send carries the selection's count.
   final bool showsCount;
@@ -97,9 +104,10 @@ class _AttachCaptionBarState extends State<AttachCaptionBar>
     }
   }
 
-  // The add-photo button follows the field's focus.
+  // The add-photo button and the timer's control follow the field's focus.
   void _focusChanged() {
-    if (widget.addMore != null && mounted) setState(() {});
+    final follows = widget.addMore != null || widget.timerFor != null;
+    if (follows && mounted) setState(() {});
   }
 
   // Whether the keyboard (or the panel in its place) is up or coming: the
@@ -162,7 +170,7 @@ class _AttachCaptionBarState extends State<AttachCaptionBar>
       // start.
       fieldStartInset: _send.policy.panel.captionStartInset,
       island: _send.policy.panel.caption,
-      trailing: _inField ? _sendButton() : null,
+      trailing: _trailing(dock),
       spec: ComposerSpec(
         messageLengthLimit: _send.captionLimit,
         messageLengthCounterFrom: switch (from) {
@@ -224,6 +232,26 @@ class _AttachCaptionBarState extends State<AttachCaptionBar>
   };
 
   bool get _inField => _send.policy.panel.send.inset != null;
+
+  // What ends the field: the timer's control, then Send where it stands in
+  // the field.
+  Widget? _trailing(AttachCaptionDock? dock) {
+    final send = _inField ? _sendButton() : null;
+    final item = widget.timerFor;
+    if (item == null || !AttachTimerButton.serves(_send, item)) return send;
+    final timer = AttachTimerButton(
+      controller: _send,
+      item: item,
+      isShown: !_keyboardUp(dock),
+    );
+    return send == null
+        ? timer
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [timer, send],
+          );
+  }
 
   // Send, growing in with the panel; in the field it keeps clear of the
   // island's edge.
@@ -935,6 +963,8 @@ abstract final class AttachMenu {
   /// A raised keyboard (the caption's) goes down as it opens and stays down
   /// when it closes ([SurfaceKeyboard.closeForOpen]).
   ///
+  /// [heading] stands over them, apart by a gap.
+  ///
   /// [byHold] when a held press opened it: it plays the platform's
   /// long-press feedback, and the press takes no further part.
   static Future<void> show(
@@ -942,6 +972,7 @@ abstract final class AttachMenu {
     required Rect anchor,
     required List<AttachMenuEntry> entries,
     ChromeMenuLook look = overflowLook,
+    ChromeMenuEntry? heading,
     bool byHold = false,
   }) {
     SurfaceKeyboard.closeForOpen();
@@ -951,6 +982,7 @@ abstract final class AttachMenu {
       look: look,
       byHold: byHold,
       entries: [
+        if (heading != null) ...[heading, const ChromeMenuEntry.gap()],
         for (final (index, entry) in entries.indexed) ...[
           if (entry.startsGroup && index > 0) const ChromeMenuEntry.gap(),
           ChromeMenuEntry.action(

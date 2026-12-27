@@ -40,12 +40,14 @@ class ConfirmBoxScope extends InheritedWidget {
     required Rect anchor,
     required List<AttachMenuEntry> entries,
     ChromeMenuLook look = AttachMenu.overflowLook,
+    ChromeMenuEntry? heading,
   }) => over(context, () {
     final shown = AttachMenu.show(
       context,
       anchor: anchor,
       entries: entries,
       look: look,
+      heading: heading,
     );
     // A menu is no route, and takes the keys only when the page under it has
     // let go of them as a whole.

@@ -8,7 +8,9 @@ import 'package:attach_sheet/src/box/confirm_box_dialogs.dart';
 import 'package:attach_sheet/src/box/confirm_box_media.dart';
 import 'package:attach_sheet/src/box/confirm_box_slots.dart';
 import 'package:attach_sheet/src/panel/attach_panel.dart';
+import 'package:attach_sheet/src/panel/attach_timer_menu.dart';
 import 'package:attach_sheet/src/policy/attach_panel_style.dart';
+import 'package:attach_sheet/src/policy/attach_timer_style.dart';
 import 'package:attach_sheet/src/policy/confirm_box_part_styles.dart';
 import 'package:attach_sheet/src/policy/confirm_box_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -173,11 +175,7 @@ class _ConfirmBoxItemFrameState extends State<ConfirmBoxItemFrame> {
             AttachMenuEntry(
               id: 'item-timer',
               label: strings.setTimer,
-              onSelected: (context) async {
-                final timer = await box.host.pickTimer(context);
-                if (timer == null || !box.isOpen) return;
-                box.selection.update(item.id, (i) => i.copyWith(timer: timer));
-              },
+              onSelected: (context) async => _timerMenu(context, anchor),
             ),
           // An edit has no send menu to choose it in.
           if (box.editStyle != null)
@@ -194,6 +192,26 @@ class _ConfirmBoxItemFrameState extends State<ConfirmBoxItemFrame> {
               onSelected: (_) async => _delete(),
             ),
         ],
+      ),
+    );
+  }
+
+  void _timerMenu(BuildContext context, Rect anchor) {
+    final box = ConfirmBoxScope.of(context).box;
+    unawaited(
+      ConfirmBoxScope.menu(
+        context,
+        anchor: anchor,
+        heading: AttachTimerMenu.aboutOf(
+          ChromeStringsScope.attachOf(context).timer,
+          box.panel.policy.panel.timer ?? const AttachTimerStyle(),
+        ),
+        entries: AttachTimerMenu.entriesOf(
+          context,
+          timers: box.host.timers,
+          current: _item.timer,
+          onChosen: (timer) => AttachTimerMenu.set(box.selection, _item, timer),
+        ),
       ),
     );
   }

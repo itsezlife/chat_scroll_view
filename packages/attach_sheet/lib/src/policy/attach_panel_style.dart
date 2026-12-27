@@ -1,3 +1,4 @@
+import 'package:attach_sheet/src/policy/attach_timer_style.dart';
 import 'package:chat_composer/chat_composer.dart' show ComposerIslandStyle;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';
@@ -108,6 +109,7 @@ final class AttachPanelStyle {
     this.caption = const ComposerIslandStyle(),
     this.captionStartInset = 18,
     this.viewerSendShowsCount = true,
+    this.timer = const AttachTimerStyle(),
   });
 
   /// The counter shows once this many code points or fewer remain; null for
@@ -130,6 +132,10 @@ final class AttachPanelStyle {
   /// Whether the send button in the picker viewer's caption bar carries the
   /// selection's count, as the sheet's does (where that has one).
   final bool viewerSendShowsCount;
+
+  /// The control in the viewer's caption that says how long an item stays
+  /// after it is opened; null for none there.
+  final AttachTimerStyle? timer;
 
   /// How the count on the send button bounces.
   final AttachCountBounce countBounce;

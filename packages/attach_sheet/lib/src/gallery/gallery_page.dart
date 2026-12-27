@@ -1519,6 +1519,7 @@ class _ViewerCaptionState extends State<_ViewerCaption> {
           dock: _dock,
           beforeSend: widget.beforeSend,
           addMore: widget.addMore,
+          timerFor: widget.item,
           showsCount: widget.controller.policy.panel.viewerSendShowsCount,
         ),
         switch (_dock) {

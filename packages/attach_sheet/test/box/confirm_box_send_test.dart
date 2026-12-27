@@ -480,6 +480,27 @@ void main() {
       expect(box.selection.items.single.facts.name, '${'x' * 60}.pdf');
     });
 
+    testWidgets('a photo is told from its menu how long it stays', (
+      tester,
+    ) async {
+      final rig = await ConfirmBoxRig.open(tester, files: [photo('a')]);
+      final item = rig.box.selection.items.single;
+      Future<void> choose(String words) async {
+        await tester.tap(_key('confirm-box-menu-${item.id}'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(strings.setTimer));
+        await tester.pumpAndSettle();
+        expect(_key('attach-timer-about'), findsOneWidget);
+        await tester.tap(find.text(words));
+        await tester.pumpAndSettle();
+      }
+
+      await choose(strings.timer.once);
+      expect(rig.box.selection.items.single.timer, const AttachTimer.once());
+      await choose(strings.timer.never);
+      expect(rig.box.selection.items.single.timer, isNull);
+    });
+
     testWidgets('has a caption of its own, shown under it and sent with it', (
       tester,
     ) async {

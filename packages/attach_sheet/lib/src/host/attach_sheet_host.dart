@@ -59,9 +59,15 @@ base class AttachSheetHost {
   /// cancel. The default offers no picker.
   Future<SendSchedule?> pickSchedule(BuildContext context) async => null;
 
-  /// Asks the user for a self-destruct timer, in the host's picker; null
-  /// when they cancel. The default offers no picker.
-  Future<AttachTimer?> pickTimer(BuildContext context) async => null;
+  /// How long a photo or a video may be kept after it is opened, in the order
+  /// they are offered where the limits allow a timer; keeping it for good is
+  /// offered after them.
+  List<AttachTimer> get timers => const [
+    AttachTimer.once(),
+    AttachTimer.after(Duration(seconds: 3)),
+    AttachTimer.after(Duration(seconds: 10)),
+    AttachTimer.after(Duration(seconds: 30)),
+  ];
 
   /// Opens the platform's own picker (the overflow menu's "open in an
   /// external app"); the host adds what comes back.

@@ -52,6 +52,7 @@ import 'page/attach_page_test.dart' as attach_page_test;
 import 'page/attach_tab_bar_test.dart' as attach_tab_bar_test;
 import 'panel/attach_album_menu_test.dart' as attach_album_menu_test;
 import 'panel/attach_panel_test.dart' as attach_panel_test;
+import 'panel/attach_timer_button_test.dart' as attach_timer_button_test;
 import 'policy/attach_floating_header_style_test.dart'
     as attach_floating_header_style_test;
 import 'policy/attach_sheet_policy_test.dart' as attach_sheet_policy_test;
@@ -135,6 +136,7 @@ void main() {
   group('page/attach_tab_bar_test.dart', attach_tab_bar_test.main);
   group('panel/attach_album_menu_test.dart', attach_album_menu_test.main);
   group('panel/attach_panel_test.dart', attach_panel_test.main);
+  group('panel/attach_timer_button_test.dart', attach_timer_button_test.main);
   group(
     'policy/attach_floating_header_style_test.dart',
     attach_floating_header_style_test.main,
