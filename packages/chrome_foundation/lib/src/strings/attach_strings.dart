@@ -1,7 +1,7 @@
 import 'package:chrome_foundation/src/strings/attach_box_strings.dart';
-import 'package:chrome_foundation/src/strings/attach_timer_strings.dart';
 import 'package:chrome_foundation/src/strings/attach_drop_strings.dart';
 import 'package:chrome_foundation/src/strings/attach_files_strings.dart';
+import 'package:chrome_foundation/src/strings/attach_timer_strings.dart';
 
 /// Strings of the attach sheet's own chrome: the questions asked before a
 /// selection is thrown away, and its stock page labels.
