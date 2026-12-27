@@ -12,9 +12,12 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListScope,
         ChatListScope$Filter,
         ChatListScope$Folder;
+import 'package:chat_ui/src/chat_list/chat_list_filter_tabs_style.dart';
+import 'package:chat_ui/src/chat_list/chat_list_top_fade.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
     show ChatFilterId, ChatFilters, ChatSummary;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/widgets.dart';
 import 'package:swipe_pager/swipe_pager.dart';
@@ -56,40 +59,41 @@ final class ChatListFilterTabActions {
 }
 
 /// The folder tabs over a chat list: "All chats" and the user's folders
-/// ([ChatListPages.scopes]) on a glass strip, each with its count of
-/// unread chats ([ChatFilterCounter]), and a pill under the titles that
-/// follows the pager's continuous position.
+/// ([ChatListPages.scopes]) on a strip, each with its count of unread chats
+/// ([ChatFilterCounter]), and an indicator that follows the pager's
+/// continuous position.
 ///
-/// ## The strip
+/// ## The look
 ///
-/// A strip of [height] carries a glass pill inset [pillInset]. Each tab is
-/// its title (and counter) plus [tabPadding], at least [minContent] wide
-/// inside; when all fit, the spare width is split among them, else the
-/// strip scrolls and "All chats" reads "All". The shown tab is kept in
-/// view, [ChromeFilterTabsTiming.keepVisibleOvershoot] past it.
+/// [style] says how the strip looks: its height and glass, a tab's sizes,
+/// the indicator's shape and place, the counters; null is the platform's
+/// ([ChatListFilterTabsStyle.forPlatform]). The colours are the theme's
+/// [ChatListTokens]. When all the tabs fit, the spare width goes where the
+/// style says; else the strip scrolls and "All chats" reads "All", with the
+/// shown tab kept clear of the ends
+/// ([ChromeFilterTabsTiming.keepVisibleOvershoot]).
 ///
 /// ## Following the pager
 ///
-/// Titles are bold 14, the shown tab's in [ChatListTokens.tabActive], the
-/// others in [ChatListTokens.tabInactive], blended by the pager's
-/// position; the indicator, a pill [indicatorHeight] tall in the active
-/// colour at [indicatorAlpha], spans the title and [indicatorPad] each
-/// side, and moves and stretches linearly between two tabs by the
-/// position. One factor drives all of them.
+/// The titles' colours and the indicator's place and width go linearly
+/// between two tabs by the pager's position; one factor drives all of them.
+/// A slide to a tab further away goes straight there: the tabs between never
+/// light.
 ///
 /// ## A tap
 ///
 /// A tap on another tab shows its page ([ChatListPages.select]); the pager
 /// slides there. Taps are refused while the pager slides or settles (the
 /// input guard), and in the edit mode. A tap on the tab shown scrolls its
-/// list to the top.
+/// list to the top. A press shows as ink in the indicator's shape
+/// ([ChatListTokens.tabPressed]).
 ///
 /// ## Counters
 ///
 /// A tab's counter is a [ChromeCounterBadge] with the
-/// [ChromeCounterMotion.tab] roll, [counterHeight] tall after the title,
-/// filled with the tab's title colour. It counts the list as shown (the
-/// data source's chats, the user's changes in), recounted as they change.
+/// [ChromeCounterMotion.tab] roll, after the title. It counts the list as
+/// shown (the data source's chats, the user's changes in), recounted as they
+/// change.
 ///
 /// ## The menu and the edit mode
 ///
@@ -107,16 +111,15 @@ final class ChatListFilterTabActions {
 /// The strip shows while there is more than one page
 /// ([ChatListPages.paged]); it comes and goes over
 /// [ChromeFilterTabsTiming.visibility] (alpha, and a scale from
-/// [ChromeFilterTabsTiming.hiddenScale]), and takes no room once gone.
+/// [ChromeFilterTabsTiming.hiddenScale]), and takes no room once gone. A
+/// host that lays more out by it drives it itself ([visibility]).
 ///
 /// ## Over the rows
 ///
-/// The rows scroll under the strip. Behind the pill it lays the list's
-/// background as a fade ([ChatListTokens.background]): [fadeSolidAlpha]
-/// from the strip's top down [fadeSolid], then falling to nothing over
-/// [fadeHeight], so a row under the strip is not read above or beside the
-/// pill and the pill's glass still sees the rows through its lower half.
-/// The fade comes and goes with the strip.
+/// The rows scroll under the strip. Behind it the strip draws the list's
+/// background as its style's [ChatListTabsBackdrop] says, coming and going
+/// with the strip; a host that draws one of its own behind the strip and
+/// what is under it turns it off ([drawsBackdrop]).
 ///
 /// Wants a `ChromeThemeScope`, a `ChromeStringsScope` and a
 /// `ChromeTextRoot` above it.
@@ -131,72 +134,20 @@ class ChatListFilterTabs extends StatefulWidget {
     this.editing,
     this.actions = const ChatListFilterTabActions(),
     this.menuLook = const GlassMenuLook(),
+    this.style,
+    this.visibility,
+    this.drawsBackdrop = true,
     super.key,
   });
 
-  /// The strip's height.
-  static const double height = 50;
-
-  /// How far down the strip the fade behind the pill holds whole.
-  static const double fadeSolid = 7;
-
-  /// How far under [fadeSolid] the fade falls to nothing.
-  static const double fadeHeight = 36;
-
-  /// The fade's alpha where it holds whole (about 91 %); it falls through
-  /// 0xC0 and 0x90 to none, evenly.
-  static const int fadeSolidAlpha = 0xE8;
-
-  /// The key of the fade behind the pill, for a test to find.
-  static const Key fadeKey = ValueKey<String>('chat-list-filter-tabs-fade');
-
-  /// How far the glass pill is inset in the strip, every side: the pill
-  /// stands [sideMargin] + [pillInset] from the screen's sides.
-  static const double pillInset = 6.666;
-
-  /// The strip's room from the screen's sides.
-  static const double sideMargin = 4;
-
-  /// The tabs' room from the strip's ends (not the pill's): the first
-  /// tab starts [sideMargin] + [listPadding] from the screen's side.
-  static const double listPadding = 11.5;
-
-  /// A tab's room around its content (half each side).
-  static const double tabPadding = 24;
-
-  /// The narrowest a tab's content gets.
-  static const double minContent = 16;
-
-  /// The indicator's height.
-  static const double indicatorHeight = 28;
-
-  /// The indicator's room past the content, each side.
-  static const double indicatorPad = 12.5;
-
-  /// The indicator's alpha over the active colour (about 12 %).
-  static const int indicatorAlpha = 31;
-
-  /// The title's size.
-  static const double titleSize = 14;
+  /// The key of the backdrop behind the tabs, for a test to find.
+  static const Key backdropKey = ValueKey<String>(
+    'chat-list-filter-tabs-backdrop',
+  );
 
   /// The largest text scale the titles follow: the pill keeps its height, and
   /// larger words would not stand in it. The counters keep their size.
   static const double maxTextScale = 1.3;
-
-  /// A counter's height.
-  static const double counterHeight = 17.333;
-
-  /// A counter's room after the title.
-  static const double counterGap = 5;
-
-  /// A counter's room each side of its digits.
-  static const double counterPadding = 5;
-
-  /// The narrowest a counter's digits' slot gets.
-  static const double counterMinText = 7.333;
-
-  /// The digits' size.
-  static const double counterTextSize = 11;
 
   /// The remove mark's half extent and stroke in the edit mode.
   static const double removeHalf = 3;
@@ -234,15 +185,29 @@ class ChatListFilterTabs extends StatefulWidget {
   /// The menu's look.
   final ChromeMenuLook menuLook;
 
+  /// The strip's look; null for the platform's.
+  final ChatListFilterTabsStyle? style;
+
+  /// How much of the strip is there, 0 to 1, as the host moves it; null has
+  /// the strip follow [ChatListPages.paged] by itself.
+  final Animation<double>? visibility;
+
+  /// Whether the strip draws its style's backdrop.
+  final bool drawsBackdrop;
+
   @override
   State<ChatListFilterTabs> createState() => _ChatListFilterTabsState();
 }
 
 class _ChatListFilterTabsState extends State<ChatListFilterTabs>
     with TickerProviderStateMixin {
-  late final ValueNotifier<double> _position = ValueNotifier(
-    widget.pager.position,
+  late final ValueNotifier<_TabsAt> _position = ValueNotifier(
+    _TabsAt.position(widget.pager.position),
   );
+
+  // The slide to a tab further away than the next one, which passes the
+  // tabs between.
+  (int from, int to)? _leap;
   final ScrollController _strip = ScrollController();
   late final AnimationController _shown = AnimationController(
     vsync: this,
@@ -265,6 +230,9 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
   List<_TabSlot> _slots = const [];
 
   ChatListPages get _pages => widget.pages;
+  ChatListFilterTabsStyle get _style =>
+      widget.style ??
+      ChatListFilterTabsStyle.forPlatform(defaultTargetPlatform);
   ChatListFilterTabsEdit? get _editState => widget.editing?.edit;
 
   @override
@@ -306,7 +274,8 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
         !identical(oldWidget.editing, widget.editing)) {
       _unfollow(oldWidget);
       _follow();
-      _position.value = widget.pager.position;
+      _leap = null;
+      _position.value = _TabsAt.position(widget.pager.position);
       _recount();
     } else if (oldWidget.counter != widget.counter) {
       _recount();
@@ -339,7 +308,14 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
   // The pager's position, for the indicator and the titles' colours.
   void _onPosition(double position) {
     if (!mounted) return;
-    _position.value = position;
+    if (_leap case (final from, final to)) {
+      if (widget.pager.isSettling && position != to) {
+        _position.value = _TabsAt(from, to, (position - from) / (to - from));
+        return;
+      }
+      _leap = null;
+    }
+    _position.value = _TabsAt.position(position);
   }
 
   void _onChats(List<ChatSummary> _) => _recount();
@@ -361,6 +337,9 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
   }
 
   void _onCurrent(ChatListScope _) {
+    final from = _position.value.nearest;
+    final to = _pages.index;
+    _leap = (to - from).abs() > 1 ? (from, to) : null;
     if (mounted) setState(() {});
     WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
   }
@@ -428,24 +407,29 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
     _pages.select(scope);
   }
 
-  // Keeps the shown tab in view, the overshoot past it.
+  // Keeps the shown tab in view: one past an end of the strip, or close to
+  // it, comes in with the overshoot, so the next one peeks.
   void _reveal() {
     if (!mounted || !_strip.hasClients) return;
     final index = _shownScopes.indexOf(_pages.current);
     if (index < 0 || index >= _slots.length) return;
     final slot = _slots[index];
+    final padding = _style.listPadding;
     final view = _strip.position.viewportDimension;
-    final offset = _strip.offset;
+    final left = slot.left + padding - _strip.offset;
+    final right = slot.right + padding - _strip.offset;
     const over = ChromeFilterTabsTiming.keepVisibleOvershoot;
+    const edge = ChromeFilterTabsTiming.keepVisibleEdge;
     final double target;
-    if (slot.left < offset) {
-      target = slot.left - over;
-    } else if (slot.right > offset + view) {
-      target = slot.right + over - view;
+    if (left < edge) {
+      target = _strip.offset + left - over;
+    } else if (right > view - edge) {
+      target = _strip.offset + right - view + over;
     } else {
       return;
     }
     final to = target.clamp(0.0, _strip.position.maxScrollExtent);
+    if (to == _strip.offset) return;
     final spec = ChromeFilterTabsTiming.keepVisible.withSpeed(_speed);
     if (spec.duration == Duration.zero) {
       _strip.jumpTo(to);
@@ -569,10 +553,7 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
     final local = box.globalToLocal(global);
     // In the strip's own coordinates, as the slots are laid out.
     final x =
-        local.dx -
-        ChatListFilterTabs.sideMargin -
-        ChatListFilterTabs.listPadding +
-        _strip.offset;
+        local.dx - _style.insets.left - _style.listPadding + _strip.offset;
     final total = _slots.isEmpty ? 0.0 : _slots.last.right;
     final along = rtl ? total - x : x;
     // The filters' slots: past "All chats".
@@ -620,20 +601,16 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
     required double edit,
     required TextStyle digits,
   }) {
+    final style = _style;
     final counter = count > 0
-        ? math.max(
-                ChatListFilterTabs.counterMinText,
-                _widthOf('$count', digits),
-              ) +
-              ChatListFilterTabs.counterPadding * 2
+        ? math.max(style.counterMinText, _widthOf('$count', digits)) +
+              style.counterPadding * 2
         : 0.0;
     final mark = removable
-        ? lerpDouble(counter, ChatListFilterTabs.counterHeight, edit)!
+        ? lerpDouble(counter, style.counterHeight, edit)!
         : counter;
-    final width = mark > 0
-        ? title + mark + ChatListFilterTabs.counterGap - 2
-        : title;
-    return math.max(ChatListFilterTabs.minContent, width);
+    final width = mark > 0 ? title + mark + style.counterGap - 2 : title;
+    return math.max(style.minContent, width);
   }
 
   List<_TabSlot> _layout({
@@ -665,7 +642,7 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
               titleWidth: titleWidth,
               content: content,
               left: left,
-              width: content + ChatListFilterTabs.tabPadding,
+              width: content + _style.tabPadding,
             );
             left = slot.right;
             return slot;
@@ -680,15 +657,23 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
       total = slots.isEmpty ? 0.0 : slots.last.right;
     }
     if (total >= available || slots.isEmpty) return slots;
-    // They fit: the spare width split among them.
+    // They fit: the spare width goes where the style says.
     final extra = (available - total) / slots.length;
+    final even = available / slots.length;
     var left = 0.0;
     return [
       for (final slot in slots)
         () {
-          final grown = slot.copyWith(left: left, width: slot.width + extra);
-          left = grown.right;
-          return grown;
+          final laid = slot.copyWith(
+            left: left,
+            width: switch (_style.spare) {
+              ChatListTabsSpare.split => slot.width + extra,
+              ChatListTabsSpare.equal => even,
+              ChatListTabsSpare.leave => slot.width,
+            },
+          );
+          left = laid.right;
+          return laid;
         }(),
     ];
   }
@@ -698,81 +683,91 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
     final tokens = ChromeThemeScope.chatListOf(context);
     final strings = ChromeStringsScope.chatListOf(context);
     final base = ChromeTypography.of(context);
+    final style = _style;
     final title = base.copyWith(
-      fontSize: ChatListFilterTabs.titleSize,
-      fontWeight: FontWeight.w500,
+      fontSize: style.titleSize,
+      fontWeight: style.titleWeight,
       height: 1,
     );
     final digits = base.copyWith(
-      fontSize: ChatListFilterTabs.counterTextSize,
+      fontSize: style.counterTextSize,
       fontWeight: FontWeight.w500,
-      color: tokens.onTabCounter,
+      color: switch (style.ink) {
+        ChatListTabsInk.accent => tokens.onTabCounter,
+        ChatListTabsInk.plain => tokens.onBadge,
+      },
       height: 1,
     );
+    final visibility = widget.visibility ?? _shown;
+    final strip = LayoutBuilder(
+      builder: (context, constraints) => AnimatedBuilder(
+        animation: _edit,
+        builder: (context, _) => _buildStrip(
+          context,
+          constraints,
+          tokens: tokens,
+          strings: strings.folders,
+          unread: strings.unread,
+          title: title,
+          digits: digits,
+        ),
+      ),
+    );
     return AnimatedBuilder(
-      animation: _shown,
+      animation: visibility,
       builder: (context, child) {
-        final t = ChromeFilterTabsTiming.visibility.curve.transform(
-          _shown.value,
-        );
-        if (_shown.value == 0) return const SizedBox.shrink();
+        final t = visibility.value;
+        if (t == 0) return const SizedBox.shrink();
         return SizedBox(
-          height: ChatListFilterTabs.height,
+          height: style.height,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height:
-                    ChatListFilterTabs.fadeSolid +
-                    ChatListFilterTabs.fadeHeight,
-                child: IgnorePointer(
+              if (widget.drawsBackdrop &&
+                  style.backdrop != ChatListTabsBackdrop.none)
+                Positioned(
+                  key: ChatListFilterTabs.backdropKey,
+                  top: 0,
+                  left: 0,
+                  right: 0,
                   child: Opacity(
                     opacity: t,
-                    child: _TabsFade(color: tokens.background),
+                    child: switch (style.backdrop) {
+                      ChatListTabsBackdrop.solid => SizedBox(
+                        height: style.height,
+                        child: ColoredBox(color: tokens.background),
+                      ),
+                      _ => ChatListTopFade(
+                        color: tokens.background,
+                        solid: style.insets.top.ceilToDouble(),
+                        height:
+                            style.height - style.insets.vertical.ceilToDouble(),
+                      ),
+                    },
                   ),
                 ),
-              ),
               Positioned.fill(
                 child: Transform.scale(
                   scale: lerpDouble(ChromeFilterTabsTiming.hiddenScale, 1, t),
-                  child: Opacity(opacity: t, child: child),
+                  child: Padding(
+                    padding: style.insets,
+                    child: switch (style.material) {
+                      final material? => GlassSurface(
+                        material: material,
+                        cornerRadius: style.cornerRadius,
+                        opacity: t,
+                        child: child!,
+                      ),
+                      null => Opacity(opacity: t, child: child),
+                    },
+                  ),
                 ),
               ),
             ],
           ),
         );
       },
-      child: Padding(
-        // The pill is inset on every side of the strip, which is itself
-        // [ChatListFilterTabs.sideMargin] in from the screen's sides: the
-        // glass stands clear of the edges, not across them.
-        padding: const EdgeInsets.symmetric(
-          horizontal:
-              ChatListFilterTabs.sideMargin + ChatListFilterTabs.pillInset,
-          vertical: ChatListFilterTabs.pillInset,
-        ),
-        child: GlassSurface(
-          material: GlassMaterial.tabs,
-          cornerRadius: 18,
-          child: LayoutBuilder(
-            builder: (context, constraints) => AnimatedBuilder(
-              animation: _edit,
-              builder: (context, _) => _buildStrip(
-                context,
-                constraints,
-                tokens: tokens,
-                strings: strings.folders,
-                unread: strings.unread,
-                title: title,
-                digits: digits,
-              ),
-            ),
-          ),
-        ),
-      ),
+      child: strip,
     );
   }
 
@@ -785,7 +780,8 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
     required TextStyle title,
     required TextStyle digits,
   }) {
-    const inner = ChatListFilterTabs.listPadding - ChatListFilterTabs.pillInset;
+    final style = _style;
+    final inner = style.listPadding;
     final available = math.max<double>(0, constraints.maxWidth - inner * 2);
     final scopes = _shownScopes;
     final edit = _edit.value;
@@ -805,92 +801,156 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final order = [for (final scope in _pages.scopes) scope];
     final dragged = _editState?.dragged;
-    return SingleChildScrollView(
-      controller: _strip,
-      scrollDirection: Axis.horizontal,
-      physics: total > available
-          ? const ClampingScrollPhysics()
-          : const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: inner),
-      child: SizedBox(
-        width: math.max(total, available),
-        height: constraints.maxHeight,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: CustomPaint(
-                painter: _IndicatorPainter(
-                  position: _position,
-                  slots: slots,
-                  pageOf: order.indexOf,
-                  color: tokens.tabActive.withAlpha(
-                    ChatListFilterTabs.indicatorAlpha,
-                  ),
-                  rtl: rtl,
-                  total: total,
-                ),
-              ),
-            ),
-            for (final (i, slot) in slots.indexed)
-              Positioned(
-                key: ChatListFilterTabs.tabKey(slot.scope),
-                left: rtl ? total - slot.right : slot.left,
-                width: slot.width,
-                top: 0,
-                bottom: 0,
-                child: _Tab(
-                  slot: slot,
-                  page: order.indexOf(slot.scope),
-                  parity: i.isOdd,
-                  position: _position,
-                  count: _counts[slot.scope] ?? 0,
-                  shown: slot.scope == _pages.current,
-                  edit: edit,
-                  lifted: switch (slot.scope) {
-                    ChatListScope$Filter(:final id) => id == dragged,
-                    ChatListScope$Folder() => false,
-                  },
-                  wiggle: _wiggleTime,
-                  tokens: tokens,
-                  title: title,
-                  scaler: scaler,
-                  digits: digits,
-                  semanticsLabel: switch (_counts[slot.scope] ?? 0) {
-                    0 => slot.title,
-                    final count => '${slot.title}, ${unread(count)}',
-                  },
-                  removeLabel: strings.remove,
-                  onTap: () => _onTap(slot.scope),
-                  onRemove: switch (slot.scope) {
-                    ChatListScope$Filter(:final id)
-                        when widget.actions.onDelete != null =>
-                      () => unawaited(_askDelete(id)),
-                    _ => null,
-                  },
-                  onHold: (tab) {
-                    if (_editState case final edit?) {
-                      if (slot.scope case ChatListScope$Filter(
-                        :final id,
-                      ) when edit.order.contains(id)) {
-                        if (widget.editing?.lift(id) ?? false) {
-                          ChromeCues.play(ChromeMoment.rowLifted);
+    final indicator = Positioned.fill(
+      child: IgnorePointer(
+        child: CustomPaint(
+          painter: _IndicatorPainter(
+            position: _position,
+            slots: slots,
+            pageOf: order.indexOf,
+            style: style,
+            color: switch (style.ink) {
+              ChatListTabsInk.accent => tokens.tabLine,
+              ChatListTabsInk.plain => tokens.title,
+            }.withValues(alpha: style.indicatorOpacity),
+            rtl: rtl,
+            total: total,
+          ),
+        ),
+      ),
+    );
+    return ClipRRect(
+      clipper: _TabsClip(style),
+      child: SingleChildScrollView(
+        controller: _strip,
+        scrollDirection: Axis.horizontal,
+        physics: total > available
+            ? const ClampingScrollPhysics()
+            : const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.symmetric(horizontal: inner),
+        child: SizedBox(
+          width: math.max(total, available),
+          height: constraints.maxHeight,
+          child: Stack(
+            children: [
+              if (!style.indicatorOver) indicator,
+              for (final (i, slot) in slots.indexed)
+                Positioned(
+                  key: ChatListFilterTabs.tabKey(slot.scope),
+                  left: rtl ? total - slot.right : slot.left,
+                  width: slot.width,
+                  top: 0,
+                  bottom: 0,
+                  child: _Tab(
+                    slot: slot,
+                    page: order.indexOf(slot.scope),
+                    parity: i.isOdd,
+                    position: _position,
+                    count: _counts[slot.scope] ?? 0,
+                    shown: slot.scope == _pages.current,
+                    edit: edit,
+                    lifted: switch (slot.scope) {
+                      ChatListScope$Filter(:final id) => id == dragged,
+                      ChatListScope$Folder() => false,
+                    },
+                    wiggle: _wiggleTime,
+                    tokens: tokens,
+                    style: style,
+                    title: title,
+                    scaler: scaler,
+                    digits: digits,
+                    semanticsLabel: switch (_counts[slot.scope] ?? 0) {
+                      0 => slot.title,
+                      final count => '${slot.title}, ${unread(count)}',
+                    },
+                    removeLabel: strings.remove,
+                    onTap: () => _onTap(slot.scope),
+                    onRemove: switch (slot.scope) {
+                      ChatListScope$Filter(:final id)
+                          when widget.actions.onDelete != null =>
+                        () => unawaited(_askDelete(id)),
+                      _ => null,
+                    },
+                    onHold: (tab) {
+                      if (_editState case final edit?) {
+                        if (slot.scope case ChatListScope$Filter(
+                          :final id,
+                        ) when edit.order.contains(id)) {
+                          if (widget.editing?.lift(id) ?? false) {
+                            ChromeCues.play(ChromeMoment.rowLifted);
+                          }
                         }
+                        return;
                       }
-                      return;
-                    }
-                    _openMenu(tab, slot.scope, byHold: true);
-                  },
-                  onHoldMove: _onDragMove,
-                  onHoldEnd: () => widget.editing?.drop(),
-                  onSecondaryTap: (tab) =>
-                      _openMenu(tab, slot.scope, byHold: false),
+                      _openMenu(tab, slot.scope, byHold: true);
+                    },
+                    onHoldMove: _onDragMove,
+                    onHoldEnd: () => widget.editing?.drop(),
+                    onSecondaryTap: (tab) =>
+                        _openMenu(tab, slot.scope, byHold: false),
+                  ),
                 ),
-              ),
-          ],
+              if (style.indicatorOver) indicator,
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+// Where the pager is between two pages: [fraction] of the way from [from]
+// to [to].
+@immutable
+final class _TabsAt {
+  const _TabsAt(this.from, this.to, this.fraction);
+
+  // The pager's continuous [position], between two pages side by side.
+  factory _TabsAt.position(double position) {
+    final from = position.floor();
+    return _TabsAt(from, position.ceil(), position - from);
+  }
+
+  final int from;
+  final int to;
+  final double fraction;
+
+  int get nearest => fraction < 0.5 ? from : to;
+
+  // How much [page] is the shown one.
+  double shownOf(int page) {
+    if (from == to) return page == from ? 1 : 0;
+    if (page == from) return (1 - fraction).clamp(0.0, 1.0);
+    if (page == to) return fraction.clamp(0.0, 1.0);
+    return 0;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _TabsAt &&
+      other.from == from &&
+      other.to == to &&
+      other.fraction == fraction;
+
+  @override
+  int get hashCode => Object.hash(from, to, fraction);
+}
+
+// What the tabs are cut off by as they scroll: the glass's shape, in from
+// its edge.
+class _TabsClip extends CustomClipper<RRect> {
+  const _TabsClip(this.style);
+
+  final ChatListFilterTabsStyle style;
+
+  @override
+  RRect getClip(Size size) => RRect.fromRectAndRadius(
+    (Offset.zero & size).deflate(style.clipInset),
+    Radius.circular(style.clipRadius),
+  );
+
+  @override
+  bool shouldReclip(_TabsClip oldClipper) => oldClipper.style != style;
 }
 
 // One tab's place in the strip, in the strip's own left-to-right
@@ -916,9 +976,6 @@ final class _TabSlot {
   double get right => left + width;
   double get middle => left + width / 2;
 
-  // The content's left edge: centred in the tab.
-  double get contentLeft => left + (width - content) / 2;
-
   _TabSlot copyWith({required double left, required double width}) => _TabSlot(
     scope: scope,
     title: title,
@@ -929,21 +986,23 @@ final class _TabSlot {
   );
 }
 
-// The indicator: a pill under the content of the tab the pager shows,
-// moving and stretching linearly toward the next one by the position.
+// The indicator of the tab the pager shows, moving and stretching linearly
+// toward the one it goes to.
 class _IndicatorPainter extends CustomPainter {
   _IndicatorPainter({
     required this.position,
     required this.slots,
     required this.pageOf,
+    required this.style,
     required this.color,
     required this.rtl,
     required this.total,
   }) : super(repaint: position);
 
-  final ValueNotifier<double> position;
+  final ValueNotifier<_TabsAt> position;
   final List<_TabSlot> slots;
   final int Function(ChatListScope scope) pageOf;
+  final ChatListFilterTabsStyle style;
   final Color color;
   final bool rtl;
   final double total;
@@ -954,24 +1013,31 @@ class _IndicatorPainter extends CustomPainter {
     // The slots by their page: the edit's order may differ from the
     // pages' while editing.
     final byPage = {for (final slot in slots) pageOf(slot.scope): slot};
-    final p = position.value.clamp(0.0, (byPage.length - 1).toDouble());
-    final from = byPage[p.floor()];
-    final to = byPage[p.ceil()] ?? from;
+    final at = position.value;
+    final last = byPage.length - 1;
+    final from = byPage[at.from.clamp(0, last)];
+    final to = byPage[at.to.clamp(0, last)] ?? from;
     if (from == null || to == null) return;
-    final f = p - p.floor();
-    final left = lerpDouble(from.contentLeft, to.contentLeft, f)!;
-    final width = lerpDouble(from.content, to.content, f)!;
+    final f = at.fraction.clamp(0.0, 1.0);
+    final left = lerpDouble(from.left, to.left, f)!;
+    final width = lerpDouble(from.width, to.width, f)!;
     final start = rtl ? total - left - width : left;
-    final rect = Rect.fromLTWH(
-      start - ChatListFilterTabs.indicatorPad,
-      (size.height - ChatListFilterTabs.indicatorHeight) / 2,
-      width + ChatListFilterTabs.indicatorPad * 2,
-      ChatListFilterTabs.indicatorHeight,
+    final rect = style.indicatorAlignment.inscribe(
+      Size(
+        math.max(0, width - style.indicatorInset * 2),
+        style.indicatorHeight,
+      ),
+      Rect.fromLTWH(start, 0, width, size.height),
     );
+    final radius = Radius.circular(style.indicatorRadius);
+    final line = style.indicatorAlignment.y == 1;
     canvas.drawRRect(
-      RRect.fromRectAndRadius(
+      RRect.fromRectAndCorners(
         rect,
-        const Radius.circular(ChatListFilterTabs.indicatorHeight / 2),
+        topLeft: radius,
+        topRight: radius,
+        bottomLeft: line ? Radius.zero : radius,
+        bottomRight: line ? Radius.zero : radius,
       ),
       Paint()..color = color,
     );
@@ -980,6 +1046,7 @@ class _IndicatorPainter extends CustomPainter {
   @override
   bool shouldRepaint(_IndicatorPainter old) =>
       old.color != color ||
+      old.style != style ||
       old.rtl != rtl ||
       old.total != total ||
       !identical(old.slots, slots);
@@ -999,6 +1066,7 @@ class _Tab extends StatelessWidget {
     required this.lifted,
     required this.wiggle,
     required this.tokens,
+    required this.style,
     required this.title,
     required this.scaler,
     required this.digits,
@@ -1015,13 +1083,14 @@ class _Tab extends StatelessWidget {
   final _TabSlot slot;
   final int page;
   final bool parity;
-  final ValueNotifier<double> position;
+  final ValueNotifier<_TabsAt> position;
   final int count;
   final bool shown;
   final double edit;
   final bool lifted;
   final ValueNotifier<Duration> wiggle;
   final ChatListTokens tokens;
+  final ChatListFilterTabsStyle style;
   final TextStyle title;
   final TextScaler scaler;
   final TextStyle digits;
@@ -1034,14 +1103,25 @@ class _Tab extends StatelessWidget {
   final VoidCallback onHoldEnd;
   final void Function(BuildContext tab) onSecondaryTap;
 
+  bool get _pressFills => style.indicatorAlignment.y == 1;
+
   @override
   Widget build(BuildContext context) {
     final removable = _isFilter(slot.scope) && onRemove != null;
-    final content = ValueListenableBuilder<double>(
+    final content = ValueListenableBuilder<_TabsAt>(
       valueListenable: position,
-      builder: (context, p, _) {
-        final near = (1 - (p - page).abs()).clamp(0.0, 1.0);
-        final color = Color.lerp(tokens.tabInactive, tokens.tabActive, near)!;
+      builder: (context, at, _) {
+        final (color, fill) = switch (style.ink) {
+          ChatListTabsInk.accent => () {
+            final color = Color.lerp(
+              tokens.tabInactive,
+              tokens.tabActive,
+              at.shownOf(page),
+            )!;
+            return (color, color);
+          }(),
+          ChatListTabsInk.plain => (tokens.title, tokens.badge),
+        };
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1053,13 +1133,14 @@ class _Tab extends StatelessWidget {
               style: title.copyWith(color: color),
             ),
             if (count > 0 || (removable && edit > 0)) ...[
-              const SizedBox(width: ChatListFilterTabs.counterGap),
+              SizedBox(width: style.counterGap),
               _CounterOrRemove(
                 count: count,
-                fill: color,
+                style: style,
+                fill: fill,
                 digits: digits,
                 edit: removable ? edit : 0,
-                mark: tokens.onTabCounter,
+                mark: digits.color!,
                 removeLabel: removeLabel,
                 onRemove: removable ? onRemove : null,
                 id: switch (slot.scope) {
@@ -1114,7 +1195,44 @@ class _Tab extends StatelessWidget {
           onLongPressEnd: (_) => onHoldEnd(),
           onLongPressCancel: onHoldEnd,
           onSecondaryTapUp: (_) => onSecondaryTap(tab),
-          child: wiggling,
+          child: Stack(
+            children: [
+              // The press, in the indicator's shape (the whole tab's over a
+              // line); the detector above takes the tap.
+              Positioned.fill(
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: _pressFills
+                          ? 0
+                          : math.max(0, style.indicatorInset),
+                    ),
+                    child: ChromeInk(
+                      color: tokens.tabPressed,
+                      hoverColor: tokens.tabPressed,
+                      onTap: null,
+                      yieldsTap: true,
+                      borderRadius: BorderRadius.circular(
+                        _pressFills ? 0 : style.indicatorRadius,
+                      ),
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: _pressFills
+                            ? double.infinity
+                            : style.indicatorHeight,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  ignoring: !(removable && edit > 0),
+                  child: wiggling,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1127,6 +1245,7 @@ class _Tab extends StatelessWidget {
 class _CounterOrRemove extends StatelessWidget {
   const _CounterOrRemove({
     required this.count,
+    required this.style,
     required this.fill,
     required this.digits,
     required this.edit,
@@ -1137,6 +1256,7 @@ class _CounterOrRemove extends StatelessWidget {
   });
 
   final int count;
+  final ChatListFilterTabsStyle style;
   final Color fill;
   final TextStyle digits;
   final double edit;
@@ -1151,14 +1271,14 @@ class _CounterOrRemove extends StatelessWidget {
       count: count,
       fill: fill,
       textStyle: digits,
-      height: ChatListFilterTabs.counterHeight,
-      padding: ChatListFilterTabs.counterPadding,
-      minTextWidth: ChatListFilterTabs.counterMinText,
+      height: style.counterHeight,
+      padding: style.counterPadding,
+      minTextWidth: style.counterMinText,
       motion: ChromeCounterMotion.tab,
       anchor: ChromeCounterAnchor.start,
     );
     if (edit == 0) return counter;
-    const side = ChatListFilterTabs.counterHeight;
+    final side = style.counterHeight;
     final remove = Semantics(
       button: true,
       label: removeLabel,
@@ -1201,43 +1321,3 @@ bool _isFilter(ChatListScope scope) => switch (scope) {
   ChatListScope$Filter() => true,
   ChatListScope$Folder() => false,
 };
-
-// The list's background behind the pill: whole down the fade's solid part,
-// then falling to nothing.
-final class _TabsFade extends StatelessWidget {
-  const _TabsFade({required this.color});
-
-  final Color color;
-
-  Color _at(int alpha) => color.withValues(alpha: color.a * alpha / 0xFF);
-
-  @override
-  Widget build(BuildContext context) {
-    const whole = ChatListFilterTabs.fadeSolid;
-    const all = whole + ChatListFilterTabs.fadeHeight;
-    const step = ChatListFilterTabs.fadeHeight / 3;
-    return DecoratedBox(
-      key: ChatListFilterTabs.fadeKey,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            _at(ChatListFilterTabs.fadeSolidAlpha),
-            _at(ChatListFilterTabs.fadeSolidAlpha),
-            _at(0xC0),
-            _at(0x90),
-            _at(0),
-          ],
-          stops: const [
-            0,
-            whole / all,
-            (whole + step) / all,
-            (whole + step * 2) / all,
-            1,
-          ],
-        ),
-      ),
-    );
-  }
-}

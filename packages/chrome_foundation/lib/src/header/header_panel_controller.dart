@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:chrome_foundation/src/header/header_panel_policy.dart';
@@ -96,6 +97,15 @@ final class HeaderPanelController implements Listenable {
 
   /// The height of the rows, without the padding.
   double get rowsHeight => _total.now;
+
+  /// The height of every row that is drawn, those that are leaving among
+  /// them: what [rowsHeight] never passes until another row comes. A screen
+  /// whose list is laid out again by a new inset gives it the inset of this
+  /// height, and moves the list by the rest.
+  double get rowsRoom => math.max(
+    _total.now,
+    _entries.fold(0, (sum, entry) => sum + (entry.extent ?? 0)),
+  );
 
   /// The rows that are drawn, from the top down, those that are leaving
   /// among them.

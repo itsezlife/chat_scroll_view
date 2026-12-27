@@ -6,6 +6,17 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the cards at the top of a list)
+
+- `GlassMaterial.topTabs` and `topPanel`, in the colours of
+  `GlassColorRole.topPanel`: in a dark theme they are lighter than the list
+  under them. `HeaderPanelStyle.iOSList`; the list's panels take these.
+  **Breaking**: `GlassMaterialTokens` requires `topPanel`.
+- `ChatListTokens.tabLine` and `tabPressed`. In a dark theme `onTabCounter` is
+  the list's colour.
+- `HeaderPanelController.rowsRoom`, the height of every row drawn, and
+  `ChromeFilterTabsTiming.keepVisibleEdge`.
+
 ### Added (a spinner's colour)
 
 - `ChromeSpinner.color`, the palette's accent without one.
