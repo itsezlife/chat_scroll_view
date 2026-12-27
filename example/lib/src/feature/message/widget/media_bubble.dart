@@ -264,26 +264,35 @@ class _MediaBubbleState extends State<MediaBubble> {
   // the meta and the badge follows it at its drawn size. The badge's
   // larger press square never widens the pill.
   double _timeWidthOf(BuildContext context, {FailedBadgeStyle? badge}) {
+    final slot = widget.isOutgoing
+        ? widget.host.policy.chrome.timePill.outgoingExtraWidth
+        : 0.0;
+    return switch (slot > 0) {
+      true =>
+        _metaSizeOf(context).width -
+            (MessageMeta.showsStatus(widget.delivery)
+                ? MessageMeta.statusWidth
+                : 0),
+      false => _metaSizeOf(context, badge: badge).width,
+    };
+  }
+
+  // The meta as it stands on a line of the bubble, a failed message's [badge]
+  // after it.
+  Size _metaSizeOf(BuildContext context, {FailedBadgeStyle? badge}) {
     final meta = MessageMeta.sizeOf(
       context,
       createdAt: widget.createdAt,
       delivery: widget.delivery,
       edited: widget.edited,
     );
-    final slot = widget.isOutgoing
-        ? widget.host.policy.chrome.timePill.outgoingExtraWidth
-        : 0.0;
-    if (slot > 0) {
-      return meta.width -
-          (MessageMeta.showsStatus(widget.delivery)
-              ? MessageMeta.statusWidth
-              : 0);
-    }
-    return meta.width +
-        switch (badge) {
-          final badge? => MessageMeta.statusGap + badge.size,
-          null => 0,
-        };
+    return switch (badge) {
+      final badge? => Size(
+        meta.width + MessageMeta.statusGap + badge.size,
+        meta.height,
+      ),
+      null => meta,
+    };
   }
 
   // The layout of [input], laid out again only when the input changes.
@@ -514,13 +523,8 @@ class _MediaBubbleState extends State<MediaBubble> {
             playing.isNotEmpty && MediaQuery.viewInsetsOf(context).bottom > 0,
         showsAvatar: !widget.isOutgoing,
         chrome: MediaLayoutChrome(
-          timeWidth: _timeWidthOf(
-            context,
-            badge: switch (badge) {
-              _? => errorBadge,
-              null => null,
-            },
-          ),
+          timeWidth: _timeWidthOf(context, badge: badge?.style),
+          timeLine: _metaSizeOf(context, badge: badge?.style),
           // Under a card the time is the meta's own line; over media its
           // pill is as tall as the platform's (the placement's default
           // text height), not the meta's.

@@ -15,6 +15,22 @@ abstract interface class ChatMessageLastLine {
   double? get lastLineEnd;
 }
 
+/// Where a message's meta (its time and status) goes after a text: on the
+/// text's last line, or on a line of its own under it.
+///
+/// One rule for every text of a message: its body, and a text its media opens
+/// under a row.
+abstract final class ChatMetaPacking {
+  /// Whether a meta [meta] wide stands on the last line, which ends at
+  /// [lineEnd], with [spacing] between them, in a text [available] wide.
+  static bool fitsLastLine({
+    required double lineEnd,
+    required double spacing,
+    required double meta,
+    required double available,
+  }) => lineEnd + spacing + meta <= available;
+}
+
 /// Measured offsets and size for one content + meta layout pass.
 ///
 /// Produced by [ChatMessageBodyLayout.measure] and applied by the slotted
@@ -89,7 +105,12 @@ class ChatMessageBodyLayout {
     }
 
     final lineWidth = lastLineWidth();
-    final fitsInline = lineWidth + spacing + metaSize.width <= availableWidth;
+    final fitsInline = ChatMetaPacking.fitsLastLine(
+      lineEnd: lineWidth,
+      spacing: spacing,
+      meta: metaSize.width,
+      available: availableWidth,
+    );
 
     if (fitsInline) {
       final packWidth = math.max(

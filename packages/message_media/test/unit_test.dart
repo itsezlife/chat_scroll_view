@@ -89,6 +89,8 @@ import 'policy/media_file_stack_policy_test.dart'
 import 'policy/media_layout_policy_test.dart'
     as policy_media_layout_policy_test;
 import 'policy/media_round_layout_test.dart' as policy_media_round_layout_test;
+import 'policy/media_transcript_time_test.dart'
+    as policy_media_transcript_time_test;
 import 'policy/message_media_policy_test.dart'
     as policy_message_media_policy_test;
 import 'policy/row/media_row_policy_test.dart'
@@ -240,6 +242,10 @@ void main() {
     policy_media_layout_policy_test.main,
   );
   group('policy/media_round_layout_test', policy_media_round_layout_test.main);
+  group(
+    'policy/media_transcript_time_test',
+    policy_media_transcript_time_test.main,
+  );
   group(
     'policy/message_media_policy_test',
     policy_message_media_policy_test.main,

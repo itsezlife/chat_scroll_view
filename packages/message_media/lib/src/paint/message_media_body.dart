@@ -565,10 +565,11 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     }
   }
 
-  Iterable<(MediaFileRow, MediaTranscriptBox)> get _transcriptBoxes sync* {
+  Iterable<(MediaBlock, MediaFileRow, MediaTranscriptBox)>
+  get _transcriptBoxes sync* {
     for (final block in widget.layout.blocks) {
       for (final row in block.rows) {
-        if (row.transcriptBox case final box?) yield (row, box);
+        if (row.transcriptBox case final box?) yield (block, row, box);
       }
     }
   }
@@ -1253,7 +1254,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       }
       return (MediaHitPart(item.id, part: MediaPart.content), cell.rect);
     }
-    for (final (row, box) in _transcriptBoxes) {
+    for (final (_, row, box) in _transcriptBoxes) {
       if (box.rect.contains(local)) {
         return (
           MediaHitPart(row.itemId, part: MediaPart.transcriptText),
@@ -1846,7 +1847,8 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
 
   Iterable<Widget> _transcriptViews(BuildContext context) sync* {
     final look = widget.policy.rows.transcript;
-    for (final (row, box) in _transcriptBoxes) {
+    final direction = Directionality.of(context);
+    for (final (block, row, box) in _transcriptBoxes) {
       final text = row.transcript?.text;
       final item = widget.items[row.itemId];
       if (text == null || item == null) continue;
@@ -1865,20 +1867,23 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       };
       yield Positioned.fromRect(
         key: ValueKey(('transcript', row.itemId)),
-        rect: box.rect,
-        child: MediaTranscriptView(
-          text: text,
-          look: look,
-          type: MediaLayoutText.of(context),
-          state: MediaPlaybackSelect.stateOf(context, row.itemId),
-          held: _seek.isHeld,
-          tint:
-              widget.fileRowColors?.seekPlayed ??
-              widget.fileRowColors?.disc ??
-              ChromeThemeScope.paletteOf(context).accent,
-          selection: selects ? widget.selection : null,
-          messageId: widget.messageId,
-          comesIn: _opened.contains(row.itemId),
+        rect: box.rect.translate(box.shiftIn(block.rect, direction), 0),
+        child: MediaTranscriptClip(
+          shown: box.shownIn(block.rect, direction),
+          child: MediaTranscriptView(
+            text: text,
+            look: look,
+            type: MediaLayoutText.of(context),
+            state: MediaPlaybackSelect.stateOf(context, row.itemId),
+            held: _seek.isHeld,
+            tint:
+                widget.fileRowColors?.seekPlayed ??
+                widget.fileRowColors?.disc ??
+                ChromeThemeScope.paletteOf(context).accent,
+            selection: selects ? widget.selection : null,
+            messageId: widget.messageId,
+            comesIn: _opened.contains(row.itemId),
+          ),
         ),
       );
     }

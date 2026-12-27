@@ -3,6 +3,8 @@
 - **FIXED**: a message's change on its way (a reaction taking its place) keeps
   its pace when the message is told again: it started over with its whole
   duration, and slowed down at the end.
+- **ADDED**: `ChatMetaPacking`: whether a message's meta stands on the last line
+  of a text, the rule of the message's body for a text beside it.
 - **ADDED**: `ChatDataSource.loadedMessages`: the messages held now.
 - **ADDED**: `ChatDataSource.isConfirmedAbsent`: whether there is certainly no
   message at an id, as against one not read yet.

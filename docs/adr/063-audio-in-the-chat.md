@@ -418,3 +418,12 @@ Settled since:
   part leaves and is back when it lands. Android moves a second cell of the
   row's size laid over the row and reads the row's place again at closing
   (SecretVoicePlayer.java `setupTranslation`); its opened cell has no name.
+- The time under an open transcript (amended 2026-12-27). It stands on the
+  transcript's last line where that has room for all of it, its status with
+  it, else on a line of its own; the rule is the message body's
+  (`ChatMetaPacking`). A round video with its transcript open is a voice row
+  in a bubble, and its time is there, not on the picture. Android packs a
+  transcript as a caption: the time with 20 more for the user's own
+  (ChatMessageCell.java 10067–10085); with reactions the time is on their
+  line. While the bubble grows only the words it has room for are seen,
+  without the corner of the time.

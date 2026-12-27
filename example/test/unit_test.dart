@@ -253,6 +253,8 @@ import 'feature/audio/widget/chat_record_veil_test.dart'
     as chat_record_veil_test;
 import 'feature/audio/widget/chat_recording_test.dart' as chat_recording_test;
 import 'feature/audio/widget/chat_sounds_test.dart' as chat_sounds_test;
+import 'feature/audio/widget/chat_transcript_time_test.dart'
+    as chat_transcript_time_test;
 import 'feature/audio/widget/chat_transcripts_test.dart'
     as chat_transcripts_test;
 import 'feature/audio/widget/cue_settings_section_test.dart'
@@ -2397,5 +2399,9 @@ void main() {
   group(
     'feature/audio/widget/chat_transcripts_test.dart',
     chat_transcripts_test.main,
+  );
+  group(
+    'feature/audio/widget/chat_transcript_time_test.dart',
+    chat_transcript_time_test.main,
   );
 }

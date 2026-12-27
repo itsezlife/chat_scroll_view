@@ -386,7 +386,9 @@ MediaTranscriptsBuilder(
 in `onRefused`. An open transcript is a text body of the message
 (`ChatTextBody.transcript`); `MediaTranscriptLook` says where it is selected,
 its type and motion, and `copyOf` what the message's Copy takes. Dispose
-`MediaTranscripts` with the chat.
+`MediaTranscripts` with the chat. The message's time stands on the
+transcript's last line where that has room for it, else under it: give its whole
+size there, the status with it, as `MediaLayoutChrome.timeLine`.
 
 Tests use `FakeMediaItemPlayback` from `testing.dart`, and an implementation
 runs the cases of `MediaItemPlaybackContract`.
