@@ -240,6 +240,8 @@ import 'feature/audio/platform/system_tones_android_test.dart'
     as system_tones_android_test;
 import 'feature/audio/platform/tone_files_vm_test.dart' as tone_files_vm_test;
 import 'feature/audio/widget/chat_ear_test.dart' as chat_ear_test;
+import 'feature/audio/widget/chat_once_handover_test.dart'
+    as chat_once_handover_test;
 import 'feature/audio/widget/chat_once_menu_test.dart' as chat_once_menu_test;
 import 'feature/audio/widget/chat_once_own_test.dart' as chat_once_own_test;
 import 'feature/audio/widget/chat_once_picture_test.dart'
@@ -2264,6 +2266,10 @@ void main() {
     voice_needs_whole_test.main,
   );
   group('feature/audio/model/chat_moments_test.dart', chat_moments_test.main);
+  group(
+    'feature/audio/widget/chat_once_handover_test.dart',
+    chat_once_handover_test.main,
+  );
   group(
     'feature/audio/widget/chat_once_menu_test.dart',
     chat_once_menu_test.main,

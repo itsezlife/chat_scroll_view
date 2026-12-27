@@ -24,6 +24,7 @@ final class MediaRoundMotion {
     required this.crossed,
     required this.bars,
     required this.playedFor,
+    this.barsHome = 0,
   });
 
   /// A round nothing plays.
@@ -76,6 +77,10 @@ final class MediaRoundMotion {
 
   /// How long the bars have moved.
   final Duration playedFor;
+
+  /// How far the bars are from where they moved to on their way to where they
+  /// stand in a row that was not played, 0 to 1.
+  final double barsHome;
 
   /// Whether nothing of the ring is left.
   bool get isAtRest => opacity == 0;
@@ -143,6 +148,22 @@ final class MediaRoundMotion {
     );
   }
 
+  /// This motion with its bars [share] of the way to where they stand in a row
+  /// that was not played.
+  MediaRoundMotion barsHomeward(double share) => MediaRoundMotion._(
+    pause: pause,
+    isPaused: isPaused,
+    held: held,
+    opacity: opacity,
+    progress: progress,
+    leaving: leaving,
+    leavingOpacity: leavingOpacity,
+    crossed: crossed,
+    bars: bars,
+    playedFor: playedFor,
+    barsHome: share,
+  );
+
   MediaRoundMotion _marked({
     required double bars,
     required Duration playedFor,
@@ -195,7 +216,8 @@ final class MediaRoundMotion {
       other.leavingOpacity == leavingOpacity &&
       other.crossed == crossed &&
       other.bars == bars &&
-      other.playedFor == playedFor;
+      other.playedFor == playedFor &&
+      other.barsHome == barsHome;
 
   @override
   int get hashCode => Object.hash(
@@ -209,6 +231,7 @@ final class MediaRoundMotion {
     crossed,
     bars,
     playedFor,
+    barsHome,
   );
 }
 
@@ -331,14 +354,16 @@ final class MediaRoundBars {
       }(),
   ];
 
-  /// The bars after [time], from the top left of their box.
-  List<Rect> rectsAt(Duration time) => [
-    for (final (index, level) in levelsAt(time).indexed)
-      Rect.fromLTRB(
-        left + index * (width + gap),
-        top + travel * level,
-        left + index * (width + gap) + width,
-        bottom,
-      ),
+  /// The bars after [time], from the top left of their box, [home] of the
+  /// way from there to where they start.
+  List<Rect> rectsAt(Duration time, {double home = 0}) => [
+    for (final (index, moved) in levelsAt(time).indexed)
+      if (moved + (from[index] - moved) * home case final level)
+        Rect.fromLTRB(
+          left + index * (width + gap),
+          top + travel * level,
+          left + index * (width + gap) + width,
+          bottom,
+        ),
   ];
 }

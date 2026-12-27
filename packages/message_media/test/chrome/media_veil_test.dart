@@ -44,6 +44,8 @@ void main() {
     MessageMediaPolicy policy = const MessageMediaPolicy.android(),
     AssetTransfer? transfer,
     MediaRunningCountdown? countdown,
+    MessageMediaState? state,
+    bool loads = true,
   }) async {
     final layout = policy.layout(
       MediaLayoutInput(
@@ -61,17 +63,27 @@ void main() {
             scope: scope,
             child: Align(
               alignment: Alignment.topLeft,
-              child: MessageMediaView(
-                layout: layout,
-                items: [item],
-                policy: policy,
-                countdown: countdown,
-              ),
+              child: switch ((
+                state,
+                MessageMediaView(
+                  layout: layout,
+                  items: [item],
+                  policy: policy,
+                  countdown: countdown,
+                ),
+              )) {
+                (final state?, final view) => MessageMediaStateScope(
+                  state: state,
+                  child: view,
+                ),
+                (null, final view) => view,
+              },
             ),
           ),
         ),
       ),
     );
+    if (!loads) return;
     for (final attempt in [...producer.attempts]) {
       transfer == null
           ? attempt.advance(AssetStage.full)
@@ -165,6 +177,52 @@ void main() {
       expect(icon(ChromeIconId.viewOnce), findsOneWidget);
     });
   }
+
+  group('its viewer has it', () {
+    final item = MediaItemFixtures.photo(lifetime: MediaLifetime.once);
+
+    double controls(WidgetTester tester) =>
+        MediaControlsScope.of(tester.element(find.byType(MediaVeilDisc))).value;
+
+    testWidgets('what it brought back with the picture stands at once', (
+      tester,
+    ) async {
+      final state = MessageMediaState();
+      addTearDown(state.dispose);
+      await show(tester, item, state: state);
+      for (final landed in [true, false]) {
+        state.setViewerCovered(item.id, covered: true);
+        await tester.pump();
+        expect(controls(tester), 0);
+        state.setViewerCovered(item.id, covered: false, landed: landed);
+        await tester.pump();
+        expect(controls(tester), landed ? 1 : 0);
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(controls(tester), 1);
+      }
+    });
+
+    testWidgets('the cover holds what it shows until it is back', (
+      tester,
+    ) async {
+      final state = MessageMediaState();
+      addTearDown(state.dispose);
+      await show(tester, item, state: state, loads: false);
+      ContentAssetView copy() => tester.widget(
+        find.descendant(
+          of: find.byType(MediaSpoilerCover),
+          matching: find.byType(ContentAssetView),
+        ),
+      );
+      expect(copy().holdsWhileTickersOff, isFalse);
+      state.setViewerHidden(item.id, hidden: true);
+      await tester.pump();
+      expect(copy().holdsWhileTickersOff, isTrue);
+      state.setViewerHidden(item.id, hidden: false);
+      await tester.pump();
+      expect(copy().holdsWhileTickersOff, isFalse);
+    });
+  });
 
   group('its time runs', () {
     final opened = DateTime.utc(2026, 5, 4, 12);

@@ -16,6 +16,10 @@ class ViewOnceRoundCover extends StatelessWidget {
   // The share of the hole that is clear; the rest is its soft edge.
   static const double _clear = 0.8;
 
+  /// How far from the middle a [hole] reaches with its soft edge, a share of
+  /// the circle's width.
+  static double reachOf(double hole) => hole / 2 / _clear;
+
   /// How wide the clear part is, 0 to 1.
   final double hole;
 
@@ -31,7 +35,7 @@ class ViewOnceRoundCover extends StatelessWidget {
     return ShaderMask(
       blendMode: BlendMode.dstIn,
       shaderCallback: (bounds) => RadialGradient(
-        radius: math.max(hole / 2 / _clear, 0.001),
+        radius: math.max(reachOf(hole), 0.001),
         colors: [inside, inside, const Color(0xFF000000)],
         stops: const [0, _clear, 1],
       ).createShader(bounds),

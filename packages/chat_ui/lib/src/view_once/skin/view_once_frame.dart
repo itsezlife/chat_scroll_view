@@ -114,6 +114,65 @@ final class ViewOnceFrame {
   final Rect clip;
 }
 
+/// What of a round video's row still lies over the moving picture as the
+/// surface comes or goes: a pure function of how far it has come. At the row
+/// it is all of the row, so that the two hand over unseen.
+///
+/// | Part | At the row | There |
+/// | --- | --- | --- |
+/// | [still] | whole | gone, with the way |
+/// | [hole] | none | as wide as the circle, with the ring |
+/// | [veil] | whole | where it opens, whole around the hole; else gone |
+/// | [control] | whole | gone, with the way |
+@immutable
+final class ViewOnceRoundFrame {
+  const ViewOnceRoundFrame._({
+    required this.still,
+    required this.hole,
+    required this.veil,
+    required this.control,
+  });
+
+  /// The frame [open] of the way, the ring [ring] of its own, of a veil that
+  /// [opens] from its middle or fades.
+  factory ViewOnceRoundFrame.at(
+    double open,
+    double ring, {
+    required bool opens,
+  }) {
+    final left = 1 - open.clamp(0.0, 1.0);
+    return ViewOnceRoundFrame._(
+      still: opens ? left : 1,
+      hole: opens ? ring.clamp(0.0, 1.0) : 0,
+      veil: opens ? 1 : left,
+      control: left,
+    );
+  }
+
+  /// Nothing of the row: a round video that does not come from it.
+  static const ViewOnceRoundFrame there = ViewOnceRoundFrame._(
+    still: 1,
+    hole: 1,
+    veil: 0,
+    control: 0,
+  );
+
+  /// How opaque the still picture is.
+  final double still;
+
+  /// How wide the hole in the veil is, a share of the circle.
+  final double hole;
+
+  /// How opaque the veil is around it.
+  final double veil;
+
+  /// How opaque what stands in the circle's middle is.
+  final double control;
+
+  /// Whether anything of the veil is left.
+  bool get isVeiled => hole < 1 && veil > 0;
+}
+
 /// How far the parts that drain have turned into their draining form.
 abstract final class ViewOnceDrain {
   /// At [open] of the way, coming or going [back].

@@ -17,6 +17,7 @@ class ViewOnceWaveform extends StatelessWidget {
     required this.bars,
     required this.look,
     required this.color,
+    this.order = MediaOnceWaveform.filled,
     this.mirrored = false,
     super.key,
   });
@@ -33,6 +34,9 @@ class ViewOnceWaveform extends StatelessWidget {
   /// The bars and their sparks.
   final Color color;
 
+  /// Which way the recording runs, as its row has it.
+  final MediaOnceWaveform order;
+
   /// Whether the start is at the right.
   final bool mirrored;
 
@@ -46,12 +50,7 @@ class ViewOnceWaveform extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final once = ViewOnceScope.of(context);
-    final shown = switch (waveform) {
-      final waveform? when look.reversed => Waveform.fromPeaks(
-        waveform.peaks.reversed.toList(),
-      ),
-      final waveform => waveform,
-    };
+    final shown = order.orderOf(waveform);
     double left(double width) =>
         leftOf(width, once.controller.progress, once.drain);
     return LayoutBuilder(
@@ -83,7 +82,13 @@ class ViewOnceWaveform extends StatelessWidget {
               heading: mirrored ? math.pi : 0,
             );
           },
-          painter: (sparks, repaint) => _SparkPainter(sparks, color, repaint),
+          painter: (sparks, repaint) => _SparkPainter(
+            sparks,
+            color,
+            // None is left as the row takes over.
+            shown: () => once.drain,
+            repaint: repaint,
+          ),
           child: AnimatedBuilder(
             animation: Listenable.merge([
               once.open,
@@ -138,14 +143,24 @@ class _LeftClipper extends CustomClipper<Rect> {
 }
 
 class _SparkPainter extends CustomPainter {
-  const _SparkPainter(this.sparks, this.color, Listenable repaint)
-    : super(repaint: repaint);
+  const _SparkPainter(
+    this.sparks,
+    this.color, {
+    required this.shown,
+    required Listenable repaint,
+  }) : super(repaint: repaint);
 
   final MediaSparks? sparks;
   final Color color;
 
+  /// How opaque they are now.
+  final ValueGetter<double> shown;
+
   @override
-  void paint(Canvas canvas, Size size) => sparks?.paint(canvas, color);
+  void paint(Canvas canvas, Size size) => sparks?.paint(
+    canvas,
+    color.withValues(alpha: color.a * shown().clamp(0, 1)),
+  );
 
   @override
   bool shouldRepaint(_SparkPainter oldDelegate) =>

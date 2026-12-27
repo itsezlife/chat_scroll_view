@@ -7,6 +7,7 @@ import 'package:chat_ui/src/media_viewer/chat_media_origins.dart';
 import 'package:chat_ui/src/media_viewer/chat_media_viewer.dart';
 import 'package:chat_ui/src/media_viewer/chat_viewer_chrome.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_hint.dart';
+import 'package:chat_ui/src/view_once/skin/view_once_picture_row.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_scope.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_seal.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_slots.dart';
@@ -20,8 +21,14 @@ import 'package:content_model/content_model.dart' show MediaLifetime$Seconds;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:message_media/message_media.dart' show MediaViewerRequest;
-import 'package:mpx_core/mpx_core.dart' show AssetCacheProvider;
-import 'package:mpx_player/mpx_player.dart' show PlayerPhase, PlayerState;
+import 'package:mpx_core/mpx_core.dart'
+    show
+        AssetCacheProvider,
+        AssetViewSkin,
+        MediaLoadingStyle,
+        MediaLoadingStyleScope;
+import 'package:mpx_player/mpx_player.dart'
+    show PlayerLease, PlayerPhase, PlayerState, PlayerView;
 import 'package:mpx_ui/mpx_ui.dart';
 
 /// The viewer a photo or a video opened once is looked at in: the chat's
@@ -60,7 +67,8 @@ abstract final class ViewOncePictureSurface {
   ///
   /// [chat] is what the chat's own viewer opens with: its media state, its
   /// players and where it shows its messages. Its lists and its actions are
-  /// not used. [onRefused] hears why the item did not open.
+  /// not used. [row] tells what the cell draws over the picture now, or null
+  /// once it is gone: the picture leaves and lands with it. [onRefused] hears why the item did not open.
   static Future<void> open(
     BuildContext context, {
     required ViewOnceController once,
@@ -68,9 +76,15 @@ abstract final class ViewOncePictureSurface {
     required MediaViewerRequest tap,
     required ChatMediaViewerContext chat,
     required ViewOnceStyle style,
+    ValueGetter<ViewOncePictureRow?>? row,
     ViewOnceSlots slots = const ViewOnceSlots(),
     ValueChanged<ViewOnceRefusal>? onRefused,
   }) async {
+    // What the cell draws looks as in the chat.
+    final themes = InheritedTheme.capture(
+      from: context,
+      to: Navigator.of(context).context,
+    );
     switch (await once.open(request)) {
       case ViewOnceOpening$Ignored():
         return;
@@ -102,6 +116,8 @@ abstract final class ViewOncePictureSurface {
             chat: chat,
             style: style,
             slots: slots,
+            row: row,
+            themes: themes,
           ),
         ),
       ),
@@ -117,6 +133,8 @@ class _Viewer extends StatefulWidget {
     required this.chat,
     required this.style,
     required this.slots,
+    required this.row,
+    required this.themes,
   });
 
   final ViewOnceController once;
@@ -125,12 +143,14 @@ class _Viewer extends StatefulWidget {
   final ChatMediaViewerContext chat;
   final ViewOnceStyle style;
   final ViewOnceSlots slots;
+  final ValueGetter<ViewOncePictureRow?>? row;
+  final CapturedThemes themes;
 
   @override
   State<_Viewer> createState() => _ViewerState();
 }
 
-class _ViewerState extends State<_Viewer> {
+class _ViewerState extends State<_Viewer> with SingleTickerProviderStateMixin {
   final ViewerController _viewer = ViewerController();
   final GlobalKey _mark = GlobalKey();
   late final ChatMediaEntry _entry = _entryOf(widget.request, widget.chat);
@@ -145,24 +165,98 @@ class _ViewerState extends State<_Viewer> {
     state: widget.chat.state,
     request: widget.tap,
     visibleBand: widget.chat.visibleBand,
+    landsOverlays: () => _row != null,
   );
   late final _OnceOrigins _bridge = _OnceOrigins(
     _origins,
     staysAway: () => _wasOpen && widget.once.spendsAtClose,
+    onLeaves: _leaveRow,
+  );
+
+  // How far the picture is from its cell: it starts with the viewer's own
+  // flight, there and back, and keeps its time.
+  late final AnimationController _away = AnimationController(vsync: this);
+  late ViewerPolicy _policy;
+
+  // How media loads outside of the viewer.
+  late MediaLoadingStyle _look;
+  late AssetViewSkin _skin;
+  ViewOncePictureRow? _row;
+  bool _hasLeft = false;
+
+  late final _VideoEnd _video = _VideoEnd(
+    lease: () => _viewer.videoLease,
+    cover: _cover,
   );
   bool _wasOpen = false;
+  bool _isGoing = false;
   ValueListenable<PlayerState>? _player;
 
   @override
   void initState() {
     super.initState();
+    _row = widget.row?.call();
     unawaited(_gallery.open());
     _viewer.addListener(_onViewer);
     widget.once.addListener(_onOnce);
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _look = MediaLoadingStyleScope.resolve(context);
+    _skin = MediaLoadingStyleScope.skinOf(context) ?? AssetViewSkin.stock;
+    final base = ViewerPolicyScope.resolve(context);
+    final own = base.copyWith(
+      plainCloseSlides: true,
+      video: base.video.copyWith(loops: ViewerVideoRules.loopNever),
+    );
+    _policy = widget.style.pictureMotion?.over(own) ?? own;
+  }
+
+  void _leaveRow() {
+    if (_hasLeft) return;
+    _hasLeft = true;
+    unawaited(
+      _away.animateTo(
+        1,
+        duration: _policy.openDuration,
+        curve: _policy.openCurve,
+      ),
+    );
+  }
+
+  // What it lands in is the cell as it is now: its time may run.
+  void _goHome() {
+    if (_bridge.originOf(_gallery.state.data.anchorIndex) == null) return;
+    setState(() => _row = widget.row?.call() ?? _row);
+    unawaited(
+      _away.animateTo(
+        0,
+        duration: _policy.closeDuration,
+        curve: _policy.openCurve,
+      ),
+    );
+  }
+
+  // Over the picture and over what plays in its place. What it draws loads by
+  // the look outside: it is no picture of the viewer's.
+  Widget _cover() => Builder(
+    builder: (_) => switch (_row) {
+      final row? => widget.themes.wrap(
+        MediaLoadingStyleScope(
+          style: (_) => _look,
+          skin: _skin,
+          child: ViewOncePictureCover(row: row, away: _away),
+        ),
+      ),
+      null => const SizedBox.shrink(),
+    },
+  );
+
+  @override
   void dispose() {
+    _away.dispose();
     _follow(null);
     _viewer.removeListener(_onViewer);
     final once = widget.once..removeListener(_onOnce);
@@ -205,7 +299,9 @@ class _ViewerState extends State<_Viewer> {
       _lookForPicture();
       // It ended before the viewer could close.
       if (widget.once.value is ViewOnceState$Leaving) _onOnce();
-    } else if (_wasOpen) {
+    } else if (_wasOpen && !_isGoing) {
+      _isGoing = true;
+      _goHome();
       // It begins to close, whoever asked: the row turns under it.
       widget.once.close();
     }
@@ -265,7 +361,6 @@ class _ViewerState extends State<_Viewer> {
   @override
   Widget build(BuildContext context) {
     final strings = ChromeStringsScope.viewOnceOf(context);
-    final base = ViewerPolicyScope.resolve(context);
     final caption = _entry.caption;
     return ViewOnceScope(
       controller: widget.once,
@@ -277,54 +372,58 @@ class _ViewerState extends State<_Viewer> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          MediaViewer(
-            source: _gallery,
-            initialIndex: _gallery.state.data.anchorIndex,
-            bridge: _bridge,
-            policy: base.copyWith(
-              plainCloseSlides: true,
-              video: base.video.copyWith(loops: ViewerVideoRules.loopNever),
-            ),
-            videoHost: const _VideoEnd(),
-            scope: AssetCacheProvider.maybeOf(context),
-            players: widget.chat.players,
-            controller: _viewer,
-            flightLink: widget.chat.flightLink,
-            onClosed: _onClosed,
-            chrome: ViewerChrome(
-              barButton: _barButton,
-              title: (_, _, _) => Text(
-                VeiledMediaWords.ofItem(
-                  widget.request.entry.item.kind,
-                  strings.veiled,
+          MediaLoadingStyleScope(
+            style: (_) => _look,
+            skin: AssetViewSkin(
+              reveal: (_, _, picture) =>
+                  Stack(fit: StackFit.expand, children: [picture, _cover()]),
+            ).over(_skin),
+            child: MediaViewer(
+              source: _gallery,
+              initialIndex: _gallery.state.data.anchorIndex,
+              bridge: _bridge,
+              policy: _policy,
+              videoHost: _video,
+              scope: AssetCacheProvider.maybeOf(context),
+              players: widget.chat.players,
+              controller: _viewer,
+              flightLink: widget.chat.flightLink,
+              onClosed: _onClosed,
+              chrome: ViewerChrome(
+                barButton: _barButton,
+                title: (_, _, _) => Text(
+                  VeiledMediaWords.ofItem(
+                    widget.request.entry.item.kind,
+                    strings.veiled,
+                  ),
                 ),
+                caption: (_, _, _) => switch (caption) {
+                  final caption? when caption.isNotEmpty => Text(caption),
+                  _ => null,
+                },
+                actions: (_, _) => [
+                  ViewerAction(
+                    label: _markLabel,
+                    icon: KeyedSubtree(
+                      key: ViewOncePictureSurface.markKey,
+                      child: ViewOnceSeal(key: _mark),
+                    ),
+                    inBar: true,
+                    onSelected: (_) => widget.once.toggleHint(),
+                  ),
+                ],
+                backIcon: const ChromeIcon(ChromeIconId.back),
+                settingsIcon: const ChromeIcon(ChromeIconId.settings),
+                playIcon: const ChromeIcon(ChromeIconId.play),
+                pauseIcon: const ChromeIcon(ChromeIconId.pause),
+                playPauseIcon: (context, {required playing}) =>
+                    AnimatedChromeGlyph(
+                      glyph: ChatViewerChrome.playPauseGlyph,
+                      state: playing
+                          ? ChromePlayPauseGlyphState.pause
+                          : ChromePlayPauseGlyphState.play,
+                    ),
               ),
-              caption: (_, _, _) => switch (caption) {
-                final caption? when caption.isNotEmpty => Text(caption),
-                _ => null,
-              },
-              actions: (_, _) => [
-                ViewerAction(
-                  label: _markLabel,
-                  icon: KeyedSubtree(
-                    key: ViewOncePictureSurface.markKey,
-                    child: ViewOnceSeal(key: _mark),
-                  ),
-                  inBar: true,
-                  onSelected: (_) => widget.once.toggleHint(),
-                ),
-              ],
-              backIcon: const ChromeIcon(ChromeIconId.back),
-              settingsIcon: const ChromeIcon(ChromeIconId.settings),
-              playIcon: const ChromeIcon(ChromeIconId.play),
-              pauseIcon: const ChromeIcon(ChromeIconId.pause),
-              playPauseIcon: (context, {required playing}) =>
-                  AnimatedChromeGlyph(
-                    glyph: ChatViewerChrome.playPauseGlyph,
-                    state: playing
-                        ? ChromePlayPauseGlyphState.pause
-                        : ChromePlayPauseGlyphState.play,
-                  ),
             ),
           ),
           if (!widget.request.isTimed)
@@ -336,9 +435,15 @@ class _ViewerState extends State<_Viewer> {
 }
 
 /// Leaves the end of a video to the surface: the viewer would go back to its
-/// first frame and show the controls.
+/// first frame and show the controls. What its cell draws lies over the player
+/// too.
 final class _VideoEnd implements ViewerVideoHost {
-  const _VideoEnd();
+  const _VideoEnd({required this.lease, required this.cover});
+
+  final ValueGetter<PlayerLease?> lease;
+
+  /// What lies over the picture on its way.
+  final ValueGetter<Widget> cover;
 
   static final Listenable _never = Listenable.merge(const []);
 
@@ -358,7 +463,17 @@ final class _VideoEnd implements ViewerVideoHost {
   ViewerVideoHold? holdOf(GalleryItem item) => null;
 
   @override
-  Widget? buildPicture(BuildContext context, GalleryItem item) => null;
+  Widget? buildPicture(BuildContext context, GalleryItem item) =>
+      switch (lease()) {
+        final lease? when item.poster == null => Stack(
+          fit: StackFit.expand,
+          children: [
+            PlayerView(lease: lease, fit: BoxFit.cover),
+            cover(),
+          ],
+        ),
+        _ => null,
+      };
 
   @override
   bool back() => false;
@@ -450,10 +565,17 @@ class _HintLayerState extends State<_HintLayer> {
 /// The chat's origins, but for an item that is spent as the viewer closes: its
 /// row has turned by then, and the picture has nowhere to go back to.
 final class _OnceOrigins implements OriginBridge {
-  const _OnceOrigins(this._chat, {required this.staysAway});
+  const _OnceOrigins(
+    this._chat, {
+    required this.staysAway,
+    required this.onLeaves,
+  });
 
   final ChatMediaOrigins _chat;
   final ValueGetter<bool> staysAway;
+
+  /// Called as the picture leaves its cell, in the call that starts the flight.
+  final VoidCallback onLeaves;
 
   @override
   GalleryOrigin? originOf(int index) =>
@@ -463,8 +585,10 @@ final class _OnceOrigins implements OriginBridge {
   Future<void> reveal(int index) => _chat.reveal(index);
 
   @override
-  void setHidden(int index, {required bool hidden}) =>
-      _chat.setHidden(index, hidden: hidden);
+  void setHidden(int index, {required bool hidden}) {
+    _chat.setHidden(index, hidden: hidden);
+    if (hidden) onLeaves();
+  }
 
   @override
   void setCovered(int index, {required bool covered}) =>

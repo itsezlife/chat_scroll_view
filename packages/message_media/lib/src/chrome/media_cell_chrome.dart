@@ -293,6 +293,7 @@ class _MediaCellChromeState extends State<MediaCellChrome>
                 opacity: pictureHidden && !_isRow ? 0 : 1,
                 child: MediaViewerSourceScope(
                   hidden: pictureHidden && _isRow,
+                  away: pictureHidden,
                   child: MediaControlsScope(
                     controls: controls,
                     child: widget.child,

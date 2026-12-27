@@ -6,6 +6,7 @@ import 'package:chat_ui/src/view_once/skin/view_once_dust_view.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_frame.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_hint.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_round.dart';
+import 'package:chat_ui/src/view_once/skin/view_once_round_row.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_scope.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_slots.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_style.dart';
@@ -63,7 +64,8 @@ abstract final class ViewOnceSurface {
   /// [anchor] tells where the message is in the chat, exactly as [message]
   /// draws it (`ViewOnceAnchor.between(part:)`), or null while it is not
   /// on the screen; it is asked on each frame of the way back, so the message
-  /// goes to where its row is then. [onRefused] hears why the item did not
+  /// goes to where its row is then. [round] is what else the row of a round
+  /// video draws, which leaves and lands with it. [onRefused] hears why the item did not
   /// open, or could not go on, once the surface has gone. [overlay] lays the
   /// host's notices over the surface.
   static Future<void> open(
@@ -73,10 +75,16 @@ abstract final class ViewOnceSurface {
     required ViewOnceStyle style,
     required ValueGetter<ViewOnceAnchor?> anchor,
     required ViewOnceMessageBuilder message,
+    ViewOnceRoundRow? round,
     ViewOnceSlots slots = const ViewOnceSlots(),
     ValueChanged<ViewOnceRefusal>? onRefused,
     TransitionBuilder? overlay,
   }) async {
+    // Its text looks as in the row, whatever the row's own is.
+    final themes = InheritedTheme.capture(
+      from: context,
+      to: Navigator.of(context).context,
+    );
     switch (await once.open(request)) {
       case ViewOnceOpening$Ignored():
         return;
@@ -121,7 +129,10 @@ abstract final class ViewOnceSurface {
             style: style,
             slots: slots,
             anchor: anchor,
-            message: message,
+            message: (context, once) => themes.wrap(
+              Builder(builder: (context) => message(context, once)),
+            ),
+            round: round,
             still: still,
             onRefused: (refusal) => late = refusal,
           ),
@@ -142,6 +153,7 @@ class _Surface extends StatefulWidget {
     required this.slots,
     required this.anchor,
     required this.message,
+    required this.round,
     required this.still,
     required this.onRefused,
   });
@@ -152,6 +164,7 @@ class _Surface extends StatefulWidget {
   final ViewOnceSlots slots;
   final ValueGetter<ViewOnceAnchor?> anchor;
   final ViewOnceMessageBuilder message;
+  final ViewOnceRoundRow? round;
   final BackdropSnapshot? still;
   final ValueChanged<ViewOnceRefusal> onRefused;
 
@@ -177,7 +190,8 @@ class _SurfaceState extends State<_Surface> with TickerProviderStateMixin {
   bool _isAsking = false;
 
   ChromeMotionSpeed get _speed => ChromeMotionScope.of(context).speed;
-  ViewOnceMotion get _motion => widget.style.motion;
+  ViewOnceMotion get _motion =>
+      widget.style.motionOf(isRound: widget.request.isRound);
 
   @override
   void initState() {
@@ -236,15 +250,17 @@ class _SurfaceState extends State<_Surface> with TickerProviderStateMixin {
     );
   }
 
+  // Whether the message is on a way between its row and here.
+  bool get _travels => switch (_leave) {
+    null => _motion.travels && _anchor != null,
+    final leave => leave == ViewOnceLeave.toRow,
+  };
+
   /// The rest of the row's bubble goes along with the message.
   void _tellRow() {
     if (widget.once.isDisposed) return;
-    final travels = switch (_leave) {
-      null => _motion.travels,
-      final leave => leave == ViewOnceLeave.toRow,
-    };
     widget.once.moved(switch (_anchor) {
-      final anchor? when travels => ViewOnceAway(
+      final anchor? when _travels => ViewOnceAway(
         _open.value.clamp(0.0, 1.0),
         _frameIn(_windowOf(context)).message.topLeft - anchor.rect.topLeft,
       ),
@@ -323,7 +339,13 @@ class _SurfaceState extends State<_Surface> with TickerProviderStateMixin {
       if (!mounted) return;
     }
     final time = _speed.scale(state.isSpent ? motion.spent : motion.back);
-    unawaited(_ring.animateTo(0, duration: time, curve: motion.backCurve));
+    unawaited(
+      _ring.animateTo(
+        0,
+        duration: time * motion.stretch,
+        curve: motion.backCurve,
+      ),
+    );
     await _open.animateTo(
       0,
       duration: time,
@@ -456,7 +478,11 @@ class _SurfaceState extends State<_Surface> with TickerProviderStateMixin {
     final built = widget.message(context, once);
     final Widget content;
     if (widget.request.isRound) {
-      final round = ViewOnceRound(still: built);
+      final round = ViewOnceRound(
+        still: built,
+        row: widget.round,
+        travels: _travels,
+      );
       content = slots.round?.call(context, once, round) ?? round;
     } else {
       content = built;

@@ -35,7 +35,7 @@ import 'package:mpx_core/mpx_core.dart';
 /// | Part | What it shows |
 /// | --- | --- |
 /// | control | the disc with play, pause, or the download where all of the item is needed (`MediaRowPolicy.controlOf`); the level behind it while it plays; the mark of an item heard once |
-/// | waveform | [MediaWaveformView], flat without peaks |
+/// | waveform | [MediaWaveformView], flat without peaks; of an item heard once as `MediaVoiceRowPolicy.once` says |
 /// | time | `MediaVoiceRowPolicy.clock`; the bytes that came, where the policy says so |
 /// | dot | an item nobody heard yet (`MediaCellData.contentOpened`) |
 /// | speed button | the speed, where the policy puts it on the row, while the item is a slot's |
@@ -103,6 +103,7 @@ class MediaVoiceRowCell extends StatelessWidget {
     final state = MediaPlaybackSelect.stateOf(context, item.id);
     final look = voice.look;
     final slots = voice.slots;
+    final once = parts.once ? voice.once : MediaOnceWaveform.asOthers;
     final transcript = policy.transcript;
     return SizedBox.fromSize(
       size: data.cell.rect.size,
@@ -152,7 +153,7 @@ class MediaVoiceRowCell extends StatelessWidget {
             parts.waveform,
             MediaWaveformView(
               bars: voice.bars,
-              waveform: MediaWaveformHeights.waveformOf(item),
+              waveform: once.orderOf(MediaWaveformHeights.waveformOf(item)),
               state: MediaRowHoldScope.barOf(
                 context,
                 item.id,
@@ -163,7 +164,8 @@ class MediaVoiceRowCell extends StatelessWidget {
               rest:
                   colors?.seekTrack ??
                   played.withValues(alpha: played.a * look.tints.rest),
-              unlistened: !data.contentOpened && !data.isOutgoing,
+              unlistened:
+                  once.isFilled || !data.contentOpened && !data.isOutgoing,
               appears:
                   MessageMediaStateScope.maybeOf(context)?.takeSent(item.id) ??
                   false,

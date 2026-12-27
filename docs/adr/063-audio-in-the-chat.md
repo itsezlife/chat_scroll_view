@@ -393,6 +393,13 @@ Settled since:
     starts again (SecretMediaViewer.java 484–526; media_view_overlay_widget.cpp
     5279–5286). iOS starts every one again (SecretMediaPreviewController.swift
     531–541), and so does its preset.
+- The way of what is seen once, out of its row and back (amended 2026-12-27).
+  The surface begins and ends as the row's own picture, so that the change from
+  one to the other is not seen. The row's parts at rest have one source
+  (`MediaRoundRest`, `MediaPictureRest`, `MediaVoiceRowPolicy.once`), which the
+  row and the surface both draw. Each kind has its motion in `ViewOnceStyle`.
+  The reference lets the flame, the corner's mark and the time of a photo fade
+  in after it has landed; here they land with it.
 - The menu of what goes once it was opened (amended 2026-12-27).
   `MessageMenuSubject.life` says stays, goes or gone, and `MessageMenuPolicy`
   answers. ChatActivity.java, ChatInterfaceStateContextMenus.swift,

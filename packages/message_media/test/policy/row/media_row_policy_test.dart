@@ -853,4 +853,26 @@ void main() {
     expect(clock.textOf(_playing), '1:05 / -:--');
     expect(clock.textOf(_idle), '-:--');
   });
+
+  test('the waveform of a voice heard once, by platform', () {
+    expect(
+      [for (final policy in _presets.values) policy.voice.once],
+      const [
+        MediaOnceWaveform.filledReversed,
+        MediaOnceWaveform.filled,
+        MediaOnceWaveform.asOthers,
+        MediaOnceWaveform.asOthers,
+      ],
+    );
+    final waveform = Waveform.fromPeaks(const [1, 2, 3, 4, 5, 6, 7, 8]);
+    for (final once in MediaOnceWaveform.values) {
+      expect(
+        once.orderOf(waveform)!.peaks,
+        once == MediaOnceWaveform.filledReversed
+            ? const [8, 7, 6, 5, 4, 3, 2, 1]
+            : waveform.peaks,
+      );
+      expect(once.orderOf(null), isNull);
+    }
+  });
 }

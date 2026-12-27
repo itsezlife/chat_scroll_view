@@ -447,6 +447,7 @@ final class _OpensViewer extends MessageMediaTaps$Fake {
   void openViewer(
     BuildContext cell,
     MediaViewerRequest request,
-    List<MediaItem> items,
-  ) => ChatMediaViewer.open(cell, request, items, chat: chat());
+    List<MediaItem> items, {
+    ValueGetter<ViewOncePictureRow?>? cellOf,
+  }) => ChatMediaViewer.open(cell, request, items, chat: chat());
 }

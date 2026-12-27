@@ -7,6 +7,8 @@
 /// player hands over.
 library;
 
+import 'package:chrome_foundation/chrome_foundation.dart'
+    show ChromeIcon, ChromeIconId;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -329,7 +331,7 @@ void main() {
   for (final MapEntry(key: name, value: policy) in _all.entries) {
     for (final isOutgoing in [true, false]) {
       testWidgets('P-52: $name, ${isOutgoing ? 'sent' : 'received'}: one seen '
-          'once stands still under a veil, with a play control and its mark', (
+          'once stands still under a veil, with its glyph and its mark', (
         tester,
       ) async {
         await chat.pump(
@@ -353,16 +355,26 @@ void main() {
           find.ancestor(of: veil, matching: find.byType(ClipOval)),
           findsOneWidget,
         );
+        final control = find.byKey(_controlKey);
+        expect(
+          find.descendant(
+            of: control,
+            matching: find.byWidgetPredicate(
+              (it) => it is ChromeIcon && it.id == ChromeIconId.flame,
+            ),
+          ),
+          name == 'ios' ? findsNothing : findsOneWidget,
+        );
         expect(
           tester
-              .widget<MediaStatusControl>(
+              .widgetList<MediaStatusControl>(
                 find.descendant(
-                  of: find.byKey(_controlKey),
+                  of: control,
                   matching: find.byType(MediaStatusControl),
                 ),
               )
-              .status,
-          const MediaStatus.icon(MediaStatusIcon.play),
+              .map((it) => it.status),
+          [if (name == 'ios') const MediaStatus.icon(MediaStatusIcon.play)],
         );
         expect(find.byKey(_onceKey), findsOneWidget);
         expect(

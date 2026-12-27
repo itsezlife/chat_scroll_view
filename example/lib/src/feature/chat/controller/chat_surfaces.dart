@@ -21,6 +21,7 @@ import 'package:chat_ui/chat_ui.dart'
     show
         ChatMediaViewerContext,
         ViewOnceController,
+        ViewOncePictureRow,
         ViewOnceRefusal,
         ViewOnceRequest,
         ViewOnceStyle;
@@ -36,7 +37,8 @@ import 'package:content_model/content_model.dart'
         PackSource,
         PastedMedia,
         SemanticKind;
-import 'package:flutter/foundation.dart' show ValueChanged, VoidCallback;
+import 'package:flutter/foundation.dart'
+    show ValueChanged, ValueGetter, VoidCallback;
 import 'package:flutter/widgets.dart' show BuildContext, Widget;
 import 'package:listen/listen.dart' as listen;
 import 'package:message_media/message_media.dart' show MediaViewerRequest;
@@ -135,7 +137,8 @@ abstract interface class ChatSurfaces {
   });
 
   /// Opens the viewer of a photo or a video opened once from the tapped cell at
-  /// [cell]: [request] is the tap, [item] what [once] opens. [onRefused] hears
+  /// [cell]: [request] is the tap, [item] what [once] opens, [row] what
+  /// the cell draws over the picture. [onRefused] hears
   /// why it did not. Completes once it closed.
   Future<void> openOnce(
     BuildContext cell,
@@ -143,6 +146,7 @@ abstract interface class ChatSurfaces {
     ViewOnceRequest item, {
     required ViewOnceController once,
     required ViewOnceStyle style,
+    required ValueGetter<ViewOncePictureRow?>? row,
     required ValueChanged<ViewOnceRefusal> onRefused,
     required ChatMediaViewerContext Function(ChatViewerStage? stage) chat,
   });

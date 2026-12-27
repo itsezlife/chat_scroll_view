@@ -32,7 +32,7 @@ import 'package:content_model/content_model.dart'
         TranscriptionFailure,
         TranscriptionState$Done,
         TranscriptionState$Partial;
-import 'package:flutter/foundation.dart' show ValueChanged, kIsWeb;
+import 'package:flutter/foundation.dart' show ValueChanged, ValueGetter, kIsWeb;
 import 'package:flutter/widgets.dart' show BuildContext, Rect;
 import 'package:message_media/message_media.dart';
 import 'package:mpx_ui/mpx_ui.dart' show ViewerActionRequest;
@@ -231,12 +231,13 @@ final class ChatSession$Media implements MessageMediaTaps {
   void openViewer(
     BuildContext cell,
     MediaViewerRequest request,
-    List<MediaItem> items,
-  ) {
+    List<MediaItem> items, {
+    ValueGetter<ViewOncePictureRow?>? cellOf,
+  }) {
     if (_feedback.isClosed) return;
     if (items.where((item) => item.id == request.item).firstOrNull
         case final item? when item.isVeiled) {
-      return _openOnce(cell, request, item);
+      return _openOnce(cell, request, item, cellOf);
     }
     if (!ChatMediaViewer.shows(request, items)) {
       // A file the viewer does not page through opens with the system; a
@@ -321,6 +322,7 @@ final class ChatSession$Media implements MessageMediaTaps {
     BuildContext cell,
     MediaViewerRequest request,
     MediaItem item,
+    ValueGetter<ViewOncePictureRow?>? cellOf,
   ) {
     final asked = sounds.onceOf(item.id);
     if (asked == null) return;
@@ -334,6 +336,7 @@ final class ChatSession$Media implements MessageMediaTaps {
         asked,
         once: once,
         style: ViewOnceStyle.of(sounds.platform),
+        row: cellOf,
         onRefused: refused,
         chat: (stage) => ChatMediaViewerContext.forSource(
           _chat.source,

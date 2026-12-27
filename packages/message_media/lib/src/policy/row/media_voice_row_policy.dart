@@ -1,5 +1,6 @@
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeInputClass, ChromeWidthClass;
+import 'package:content_model/content_model.dart' show Waveform;
 import 'package:flutter/foundation.dart';
 import 'package:message_media/src/policy/row/media_row_clock.dart';
 import 'package:message_media/src/policy/row/media_row_seek.dart';
@@ -43,6 +44,34 @@ enum MediaWaveformFill {
 
   /// Bar by bar, each blending over.
   blend,
+}
+
+/// How the waveform of a voice message that is heard once stands in its row:
+/// it is never played there, so nothing of it is told apart as played.
+enum MediaOnceWaveform {
+  /// As any other's: in the colour of what is left once it was heard.
+  asOthers,
+
+  /// All of it in the colour of what was played.
+  filled,
+
+  /// The same, the recording starting at the end: the bars that go first as
+  /// it plays are the last.
+  filledReversed;
+
+  /// Whether all of it has the colour of what was played.
+  bool get isFilled => this != asOthers;
+
+  /// Whether the recording starts at the end.
+  bool get isReversed => this == filledReversed;
+
+  /// The peaks of [waveform] in the order they stand in.
+  Waveform? orderOf(Waveform? waveform) => switch (waveform) {
+    final waveform? when isReversed => Waveform.fromPeaks(
+      waveform.peaks.reversed.toList(),
+    ),
+    _ => waveform,
+  };
 }
 
 /// What a bar of full height stands for.
@@ -286,6 +315,7 @@ final class MediaVoiceRowPolicy {
     this.touchSeek,
     this.level = const MediaRowLevel(MediaLevelSource.none),
     this.look = MediaVoiceRowLook.android,
+    this.once = MediaOnceWaveform.asOthers,
     this.slots = const MediaVoiceRowSlots(),
   });
 
@@ -317,6 +347,7 @@ final class MediaVoiceRowPolicy {
       delay: Duration(milliseconds: 130),
     ),
     look: MediaVoiceRowLook.android,
+    once: MediaOnceWaveform.filledReversed,
   );
 
   /// iOS's; see `MediaRowPolicy`.
@@ -347,6 +378,7 @@ final class MediaVoiceRowPolicy {
     ),
     level: MediaRowLevel(MediaLevelSource.peak),
     look: MediaVoiceRowLook.ios,
+    once: MediaOnceWaveform.filled,
   );
 
   /// The desktop's; see `MediaRowPolicy`.
@@ -438,6 +470,10 @@ final class MediaVoiceRowPolicy {
   /// Where the row's parts are, their type and their motion.
   final MediaVoiceRowLook look;
 
+  /// How the waveform of an item heard once stands in its row, and on the
+  /// surface it is heard on.
+  final MediaOnceWaveform once;
+
   /// The builders a host puts in place of single parts.
   final MediaVoiceRowSlots slots;
 
@@ -457,6 +493,7 @@ final class MediaVoiceRowPolicy {
     MediaRowSpeed? speed,
     MediaRowLevel? level,
     MediaVoiceRowLook? look,
+    MediaOnceWaveform? once,
     MediaVoiceRowSlots? slots,
   }) => MediaVoiceRowPolicy(
     needsWholeFile: needsWholeFile ?? this.needsWholeFile,
@@ -467,6 +504,7 @@ final class MediaVoiceRowPolicy {
     speed: speed ?? this.speed,
     level: level ?? this.level,
     look: look ?? this.look,
+    once: once ?? this.once,
     slots: slots ?? this.slots,
   );
 
@@ -479,6 +517,7 @@ final class MediaVoiceRowPolicy {
     speed,
     level,
     look,
+    once,
     slots,
   ];
 

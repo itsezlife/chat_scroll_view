@@ -60,6 +60,7 @@ abstract final class ViewOnceMedia {
       waveform: MediaWaveformHeights.waveformOf(data.item),
       bars: _voiceOf(data).bars,
       look: once.style.voice,
+      order: _voiceOf(data).once,
       color: data.fileRowColors?.seekPlayed ?? _discOf(context, data),
       mirrored:
           (data.fileRow?.mirrorsInRtl ?? false) &&

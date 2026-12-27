@@ -7,6 +7,7 @@ import 'package:content_model/content_model.dart'
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+import 'package:message_media/src/chrome/media_veil.dart';
 import 'package:message_media/src/layout/media_corner_radii.dart';
 import 'package:message_media/src/layout/media_layout.dart';
 import 'package:message_media/src/layout/media_round_geometry.dart';
@@ -350,16 +351,7 @@ class _MediaRoundCellState extends State<MediaRoundCell>
                   center: circle.center + mark.shift,
                   radius: mark.radius,
                 ),
-                IgnorePointer(
-                  child: MediaOnceMarkView(
-                    key: const ValueKey('once-mark'),
-                    mark: mark,
-                    disc: MediaLoadingStyleScope.resolve(
-                      context,
-                    ).status.discColor,
-                    color: const Color(0xFFFFFFFF),
-                  ),
-                ),
+                IgnorePointer(child: _RoundOnceMark(mark)),
               ),
             at(
               circle,
@@ -427,6 +419,120 @@ class _MediaRoundCellState extends State<MediaRoundCell>
   }
 }
 
+/// The parts of a round video's row as it stands at rest, each alone: for a
+/// surface that takes the message out of its row and gives it back, so that it
+/// leaves with, and lands in, what the row draws.
+///
+/// ```dart
+/// if (MediaRoundRest.of(mediaView.dataOf(item.id)) case final rest?)
+///   SizedBox.square(dimension: rest.diameter, child: rest.veil),
+/// ```
+@immutable
+final class MediaRoundRest {
+  const MediaRoundRest._(this._data, this._block);
+
+  /// The parts of the round of [data]; null when it is no round's.
+  static MediaRoundRest? of(MediaCellData? data) => switch (data?.block) {
+    final MediaBlock$Round block => MediaRoundRest._(data!, block),
+    _ => null,
+  };
+
+  final MediaCellData _data;
+  final MediaBlock$Round _block;
+
+  MediaRoundRowPolicy get _policy =>
+      (_data.rows ?? const MediaRowPolicy.android()).round;
+
+  /// How wide the circle is in its row.
+  double get diameter => _block.circle.shortestSide;
+
+  /// The still picture, the same decode as the row's. It fills its box.
+  Widget get still => Builder(
+    builder: (context) => ContentAssetView(
+      content: _data.item.descriptor.key,
+      preset: MediaRoundCell.presetFor(
+        _data,
+        _block,
+        devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+      ),
+      downloadContext: _data.downloadContext,
+    ),
+  );
+
+  /// The cover over the picture of an item that goes once it is opened, for a
+  /// box [diameter] wide; null where the row has none.
+  Widget? get veil => _policy.veils(_data.item.lifetime)
+      ? Builder(builder: (context) => _veilOf(context, _data, _block))
+      : null;
+
+  /// What stands in the circle's middle, the mark of one seen once with it, in
+  /// a box as large as the control. It takes no touch.
+  Widget get control {
+    final look = _policy.look;
+    final mark =
+        _policy.veils(_data.item.lifetime) &&
+            _data.item.lifetime == MediaLifetime.once
+        ? look.once
+        : null;
+    final extent = look.controlExtent;
+    return IgnorePointer(
+      child: SizedBox.square(
+        dimension: extent,
+        child: Stack(
+          clipBehavior: Clip.none,
+          fit: StackFit.expand,
+          children: [
+            _RoundControl(
+              data: _data,
+              block: _block,
+              wait: const AlwaysStoppedAnimation(MediaRoundWait.none),
+              extent: extent,
+              mark: mark,
+              rests: true,
+            ),
+            if (mark case final mark?)
+              Positioned.fromRect(
+                rect: Rect.fromCircle(
+                  center: Offset(extent / 2, extent / 2) + mark.shift,
+                  radius: mark.radius,
+                ),
+                child: _RoundOnceMark(mark),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static Widget _veilOf(
+    BuildContext context,
+    MediaCellData data,
+    MediaBlock$Round block,
+  ) => MediaBoxCell.veilOf(
+    context,
+    data,
+    cell: data.cell.copyWith(
+      rect: block.picture,
+      radii: MediaCornerRadii.all(block.picture.shortestSide / 2),
+    ),
+  );
+}
+
+/// The mark of one seen once.
+class _RoundOnceMark extends StatelessWidget {
+  const _RoundOnceMark(this.mark);
+
+  final MediaOnceMark mark;
+
+  @override
+  Widget build(BuildContext context) => MediaOnceMarkView(
+    key: const ValueKey('once-mark'),
+    mark: mark,
+    disc: MediaLoadingStyleScope.resolve(context).status.discColor,
+    color: const Color(0xFFFFFFFF),
+  );
+}
+
 /// The picture in its circle: the loop, and the player's picture over it.
 class _RoundPicture extends StatelessWidget {
   const _RoundPicture({required this.data, required this.block});
@@ -479,17 +585,7 @@ class _RoundPicture extends StatelessWidget {
       child: round.veils(item.lifetime)
           ? Stack(
               fit: StackFit.expand,
-              children: [
-                picture,
-                MediaBoxCell.veilOf(
-                  context,
-                  data,
-                  cell: data.cell.copyWith(
-                    rect: block.picture,
-                    radii: MediaCornerRadii.all(block.picture.shortestSide / 2),
-                  ),
-                ),
-              ],
+              children: [picture, MediaRoundRest._veilOf(context, data, block)],
             )
           : picture,
     );
@@ -536,10 +632,15 @@ class _RoundControl extends StatelessWidget {
     required this.wait,
     required this.extent,
     this.mark,
+    this.rests = false,
   });
 
   final MediaCellData data;
   final MediaBlock$Round block;
+
+  /// Whether it looks as if nothing played the item, whatever does.
+  final bool rests;
+
   final ValueListenable<MediaRoundWait> wait;
   final double extent;
 
@@ -558,7 +659,9 @@ class _RoundControl extends StatelessWidget {
       scope: ContentAssetProvider.maybeOf(context)?.media,
       downloadContext: data.downloadContext,
       builder: (context, load, _) => MediaPlaybackSelect(
-        state: MediaRowHoldScope.controlOf(context, data.item.id),
+        state: rests
+            ? MediaPlaybackSelect.idle
+            : MediaRowHoldScope.controlOf(context, data.item.id),
         select: (state) =>
             (data.rows ?? const MediaRowPolicy.android()).roundMarkOf(
               data.sendState == MediaSendState.failed
@@ -575,7 +678,23 @@ class _RoundControl extends StatelessWidget {
               null => (const MediaStatus.progress(null), wait.opacity),
             };
             if (opacity == 0) return const SizedBox.shrink();
-            Widget stock = MediaStatusControl(status: status, diameter: extent);
+            final isFlame =
+                status == const MediaStatus.icon(MediaStatusIcon.play) &&
+                (data.rows ?? const MediaRowPolicy.android()).round.flames(
+                  data.item.lifetime,
+                );
+            // The disc is the control's own; the mark lies over it here.
+            var stock = isFlame
+                ? SizedBox.square(
+                    dimension: extent,
+                    child: FittedBox(
+                      child: MediaVeilDisc(
+                        lifetime: MediaLifetime.none,
+                        look: data.chrome?.veil ?? const MediaVeilLook(),
+                      ),
+                    ),
+                  )
+                : MediaStatusControl(status: status, diameter: extent);
             if (mark case final mark?) {
               stock = ClipPath(clipper: _MarkClipper(mark), child: stock);
             }

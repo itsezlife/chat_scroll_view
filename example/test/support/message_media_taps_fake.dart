@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/feature/message/model/message_media_binding.dart';
+import 'package:chat_ui/chat_ui.dart' show ViewOncePictureRow;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/message_media.dart';
@@ -18,8 +19,9 @@ base class MessageMediaTaps$Fake implements MessageMediaTaps {
   void openViewer(
     BuildContext cell,
     MediaViewerRequest request,
-    List<MediaItem> items,
-  ) => opened.add(request);
+    List<MediaItem> items, {
+    ValueGetter<ViewOncePictureRow?>? cellOf,
+  }) => opened.add(request);
 
   @override
   void openItemMenu(

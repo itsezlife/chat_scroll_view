@@ -30,9 +30,10 @@ class MediaPlaybackSelect<T> extends StatefulWidget {
   static ValueListenable<MediaPlaybackState> stateOf(
     BuildContext context,
     MediaItemId id,
-  ) => MediaItemPlaybackScope.maybeOf(context)?.stateOf(id) ?? _idle;
+  ) => MediaItemPlaybackScope.maybeOf(context)?.stateOf(id) ?? idle;
 
-  static final ValueListenable<MediaPlaybackState> _idle = ValueNotifier(
+  /// Of an item nothing plays.
+  static final ValueListenable<MediaPlaybackState> idle = ValueNotifier(
     const MediaPlaybackState.idle(),
   );
 

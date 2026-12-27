@@ -11,6 +11,7 @@ import 'package:message_media/message_media.dart'
         MediaSparkFade,
         MediaSparkLook;
 import 'package:mpx_core/mpx_core.dart' show SoundPlatform;
+import 'package:mpx_ui/mpx_ui.dart' show ViewerFlightCorners, ViewerPolicy;
 
 /// How a view-once surface looks and moves: every size, colour, curve and
 /// time of it, one preset per platform.
@@ -20,7 +21,7 @@ import 'package:mpx_core/mpx_core.dart' show SoundPlatform;
 /// | Behind | the chat, blurred | the chat, blurred and dimmed | the same, darker |
 /// | A voice message goes | towards the middle | to the middle | the same |
 /// | A round video | grows to most of the width | grows to the width | stays as large |
-/// | The waveform | drains from its end, reversed | drains | drains |
+/// | The waveform | drains from its end | the same | the same |
 /// | The control | a flame in a ring that empties | the same | the same |
 /// | Spent | to dust where it is | the same | fades |
 /// | Not spent | back to its row | the same | fades |
@@ -38,6 +39,8 @@ final class ViewOnceStyle {
   const ViewOnceStyle({
     this.backdrop = const ViewOnceBackdropLook(),
     this.motion = const ViewOnceMotion(),
+    this.roundMotion,
+    this.pictureMotion,
     this.place = const ViewOnceSpot(),
     this.round = const ViewOnceRoundLook(),
     this.voice = const ViewOnceVoiceLook(),
@@ -57,6 +60,7 @@ final class ViewOnceStyle {
 
   /// Android's.
   static const ViewOnceStyle android = ViewOnceStyle(
+    pictureMotion: ViewOncePictureMotion(),
     place: ViewOnceSpot(isBetweenBars: true),
     round: ViewOnceRoundLook(
       behind: Color(0xFF000000),
@@ -100,7 +104,6 @@ final class ViewOnceStyle {
       ),
     ),
     voice: ViewOnceVoiceLook(
-      reversed: false,
       sparks: MediaSparkLook(
         most: 200,
         spread: (from: -65, to: 35),
@@ -216,7 +219,6 @@ final class ViewOnceStyle {
       ring: ViewOnceRingLook(sparks: ViewOnceStyle.desktopRingSparks),
     ),
     voice: ViewOnceVoiceLook(
-      reversed: false,
       sparks: ViewOnceStyle.desktopWaveSparks,
       control: ViewOnceControlLook(
         flame: ViewOnceFlameLook(size: 32),
@@ -269,8 +271,18 @@ final class ViewOnceStyle {
   /// What is behind the message.
   final ViewOnceBackdropLook backdrop;
 
-  /// How it comes and goes.
+  /// How a voice message comes and goes.
   final ViewOnceMotion motion;
+
+  /// How a round video does; null for as a voice message.
+  final ViewOnceMotion? roundMotion;
+
+  /// How the viewer of a photo or a video does; null for as any other's.
+  final ViewOncePictureMotion? pictureMotion;
+
+  /// How a round video, or a voice message, comes and goes.
+  ViewOnceMotion motionOf({required bool isRound}) =>
+      isRound ? roundMotion ?? motion : motion;
 
   /// Where the message goes.
   final ViewOnceSpot place;
@@ -302,6 +314,8 @@ final class ViewOnceStyle {
   ViewOnceStyle copyWith({
     ViewOnceBackdropLook? backdrop,
     ViewOnceMotion? motion,
+    ViewOnceMotion? roundMotion,
+    ViewOncePictureMotion? pictureMotion,
     ViewOnceSpot? place,
     ViewOnceRoundLook? round,
     ViewOnceVoiceLook? voice,
@@ -313,6 +327,8 @@ final class ViewOnceStyle {
   }) => ViewOnceStyle(
     backdrop: backdrop ?? this.backdrop,
     motion: motion ?? this.motion,
+    roundMotion: roundMotion ?? this.roundMotion,
+    pictureMotion: pictureMotion ?? this.pictureMotion,
     place: place ?? this.place,
     round: round ?? this.round,
     voice: voice ?? this.voice,
@@ -429,6 +445,42 @@ final class ViewOnceMotion {
 
   /// How much faster than the way they do.
   final double drainHaste;
+}
+
+/// How the viewer of a photo or a video that goes once it is opened comes out
+/// of its cell and goes back: the picture's place, its corners, what its row
+/// draws over it, the ground and the bars, all on one time.
+@immutable
+final class ViewOncePictureMotion {
+  /// Times and a curve of the given values.
+  const ViewOncePictureMotion({
+    this.open = const Duration(milliseconds: 250),
+    this.back = const Duration(milliseconds: 250),
+    this.spent = const Duration(milliseconds: 250),
+    // 1 - (1 - t)^2.
+    this.curve = Curves.decelerate,
+  });
+
+  /// The way in.
+  final Duration open;
+
+  /// The way back to the cell.
+  final Duration back;
+
+  /// The way out of the window of one that is spent.
+  final Duration spent;
+
+  /// How it goes, there and back.
+  final Curve curve;
+
+  /// [viewer] with this motion.
+  ViewerPolicy over(ViewerPolicy viewer) => viewer.copyWith(
+    openDuration: open,
+    closeDuration: back,
+    slideOffDuration: spent,
+    openCurve: curve,
+    flightCorners: ViewerFlightCorners.interpolated,
+  );
 }
 
 /// Where in the window the message goes.
@@ -569,7 +621,6 @@ final class ViewOnceVoiceLook {
   /// A waveform that drains, and a [control] that counts down.
   const ViewOnceVoiceLook({
     this.drains = true,
-    this.reversed = true,
     this.sparks = const MediaSparkLook(
       most: 250,
       spread: (from: -80, to: 120),
@@ -587,10 +638,6 @@ final class ViewOnceVoiceLook {
   /// Whether what was played goes from the waveform; otherwise it is the
   /// host's own.
   final bool drains;
-
-  /// Whether the recording starts at the end, so that the bar that burns is
-  /// the one that sounds.
-  final bool reversed;
 
   /// What flies off the last bar; null for nothing.
   final MediaSparkLook? sparks;
