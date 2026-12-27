@@ -407,6 +407,7 @@ class ChatSelectionPointer {
     (_partDrag ??= ChatBodyPartDragRecognizer(
         debugOwner: debugOwner,
         onBegin: _onPartDragBegin,
+        onTap: _onTap,
       ))
       ..gestureSettings = gestureSettings
       ..claim(claim, event);

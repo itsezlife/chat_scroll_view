@@ -315,6 +315,39 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('a claim with a longer slop holds the pointer from the '
+      'device\'s on: the list does not take it, and lifted there it is the '
+      'tap', (tester) async {
+    final claim = _Claim(slop: 40);
+    await mount(tester, claim);
+    final top = topOf(tester);
+    var finger = await tester.startGesture(part(tester));
+    await finger.moveBy(const Offset(20, 0));
+    await finger.moveBy(const Offset(0, 30));
+    await tester.pump();
+    expect(topOf(tester), top);
+    await finger.moveBy(const Offset(21, 0));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(claim.heard, ['start', 'end']);
+    expect(heard, isEmpty);
+
+    claim.heard.clear();
+    finger = await tester.startGesture(part(tester));
+    await finger.moveBy(const Offset(20, 0));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(claim.heard, isEmpty);
+    expect(heard, [isA<ChatBodyPartActivated>()]);
+
+    finger = await tester.startGesture(part(tester));
+    await finger.moveBy(const Offset(20, 0));
+    await finger.cancel();
+    await tester.pumpAndSettle();
+    expect(claim.heard, isEmpty);
+    expect(heard, hasLength(1));
+  });
+
   testWidgets('a pointer taken away, and a list that goes, end the drag once', (
     tester,
   ) async {
