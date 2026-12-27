@@ -26,6 +26,8 @@ this package is pre-1.0.
 - `MediaRowRoom`, `MediaLayoutInput.gutter` and `growthWidth`,
   `MediaLayout.leading`: a round video that plays grows over the avatar's gutter
   and never past the row (`MediaRoundGrowth.takesGutter`, `timeShift`).
+- `MediaLayoutInput.textDirection`: from right to left a round video grows from
+  the right, its time and duration with it and its button on the list's side.
 
 ### Changed (the level of what plays)
 

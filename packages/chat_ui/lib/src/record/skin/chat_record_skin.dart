@@ -752,9 +752,12 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
         : seconds * 1e6 / swap.inMicroseconds;
     _paused = (_paused + (_isPaused ? pauseStep : -pauseStep)).clamp(0.0, 1.0);
 
-    final level = _leaving == null && !_isPaused && !_speed.isInstant
-        ? _level
-        : 0.0;
+    final isHeard =
+        _style.levelKinds.contains(_kind) &&
+        _leaving == null &&
+        !_isPaused &&
+        !_speed.isInstant;
+    final level = isHeard ? _level : 0.0;
     _circleLevel.advance(seconds * 1000, level);
     for (final wave in _waves) {
       wave.advance(seconds, level);

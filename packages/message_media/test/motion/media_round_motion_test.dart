@@ -25,7 +25,7 @@ void main() {
       idle: 230,
       grown: 356,
       growth: growth,
-      isOutgoing: isOutgoing,
+      standsRight: isOutgoing,
       hasButton: true,
     );
 
@@ -68,7 +68,7 @@ void main() {
         idle: 230,
         grown: 230,
         growth: 0,
-        isOutgoing: true,
+        standsRight: true,
         hasButton: false,
       );
       expect(it.size, const Size.square(230));
