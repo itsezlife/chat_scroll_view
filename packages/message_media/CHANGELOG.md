@@ -14,6 +14,14 @@ this package is pre-1.0.
   `MediaLayoutInput.captionWidth` widens the card. `LinkPreviewCardPolicy.shows`
   says whether a preview draws a card.
 
+### Added (flights by where the list is)
+
+- `SendFlightScope` around the chat's list and its `SendFlightPolicy`: from how
+  far a text, media, a voice message and a round video fly into their rows, per
+  platform, and where to while the list moves. `SendFlightCourse` reads it for
+  a flight of the host's own.
+- `MediaFlightSkip.tooFar`.
+
 ### Changed (a round video seen once)
 
 - Its row does not play and is covered, sent or received, with the mark of what

@@ -149,7 +149,7 @@ void main() {
           ),
           (
             const DeliveryMarkMotionPolicy.desktop(),
-            const OutgoingAppearancePolicy.desktop(),
+            OutgoingAppearancePolicy.web(compactTouch: false),
           ),
         );
         expect(
@@ -160,7 +160,7 @@ void main() {
           ),
           (
             const DeliveryMarkMotionPolicy.desktop(),
-            const OutgoingAppearancePolicy.desktop(),
+            OutgoingAppearancePolicy.web(compactTouch: false),
           ),
         );
       });

@@ -135,15 +135,20 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
     return frame.picture.shift(_origin?.call() ?? Offset.zero);
   }
 
-  /// See [RecordFlyer.land]. A picture flies to its row from however far.
   @override
-  void land(Rect? Function() target, {double away = 0, Color? color}) {
+  void land(Rect? Function() target, {bool flies = true, Color? color}) {
     if (_$disposed ||
         _flight.value != RecordFlight.waiting ||
         !_row.take(target)) {
       return;
     }
-    _landingAt = _now;
+    if (flies) {
+      _landingAt = _now;
+    } else {
+      _row.clear();
+      _flies = false;
+      _leftAt = _now;
+    }
     _refresh();
   }
 
@@ -152,6 +157,7 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
   ({Rect rect, double shown})? get arriving => null;
 
   final RecordRowTarget _row = RecordRowTarget();
+  bool _flies = true;
 
   // --- The camera ------------------------------------------------------------
 
@@ -286,7 +292,6 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
         ? passed
         : passed *
               (second.inMicroseconds / _speed.scale(second).inMicroseconds);
-    _row.follow();
     _refresh();
   }
 
@@ -307,6 +312,7 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
         waitedFor: _sinceOr(_waitsAt) ?? Duration.zero,
         landingFor: _sinceOr(_landingAt),
         target: _row.rect?.shift(-(_origin?.call() ?? Offset.zero)),
+        flies: _flies,
         isMirrored: record.isMirrored,
       ),
     };
@@ -319,7 +325,7 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
   void _tellFlight() {
     final fly = spec.motion.flight;
     _flight.value = switch (_moment.landingFor) {
-      _ when _moment.leaving != RecordLeaving.sent || fly == null =>
+      _ when _moment.leaving != RecordLeaving.sent || fly == null || !_flies =>
         RecordFlight.none,
       null => RecordFlight.waiting,
       final landing when landing < fly.duration => RecordFlight.flying,
@@ -346,6 +352,7 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
     _landingAt = null;
     _leaving = null;
     _row.clear();
+    _flies = true;
     _isFinished = false;
     _wasRecorded = false;
     _coversPicture = false;

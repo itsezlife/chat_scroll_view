@@ -202,6 +202,8 @@ import 'widgets/chat_selection_highlight_test.dart'
 import 'widgets/chat_selection_pointer_test.dart'
     as chat_selection_pointer_test;
 import 'widgets/chat_selection_text_test.dart' as chat_selection_text_test;
+import 'widgets/chat_self_insert_follow_test.dart'
+    as chat_self_insert_follow_test;
 import 'widgets/chat_send_scroll_test.dart' as chat_send_scroll_test;
 import 'widgets/chat_sender_run_test.dart' as chat_sender_run_test;
 import 'widgets/chat_smooth_contour_test.dart' as chat_smooth_contour_test;
@@ -400,6 +402,10 @@ void main() {
     chat_follow_tail_growth_test.main,
   );
   group('widgets/chat_follow_tail_test.dart', chat_follow_tail_test.main);
+  group(
+    'widgets/chat_self_insert_follow_test.dart',
+    chat_self_insert_follow_test.main,
+  );
   group('widgets/chat_gap_test.dart', chat_gap_test.main);
   group(
     'widgets/chat_ghost_selected_color_test.dart',

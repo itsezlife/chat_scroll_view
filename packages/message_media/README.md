@@ -222,6 +222,23 @@ cell built for the first time asks the chat's
 over 300 ms, in the overlay, re-reading its rect every frame; reduce
 motion shows it in place. The row's own appearance is the host's.
 
+A `SendFlightScope` around the chat's list says from how far each kind flies,
+and whether to the row as it moves or to where it comes to rest:
+
+```dart
+SendFlightScope(
+  scroll: scroll,
+  rowSlide: rowSlide,
+  policy: const SendFlightPolicy.android().copyWith(
+    voice: const SendFlightRule(SendFlightReach.atEnd()),
+  ),
+  child: ChatScrollView(controller: scroll, rowSlide: rowSlide, ...),
+)
+```
+
+Without `policy` it is the platform's; without a scope all that has a flight
+flies. A flight of the host's own reads it with `SendFlightCourse.of`.
+
 ## Rows that play
 
 A row shows playback, it never owns it. `MediaItemPlayback` is the seam it
