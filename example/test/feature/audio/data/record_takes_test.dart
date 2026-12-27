@@ -3,6 +3,8 @@
 /// **Seam:** `RecordTakes` over a key-value store.
 library;
 
+import 'dart:typed_data';
+
 import 'package:chat_scroll_view_example/src/feature/audio/data/record_takes.dart';
 import 'package:content_model/content_model.dart' show CachedChatId;
 import 'package:content_model/testing.dart';
@@ -38,6 +40,20 @@ void main() {
 
     expect(await takes().read(chat), take);
     expect(await takes().readKind(chat), RecordKind.round);
+  });
+
+  test('a round video comes back with its first picture', () async {
+    final storage = FakeKeyValueStore();
+    RecordTakes takes() =>
+        RecordTakes(storage: storage, hasFile: (path) async => true);
+    final round = RecordedTake(
+      path: '/recordings/2',
+      kind: RecordKind.round,
+      duration: const Duration(seconds: 4),
+      cover: Uint8List.fromList(const [1, 2, 250]),
+    );
+    await takes().write(chat, round);
+    expect((await takes().read(chat))?.cover, [1, 2, 250]);
   });
 
   test(

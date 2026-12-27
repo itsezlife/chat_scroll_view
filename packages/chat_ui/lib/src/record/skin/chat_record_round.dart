@@ -314,10 +314,14 @@ class _ChatRecordRoundState extends State<ChatRecordRound> {
 
   Widget _picture(BuildContext context) =>
       widget.pictureBuilder?.call(context, _skin) ??
-      switch (_skin.picture) {
-        final picture? => RecordPictureView(picture),
-        null => const SizedBox.expand(),
-      };
+      Stack(
+        fit: StackFit.expand,
+        children: [
+          if (_skin.cover case final cover?)
+            Image.memory(cover, fit: BoxFit.cover, gaplessPlayback: true),
+          if (_skin.picture case final picture?) RecordPictureView(picture),
+        ],
+      );
 
   Widget _cover(
     BuildContext context,

@@ -116,6 +116,7 @@ final class RecordedTakeCodec {
     if (take.trim case RecordTrim(:final start, :final end))
       'trim': [start.inMicroseconds, end.inMicroseconds],
     if (take.viewOnce) 'once': true,
+    if (take.cover case final cover?) 'cover': base64Encode(cover),
   });
 
   /// The take in [text]; null for a text that has none.
@@ -142,6 +143,10 @@ final class RecordedTakeCodec {
               _ => null,
             },
             viewOnce: map['once'] == true,
+            cover: switch (map['cover']) {
+              final String cover => base64Decode(cover),
+              _ => null,
+            },
           ),
         _ => null,
       };

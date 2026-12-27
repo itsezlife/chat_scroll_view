@@ -6,10 +6,14 @@
 /// its end, and the flight is read frame by frame.
 library;
 
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/chat_record_layer.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_ui/chat_ui.dart';
+import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart' show RecordPhase$Idle, SoundPlatform;
@@ -49,7 +53,11 @@ final class _Tape {
       )
       .at;
 
-  static Future<_Tape> send(SoundScreenRig rig, {bool isRound = false}) async {
+  /// Records, held, for three seconds.
+  static Future<({TestGesture press, Finder button})> hold(
+    SoundScreenRig rig, {
+    bool isRound = false,
+  }) async {
     final tester = rig.tester;
     final button = find
         .byKey(const ValueKey<String>(ChatComposerActions.primary))
@@ -76,6 +84,12 @@ final class _Tape {
     }
     rig.session.record(const Duration(seconds: 3));
     await rig.settle(10);
+    return (press: press, button: button);
+  }
+
+  static Future<_Tape> send(SoundScreenRig rig, {bool isRound = false}) async {
+    final tester = rig.tester;
+    final (:press, :button) = await hold(rig, isRound: isRound);
     final slot = ChatRecordScope.maybeOf(tester.element(button))!;
     final flight = isRound ? slot.round.flight : slot.skin.flight;
     final before = {for (final it in rig.own) it.messageId};
@@ -102,6 +116,54 @@ final class _Tape {
     return _Tape(shots, tester.getRect(fresh!));
   }
 }
+
+/// The colours of the screen.
+final class _Screen {
+  _Screen(this._bytes, this._width);
+
+  final ByteData _bytes;
+  final int _width;
+
+  static Future<_Screen> of(WidgetTester tester) async =>
+      (await tester.runAsync(() async {
+        final view = tester.binding.renderViews.single;
+        final image = await (view.debugLayer! as OffsetLayer).toImage(
+          Offset.zero & view.size,
+        );
+        final bytes = await image.toByteData();
+        final width = image.width;
+        image.dispose();
+        return _Screen(bytes!, width);
+      }))!;
+
+  Color at(Offset place) {
+    final at = (place.dy.round() * _width + place.dx.round()) * 4;
+    return Color.fromARGB(
+      255,
+      _bytes.getUint8(at),
+      _bytes.getUint8(at + 1),
+      _bytes.getUint8(at + 2),
+    );
+  }
+
+  /// How far the colour at [place] is from [color], of 255.
+  double off(Offset place, Color color) {
+    final it = at(place);
+    double apart(double a, double b) => (a - b).abs() * 255;
+    return apart(it.r, color.r) + apart(it.g, color.g) + apart(it.b, color.b);
+  }
+}
+
+/// A picture of one [color], encoded.
+Future<Uint8List> _pictureOf(WidgetTester tester, Color color) async =>
+    (await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawPaint(Paint()..color = color);
+      final image = await recorder.endRecording().toImage(64, 64);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      return bytes!.buffer.asUint8List();
+    }))!;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -196,6 +258,73 @@ void main() {
       final tape = await _Tape.send(rig);
       expect(tape.flown, isEmpty);
       expectInPlace(tape);
+      await rig.leave();
+    }, variant: android);
+
+    testWidgets('a round video has its picture in the air and in its row', (
+      tester,
+    ) async {
+      const color = Color(0xFF20C040);
+      asPhone(tester);
+      final rig = await SoundScreenRig.pump(tester);
+      rig.session.cover = await _pictureOf(tester, color);
+      final (:press, :button) = await _Tape.hold(rig, isRound: true);
+      final round = ChatRecordScope.maybeOf(tester.element(button))!.round;
+      final before = {for (final it in rig.own) it.messageId};
+      await press.up();
+      // The file is looked at and the picture read by the wall clock.
+      for (
+        var i = 0;
+        i < 40 && round.flight.value != RecordFlight.flying;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+        await tester.pump(const Duration(milliseconds: 5));
+      }
+      expect(round.flight.value, RecordFlight.flying);
+
+      // Off the middle, where a control may be.
+      Offset inside(Rect circle) =>
+          circle.center - Offset(circle.width / 4, circle.width / 4);
+      var last = 1000.0;
+      final seen = <RecordFlight>{};
+      for (var at = 0; at < 600; at += 10) {
+        final flight = round.flight.value;
+        seen.add(flight);
+        final screen = await _Screen.of(tester);
+        final fresh = rig.own.firstWhere(
+          (it) => !before.contains(it.messageId),
+        );
+        final cell = find.descendant(
+          of: rig.row(fresh.messageId!),
+          matching: find.byType(ChatRecordLanding),
+        );
+        final circle = flight == RecordFlight.none
+            ? tester.getRect(cell)
+            : round.frame.picture;
+        final off = screen.off(inside(circle), color);
+        final reason = 'at $at, $flight';
+        // It comes over the camera's and stays.
+        expect(off, lessThanOrEqualTo(last + 6), reason: reason);
+        if (at >= 260) expect(off, lessThan(12), reason: reason);
+        // A circle: nothing of it in the corner of its square.
+        if (at >= 260) {
+          expect(
+            screen.off(circle.topLeft + const Offset(4, 4), color),
+            greaterThan(60),
+            reason: reason,
+          );
+        }
+        last = off;
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      expect(seen, {
+        RecordFlight.flying,
+        RecordFlight.landed,
+        RecordFlight.none,
+      });
       await rig.leave();
     }, variant: android);
 

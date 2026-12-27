@@ -124,9 +124,18 @@ final class ChatRecording implements RecordingChat {
       byteSize: size,
       filesLast: $recordingsLast,
     );
-    final facts = recording.facts;
+    var facts = recording.facts;
     if (facts.source case final source?) {
-      _media.know(key, source, descriptor: facts.mediaDescriptor);
+      final descriptor = facts.mediaDescriptor;
+      _media.know(key, source, thumbnail: take.cover, descriptor: descriptor);
+      // The row has its picture from its first frame on.
+      if (take.cover != null && descriptor != null) {
+        await _media.readPreview(descriptor);
+        if (_$disposed) return false;
+        if (_media.keptPreviewOf(key) case final kept?) {
+          facts = facts.withPreview(kept);
+        }
+      }
     } else {
       _app.pages.keep(recording.item.localKey, TakePlayer.uriOf(take.path));
     }

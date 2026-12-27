@@ -82,6 +82,12 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
     _ => null,
   };
 
+  /// The first picture of the take, encoded: what the circle shows where its
+  /// player has none, as when it is gone with the sending. Null while it is
+  /// recorded, or where the recorder kept none.
+  Uint8List? get cover => _takeCover;
+  Uint8List? _takeCover;
+
   /// How that take may be cut; null where the session cuts no round video.
   RecordTrimRules? get trimRules => switch (record.value.phase) {
     RecordPhase$Preview(:final trimRules) => trimRules,
@@ -152,9 +158,17 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
     _refresh();
   }
 
-  /// The row has its picture come over the landed one.
+  /// The row's own picture comes over the flying one, and hides it as it
+  /// fades off the row.
   @override
-  ({Rect rect, double shown})? get arriving => null;
+  ({Rect rect, double shown})? get arriving {
+    if (_$disposed || _moment.landingFor == null || !_flies) return null;
+    final RecordRoundFrame(:picture, :arrival) = frame;
+    return (
+      rect: picture.shift(_origin?.call() ?? Offset.zero),
+      shown: arrival,
+    );
+  }
 
   final RecordRowTarget _row = RecordRowTarget();
   bool _flies = true;
@@ -356,6 +370,7 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
     _isFinished = false;
     _wasRecorded = false;
     _coversPicture = false;
+    _takeCover = null;
     _elapsed = Duration.zero;
   }
 
@@ -424,6 +439,7 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
         _show();
         _isFinished = true;
         _elapsed = take.duration;
+        _takeCover = take.cover;
         _see(picture);
       case RecordPhase$Finishing():
         return _leave(RecordLeaving.sent);

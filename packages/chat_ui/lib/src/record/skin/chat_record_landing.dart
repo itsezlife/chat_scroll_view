@@ -24,7 +24,8 @@ import 'package:message_media/message_media.dart'
 /// Built for the first time it asks the chat's media state for the item's
 /// send origin, once. Without one it is [child] and nothing else. With one,
 /// and a [flyer] that waits, it leaves [child] out of its place until the
-/// flight is over; a circle's flight has [child] in it, over the circle.
+/// flight is over; the flight has [child] in it, over what flies, until that
+/// is gone.
 ///
 /// Whether it flies this far, and where to while the list moves, is the policy
 /// of the `SendFlightScope` around the list.
@@ -112,16 +113,19 @@ class _ChatRecordLandingState extends State<ChatRecordLanding> {
     switch (widget.flyer.flight.value) {
       case RecordFlight.waiting || RecordFlight.flying:
         break;
-      case RecordFlight.none || RecordFlight.landed:
+      // What flew fades off the row under the child it has over it.
+      case RecordFlight.landed:
+        if (mounted && _isAwaited) setState(() => _isAwaited = false);
+      case RecordFlight.none:
         _end();
     }
   }
 
   void _end() {
-    if (!mounted || !_isAwaited) return;
     widget.flyer.flight.removeListener(_onFlight);
+    if (!mounted) return;
     if (_portal.isShowing) _portal.hide();
-    setState(() => _isAwaited = false);
+    if (_isAwaited) setState(() => _isAwaited = false);
   }
 
   Rect? _rect() {

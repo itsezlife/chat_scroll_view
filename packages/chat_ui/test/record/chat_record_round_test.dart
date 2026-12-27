@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -351,6 +352,38 @@ void main() {
       ]);
     });
 
+    testWidgets('from the preview with its first picture behind the player\'s, '
+        'which is gone as it is sent', (tester) async {
+      final rig = await RoundRig.pump(tester);
+      final cover = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhg'
+        'GAWjR9awAAAABJRU5ErkJggg==',
+      );
+      rig.session.cover = cover;
+      await rig.preview();
+      rig.session.show(
+        const RecordPicture(textureId: 9, size: MediaDimensions(384, 384)),
+      );
+      await rig.run(300);
+      Finder shown() => find.descendant(
+        of: find.byKey(ChatRecordRound.pictureKey),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Image && widget.image == MemoryImage(cover),
+        ),
+      );
+      expect(shown(), findsOneWidget);
+      rig.round.startFlight();
+      rig.session.send();
+      await tester.pump();
+      rig.round.land(() => const Rect.fromLTWH(156, 380, 220, 220));
+      for (var at = 0; at < 390; at += 10) {
+        expect(shown(), findsOneWidget, reason: 'at $at');
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      await rig.run(600);
+      expect(rig.round.cover, isNull);
+    });
+
     testWidgets('by the same landing place in the row as a voice', (
       tester,
     ) async {
@@ -406,7 +439,6 @@ void main() {
           .visible;
       expect(isShown(), isFalse);
       expect(rig.round.flight.value, RecordFlight.flying);
-      expect(rig.round.arriving, isNull);
       // To the very frame the flown picture is over the row: no jump, and no
       // frame without either of the two.
       RecordRoundFrame? last;
@@ -415,6 +447,10 @@ void main() {
         if (rig.round.flight.value != RecordFlight.flying) break;
         last = rig.frame;
         expect(isShown(), isFalse);
+        // The row's own picture goes along, over the flying one.
+        final arriving = rig.round.arriving!;
+        expect(arriving.rect, last.picture);
+        expect(arriving.shown, last.arrival);
       }
       expect(rig.round.flight.value, RecordFlight.landed);
       expect(isShown(), isTrue);

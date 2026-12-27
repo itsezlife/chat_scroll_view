@@ -161,17 +161,16 @@ final class OutgoingMedia implements LocalContentSource, OutgoingMediaRegistry {
   ///
   /// The message's row goes in once its items' previews are read: a row
   /// added before draws flat placeholders, and that read is the work each
-  /// row of a pick waits for, one after another. Done at once for an item
-  /// that holds a thumbnail already, for one whose source has none (a
-  /// file) or cannot give it now (the cell's own fetch then tries and
+  /// row of a pick waits for, one after another. A thumbnail the item holds
+  /// already is decoded as it is. Done at once for an item whose source has
+  /// none (a file) or cannot give it now (the cell's own fetch then tries and
   /// reports), and before [route] is made.
   Future<void> readPreview(MediaDescriptor descriptor) async {
     final key = descriptor.key;
     final route = _$route;
-    if (route == null ||
-        _$thumbnails.containsKey(key) ||
-        _$warmed.containsKey(key)) {
-      return;
+    if (route == null || _$warmed.containsKey(key)) return;
+    if (_$thumbnails[key] case final held?) {
+      return _warmWith(descriptor, held);
     }
     final source = _$sources[key];
     if (source
@@ -207,23 +206,24 @@ final class OutgoingMedia implements LocalContentSource, OutgoingMediaRegistry {
       } finally {
         fetched.release();
       }
-      if (preview case final bytes?) {
-        await Future.wait([
-          ?_$keeping[key],
-          ?_warm?.call(
-            _withPreview(
-              descriptor,
-              _$warmed[key] = MediaPreview.raster(bytes),
-            ),
-          ),
-        ]);
-      }
+      if (preview case final bytes?) await _warmWith(descriptor, bytes);
     } on FetchFailure {
       // The source has no thumbnail now (gone, refused): the row does not
       // wait on it, and the cell's own fetch fails and reports it.
     } on Object {
       // The file went between the fetch and the read: as above.
     }
+  }
+
+  // Has [preview] decoded for the first frame of the item's row.
+  Future<void> _warmWith(MediaDescriptor descriptor, Uint8List preview) {
+    final key = descriptor.key;
+    return Future.wait([
+      ?_$keeping[key],
+      ?_warm?.call(
+        _withPreview(descriptor, _$warmed[key] = MediaPreview.raster(preview)),
+      ),
+    ]);
   }
 
   /// The small preview made from the thumbnail of the outgoing item [key]
