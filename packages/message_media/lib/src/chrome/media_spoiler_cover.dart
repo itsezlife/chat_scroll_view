@@ -22,8 +22,8 @@ import 'package:mpx_core/mpx_core.dart';
 /// The particles of every cover move by the one clock of the content scope, as
 /// often as [quality] says. They stand still while that is paused (a host
 /// pauses it under whatever covers the chat), under reduce motion, while
-/// tickers are off, off the screen, and while a viewer has the picture. Two covers of one item
-/// have them in the same places.
+/// tickers are off, off the screen, and while a viewer has the picture. Two
+/// covers of one item have them in the same places.
 ///
 /// A fade costs it no layer: neither a reveal's nor one a surface offers
 /// (`MediaCoverFade`).
