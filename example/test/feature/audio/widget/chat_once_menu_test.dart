@@ -74,6 +74,34 @@ void main() {
     await rig.leave();
   });
 
+  testWidgets('not opened yet, a double press does not react to it', (
+    tester,
+  ) async {
+    final rig = await pump(tester);
+    Future<void> pressTwice(int message) async {
+      final row = tester.getRect(rig.row(message));
+      final beside = Offset(row.right + 20, row.center.dy);
+      await tester.tapAt(beside);
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tapAt(beside);
+      await rig.settle(60);
+      await rig.elsewhere((_) {});
+    }
+
+    bool isReacted(int message) =>
+        rig.server
+            .reactionsOf(SoundScreenRig.chat, message)
+            ?.counts
+            .isNotEmpty ??
+        false;
+
+    await pressTwice(58);
+    expect(isReacted(58), isTrue);
+    await pressTwice(59);
+    expect(isReacted(59), isFalse);
+    await rig.leave();
+  });
+
   for (final (kind, entries) in [
     (ChatDeliveryKind.group, ['Reply', 'Pin', 'Delete']),
     (ChatDeliveryKind.privateChat, ['Reply', 'Delete']),
