@@ -38,28 +38,31 @@ ChatMessage$User _shippedNewest(String sender, String body) => ChatMessage$User(
 
 /// The account of two direct chats, Grace's starting in the archive and
 /// marked unread where [seeded].
-AccountSeed _account({bool seeded = false}) => TestAccount.of(
-  [
-    const SeedChat(
-      id: ChatId('ada'),
-      title: 'Ada',
-      kind: ChatDeliveryKind.privateChat,
-      actors: [UserId(SeedPerson.firstId)],
-    ),
-    SeedChat(
-      id: const ChatId('grace'),
-      title: 'Grace',
-      kind: ChatDeliveryKind.privateChat,
-      archived: seeded,
-      unread: seeded,
-    ),
-  ],
-  shipped: _shipped,
-  newest: {
-    const ChatId('ada'): _shippedNewest('Ada', 'Sent a sticker'),
-    const ChatId('grace'): _shippedNewest('Grace', 'See you **tomorrow**'),
-  },
-);
+///
+/// Each chat starts with [shipped] messages.
+AccountSeed _account({bool seeded = false, int shipped = _shipped}) =>
+    TestAccount.of(
+      [
+        const SeedChat(
+          id: ChatId('ada'),
+          title: 'Ada',
+          kind: ChatDeliveryKind.privateChat,
+          actors: [UserId(SeedPerson.firstId)],
+        ),
+        SeedChat(
+          id: const ChatId('grace'),
+          title: 'Grace',
+          kind: ChatDeliveryKind.privateChat,
+          archived: seeded,
+          unread: seeded,
+        ),
+      ],
+      shipped: shipped,
+      newest: {
+        const ChatId('ada'): _shippedNewest('Ada', 'Sent a sticker'),
+        const ChatId('grace'): _shippedNewest('Grace', 'See you **tomorrow**'),
+      },
+    );
 
 Future<(ChatServer$Fake, SyncSource$Fake)> _logOver({
   ValueListenable<bool>? reachable,
@@ -392,6 +395,56 @@ void main() {
       expect(update, isA<SyncUpdate$ChatSummary>());
       final (_, third) = await _logOver(store: store);
       expect(third.pts, second.pts);
+    });
+
+    test('a build that ships a longer history: the chat is read up to its '
+        'end, told again once, and what is posted next is unread', () async {
+      final store = FakeKeyValueStore();
+      Future<(ChatServer$Fake, SyncSource$Fake)> run({
+        required int shipped,
+      }) async {
+        final server = await ChatServer$Fake.load(
+          store,
+          seed: _account(shipped: shipped),
+        );
+        final log = await SyncSource$Fake.load(
+          server: server,
+          store: store,
+          describe: BundledPacks.describe,
+        );
+        return (server, log);
+      }
+
+      Future<void> end(ChatServer$Fake server, SyncSource$Fake log) async {
+        await pumpEventQueue();
+        log.dispose();
+        server.dispose();
+      }
+
+      final (server, log) = await run(shipped: _shipped);
+      final read = log.postPeer(ada, body: 'read');
+      server.markReadByUser(ada, read.id);
+      final pts = log.pts;
+      await end(server, log);
+
+      const longer = _shipped + 5;
+      final (server2, log2) = await run(shipped: longer);
+      final updates = await since(log2, pts);
+      final told = updates.cast<SyncUpdate$ChatSummary>();
+      final summary = told
+          .firstWhere((update) => update.summary.chat == ada)
+          .summary;
+      expect(summary.readInboxMaxId, longer - 1);
+      expect(summary.unreadCount, 0);
+      expect(log2.postPeer(ada, body: 'new').id, longer);
+      final [after] = await log2.chatsById([ada]);
+      expect(after.unreadCount, 1);
+      final pts2 = log2.pts;
+      await end(server2, log2);
+
+      final (server3, log3) = await run(shipped: longer);
+      expect(log3.pts, pts2);
+      await end(server3, log3);
     });
 
     test('a user taken out of a chat: it is out of the list, and nothing '

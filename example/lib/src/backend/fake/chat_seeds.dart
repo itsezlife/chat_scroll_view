@@ -25,9 +25,4 @@ final class ChatSeeds {
         _$seeds.remove(chatId);
         Error.throwWithStackTrace(error, stackTrace);
       });
-
-  /// What the chat list shows [chatId] to hold
-  /// ([SeedHistories.listedOf]).
-  Future<ChatSeed> listedOf(ChatId chatId) =>
-      _histories.listedOf(chatId, at: at);
 }

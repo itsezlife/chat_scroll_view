@@ -346,6 +346,16 @@ final class ChatServer$Fake {
     _persist();
   }
 
+  /// Moves the counter of [chatId], when it is open, past the [shipped]
+  /// messages it starts with: a server kept by a build that shipped fewer
+  /// would number what comes next among them.
+  void countFrom(ChatId chatId, {required int shipped}) {
+    final chat = _$chats[chatId];
+    if (chat == null || chat.nextId >= shipped) return;
+    chat.nextId = shipped;
+    _persist();
+  }
+
   /// The chats open on the server.
   Iterable<ChatId> get chatIds => _$chats.keys;
 
