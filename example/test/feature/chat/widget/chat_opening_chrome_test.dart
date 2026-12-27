@@ -1,11 +1,6 @@
-/// What the chat's screen shows from the tap on, before its messages are
-/// there: its header whole and working, whichever way the chat was opened and
-/// however its open ends.
-library;
-
 import 'dart:async';
 
-import 'package:attach_sheet/attach_sheet.dart' show AttachSheet;
+import 'package:attach_sheet/attach_sheet.dart';
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
@@ -21,6 +16,8 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_search_field.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart'
+    show AttachPicker;
 import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -64,6 +61,7 @@ void main() {
     WidgetTester tester,
     ChatFixtureLoader load, {
     CachedChatId? requested,
+    AttachPicker? attachPicker,
   }) async {
     // The bundle keeps what it read as futures of the test that read them
     // first, which never complete in another test's clock: read afresh.
@@ -80,6 +78,7 @@ void main() {
         App(
           start: StartDestination.chatList,
           softKeyboard: keyboard,
+          attachPicker: attachPicker,
           chats: ChatRepository$Lab(dependencies.chat, source: load),
         ),
       ),
@@ -606,32 +605,37 @@ void main() {
       expect(chat, findsOneWidget);
     });
 
-    testWidgets('a burst on attach opens one sheet, there still as the chat '
-        'lands', (tester) async {
+    testWidgets('a burst on attach opens the picker once, there still as the '
+        'chat lands', (tester) async {
       final read = Completer<ChatDataSource>();
-      await pumpList(tester, () => read.future);
+      final picked = Completer<AttachOutcome>();
+      final pickers = <BuildContext>[];
+      await pumpList(
+        tester,
+        () => read.future,
+        attachPicker: (context) {
+          pickers.add(context);
+          return picked.future;
+        },
+      );
       await tester.tap(SyncedChatList.row(first.id));
       await settle(tester);
       final attach = tester.getCenter(button(ChatComposerActions.attach));
       for (var i = 0; i < 3; i++) {
         await tester.tapAt(attach);
       }
-      // The sheet makes its folder on the disk first.
-      for (
-        var i = 0;
-        i < 20 && find.byType(AttachSheet).evaluate().isEmpty;
-        i++
-      ) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump();
-      }
       await settle(tester);
-      expect(find.byType(AttachSheet), findsOneWidget);
+      expect(pickers, hasLength(1));
+
       read.complete(GeneratedChatDataSource(messageCount: 200));
       await settle(tester);
-      expect(find.byType(AttachSheet), findsOneWidget);
+      expect(find.byType(ChatScrollView), findsOneWidget);
+      expect(pickers.single.mounted, isTrue);
+      await tester.tapAt(attach);
+      await settle(tester);
+      expect(pickers, hasLength(1));
+      picked.complete(const AttachOutcome.cancelled());
+      await settle(tester);
     });
 
     testWidgets('keeps its text over a chat that fails and is opened again', (
