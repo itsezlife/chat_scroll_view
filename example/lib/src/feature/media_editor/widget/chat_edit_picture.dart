@@ -11,7 +11,7 @@ import 'package:flutter/widgets.dart';
 /// app's asset cache; a hidden one under a small spoiler.
 abstract final class ChatEditPicture {
   /// The picture of [item], [side] large, which [onEdit] edits as [label]
-  /// says; null for a file without a picture.
+  /// says; null for a file without a picture and for what goes once it is opened.
   static ComposerEditMedia? of(
     MediaItem item, {
     required double side,
@@ -20,7 +20,7 @@ abstract final class ChatEditPicture {
   }) {
     final hasPicture =
         item.kind != MediaItemKind.file || item.descriptor.thumbnail != null;
-    if (!hasPicture) return null;
+    if (!hasPicture || item.lifetime.isLimited) return null;
     Widget picture(BuildContext context) => ContentAssetView(
       content: item.descriptor.key,
       preset: ContentAssetPresets.messagePicture(

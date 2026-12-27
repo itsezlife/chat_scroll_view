@@ -126,6 +126,7 @@ import 'common/model/chat_message_preview_test.dart'
     as chat_message_preview_test;
 import 'common/model/chat_open_window_test.dart' as chat_open_window_test;
 import 'common/model/chat_rights_test.dart' as chat_rights_test;
+import 'common/model/message_edit_item_test.dart' as message_edit_item_test;
 import 'common/model/outgoing_payload_test.dart' as outgoing_payload_test;
 import 'common/model/sticker_message_body_test.dart'
     as sticker_message_body_test;
@@ -1154,6 +1155,10 @@ void main() {
   group(
     'feature/outbox/controller/outbox_restart_test.dart',
     outbox_restart_test.main,
+  );
+  group(
+    'common/model/message_edit_item_test.dart',
+    message_edit_item_test.main,
   );
   group('common/model/outgoing_payload_test.dart', outgoing_payload_test.main);
   group(

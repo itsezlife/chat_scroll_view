@@ -164,6 +164,8 @@ final class MessageEditItem {
     descriptor: item.descriptor,
     kind: item.kind,
     spoiler: spoiler,
+    lifetime: item.lifetime,
+    audio: item.audio,
   );
 
   @override

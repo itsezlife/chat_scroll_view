@@ -114,11 +114,16 @@ final class _Screen {
     dimensions: const MediaDimensions(320, 240),
   );
 
-  Future<void> sendPhoto(String body) async {
+  Future<void> sendPhoto(String body, {AttachTimer? timer}) async {
     dependencies.account.outbox
         .chat(dependencies.config.startChat)
         .sendPlanned(
-          [PlannedSend.single(AttachItems.photo('old'), form: SendForm.media)],
+          [
+            PlannedSend.single(
+              AttachItems.photo('old', timer: timer),
+              form: SendForm.media,
+            ),
+          ],
           bodies: [body],
           prepared: {const AttachItemId('old'): prepared('old')},
         );
@@ -216,6 +221,20 @@ void main() {
       expect(screen.replaceButton, findsNothing);
     },
     variant: _everywhere,
+  );
+
+  testWidgets(
+    'on the bar of a desktop a photo opened once has no picture',
+    (tester) async {
+      final screen = await _Screen.open(tester);
+      await screen.sendPhoto('a caption', timer: const AttachTimer.once());
+      expect(screen.row.media.single.lifetime, content.MediaLifetime.once);
+      await screen.beginEdit();
+      final header = screen.composer.spec.header! as ComposerHeader$Edit;
+      expect(header.style, ComposerEditBarStyle.$Desktop);
+      expect(header.media, isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
 
   testWidgets(
