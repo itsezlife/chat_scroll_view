@@ -31,6 +31,7 @@ import 'package:composer_editable/composer_editable.dart'
     show ExtendedEditableTextState, ProcessTextQueryCache;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show Material, MaterialType;
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/services.dart' show BinaryMessenger, LogicalKeyboardKey;
@@ -774,7 +775,10 @@ class _ComposerViewState extends State<ComposerView>
         if (!isText)
           KeyedSubtree(
             key: ValueKey<String>(panel.value),
-            child: _panel(context, panel),
+            child: _PanelReach(
+              beyond: _rowInset,
+              child: _panel(context, panel),
+            ),
           ),
       ],
     );
@@ -1002,6 +1006,28 @@ class _ComposerViewState extends State<ComposerView>
       ),
     );
   }
+}
+
+/// Gives [child] the row's inset at both sides too: a panel is measured from
+/// the island's sides, not from its buttons.
+class _PanelReach extends StatelessWidget {
+  const _PanelReach({required this.beyond, required this.child});
+
+  final double beyond;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final width = constraints.maxWidth + 2 * beyond;
+      return OverflowBox(
+        minWidth: width,
+        maxWidth: width,
+        fit: OverflowBoxFit.deferToChild,
+        child: child,
+      );
+    },
+  );
 }
 
 class _SubmitAction extends Action<SubmitComposerIntent> {

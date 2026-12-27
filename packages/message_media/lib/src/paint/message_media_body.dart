@@ -1928,7 +1928,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
           idle: rect.width,
           grown: rect.width,
           growth: 0,
-          isOutgoing: false,
+          standsRight: false,
           hasButton: false,
         ),
       );

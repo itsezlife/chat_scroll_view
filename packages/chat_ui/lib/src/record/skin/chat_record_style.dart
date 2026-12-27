@@ -1266,6 +1266,7 @@ final class ChatRecordStyle extends Equatable {
     this.hint = const RecordHintSpec(),
     this.preview = RecordPreviewSpec.android,
     this.flight = RecordFlightSpec.android,
+    this.levelKinds = const {RecordKind.voice},
     this.transcript = const RecordTranscriptSpec(),
     this.comesAtStart = true,
   });
@@ -1470,6 +1471,7 @@ final class ChatRecordStyle extends Equatable {
   /// The desktop: a small circle that turns red outside the bar, a round lock
   /// that stays in place, and words that tell where to let go.
   static const ChatRecordStyle desktop = ChatRecordStyle(
+    levelKinds: {RecordKind.voice, RecordKind.round},
     circle: RecordCircleSpec(
       radius: 23,
       levelGrowth: 14,
@@ -1712,6 +1714,10 @@ final class ChatRecordStyle extends Equatable {
   /// The waves around it, back to front.
   final List<RecordWaveSpec> waves;
 
+  /// Of which recordings the sound moves the circle and its waves; of another
+  /// kind they stay as in silence.
+  final Set<RecordKind> levelKinds;
+
   /// The lock over it; null for none.
   final RecordLockSpec? lock;
 
@@ -1750,6 +1756,7 @@ final class ChatRecordStyle extends Equatable {
   ChatRecordStyle copyWith({
     RecordCircleSpec? circle,
     List<RecordWaveSpec>? waves,
+    Set<RecordKind>? levelKinds,
     RecordLockSpec? lock,
     bool withoutLock = false,
     RecordRowSpec? row,
@@ -1764,6 +1771,7 @@ final class ChatRecordStyle extends Equatable {
   }) => ChatRecordStyle(
     circle: circle ?? this.circle,
     waves: waves ?? this.waves,
+    levelKinds: levelKinds ?? this.levelKinds,
     lock: withoutLock ? null : lock ?? this.lock,
     row: row ?? this.row,
     motion: motion ?? this.motion,
@@ -1779,6 +1787,7 @@ final class ChatRecordStyle extends Equatable {
   List<Object?> get props => [
     circle,
     waves,
+    levelKinds,
     lock,
     row,
     motion,

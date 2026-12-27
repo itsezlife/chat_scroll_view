@@ -6,6 +6,11 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (a panel's width)
+
+- A panel begins at the island's side, 2 further out than the buttons, and
+  ends as far under the button after it.
+
 ### Fixed (the keyboard that is asked for)
 
 - `ComposerController.requestKeyboard` raises the keyboard also while nothing

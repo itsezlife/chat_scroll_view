@@ -108,6 +108,18 @@ void main() {
       await rig.settle();
       expect(record.value.isRecording, isTrue);
       expectDark('held');
+      // The row is measured from the island's side.
+      final row = find.byType(ChatRecordRow);
+      expect(tester.getRect(row).left, tester.getRect(_island).left);
+      final parts = find.descendant(
+        of: row,
+        matching: find.byType(CustomPaint),
+      );
+      expect([
+        for (final part in parts.evaluate())
+          tester.getRect(find.byElementPredicate((it) => it == part)).left -
+              tester.getRect(_island).left,
+      ], contains(ChatRecordStyle.android.row.timeStart));
       rig.session.record(const Duration(seconds: 3));
       rig.session.lock();
       await rig.settle(4);

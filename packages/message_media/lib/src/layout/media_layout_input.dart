@@ -200,6 +200,7 @@ final class MediaLayoutInput {
     Set<MediaItemId> playing = const {},
     this.keyboardUp = false,
     this.gutter = 0,
+    this.textDirection = TextDirection.ltr,
     this.growthWidth,
   }) : assert(availableWidth >= 0, 'availableWidth is not negative.'),
        items = List.unmodifiable(items),
@@ -306,6 +307,10 @@ final class MediaLayoutInput {
   /// moves the row's media by what it took gives any (`MediaRowRoom`).
   final double gutter;
 
+  /// The direction of the row: it stands on the side text starts at, a
+  /// message of the user's own on the other. The media itself is not mirrored.
+  final TextDirection textDirection;
+
   /// The widest media that grows gets, the [gutter] with it; null is
   /// [availableWidth].
   final double? growthWidth;
@@ -353,6 +358,7 @@ final class MediaLayoutInput {
     Set<MediaItemId>? playing,
     bool? keyboardUp,
     double? gutter,
+    TextDirection? textDirection,
     double? growthWidth,
   }) => MediaLayoutInput(
     items: items ?? this.items,
@@ -381,6 +387,7 @@ final class MediaLayoutInput {
     playing: playing ?? this.playing,
     keyboardUp: keyboardUp ?? this.keyboardUp,
     gutter: gutter ?? this.gutter,
+    textDirection: textDirection ?? this.textDirection,
     growthWidth: growthWidth ?? this.growthWidth,
   );
 
@@ -414,6 +421,7 @@ final class MediaLayoutInput {
       other.playing.containsAll(playing) &&
       other.keyboardUp == keyboardUp &&
       other.gutter == gutter &&
+      other.textDirection == textDirection &&
       other.growthWidth == growthWidth;
 
   @override
@@ -448,6 +456,7 @@ final class MediaLayoutInput {
     Object.hashAllUnordered(playing),
     keyboardUp,
     gutter,
+    textDirection,
     growthWidth,
   ]);
 
