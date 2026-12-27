@@ -240,6 +240,10 @@ class PlayerBarToggleGlyphState extends State<PlayerBarToggleGlyph>
   );
   bool _isStill = false;
 
+  // Where the turn leads: it is built again while it runs, and one started
+  // anew each time would never keep its time.
+  late double _to = _turn.value;
+
   bool get _isPause => switch (widget.phase) {
     PlayerBarPhase.playing || PlayerBarPhase.loading => true,
     PlayerBarPhase.paused || PlayerBarPhase.failed => false,
@@ -268,9 +272,10 @@ class PlayerBarToggleGlyphState extends State<PlayerBarToggleGlyph>
     final to = _isPause ? 1.0 : 0.0;
     if (_isStill) {
       _turn.value = to;
-    } else {
+    } else if (_to != to) {
       _turn.animateTo(to);
     }
+    _to = to;
     final isLoading = widget.phase == PlayerBarPhase.loading;
     if (isLoading == _ring.isAnimating) return;
     isLoading ? unawaited(_ring.repeat()) : _ring.stop();

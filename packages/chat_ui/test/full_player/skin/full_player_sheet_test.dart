@@ -277,6 +277,35 @@ void main() {
       expect(rig.card.top, lessThan(621 - 24));
     });
 
+    testWidgets('a list told of again while it comes in comes in its time', (
+      tester,
+    ) async {
+      Future<double> topAfter({required bool isTold}) async {
+        final rig = await FullPlayerSkinRig.pumpOpener(
+          tester,
+          rig: FullPlayerRig(count: 1),
+          at: 0,
+        );
+        rig.rig.source.put(FullPlayerRig.song(1));
+        await tester.pump();
+        final told = rig.rig.told.length;
+        for (var frame = 0; frame < 20; frame++) {
+          if (isTold) {
+            final gate = rig.rig.gates[FullPlayerAction.values.first]!;
+            gate.value = !gate.value;
+          }
+          await tester.pump(const Duration(milliseconds: 10));
+        }
+        expect(rig.rig.told.length, isTold ? told + 20 : told);
+        final top = rig.card.top;
+        await tester.pumpWidget(const SizedBox());
+        return top;
+      }
+
+      final alone = await topAfter(isTold: false);
+      expect(await topAfter(isTold: true), closeTo(alone, .5));
+    });
+
     testWidgets('it loads on as it is scrolled, keeping its place', (
       tester,
     ) async {

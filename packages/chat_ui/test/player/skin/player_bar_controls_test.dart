@@ -53,6 +53,19 @@ void main() {
       expect(glyph(tester).pause, 1);
     });
 
+    testWidgets('built again on every frame it turns in its time', (
+      tester,
+    ) async {
+      await PlayerBarSkinRig.pump(tester);
+      await tester.tap(part(PlayerBarPart.toggle));
+      await tester.pump();
+      for (var frame = 0; frame < 15; frame++) {
+        glyph(tester).didUpdateWidget(glyph(tester).widget);
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      expect(glyph(tester).pause, closeTo(0.5, 0.01));
+    });
+
     testWidgets('it stands still where motion is off', (tester) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(disableAnimations: true);

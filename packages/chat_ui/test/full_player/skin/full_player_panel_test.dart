@@ -50,6 +50,58 @@ void main() {
     );
   }, variant: mac);
 
+  testWidgets('built again on every frame it comes and goes in its time, and '
+      'is gone once', (tester) async {
+    final isLeaving = ValueNotifier(false);
+    addTearDown(isLeaving.dispose);
+    var gone = 0;
+    late StateSetter again;
+    await FullPlayerSkinRig.pump(
+      tester,
+      rig: FullPlayerRig(policy: FullPlayerPolicy.desktop),
+      style: FullPlayerStyle.desktop,
+      size: const Size(1000, 700),
+      builder: (context, rig) => StatefulBuilder(
+        builder: (context, setState) {
+          again = setState;
+          return FullPlayerPanelLayer(
+            panel: FullPlayerPanel(full: rig.full, style: rig.style.value),
+            anchor: const Rect.fromLTWH(100, 0, 200, 40),
+            isLeaving: isLeaving.value,
+            onLeave: () {},
+            onGone: () => gone++,
+          );
+        },
+      ),
+    );
+    double seen() => tester
+        .widget<FadeTransition>(
+          find.ancestor(of: panel, matching: find.byType(FadeTransition)).first,
+        )
+        .opacity
+        .value;
+    final fade = FullPlayerStyle.desktop.panel.fade.duration;
+    Future<void> runs() async {
+      const frame = Duration(milliseconds: 10);
+      for (var time = Duration.zero; time < fade; time += frame) {
+        again(() {});
+        await tester.pump(frame);
+      }
+      await tester.pump(frame);
+    }
+
+    await runs();
+    expect(seen(), 1);
+    isLeaving.value = true;
+    await runs();
+    expect(seen(), 0);
+    for (var frame = 0; frame < 3; frame++) {
+      again(() {});
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(gone, 1);
+  }, variant: mac);
+
   testWidgets('one track has no panel', (tester) async {
     final rig = await pump(tester, count: 1, at: 0);
     expect(rig.didOpen, isFalse);

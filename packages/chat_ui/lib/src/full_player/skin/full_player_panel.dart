@@ -228,6 +228,10 @@ class _FullPlayerPanelLayerState extends State<FullPlayerPanelLayer>
   late final AnimationController _seen = AnimationController(vsync: this);
   bool? _isOver;
 
+  // Where the fade leads. It is built again while it runs, and one started
+  // anew each time would never keep its time.
+  double? _to;
+
   FullPlayerController get _full => widget.panel.full;
 
   @override
@@ -273,6 +277,8 @@ class _FullPlayerPanelLayerState extends State<FullPlayerPanelLayer>
   void _follow() {
     final fade = widget.panel.style.panel.fade;
     final to = widget.isLeaving ? 0.0 : 1.0;
+    if (_to == to) return;
+    _to = to;
     if (_seen.value == to) {
       if (widget.isLeaving) scheduleMicrotask(widget.onGone);
       return;

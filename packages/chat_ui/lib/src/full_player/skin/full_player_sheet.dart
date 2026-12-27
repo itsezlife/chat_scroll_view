@@ -133,12 +133,18 @@ class _FullPlayerSheetState extends State<FullPlayerSheet>
     super.dispose();
   }
 
+  // Where each motion leads. The player tells more than their beginnings, and
+  // one started anew each time would never keep its time.
+  final Map<AnimationController, double> _headed = {};
+
   void _run(AnimationController controller, MotionSpec motion, double to) {
-    if (controller.value == to && !controller.isAnimating) return;
+    final headed = _headed[controller] ?? controller.value;
+    _headed[controller] = to;
     if (MediaQuery.disableAnimationsOf(context)) {
       controller.value = to;
       return;
     }
+    if (headed == to) return;
     final duration = ChromeMotionScope.of(context).speed.scale(motion.duration);
     unawaited(
       to < controller.value
