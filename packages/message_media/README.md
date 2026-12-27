@@ -324,7 +324,9 @@ MediaPlayingBuilder(
 );
 ```
 
-With its transcript open it is a voice row with the picture in its disc.
+With its transcript open it is a voice row with the picture in its disc. One of
+`MediaLifetime.once` does not play in its row and is covered
+(`MediaRoundRowPolicy.veilsViewOnce`).
 
 `MediaRoundRowPolicy` has the clock, the ring's seek, the growth, the hold on
 a side (`scan`) and what stands still in the chat meanwhile (`stills`; the

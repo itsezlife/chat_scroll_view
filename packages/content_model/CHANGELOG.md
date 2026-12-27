@@ -6,6 +6,10 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- A `MessagePreview` of what goes once opened has no `thumbs`, whatever made it,
+  a summary kept by an earlier build too. **Breaking**:
+  `MessagePreviewPolicy.viewOnceThumb` is gone.
+
 - What stays for some seconds after it is opened: `MediaCountdown`, over
   `CachedMessage.contentOpenedAt`. `SyncUpdate.contentOpened(at:)` and
   `SyncStore.markOpened(at:)` carry when, and a `MessagePreview` turns by itself

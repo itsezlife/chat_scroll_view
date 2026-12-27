@@ -682,6 +682,7 @@ app's navigator for the blurred chat; without one the chat is dimmed.
 | To change | Give |
 | --- | --- |
 | when it opens, closes, asks and is spent | `ViewOncePolicy` |
+| whether a video's viewer closes at the end of the pass that takes it | `ViewOncePolicy.picture`, `closesPlayedThrough` (not on iOS); `ViewOnceController(isGone:)` tells that it went meanwhile |
 | whose messages being played here opens | `ViewOncePolicy.counts` (received ones; the user's own stay until the receiver opened them) |
 | whether screenshots and recordings are blocked | `ViewOncePolicy.hidesFromScreenshots` (on for Android and the desktop); it needs a `ViewOnceDevice`, whose `guard` says what each platform can do |
 | which other sounds make room | `ViewOncePolicy.voiceSound`, `roundSound` |

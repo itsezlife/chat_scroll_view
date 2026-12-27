@@ -375,6 +375,22 @@ Settled since:
     desktop's box (send_files_box.cpp 1735–1790), offered on every platform here.
   - Not taken over: the footer that says who has not opened it yet (iOS), and
     the 150 ms in which the ring comes in on Android.
+- Corrections from the phone (amended 2026-12-27).
+  - No picture of what goes once opened outside its own surface, on any platform
+    and on both sides. The rule is in the value: `MessagePreview` drops the
+    thumbs, so a summary stored earlier has none either. DialogCell.java
+    5786/5796 and appDialogsManager.ts 2376 leave it out; the desktop shows a
+    blurred one (data_media_types.cpp 773), which is not taken over.
+  - A round video opened once does not play in its row and is covered, for its
+    sender too (MessageObject.java 10366–10379, ChatMessageCell.java 9645–9652;
+    ChatMessageInteractiveInstantVideoNode.swift 782 and 1490–1506;
+    history_view_gif.cpp 180–235).
+  - The viewer of a video opened once closes at the end of the pass when its
+    content went by then: a received one's, the user's own where their view
+    counts, and the user's own that the receiver opened meanwhile. Any other
+    starts again (SecretMediaViewer.java 484–526; media_view_overlay_widget.cpp
+    5279–5286). iOS starts every one again (SecretMediaPreviewController.swift
+    531–541), and so does its preset.
 - The menu of what goes once it was opened (amended 2026-12-27).
   `MessageMenuSubject.life` says stays, goes or gone, and `MessageMenuPolicy`
   answers. ChatActivity.java, ChatInterfaceStateContextMenus.swift,

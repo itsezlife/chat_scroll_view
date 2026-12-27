@@ -6,6 +6,20 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Changed (a round video seen once)
+
+- Its row does not play and is covered, sent or received, with the mark of what
+  is opened once on its play control (`MediaRoundRowPolicy.veilsViewOnce`,
+  `timesViewOnce`, `MediaRoundRowLook.once`). **Breaking**: `loopsViewOnce` is
+  gone.
+
+### Fixed (a paused round video)
+
+- Its ring follows a position moved while it is paused: by a held side, by a long
+  drag, by another control. **Breaking**: `MediaRoundMotion.isSettled` takes
+  `progress`.
+- A held side runs a round video on that is paused at its very start.
+
 ### Added (photos and videos that stay for some seconds)
 
 - The veiled cell counts down once it was opened: `MediaRunningCountdown`,

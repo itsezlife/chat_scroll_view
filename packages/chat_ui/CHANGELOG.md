@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- The viewer of a video seen once closes by itself at its end, where that takes its content or it went meanwhile; any other starts again (`ViewOncePictureRules.closesPlayedThrough`, `ViewOnceController(isGone:)`).
+- The player bar, the full player and the floating round video show a position moved while the item is paused: `PlayerControls.addMoveListener`, `FloatingMediaController.addMoveListener`. **Breaking** for a host's own `PlayerControls`.
+- A press on the speed, order or volume button of the player bar is no press on the row under it.
 - A photo or a video that stays for some seconds: `ViewOnceController` starts its time once it is seen and opens it again until its end (`ViewOnceTimedRules`), `MediaDeadlines` tells the ends to rows and the chat list, and the viewer's bar shows what is left (`ViewOnceCountdownLook`).
 - The message menu of what goes once it was opened, and of the line it leaves: `MessageMenuSubject.life`, `MessageMenuQuery.isGroup`, `MessageMenuPolicy.selects`.
 - The chat list names a voice message and a round video opened once where the platform does (`ChatListView.namesViewOnce`).
