@@ -84,6 +84,9 @@ final class RecordPreviewSlot implements PlaybackSlot {
   ValueListenable<PlayerState?> get picture => const StillValue(null);
 
   @override
+  ValueListenable<PlaybackLevel?> get level => const StillValue(null);
+
+  @override
   ValueListenable<PlaybackQueue?> get queue => const StillValue(null);
 
   bool get _holds => state.value is PlaybackSlotState$Holding;

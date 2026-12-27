@@ -727,7 +727,7 @@ What the host declares (details in the `mpx_player` README):
 
 | Platform | Declaration |
 | --- | --- |
-| Android | the service `dev.mpx.player.MpxPlaybackService` of the type `mediaPlayback`, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK`; `MODIFY_AUDIO_SETTINGS` up to API 30 for a wireless headset's link |
+| Android | the service `dev.mpx.player.MpxPlaybackService` of the type `mediaPlayback`, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK`; `MODIFY_AUDIO_SETTINGS` up to API 30 for a wireless headset's link, `WAKE_LOCK` for the dark screen at the ear |
 | iOS | `audio` in `UIBackgroundModes` |
 | iOS, macOS | `NSMicrophoneUsageDescription` and `NSCameraUsageDescription`, their Russian texts in `ru.lproj/InfoPlist.strings`; on macOS the sandbox's `device.audio-input` and `device.camera` |
 | Windows, Linux | nothing in a plain build. A Flatpak needs `--own-name=org.mpris.MediaPlayer2.dev.itsezlife.chat`, a Snap the `mpris` slot; the desktop shows the app's icon once a `dev.itsezlife.chat.desktop` is installed |
@@ -736,7 +736,13 @@ A player that goes on after the app was swiped away needs a Flutter engine of
 the app's own, which the example does not keep. On Windows a click on the
 system's entry opens the message but does not bring the window forward.
 
-Not built: dictation (its button does not show).
+Raising the phone in a chat plays the first voice you have not heard or records
+one; its two switches are in the settings (Android listens by default and does
+not record; an iPhone has one switch for both). A volume key starts the round
+video on screen.
+
+Not built: dictation and the words of a recording (no recogniser, so neither
+shows).
 
 `integration_test/chat_audio_test.dart` plays one of each on a device, muted,
 and records a voice of silence, so that nobody is asked for the microphone.

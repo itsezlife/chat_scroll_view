@@ -634,6 +634,9 @@ abstract final class ChromeStringsL10n {
       trimTitle: l10n.recordTrimTitle,
       trimText: l10n.recordTrimText,
       trimConfirm: l10n.recordTrimConfirm,
+      listening: l10n.recordListening,
+      noWords: l10n.recordNoWords,
+      sendAsText: l10n.recordSendAsText,
     ),
     soundPicker: SoundPickerStrings(
       title: l10n.soundPickerTitle,

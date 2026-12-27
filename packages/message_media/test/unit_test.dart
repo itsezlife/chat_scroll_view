@@ -54,6 +54,7 @@ import 'outgoing/media_outgoing_test.dart' as outgoing_media_outgoing_test;
 import 'paint/link_preview_card_test.dart' as paint_link_preview_card_test;
 import 'paint/media_audio_row_cell_test.dart'
     as paint_media_audio_row_cell_test;
+import 'paint/media_level_view_test.dart' as paint_media_level_view_test;
 import 'paint/media_round_cell_test.dart' as paint_media_round_cell_test;
 import 'paint/media_round_painters_test.dart'
     as paint_media_round_painters_test;
@@ -174,6 +175,7 @@ void main() {
     'paint/media_audio_row_cell_test',
     paint_media_audio_row_cell_test.main,
   );
+  group('paint/media_level_view_test', paint_media_level_view_test.main);
   group('paint/media_round_cell_test', paint_media_round_cell_test.main);
   group(
     'paint/media_round_painters_test',

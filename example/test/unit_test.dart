@@ -226,11 +226,14 @@ import 'feature/audio/data/view_once_device_platform_test.dart'
 import 'feature/audio/data/voice_needs_whole_test.dart'
     as voice_needs_whole_test;
 import 'feature/audio/model/chat_moments_test.dart' as chat_moments_test;
+import 'feature/audio/platform/ear_volume_android_test.dart'
+    as ear_volume_android_test;
 import 'feature/audio/platform/quiet_modes_system_test.dart'
     as quiet_modes_system_test;
 import 'feature/audio/platform/system_tones_android_test.dart'
     as system_tones_android_test;
 import 'feature/audio/platform/tone_files_vm_test.dart' as tone_files_vm_test;
+import 'feature/audio/widget/chat_ear_test.dart' as chat_ear_test;
 import 'feature/audio/widget/chat_once_test.dart' as chat_once_test;
 import 'feature/audio/widget/chat_opened_test.dart' as chat_opened_test;
 import 'feature/audio/widget/chat_record_keyboard_test.dart'
@@ -2262,6 +2265,11 @@ void main() {
   group(
     'feature/audio/data/opened_content_report_test.dart',
     opened_content_report_test.main,
+  );
+  group('feature/audio/widget/chat_ear_test.dart', chat_ear_test.main);
+  group(
+    'feature/audio/platform/ear_volume_android_test.dart',
+    ear_volume_android_test.main,
   );
   group('feature/audio/widget/chat_opened_test.dart', chat_opened_test.main);
   group('feature/audio/data/sound_ports_test.dart', sound_ports_test.main);

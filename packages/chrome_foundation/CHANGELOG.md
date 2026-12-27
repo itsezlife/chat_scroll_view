@@ -10,6 +10,11 @@ package is pre-1.0.
 
 - `RecordRoundTokens.veil` is the palette's `contentFade`, not its `surface`.
 
+### Added (the words of a recording)
+
+- `RecordStrings.listening`, `noWords` and `sendAsText`. **Breaking** for a host
+  that makes its own `RecordStrings`.
+
 ### Changed (audio, reviewed)
 
 - `HeaderPanelController`: a listener added twice hears once, and nothing is

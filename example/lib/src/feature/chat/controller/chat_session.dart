@@ -14,6 +14,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfac
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_bodies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_commands.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_composer.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_ear.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_feedback.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_files.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_header.dart';
@@ -90,6 +91,10 @@ enum ChatSessionGroup {
 
   /// The header's mode, over the search and the selection's actions.
   header,
+
+  /// What raising the phone and the volume keys start, by what of the above is
+  /// open.
+  ear,
 
   /// The unread boundary, the page-down and the reading position: freed
   /// first, while the list and the outbox they write from still live.
@@ -384,6 +389,20 @@ final class ChatSession {
         ChatSessionGroup.header,
         (teardowns) =>
             ChatSession$Header(teardowns, commands: commands, search: search),
+      );
+      group(
+        ChatSessionGroup.ear,
+        (teardowns) => ChatSession$Ear(
+          teardowns,
+          audio: dependencies.audio,
+          playback: dependencies.playback,
+          isRead: reader.gate,
+          media: media,
+          composer: composer,
+          commands: commands,
+          search: search,
+          header: header,
+        ),
       );
       final readingGroup = group(
         ChatSessionGroup.reading,

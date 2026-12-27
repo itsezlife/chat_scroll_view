@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/feature/account/controller/account_
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/controller/app_audio.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_recording.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_transcription.dart';
@@ -101,6 +102,7 @@ abstract final class ChatComposition {
   static ChatDependencies dependencies({
     required Account account,
     required NotificationsGroup notifications,
+    required AppAudio audio,
     required AppPlayback playback,
     required AppTranscription transcription,
     required AppRecording recording,
@@ -125,6 +127,7 @@ abstract final class ChatComposition {
   }) => ChatDependencies(
     account: account,
     notifications: notifications,
+    audio: audio,
     playback: playback,
     transcription: transcription,
     recording: recording,
