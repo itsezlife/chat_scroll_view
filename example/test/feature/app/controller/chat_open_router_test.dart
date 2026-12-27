@@ -77,10 +77,11 @@ void main() {
     await settle(tester);
   }
 
-  // The open chat lets go of the outbox before the test frees it.
+  // The open chat lets go of the outbox before the test frees it, and what it
+  // read goes to the server.
   Future<void> close(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
   }
 
   void request(String chat) =>

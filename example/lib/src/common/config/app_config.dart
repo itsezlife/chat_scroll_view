@@ -366,7 +366,8 @@ enum WallpaperArtwork {
 abstract final class _Defines {
   /// Which messages the app opens: `comments`, `showcase`,
   /// `comments+showcase` (the default), `sizes`, or `backend` for the
-  /// Supabase backend's chats.
+  /// Supabase backend's chats. Over the comments each chat of the list ends
+  /// with its own closing messages.
   static const String chatSource = String.fromEnvironment('CHAT_SOURCE');
 
   /// The page the app starts on: `list` (the default) or `chat`.
