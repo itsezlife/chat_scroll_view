@@ -6,6 +6,7 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_md/flutter_md.dart' show MarkdownWidget;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:message_media/message_media.dart' show MediaBakedBlur;
 
 import 'chat_list_support.dart';
 
@@ -518,7 +519,7 @@ void main() {
         ),
         findsNWidgets(3),
       );
-      expect(find.byType(ImageFiltered), findsOneWidget);
+      expect(find.byType(MediaBakedBlur), findsOneWidget);
       await pumpRow(tester, rows['a sticker, named by its emoji, no thumb']!);
       expect(find.byType(ClipRRect), findsNothing);
       expect(previewText('🦆 Sticker'), findsOneWidget);

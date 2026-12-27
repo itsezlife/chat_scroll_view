@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatMarkdownBody, ChatSpoilerDust;
 import 'package:chat_ui/src/chat_list/chat_list_preview_line.dart';
@@ -11,7 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_md/flutter_md.dart';
 import 'package:message_media/message_media.dart'
-    show MediaSpoilerLook, MediaSpoilerParticles;
+    show MediaBakedBlur, MediaSpoilerLook, MediaSpoilerParticles;
 import 'package:mpx_core/mpx_core.dart'
     show AssetPreset, PlaybackClock, PlaybackSubscription;
 
@@ -419,14 +417,7 @@ class _ThumbState extends State<_Thumb> {
       null => ColoredBox(color: widget.placeholder),
     };
     if (thumb.spoiler) {
-      picture = ImageFiltered(
-        imageFilter: ImageFilter.blur(
-          sigmaX: look.blurSigma,
-          sigmaY: look.blurSigma,
-          tileMode: TileMode.mirror,
-        ),
-        child: picture,
-      );
+      picture = MediaBakedBlur(sigma: look.blurSigma, child: picture);
     }
     return SizedBox.square(
       dimension: side,

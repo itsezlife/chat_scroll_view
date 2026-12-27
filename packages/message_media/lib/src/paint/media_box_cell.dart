@@ -1,8 +1,7 @@
-import 'dart:ui' as ui;
-
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
+import 'package:message_media/src/chrome/media_baked_blur.dart';
 import 'package:message_media/src/chrome/media_cell_chrome.dart';
 import 'package:message_media/src/chrome/media_chrome_slots.dart';
 import 'package:message_media/src/chrome/media_countdown_ring.dart';
@@ -376,12 +375,8 @@ class MediaBoxCell extends StatelessWidget {
             if (draw == MediaFitDraw.blurredBars)
               KeyedSubtree(
                 key: const ValueKey('bars'),
-                child: ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(
-                    sigmaX: barsBlurSigma,
-                    sigmaY: barsBlurSigma,
-                    tileMode: TileMode.mirror,
-                  ),
+                child: MediaBakedBlur(
+                  sigma: barsBlurSigma,
                   child: ContentAssetView(
                     content: key,
                     preset: presetOf(

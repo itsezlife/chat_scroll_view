@@ -19,6 +19,8 @@ import 'chrome/media_chrome_rules_test.dart' as chrome_media_chrome_rules_test;
 import 'chrome/media_countdown_ring_test.dart'
     as chrome_media_countdown_ring_test;
 import 'chrome/media_sparks_test.dart' as chrome_media_sparks_test;
+import 'chrome/media_spoiler_cover_test.dart'
+    as chrome_media_spoiler_cover_test;
 import 'chrome/media_veil_test.dart' as chrome_media_veil_test;
 import 'chrome/media_watch_bar_test.dart' as chrome_media_watch_bar_test;
 import 'diagnostics/media_trace_test.dart' as diagnostics_media_trace_test;
@@ -127,6 +129,10 @@ void main() {
     chrome_media_countdown_ring_test.main,
   );
   group('chrome/media_sparks_test', chrome_media_sparks_test.main);
+  group(
+    'chrome/media_spoiler_cover_test',
+    chrome_media_spoiler_cover_test.main,
+  );
   group('chrome/media_veil_test', chrome_media_veil_test.main);
   group('chrome/media_watch_bar_test', chrome_media_watch_bar_test.main);
   group('diagnostics/media_trace_test', diagnostics_media_trace_test.main);

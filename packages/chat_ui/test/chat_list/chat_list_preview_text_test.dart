@@ -196,7 +196,7 @@ void main() {
         ChatListPreviewText.thumbSpoilerLook.particleColor,
         const Color(0xFFFFFFFF).withAlpha(0x53),
       );
-      expect(find.byType(ImageFiltered), findsNWidgets(2));
+      expect(find.byType(MediaBakedBlur), findsNWidgets(2));
       // One play glyph: the clip that is not hidden.
       final glyphs = find.descendant(
         of: find.byType(ChatListPreviewText),

@@ -1,11 +1,11 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+import 'package:message_media/src/chrome/media_baked_blur.dart';
 import 'package:message_media/src/chrome/media_chrome_slots.dart';
 import 'package:message_media/src/chrome/media_spoiler_reveal.dart';
 import 'package:message_media/src/chrome/media_viewer_fade.dart';
@@ -117,9 +117,10 @@ final class MediaSpoilerLook {
 /// reveal says (a hole grown from the touch point, or a fade).
 ///
 /// The copy is the same cache entry as the picture under it, at the same
-/// decode, so it costs no second download or decode. The particles stand
-/// still under reduce motion and while tickers are off. Two covers of one item
-/// have them in the same places.
+/// decode, so it costs no second download or decode; it is blurred once, into a
+/// small image ([MediaBakedBlur]). The particles stand still under reduce motion
+/// and while tickers are off. Two covers of one item have them in the same
+/// places.
 class MediaSpoilerCover extends StatefulWidget {
   /// A cover of [item]'s picture, [size], rounded by [radii].
   const MediaSpoilerCover({
@@ -239,12 +240,9 @@ class _MediaSpoilerCoverState extends State<MediaSpoilerCover>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            ImageFiltered(
-              imageFilter: ui.ImageFilter.blur(
-                sigmaX: look.blurSigma,
-                sigmaY: look.blurSigma,
-                tileMode: TileMode.mirror,
-              ),
+            MediaBakedBlur(
+              sigma: look.blurSigma,
+              dim: look.dim,
               child: TickerMode(
                 enabled: !away,
                 child: ContentAssetView(
@@ -259,7 +257,6 @@ class _MediaSpoilerCoverState extends State<MediaSpoilerCover>
                 ),
               ),
             ),
-            ColoredBox(color: look.dim),
             MediaSpoilerParticles(
               look: look,
               seed: widget.item.id.hashCode,

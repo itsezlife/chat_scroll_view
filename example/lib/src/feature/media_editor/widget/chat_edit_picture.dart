@@ -1,11 +1,10 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_spoiler_dust.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/model/edit_picture_tokens.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
+import 'package:message_media/message_media.dart' show MediaBakedBlur;
 
 /// The picture of an edited message on the composer's bar, drawn from the
 /// app's asset cache; a hidden one under a small spoiler.
@@ -36,12 +35,8 @@ abstract final class ChatEditPicture {
           ? (context) => Stack(
               fit: StackFit.expand,
               children: [
-                ImageFiltered(
-                  imageFilter: ImageFilter.blur(
-                    sigmaX: EditPictureTokens.spoiler.blurSigma,
-                    sigmaY: EditPictureTokens.spoiler.blurSigma,
-                    tileMode: TileMode.mirror,
-                  ),
+                MediaBakedBlur(
+                  sigma: EditPictureTokens.spoiler.blurSigma,
                   child: picture(context),
                 ),
                 ChatSpoilerDust(

@@ -283,7 +283,7 @@ void main() {
       expect(
         find.ancestor(
           of: find.byWidget(bars),
-          matching: find.byType(ImageFiltered),
+          matching: find.byType(MediaBakedBlur),
         ),
         findsOneWidget,
       );

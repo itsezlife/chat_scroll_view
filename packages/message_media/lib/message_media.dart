@@ -33,6 +33,7 @@ export 'src/bubble/media_bubble_geometry.dart';
 export 'src/bubble/media_bubble_outline.dart';
 export 'src/bubble/media_row_room.dart' hide MediaBubbleContent;
 export 'src/bubble/message_media_bubble_layout.dart';
+export 'src/chrome/media_baked_blur.dart';
 export 'src/chrome/media_cell_chrome.dart' show MediaControlsScope;
 export 'src/chrome/media_chrome_slots.dart';
 export 'src/chrome/media_countdown_ring.dart';
