@@ -1,32 +1,38 @@
 import 'package:chat_composer/chat_composer.dart' show ComposerBottomFade;
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ChatSelectionController;
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/theme/glass_header_metrics.dart';
+import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/chat_facts_state.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/widget/chat_record_layer.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/chat_sound_bars.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_header_commands.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_page_back.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_page_chrome.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewport_insets.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_lead.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_back_scope.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_back_surfaces_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_opening_forms.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_page_composer.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_page_frame.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_page_header.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_page_scaffold.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_scope.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_search_field.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_top_fade.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_opening_composer.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/app_wallpaper_scope.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:panel_presentation/panel_presentation.dart';
 
-/// The page of a chat that is not there yet: the open chat's page with
-/// nothing in it. Its header is whole and works, its composer stands where it
-/// will be, and only the messages have something in their place
+/// The page of a chat that is not there yet: the open chat's page without its
+/// messages. Its header and its composer are the chat's own and do all they
+/// always do, and only the messages have something in their place
 /// ([ChatOpeningForms]).
-///
-/// What a press comes to is the opening policy's ([ChatOpeningController]).
 class ChatOpeningPage extends StatefulWidget {
   /// The page of the chat [chatId]; [failure] once it could not be opened.
   const ChatOpeningPage({
@@ -34,7 +40,7 @@ class ChatOpeningPage extends StatefulWidget {
     required this.chatId,
     required this.kind,
     required this.title,
-    this.presentationPolicy,
+    required this.softKeyboard,
     this.failure,
     super.key,
   });
@@ -51,8 +57,8 @@ class ChatOpeningPage extends StatefulWidget {
   /// The chat's name; the app's word for a chat when null.
   final String? title;
 
-  /// Where the chat's panel will appear; the platform's when null.
-  final PanelPresentationPolicy? presentationPolicy;
+  /// The soft keyboard, which a back closes first.
+  final SoftKeyboardPort softKeyboard;
 
   /// What stands for the messages of a chat that could not be opened.
   final Widget? failure;
@@ -63,6 +69,8 @@ class ChatOpeningPage extends StatefulWidget {
 
 class _ChatOpeningPageState extends State<ChatOpeningPage> {
   late ChatPageChrome _chrome;
+  // Null where it could not be made: the page has its header and says why.
+  ChatLead? _lead;
 
   // What the server says of the chat; the open asks for it too.
   late final ValueListenable<ChatFactsState> _facts = widget
@@ -71,31 +79,21 @@ class _ChatOpeningPageState extends State<ChatOpeningPage> {
       .chatFacts
       .of(widget.chatId);
 
-  final ValueNotifier<double> _composerExtent = ValueNotifier(0);
-  final ValueNotifier<PanelOccupancy> _occupancy = ValueNotifier(
-    PanelOccupancy.zero,
+  // Nothing can be selected yet.
+  late final ChatSelectionController _selection = ChatSelectionController(
+    chatId: widget.chatId,
   );
-  late final ChatViewportInsets _insets = ChatViewportInsets(
-    composerExtent: _composerExtent,
-    occupancy: _occupancy,
-  )..setHeaderBar(GlassHeaderMetrics.barHeight);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _chrome = ChatScope.chromeOf(context);
-    final safe = MediaQuery.viewPaddingOf(context);
-    _insets
-      ..setSafeTop(safe.top)
-      ..setSafeBottom(safe.bottom)
-      ..setComposerShown(shown: !_previewing);
+    _lead = ChatScope.leadOf(context);
   }
 
   @override
   void dispose() {
-    _insets.dispose();
-    _occupancy.dispose();
-    _composerExtent.dispose();
+    _selection.dispose();
     super.dispose();
   }
 
@@ -103,93 +101,142 @@ class _ChatOpeningPageState extends State<ChatOpeningPage> {
 
   @override
   Widget build(BuildContext context) {
+    // The panel may stand elsewhere for a new window.
+    MediaQuery.sizeOf(context);
     final previewing = _previewing;
+    return ChatBackScope(
+      leaves: () =>
+          _previewing ||
+          (!(ModalRoute.of(context)?.isFirst ?? true) && _back.leaves),
+      onBack: () {
+        if (!_previewing) _runBack(ChatBackTrigger.system);
+      },
+      child: ChatPageScaffold(
+        child: switch (_lead) {
+          final lead? => ChatPageFrame(
+            key: _chrome.frameKey,
+            lead: lead,
+            panelSpace: _chrome.panelSpace,
+            platform: widget.dependencies.playback.platform,
+            previewing: previewing,
+            child: ChatSoundBars(
+              playback: widget.dependencies.playback,
+              insets: lead.input.insets,
+              shown: !previewing,
+              builder: (context, bar) => ListenableBuilder(
+                listenable: Listenable.merge([
+                  _chrome.opening,
+                  lead.recording?.control,
+                ]),
+                builder: (context, _) => _region(bar, previewing: previewing),
+              ),
+            ),
+          ),
+          null => GlassSourceScope(
+            child: ListenableBuilder(
+              listenable: _chrome.opening,
+              builder: (context, _) =>
+                  _region(const SizedBox.expand(), previewing: previewing),
+            ),
+          ),
+        },
+      ),
+    );
+  }
+
+  Widget _region(Widget bar, {required bool previewing}) {
+    final lead = _lead;
+    final insets = lead?.input.insets;
+    final safe = MediaQuery.viewPaddingOf(context);
+    final top =
+        insets?.topPadding ??
+        AlwaysStoppedAnimation(safe.top + GlassHeaderMetrics.barHeight);
+    final bottom = insets?.bottomPadding ?? AlwaysStoppedAnimation(safe.bottom);
     final opening = _chrome.opening;
-    return ChatPageScaffold(
-      child: GlassSourceScope(
-        child: ChatSoundBars(
-          playback: widget.dependencies.playback,
-          insets: _insets,
-          shown: !previewing,
-          builder: (context, bar) => Stack(
-            children: [
-              Positioned.fill(
-                child: GlassSource(
-                  child: ChatWallpaperLayer(
-                    child: ChatOpeningForms(
-                      key: _chrome.formsKey,
-                      controller: opening,
-                      failure: widget.failure,
-                    ),
-                  ),
-                ),
+    // A chat that failed has nothing to write to; what was being recorded in
+    // it is still the user's.
+    final composed =
+        opening.has(ChatOpeningPress.field) || (lead?.recording?.holds ?? false)
+        ? lead
+        : null;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: GlassSource(
+            child: ChatWallpaperLayer(
+              child: ChatOpeningForms(
+                key: _chrome.formsKey,
+                controller: opening,
+                topPadding: top,
+                bottomPadding: bottom,
+                lead: lead,
+                failure: widget.failure,
               ),
-              if (!previewing && widget.failure == null)
-                _fadeAt(
-                  _insets.bottomPadding,
-                  (height) => Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    height: height,
-                    child: ComposerBottomFade(
-                      zoneHeight: height,
-                      color: ChromeThemeScope.composerOf(context).contentFade,
-                    ),
-                  ),
-                ),
-              _fadeAt(
-                _insets.topPadding,
-                (height) => Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  height: height + 1,
-                  child: ChatTopFade(zoneHeight: height + 1),
-                ),
-              ),
-              bar,
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: ChatPageHeader(
-                  key: _chrome.headerKey,
-                  dependencies: widget.dependencies,
-                  chatId: widget.chatId,
-                  kind: widget.kind,
-                  title: widget.title,
-                  facts: _facts,
-                  controller: _chrome.header,
-                  commands: _commands,
-                  previewing: previewing,
-                  backInChat:
-                      ChatPreviewScope.maybeOf(context) != null ||
-                      (ModalRoute.of(context)?.impliesAppBarDismissal ?? false),
-                  // The button alone: the search opens with the chat.
-                  searchField: opening.has(ChatOpeningPress.search)
-                      ? const SizedBox.shrink()
-                      : null,
-                ),
-              ),
-              if (!previewing && opening.has(ChatOpeningPress.field))
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: ChatOpeningComposer(
-                    dependencies: widget.dependencies,
-                    chatId: widget.chatId,
-                    kind: widget.kind,
-                    extent: _composerExtent,
-                    onPress: opening.press,
-                    presentationPolicy: widget.presentationPolicy,
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
-      ),
+        if (!previewing && composed != null)
+          _fadeAt(
+            bottom,
+            (height) => Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: height,
+              child: ComposerBottomFade(
+                zoneHeight: height,
+                color: ChromeThemeScope.composerOf(context).contentFade,
+              ),
+            ),
+          ),
+        _fadeAt(
+          top,
+          (height) => Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: height + 1,
+            child: ChatTopFade(zoneHeight: height + 1),
+          ),
+        ),
+        bar,
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: ChatPageHeader(
+            key: _chrome.headerKey,
+            dependencies: widget.dependencies,
+            chatId: widget.chatId,
+            kind: widget.kind,
+            title: widget.title,
+            facts: _facts,
+            controller: _chrome.header,
+            commands: _commands,
+            previewing: previewing,
+            backInChat:
+                ChatPreviewScope.maybeOf(context) != null ||
+                (ModalRoute.of(context)?.impliesAppBarDismissal ?? false),
+            searchField: opening.has(ChatOpeningPress.search)
+                ? const ChatSearchField()
+                : null,
+          ),
+        ),
+        if (lead != null) ChatRecordPicture(covered: bottom),
+        if (composed != null)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: ChatPageComposer(
+              key: _chrome.composerKey,
+              chrome: _chrome,
+              lead: composed,
+              selection: _selection,
+              previewing: previewing,
+            ),
+          ),
+      ],
     );
   }
 
@@ -203,18 +250,19 @@ class _ChatOpeningPageState extends State<ChatOpeningPage> {
 
   late final ChatHeaderCommands _commands = _OpeningCommands(this);
 
-  // The page has no layer of its own to close first: a back leaves it, but
-  // not while it still slides in, as the system's back does not.
-  bool _leave() {
-    final route = ModalRoute.of(context);
-    if (route == null || route.popDisposition == RoutePopDisposition.doNotPop) {
-      return false;
-    }
-    final navigator = Navigator.of(context);
-    if (!route.isCurrent || !navigator.canPop()) return false;
-    navigator.pop();
-    return true;
-  }
+  ChatPageBack get _back => ChatPageBack(
+    surfaces: ChatBackSurfaces$Screen(
+      context: context,
+      chrome: _chrome,
+      lead: _lead,
+      session: null,
+      softKeyboard: widget.softKeyboard,
+    ),
+    recording: _lead?.recording,
+  );
+
+  bool _runBack(ChatBackTrigger trigger) =>
+      _back.run(trigger, isThere: () => mounted);
 }
 
 /// The header's buttons before the chat is there.
@@ -224,10 +272,10 @@ final class _OpeningCommands implements ChatHeaderCommands {
   final _ChatOpeningPageState _page;
 
   @override
-  Future<bool> back() async => _page._leave();
+  Future<bool> back() async => _page._runBack(ChatBackTrigger.header);
 
   @override
-  void openSearch() => _page._chrome.opening.press(ChatOpeningPress.search);
+  void openSearch() => _page._chrome.search.open();
 
   @override
   void onMenu({required bool open}) => _page._chrome.isMenuOpen = open;

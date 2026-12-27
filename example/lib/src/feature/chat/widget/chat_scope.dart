@@ -9,12 +9,14 @@ import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dar
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_open_window.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
+import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_state.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_page_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_reader.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_session.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_texture_warmer.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_lead.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_session_environment.dart';
@@ -46,15 +48,15 @@ typedef ChatOpeningBuilder =
 ///
 /// It opens the chat as it mounts ([ChatOpenController]) and, in the frame the
 /// chat is ready, makes its [ChatSession]; [child] is then built below, and
-/// reaches the session with [ChatScope.of] and its search controller with a
-/// `ControllerScope`. The session is freed as the scope leaves the tree.
+/// reaches the session with [ChatScope.of]. The session is freed as the scope leaves the tree.
 ///
 /// The scope is where the widget tree meets the session: it resolves the
 /// window, the theme, the language and the preview into the session's
 /// environment, and gives it surfaces over its own context.
 ///
-/// The page's chrome does not wait for the session: [chromeOf] is there from
-/// the first build, for [openingBuilder] and [child] alike.
+/// The page's chrome and its composer do not wait for the session: [chromeOf]
+/// and [leadOf] are there from the first build, for [openingBuilder] and
+/// [child] alike, and the search's `ControllerScope` with them.
 class ChatScope extends StatefulWidget {
   /// Opens [chatId] from [chats] and shows it with [child].
   const ChatScope({
@@ -124,10 +126,18 @@ class ChatScope extends StatefulWidget {
 
   /// What of the page around [context] is older than its chat: there from the
   /// scope's first build.
-  static ChatPageChrome chromeOf(BuildContext context) => switch (context
+  static ChatPageChrome chromeOf(BuildContext context) =>
+      _older(context).chrome;
+
+  /// The composer of the chat around [context] and all that goes with it,
+  /// there from the scope's first build too; null where it could not be made,
+  /// for a chat that says it could not be opened.
+  static ChatLead? leadOf(BuildContext context) => _older(context).lead;
+
+  static _InheritedChatChrome _older(BuildContext context) => switch (context
       .dependOnInheritedWidgetOfExactType<_InheritedChatChrome>()) {
-    final scope? => scope.chrome,
-    null => throw FlutterError('ChatScope.chromeOf() was called outside one.'),
+    final scope? => scope,
+    null => throw FlutterError('There is no ChatScope around the context.'),
   };
 
   @override
@@ -148,6 +158,11 @@ class _ChatScopeState extends State<ChatScope> {
     kind: widget.kind.chatKind,
   );
 
+  /// The composer and all that goes with it, from the first build on: the
+  /// session takes it over.
+  ChatLead? _lead;
+  TeardownStack? _$leading;
+
   /// Reads the chat from the screen's first build, before it is open: it
   /// starts with where the screen stands.
   ChatReader? _reader;
@@ -156,7 +171,7 @@ class _ChatScopeState extends State<ChatScope> {
   ChatSession? _session;
 
   /// What kept the session of a chat that was read from being made.
-  Object? _sessionError;
+  Object? _error;
 
   // A field: feedback asks for its words after a wait, when the scope's
   // context may be gone.
@@ -190,6 +205,7 @@ class _ChatScopeState extends State<ChatScope> {
       outbox: dependencies.account.outbox.chat(widget.chatId),
       warmPreviews: dependencies.warmPreviews,
       kind: widget.kind,
+      hasSent: () => _lead?.hasSent ?? false,
     )..addListener(_onOpenChanged);
     unawaited(_open.open());
   }
@@ -208,6 +224,11 @@ class _ChatScopeState extends State<ChatScope> {
     if (_session case final session?) {
       session.environment = environment;
       if (isReworded) session.reword();
+    } else if (_lead case final lead?) {
+      lead.environment = environment;
+    } else if (_error == null) {
+      _makeLead();
+      if (_lead == null) _fail();
     }
     final routeCurrent = ModalRoute.isCurrentOf(context) ?? true;
     if (_reader case final reader?) {
@@ -215,6 +236,57 @@ class _ChatScopeState extends State<ChatScope> {
     } else {
       _reader = _makeReader(preview: preview, routeCurrent: routeCurrent);
     }
+  }
+
+  // No lead, and [_error] set, when it could not be made: what it had made is
+  // freed by then.
+  void _makeLead() {
+    _error = null;
+    final ChatDependencies(:account) = widget.dependencies;
+    final teardowns = TeardownStack();
+    try {
+      final lead = ChatLead(
+        teardowns,
+        dependencies: widget.dependencies,
+        chatId: widget.chatId,
+        kind: widget.kind,
+        title: widget.title ?? _l10n.chatFallbackTitle,
+        outbox: account.outbox.chat(widget.chatId),
+        rights: account.chatRights.of(widget.chatId),
+        facts: account.chatFacts.of(widget.chatId),
+        keepsDraft: widget.chats.outlivesLaunch,
+        surfaces: _surfaces,
+        bulletinSurfaces: _bulletinSurfaces,
+        environment: _environment!,
+        view: View.of(context),
+        softKeyboard: widget.softKeyboard,
+        presentationPolicy: widget.presentationPolicy,
+        attachPicker: widget.attachPicker,
+      );
+      lead.sent.addListener(_chrome.opening.send);
+      unawaited(lead.readDraft());
+      _lead = lead;
+      _$leading = teardowns;
+    } on Object catch (error, stackTrace) {
+      teardowns.dispose();
+      _report(
+        error,
+        stackTrace,
+        ErrorDescription('while making the composer of a chat'),
+      );
+    }
+  }
+
+  void _report(Object error, StackTrace stackTrace, DiagnosticsNode during) {
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        stack: stackTrace,
+        library: 'chat_scroll_view_example',
+        context: during,
+      ),
+    );
+    _error = error;
   }
 
   ChatReader _makeReader({
@@ -228,7 +300,10 @@ class _ChatScopeState extends State<ChatScope> {
       notifications: dependencies.notifications,
       preview: preview,
       routeCurrent: routeCurrent,
-      onHidden: () => _session?.flush(),
+      onHidden: () => switch (_session) {
+        final session? => session.flush(),
+        null => _lead?.input.flushDraft(),
+      },
     );
   }
 
@@ -289,7 +364,7 @@ class _ChatScopeState extends State<ChatScope> {
         // hears the chat's outbox, with [missed] what the open heard for it.
         _show(chat, missed);
       case ChatOpenState$Failed():
-        _chrome.opening.fail();
+        _fail();
         setState(() {});
     }
     // A chat pushed held slides in now, its rows built in this frame.
@@ -298,53 +373,74 @@ class _ChatScopeState extends State<ChatScope> {
 
   // The chat that was read, shown, or told as failed.
   void _show(OpenedChat chat, ChatOpenMissed missed) {
-    final session = _makeSession(chat, missed);
+    final session = switch (_lead) {
+      final lead? => _makeSession(chat, missed, lead),
+      null => null,
+    };
     if (session == null) {
-      _chrome.opening.fail();
+      _fail();
     } else {
-      _chrome.land();
+      _chrome.opening.land();
     }
     setState(() => _session = session);
   }
 
-  // Null, with [_sessionError] set, when it could not be made: what it had
+  // The composer and the search leave the page: what of them is open closes,
+  // and what was typed stays for the next try.
+  void _fail() {
+    _chrome.opening.fail();
+    _chrome.search.close();
+    if (_lead case final lead?) {
+      lead.input
+        ..composer.unfocus()
+        ..presentation.hide();
+    }
+  }
+
+  // Null, with [_error] set, when it could not be made: what it had
   // made is freed by then.
-  ChatSession? _makeSession(OpenedChat chat, ChatOpenMissed missed) {
-    _sessionError = null;
+  ChatSession? _makeSession(
+    OpenedChat chat,
+    ChatOpenMissed missed,
+    ChatLead lead,
+  ) {
+    _error = null;
     try {
       return ChatSession(
         dependencies: widget.dependencies,
         chat: chat,
-        missed: missed,
+        missed: lead.untold(missed),
         kind: widget.kind,
         title: widget.title ?? _l10n.chatFallbackTitle,
         surfaces: _surfaces,
         bulletinSurfaces: _bulletinSurfaces,
         reader: _reader!,
         header: _chrome.header,
+        lead: lead,
+        search: _chrome.search,
         environment: _environment!,
         view: View.of(context),
         softKeyboard: widget.softKeyboard,
-        presentationPolicy: widget.presentationPolicy,
-        attachPicker: widget.attachPicker,
       );
     } on Object catch (error, stackTrace) {
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: error,
-          stack: stackTrace,
-          library: 'chat_scroll_view_example',
-          context: ErrorDescription('while making the session of a chat'),
-        ),
+      _report(
+        error,
+        stackTrace,
+        ErrorDescription('while making the session of a chat'),
       );
-      _sessionError = error;
       return null;
     }
   }
 
   // Opens the chat again, or, of a chat that was read, makes its session
-  // again.
+  // again; the composer first where that could not be made.
   void _retry() {
+    if (_lead == null) {
+      _makeLead();
+      if (_lead == null) return;
+      _chrome.opening.open();
+      setState(() {});
+    }
     if (_open.state case ChatOpenState$Opened(:final chat, :final missed)) {
       if (_session == null) _show(chat, missed);
       return;
@@ -358,6 +454,7 @@ class _ChatScopeState extends State<ChatScope> {
     // The list below has detached by now: the session writes where the reader
     // was while it was attached.
     _session?.dispose();
+    _$leading?.dispose();
     _reader?.dispose();
     _open.dispose();
     _chrome.dispose();
@@ -368,38 +465,44 @@ class _ChatScopeState extends State<ChatScope> {
   Widget build(BuildContext context) {
     final state = _open.state;
     // A chat that was read and has no session failed too.
-    final failure = _sessionError ?? state.mapOrNull(failed: (s) => s.error);
+    final failure = _error ?? state.mapOrNull(failed: (s) => s.error);
     return BulletinSurfacesScope(
       // The chat's host registers on this stack.
       surfaces: _bulletinSurfaces,
       child: _InheritedChatChrome(
         chrome: _chrome,
-        child: switch (_session) {
-          final session? => _InheritedChatSession(
-            session: session,
-            child: ControllerScope.value(
-              session.search.controller,
+        lead: _lead,
+        child: ControllerScope.value(
+          _chrome.search,
+          child: switch (_session) {
+            final session? => _InheritedChatSession(
+              session: session,
               child: widget.child,
             ),
-          ),
-          null => Builder(
-            builder: (context) =>
-                widget.openingBuilder(context, error: failure, retry: _retry),
-          ),
-        },
+            null => Builder(
+              builder: (context) =>
+                  widget.openingBuilder(context, error: failure, retry: _retry),
+            ),
+          },
+        ),
       ),
     );
   }
 }
 
 class _InheritedChatChrome extends InheritedWidget {
-  const _InheritedChatChrome({required this.chrome, required super.child});
+  const _InheritedChatChrome({
+    required this.chrome,
+    required this.lead,
+    required super.child,
+  });
 
   final ChatPageChrome chrome;
+  final ChatLead? lead;
 
   @override
   bool updateShouldNotify(_InheritedChatChrome oldWidget) =>
-      !identical(chrome, oldWidget.chrome);
+      !identical(chrome, oldWidget.chrome) || !identical(lead, oldWidget.lead);
 }
 
 class _InheritedChatSession extends InheritedWidget {

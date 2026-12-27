@@ -4,7 +4,7 @@ import 'dart:ui' show Rect;
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart' show AttachSentEdits;
 import 'package:chat_capabilities/chat_capabilities.dart'
-    show CapabilityFeedback, ChatCapabilities;
+    show CapabilityFeedback, ChatCapabilities, ChatCapabilitiesSource;
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
@@ -61,6 +61,9 @@ final class OutboxChat {
     required LostSources lostSources,
     required AttachSentEdits? Function() sentEdits,
     required OutgoingReceipts? Function() ownReceipts,
+    required ChatOutbox<OutgoingPayload> outbox,
+    required OutgoingClock clock,
+    required this.rows,
     required this.holdFiles,
   }) : _makeBinding = makeBinding,
        _messages = messages,
@@ -71,7 +74,9 @@ final class OutboxChat {
        _media = media,
        _lostSources = lostSources,
        _sentEdits = sentEdits,
-       _ownReceipts = ownReceipts;
+       _ownReceipts = ownReceipts,
+       _outbox = outbox,
+       _clock = clock;
 
   /// The chat.
   final ChatId chatId;
@@ -79,6 +84,9 @@ final class OutboxChat {
   /// Keeps the files of every message as they are until the callback returned
   /// is called; see [AppOutbox.holdFiles].
   final VoidCallback Function() holdFiles;
+
+  /// Makes the chat's rows of what the user sends.
+  final OutboxRowAdapter<OutgoingPayload, MessageEdit> rows;
 
   final OutboxBinding Function(ChatDataSource source, DeliveryChat delivery)
   _makeBinding;
@@ -91,6 +99,9 @@ final class OutboxChat {
   final LostSources _lostSources;
   final AttachSentEdits? Function() _sentEdits;
   final OutgoingReceipts? Function() _ownReceipts;
+  // What the chat sends through until it is bound.
+  final ChatOutbox<OutgoingPayload> _outbox;
+  final OutgoingClock _clock;
 
   ChatDataSource? _$source;
   OutboxBinding? _$binding;
@@ -240,7 +251,12 @@ final class OutboxChat {
   /// was opened with it;
   /// awaited on every open, after [bind].
   Future<void> restore() async {
-    await binding.restore();
+    _$restoring++;
+    try {
+      await binding.restore();
+    } finally {
+      _$restoring--;
+    }
     if (_$disposed) return;
     if (!_$followsData) {
       _$followsData = true;
@@ -249,6 +265,28 @@ final class OutboxChat {
     _showServerMarks();
     reactions.refresh();
     unreadReactions?.restored();
+  }
+
+  int _$restoring = 0;
+
+  /// Whether what is sent now has no row until the chat is restored: the
+  /// messages before it are still being read.
+  bool get _sendsAhead => _$binding == null || _$restoring > 0;
+
+  ChatCapabilitiesSource? _$early;
+
+  /// What the user may do, for the outbox to weigh a send by: what the open
+  /// chat follows, or what [followCapabilities] was given before it is.
+  ChatCapabilitiesSource? get capabilities =>
+      _$binding?.capabilities ?? _$early;
+
+  /// Weighs what is sent before the chat is there by [source], until the
+  /// function answered is called.
+  VoidCallback followCapabilities(ChatCapabilitiesSource source) {
+    _$early = source;
+    return () {
+      if (identical(_$early, source)) _$early = null;
+    };
   }
 
   // --- What the server keeps beside a message --------------------------------
@@ -389,15 +427,94 @@ final class OutboxChat {
   /// Sends [body] (its [extras] beside it) as a text message; null when the
   /// chat's capabilities refuse it. [atBottom] is whether the list shows its
   /// newest message now, null with no list open.
+  ///
+  /// The chat may still be on its way in, as for every send here: the message
+  /// is on its way then, and its row comes with the chat's ([restore]).
   OutgoingMessage? sendText(
     String body, {
     Map<String, Object?> extras = const {},
     bool? atBottom,
-  }) => binding.send(
-    PlannedSend.text(RichText.plain(body)),
-    payload: (sentAt) => _payloadOf(body, sentAt, extras: extras),
+  }) => _send(
+    OutboxStagedSend(
+      PlannedSend.text(RichText.plain(body)),
+      payload: (sentAt) => _payloadOf(body, sentAt, extras: extras),
+    ),
     atBottom: atBottom,
   );
+
+  OutgoingMessage? _send(
+    OutboxStagedSend<OutgoingPayload> staged, {
+    bool? atBottom,
+  }) => switch (_$binding) {
+    final binding? => binding.send(
+      staged.send,
+      payload: staged.payload,
+      origins: staged.origins,
+      itemOf: staged.itemOf,
+      atBottom: atBottom,
+      ahead: _sendsAhead,
+    ),
+    null => _started(
+      _outbox.send(
+        chatId,
+        staged.send,
+        payload: staged.payload(_clock.stamp(chatId)),
+        itemOf: staged.itemOf,
+        ahead: true,
+      ),
+    ),
+  };
+
+  // Tells the start of a send no binding tells.
+  OutgoingMessage? _started(OutgoingMessage? message) {
+    if (message != null) {
+      _tell(OutboxNotice.sendPhase(message, OutboxSendPhase.started));
+    }
+    return message;
+  }
+
+  /// Sends the recording [take], which [itemOf] knows the keys and the source
+  /// of, as [itemId]; null when the chat's capabilities refuse it. [origin] is
+  /// where the control that recorded it lets it go, [facts] what its message
+  /// says of it.
+  OutgoingMessage? sendTake(
+    OutgoingTake take, {
+    required OutgoingMediaItem facts,
+    required OutgoingTakeResolver itemOf,
+    required MediaItemId itemId,
+    Rect? origin,
+  }) {
+    OutgoingPayload payload(DateTime sentAt) =>
+        _payloadOf('', sentAt, items: [facts]);
+    if (_$binding case final binding?) {
+      return binding.sendTake(
+        take,
+        payload: (_, sentAt) => payload(sentAt),
+        itemOf: itemOf,
+        itemId: itemId,
+        origin: origin,
+        ahead: _sendsAhead,
+      );
+    }
+    final sentAt = _clock.stamp(chatId);
+    return _started(
+      _outbox.sendTake(
+        chatId,
+        take,
+        payload: (_) => payload(sentAt),
+        itemOf: itemOf,
+        itemId: itemId,
+        ahead: true,
+      ),
+    );
+  }
+
+  /// The row of the user's [message] as the chat will show it, before the
+  /// chat has it.
+  IChatMessage rowOf(OutgoingMessage message) {
+    final payload = const OutgoingPayloadCodec$Json().decode(message.payload);
+    return rows.rowOf(message, payload, at: payload.sentAt ?? _clock.now());
+  }
 
   /// Sends each of [sends], a send plan's, with the body its row shows
   /// ([bodies], one per send), the items' [prepared] files, the [sources]
@@ -423,12 +540,7 @@ final class OutboxChat {
   }
 
   OutgoingMessage? _sendNow(OutboxStagedSend<OutgoingPayload> staged) {
-    final message = binding.send(
-      staged.send,
-      payload: staged.payload,
-      origins: staged.origins,
-      itemOf: staged.itemOf,
-    );
+    final message = _send(staged);
     if (message != null) _tellStarted(message, staged.send);
     return message;
   }
@@ -453,18 +565,42 @@ final class OutboxChat {
     void Function(OutgoingMessage message)? onAccepted,
   }) {
     _checkBodies(sends, bodies);
+    final staged = [
+      for (final (index, send) in sends.indexed)
+        _staged(send, bodies[index], prepared, sources, origins?[index]),
+    ];
+    final binding = _$binding;
+    if (binding == null) return _sendEachReady(staged, onAccepted);
     return binding.sendInTurn(
-      [
-        for (final (index, send) in sends.indexed)
-          _staged(send, bodies[index], prepared, sources, origins?[index]),
-      ],
+      staged,
       atBottom: atBottom,
+      ahead: () => _sendsAhead,
       onAccepted: (message, staged) {
         _tellStarted(message, staged.send);
         onAccepted?.call(message);
       },
       wait: OutgoingAttachments.previewWait,
     );
+  }
+
+  // Before the chat is there: each message with its pictures, and no rows to
+  // appear one after another.
+  Future<List<OutgoingMessage?>> _sendEachReady(
+    List<OutboxStagedSend<OutgoingPayload>> sends,
+    void Function(OutgoingMessage message)? onAccepted,
+  ) async {
+    final messages = <OutgoingMessage?>[];
+    for (final staged in sends) {
+      try {
+        await staged.ready?.call().timeout(OutgoingAttachments.previewWait);
+      } on Object {
+        // It goes without what failed or was late.
+      }
+      final message = _$disposed ? null : _sendNow(staged);
+      if (message != null) onAccepted?.call(message);
+      messages.add(message);
+    }
+    return messages;
   }
 
   static void _checkBodies(List<PlannedSend> sends, List<String> bodies) {

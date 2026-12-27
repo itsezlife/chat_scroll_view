@@ -4,6 +4,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_state.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_message_search.dart';
 import 'package:control/control.dart';
+import 'package:flutter/foundation.dart' show VoidCallback;
 
 /// The search in an open chat: looks through all of its messages, takes the
 /// list to what it finds and steps it from hit to hit.
@@ -15,17 +16,37 @@ import 'package:control/control.dart';
 /// moves only when the list can go there: a step while the list still moves
 /// to a hit does nothing.
 final class ChatSearchController extends StateController<ChatSearchState> {
-  /// Searches [dataSource]; hits show in the list [scroll] moves.
+  /// Searches [dataSource]; hits show in the list [scroll] moves. Without
+  /// them it waits for its chat ([join]).
   ChatSearchController({
-    required ChatDataSource dataSource,
-    required ChatScrollController scroll,
+    ChatDataSource? dataSource,
+    ChatScrollController? scroll,
     ChatSearchState? initialState,
   }) : _dataSource = dataSource,
        _scroll = scroll,
        super(initialState: initialState ?? const ChatSearchState.closed());
 
-  final ChatDataSource _dataSource;
-  final ChatScrollController _scroll;
+  ChatDataSource? _dataSource;
+  ChatScrollController? _scroll;
+
+  /// The chat is there: a query that waited for it runs. The answer parts
+  /// them again.
+  VoidCallback join({
+    required ChatDataSource dataSource,
+    required ChatScrollController scroll,
+  }) {
+    _dataSource = dataSource;
+    _scroll = scroll;
+    if (state.mapOrNull(searching: (s) => s.query) case final query?) {
+      submit(query);
+    }
+    return () {
+      if (!identical(_dataSource, dataSource)) return;
+      _searchGeneration++;
+      _dataSource = null;
+      _scroll = null;
+    };
+  }
 
   // The number of the latest query: an older one still running stops before
   // it tells or moves anything.
@@ -55,8 +76,14 @@ final class ChatSearchController extends StateController<ChatSearchState> {
     }
 
     final generation = ++_searchGeneration;
+    final dataSource = _dataSource;
+    // It runs once the chat is there.
+    if (dataSource == null) {
+      setState(ChatSearchState.searching(query: query));
+      return;
+    }
     handle(
-      () => _runSearch(query, generation),
+      () => _runSearch(dataSource, query, generation),
       error: (error, _) async {
         if (generation != _searchGeneration) return;
         setState(ChatSearchState.failed(query: query, error: error));
@@ -66,10 +93,14 @@ final class ChatSearchController extends StateController<ChatSearchState> {
     );
   }
 
-  Future<void> _runSearch(String query, int generation) async {
+  Future<void> _runSearch(
+    ChatDataSource dataSource,
+    String query,
+    int generation,
+  ) async {
     setState(ChatSearchState.searching(query: query));
     final hits = await ChatMessageSearch.allIds(
-      _dataSource,
+      dataSource,
       query,
       isCancelled: () => generation != _searchGeneration,
     );
@@ -92,7 +123,7 @@ final class ChatSearchController extends StateController<ChatSearchState> {
   /// Goes to the next older hit, or the next newer one; nothing at the last
   /// one that way, nor while the list is still on its way to a hit.
   void step({required bool towardOlder}) {
-    if (_scroll.isAnimating) return;
+    if (_scroll?.isAnimating ?? true) return;
     final found = state.mapOrNull(populated: (s) => s);
     if (found == null) return;
     final index = found.index + (towardOlder ? -1 : 1);
@@ -101,15 +132,19 @@ final class ChatSearchController extends StateController<ChatSearchState> {
     _goTo(found.hits[index]);
   }
 
-  void _goTo(int messageId) => unawaited(
-    _scroll.animateTo(
-      messageId,
-      highlight: true,
-      alignment: 0.5,
-      loadPolicy: AnimateToLoadPolicy.immediate,
-      busyPolicy: AnimateToBusyPolicy.ignore,
-    ),
-  );
+  void _goTo(int messageId) {
+    final scroll = _scroll;
+    if (scroll == null) return;
+    unawaited(
+      scroll.animateTo(
+        messageId,
+        highlight: true,
+        alignment: 0.5,
+        loadPolicy: AnimateToLoadPolicy.immediate,
+        busyPolicy: AnimateToBusyPolicy.ignore,
+      ),
+    );
+  }
 
   @override
   void dispose() {

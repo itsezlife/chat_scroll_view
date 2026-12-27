@@ -12,9 +12,9 @@ import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizat
 import 'package:chat_scroll_view_example/src/common/model/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/platform/cache_directory.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/attach_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_caption_dock.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_commands.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/panel_playback_hold.dart'
     show ChatPlaybackClaim;
 import 'package:chat_scroll_view_example/src/feature/composer/data/pasted_files.dart';
@@ -150,7 +150,7 @@ final class ChatAttach extends AttachSheetHost {
 
   /// The chat's commands: a plan's messages are sent through them, one per
   /// planned send, the items not prepared yet prepared in their own jobs.
-  final ChatActions actions;
+  final ComposerCommands actions;
 
   /// The chat's composer and playback under the surface; null holds nothing.
   final AttachUnderlay? underlay;

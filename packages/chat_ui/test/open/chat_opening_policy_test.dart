@@ -74,49 +74,56 @@ void main() {
     });
   }
 
-  // Phase × press → what it comes to.
-  const run = ChatOpeningAnswer.run;
-  const remember = ChatOpeningAnswer.remember;
-  const absent = ChatOpeningAnswer.absent;
-  const answers = <ChatOpeningPhase, Map<ChatOpeningPress, ChatOpeningAnswer>>{
-    ChatOpeningPhase.opening: {
-      ChatOpeningPress.back: run,
-      ChatOpeningPress.menu: run,
-      ChatOpeningPress.search: remember,
-      ChatOpeningPress.field: remember,
-      ChatOpeningPress.panel: remember,
-      ChatOpeningPress.attach: remember,
-    },
-    ChatOpeningPhase.failed: {
-      ChatOpeningPress.back: run,
-      ChatOpeningPress.menu: run,
-      ChatOpeningPress.search: absent,
-      ChatOpeningPress.field: absent,
-      ChatOpeningPress.panel: absent,
-      ChatOpeningPress.attach: absent,
-    },
-    ChatOpeningPhase.opened: {
-      ChatOpeningPress.back: run,
-      ChatOpeningPress.menu: run,
-      ChatOpeningPress.search: run,
-      ChatOpeningPress.field: run,
-      ChatOpeningPress.panel: run,
-      ChatOpeningPress.attach: run,
-    },
+  // Preset × what waits → what a message sent meanwhile leaves of it.
+  const sent = ChatOpeningForm.sent;
+  const afterSend = <String, Map<ChatOpeningForm, ChatOpeningForm>>{
+    'android': {none: sent, spinner: sent, skeleton: skeleton},
+    'iOS': {none: sent, spinner: sent, skeleton: sent},
+    'desktop': {none: none},
+    'web': {none: none, spinner: spinner},
   };
   for (final MapEntry(key: name, value: policy) in presets.entries) {
-    test('$name: what a press comes to', () {
-      for (final phase in ChatOpeningPhase.values) {
-        for (final press in ChatOpeningPress.values) {
-          expect(
-            policy.answerTo(press, phase),
-            answers[phase]![press],
-            reason: '$phase, $press',
-          );
+    test('$name: what a message sent meanwhile leaves of the form', () {
+      for (final kind in ChatKind.values) {
+        for (final width in ChromeWidthClass.values) {
+          for (final hasWaited in [false, true]) {
+            ChatOpeningForm form(
+              ChatOpeningPhase phase, {
+              required bool hasSent,
+            }) => policy.formOf(
+              phase,
+              kind: kind,
+              hasWaited: hasWaited,
+              hasSent: hasSent,
+              width: width,
+            );
+            expect(
+              form(ChatOpeningPhase.opening, hasSent: true),
+              afterSend[name]![form(ChatOpeningPhase.opening, hasSent: false)],
+              reason: '$kind, $width, waited $hasWaited',
+            );
+            expect(form(ChatOpeningPhase.failed, hasSent: true), failure);
+            expect(form(ChatOpeningPhase.opened, hasSent: true), none);
+          }
         }
       }
     });
   }
+
+  test('every control is there from the start; a chat that failed keeps its '
+      'back and its menu', () {
+    const kept = {ChatOpeningPress.back, ChatOpeningPress.menu};
+    for (final policy in presets.values) {
+      for (final press in ChatOpeningPress.values) {
+        expect(policy.has(press, ChatOpeningPhase.opening), isTrue);
+        expect(policy.has(press, ChatOpeningPhase.opened), isTrue);
+        expect(
+          policy.has(press, ChatOpeningPhase.failed),
+          kept.contains(press),
+        );
+      }
+    }
+  });
 
   test('a browser is the web on any system, and no phone is a desktop', () {
     for (final platform in TargetPlatform.values) {
@@ -144,6 +151,11 @@ void main() {
     expect(copy.direct, skeleton);
     expect(copy.many, skeleton);
     expect(copy.manyWide, spinner);
+    expect(copy.sent, ChatOpeningSent.underSkeleton);
+    expect(
+      copy.copyWith(sent: ChatOpeningSent.withChat).sent,
+      ChatOpeningSent.withChat,
+    );
   });
 
   test('the form shows from when a held page slides in', () {

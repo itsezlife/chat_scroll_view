@@ -705,7 +705,7 @@ final class OutboxChatBinding<M, E extends Object> {
   /// and [itemOf] are [ChatOutbox.send]'s. [atBottom] is whether the list
   /// shows its newest message now, for the row's appearance
   /// ([appearanceAt]): the row may be built only once the list scrolled to
-  /// it.
+  /// it. [ahead] is [ChatOutbox.send]'s: a send made while [restore] runs.
   OutgoingMessage? send(
     PlannedSend send, {
     required M Function(DateTime sentAt) payload,
@@ -713,6 +713,7 @@ final class OutboxChatBinding<M, E extends Object> {
     List<Rect?>? origins,
     OutgoingSendItemResolver? itemOf,
     bool? atBottom,
+    bool ahead = false,
   }) {
     if (_gone) return null;
     final message = _outbox.send(
@@ -722,6 +723,7 @@ final class OutboxChatBinding<M, E extends Object> {
       itemIds: itemIds,
       origins: origins,
       itemOf: itemOf,
+      ahead: ahead,
     );
     return message == null ? null : _sending(message, atBottom: atBottom);
   }
@@ -737,6 +739,7 @@ final class OutboxChatBinding<M, E extends Object> {
     MediaItemId? itemId,
     Rect? origin,
     bool? atBottom,
+    bool ahead = false,
   }) {
     if (_gone) return null;
     final sentAt = _stamp();
@@ -747,6 +750,7 @@ final class OutboxChatBinding<M, E extends Object> {
       itemOf: itemOf,
       itemId: itemId,
       origin: origin,
+      ahead: ahead,
     );
     return message == null ? null : _sending(message, atBottom: atBottom);
   }
@@ -769,9 +773,11 @@ final class OutboxChatBinding<M, E extends Object> {
   /// as it goes. A message whose turn comes after [dispose] is not sent
   /// (null). [atBottom] is read at each message's turn; null from it, as
   /// from no list open by then, says nothing of the row's appearance.
+  /// [ahead] is read there too ([send]).
   Future<List<OutgoingMessage?>> sendInTurn(
     List<OutboxStagedSend<M>> sends, {
     bool? Function()? atBottom,
+    bool Function()? ahead,
     void Function(OutgoingMessage message, OutboxStagedSend<M> staged)?
     onAccepted,
     Duration wait = const Duration(seconds: 1),
@@ -789,6 +795,7 @@ final class OutboxChatBinding<M, E extends Object> {
           origins: staged.origins,
           itemOf: staged.itemOf,
           atBottom: atBottom?.call(),
+          ahead: ahead?.call() ?? false,
         );
         if (message != null) onAccepted?.call(message, staged);
       },

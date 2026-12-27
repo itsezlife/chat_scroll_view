@@ -4,6 +4,7 @@ import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbox.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outbox_notice.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,13 +55,43 @@ void main() {
     expect(() => bound.bind(other), throwsStateError);
   });
 
-  test('a chat not opened this run is read from its notification, and sends '
-      'nothing', () async {
-    final bound = outbox.chat(chat)..markRead(3);
+  test('a chat not opened this run is read from its notification', () async {
+    outbox.chat(chat).markRead(3);
     await pumpEventQueue();
-
     expect(outbox.actions.readMarkOf(chat), 3);
-    expect(() => bound.sendText('hello'), throwsStateError);
+  });
+
+  test('messages sent before the chat is opened have their rows, in turn, once '
+      'it is, and go once', () async {
+    final heard = <OutboxNotice>[];
+    final bound = outbox.chat(chat)..addNoticeListener(heard.add);
+    final sent = [bound.sendText('first'), bound.sendText('second')];
+    await pumpEventQueue();
+    expect(sent, everyElement(isNotNull));
+    expect(
+      [for (final notice in heard) (notice as OutboxNotice$SendPhase).phase],
+      [OutboxSendPhase.started, OutboxSendPhase.started],
+    );
+    final before = source.newestKnownId!;
+
+    bound.bind(source);
+    await bound.binding.restore();
+    expect(
+      [
+        for (var id = before + 1; id <= source.newestKnownId!; id++)
+          source.getMessage(id)!.text,
+      ],
+      ['first', 'second'],
+    );
+    await pumpEventQueue();
+    expect(
+      [
+        for (final notice in heard)
+          if ((notice as OutboxNotice$SendPhase).phase == OutboxSendPhase.sent)
+            notice.message.clientMessageId,
+      ],
+      [for (final message in sent) message!.clientMessageId],
+    );
   });
 
   group('notices', () {

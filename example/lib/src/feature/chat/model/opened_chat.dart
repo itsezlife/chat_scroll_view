@@ -35,6 +35,25 @@ final class OpenedChat {
     required this.historyStale,
   });
 
+  /// This chat, opened at [position].
+  OpenedChat at(ChatOpenPosition position) => OpenedChat(
+    chatId: chatId,
+    source: source,
+    outbox: outbox,
+    facts: facts,
+    rights: rights,
+    readMark: readMark,
+    position: position,
+    centerBand: centerBand,
+    draft: draft,
+    window: window,
+    outlivesLaunch: outlivesLaunch,
+    followsAccount: followsAccount,
+    sendsReadMarks: sendsReadMarks,
+    readElsewhere: readElsewhere,
+    historyStale: historyStale,
+  );
+
   /// The chat, and the key of what the device keeps of it.
   final ChatId chatId;
 

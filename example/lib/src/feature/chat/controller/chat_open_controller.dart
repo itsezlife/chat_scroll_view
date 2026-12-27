@@ -36,18 +36,21 @@ final class ChatOpenController extends StateController<ChatOpenState>
     with DroppableControllerHandler {
   /// Opens [chatId], of [kind], from [chats]. [outbox] is the chat's side of
   /// the app's outbox; [warmPreviews] decodes the small previews of the media
-  /// the chat opens at ([ChatOpenWindow.prepare]).
+  /// the chat opens at ([ChatOpenWindow.prepare]). [hasSent]: whether the user
+  /// sent anything since; the chat opens at its newest message then.
   ChatOpenController({
     required ChatId chatId,
     required ChatRepository chats,
     required OutboxChat outbox,
     required Future<int> Function(Iterable<MediaKey> keys) warmPreviews,
     ChatDeliveryKind kind = ChatDeliveryKind.standard,
+    bool Function()? hasSent,
   }) : _chatId = chatId,
        _chats = chats,
        _outbox = outbox,
        _warmPreviews = warmPreviews,
        _kind = kind,
+       _hasSent = hasSent,
        super(initialState: const ChatOpenState.opening(message: 'initial'));
 
   final ChatId _chatId;
@@ -55,6 +58,7 @@ final class ChatOpenController extends StateController<ChatOpenState>
   final OutboxChat _outbox;
   final Future<int> Function(Iterable<MediaKey> keys) _warmPreviews;
   final ChatDeliveryKind _kind;
+  final bool Function()? _hasSent;
 
   /// What was told while nobody showed the chat.
   final List<OutboxNotice> _$notices = [];
@@ -85,7 +89,10 @@ final class ChatOpenController extends StateController<ChatOpenState>
         // What the screen makes for the chat outlives this handler: its later
         // errors are the app's, not this handler's.
         caller.run(
-          () => setState(ChatOpenState.opened(chat: chat, missed: missed)),
+          () => setState(
+            // A message sent while the rows were made ready counts too.
+            ChatOpenState.opened(chat: _placed(chat), missed: missed),
+          ),
         );
       },
       error: (error, stackTrace) async {
@@ -98,7 +105,7 @@ final class ChatOpenController extends StateController<ChatOpenState>
 
   // The chat with its first rows ready; null when it was left meanwhile.
   Future<OpenedChat?> _read(Stopwatch sinceOpen) async {
-    final chat = await _chats.open(_chatId, kind: _kind);
+    final chat = _placed(await _chats.open(_chatId, kind: _kind));
     if (isDisposed) return null;
     // From here on the opening position is found: what moves it now is told
     // with the chat.
@@ -119,6 +126,19 @@ final class ChatOpenController extends StateController<ChatOpenState>
     );
     return isDisposed ? null : chat;
   }
+
+  // After a send the user looks at the message sent, wherever they left the
+  // chat.
+  OpenedChat _placed(OpenedChat chat) => switch (chat.source.newestKnownId) {
+    final newest? when _hasSent?.call() ?? false => chat.at(
+      ChatOpenPosition.message(
+        anchor: newest,
+        alignment: 0,
+        unreadBoundary: null,
+      ),
+    ),
+    _ => chat,
+  };
 
   // Runs [run] in [zone], its outcome brought back as a value. A handler runs
   // in an error zone of its own, and a future's error never crosses into

@@ -16,8 +16,6 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/session/cha
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_track_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/address_link_preview_resolver.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/data/http_open_graph_resolver.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart'
     show DeviceLibrary;
@@ -36,7 +34,6 @@ import 'package:content_model/content_model.dart'
         TranscriptionState$Partial;
 import 'package:flutter/foundation.dart' show ValueChanged, kIsWeb;
 import 'package:flutter/widgets.dart' show BuildContext, Rect;
-import 'package:http/http.dart' as http;
 import 'package:message_media/message_media.dart';
 import 'package:mpx_ui/mpx_ui.dart' show ViewerActionRequest;
 
@@ -72,6 +69,8 @@ final class ChatSession$Media implements MessageMediaTaps {
     TeardownStack teardowns, {
     required OpenedChat chat,
     required ChatDeliveryKind kind,
+    required this.linkPreviews,
+    required MessageMediaPolicy policy,
     required String title,
     required DeviceLibrary library,
     required AppPlayback playback,
@@ -97,17 +96,11 @@ final class ChatSession$Media implements MessageMediaTaps {
        _surfaces = surfaces,
        _openItemMenu = openItemMenu,
        _viewerEditOf = viewerEditOf {
-    final client = teardowns.own(http.Client(), (client) => client.close());
-    linkPreviews = kIsWeb
-        ? const AddressLinkPreviewResolver()
-        : HttpOpenGraphResolver(client: client, chatId: chat.chatId);
     state = teardowns.own(
       MessageMediaState(sendOrigin: sendOrigin),
       (state) => state.dispose(),
     );
     teardowns.add(() => _$history?.dispose());
-    final words = feedback.l10n;
-    final platformPolicy = MessageMediaPolicy.platform();
     sounds =
         teardowns.own(
             playback.open(chat.chatId, chat.source),
@@ -134,16 +127,7 @@ final class ChatSession$Media implements MessageMediaTaps {
         resolveHistoryLinkPreviews: resolveHistoryLinkPreviews,
         taps: this,
         sounds: sounds,
-        policy: platformPolicy.copyWith(
-          rows: platformPolicy.rows.copyWith(
-            audio: platformPolicy.rows.audio.copyWith(
-              words: MediaAudioWords(
-                unknownTitle: words.playerUnknownTitle,
-                unknownPerformer: words.playerUnknownPerformer,
-              ),
-            ),
-          ),
-        ),
+        policy: policy,
       ),
       (host) => host.dispose(),
     );
@@ -216,11 +200,11 @@ final class ChatSession$Media implements MessageMediaTaps {
   final ChatItemMenuOpener _openItemMenu;
   final ChatViewerEditOf _viewerEditOf;
 
-  /// Looks up link previews, for the composer's strip and for a received
+  /// Looks up link previews, for a received
   /// message that came without a page: the page's Open Graph tags, fetched
   /// from here. A browser's page may not fetch another site's, so the web
   /// shows the address alone.
-  late final LinkPreviewResolver linkPreviews;
+  final LinkPreviewResolver linkPreviews;
 
   /// What the chat's media items remember while it is open (a revealed
   /// spoiler, where each item is on screen): one per chat, above the list,

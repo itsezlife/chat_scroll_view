@@ -6,6 +6,10 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart
 
 /// Opens the app's chats.
 abstract interface class ChatRepository {
+  /// Whether a chat's id names the same conversation at the next launch
+  /// ([OpenedChat.outlivesLaunch]), known before one is read.
+  bool get outlivesLaunch;
+
   /// Reads [chatId] until it can be shown. [kind] is the class of the
   /// conversation, which the marks of the user's messages follow.
   ///
@@ -26,14 +30,15 @@ final class ChatRepository$Account implements ChatRepository {
   const ChatRepository$Account({
     required ChatOpening opening,
     required Future<ChatHistory> Function(ChatId chatId) history,
-    required bool outlivesLaunch,
+    required this.outlivesLaunch,
   }) : _opening = opening,
-       _history = history,
-       _outlivesLaunch = outlivesLaunch;
+       _history = history;
 
   final ChatOpening _opening;
   final Future<ChatHistory> Function(ChatId chatId) _history;
-  final bool _outlivesLaunch;
+
+  @override
+  final bool outlivesLaunch;
 
   @override
   Future<OpenedChat> open(
@@ -43,6 +48,6 @@ final class ChatRepository$Account implements ChatRepository {
     chatId,
     kind: kind,
     load: () => _history(chatId),
-    outlivesLaunch: _outlivesLaunch,
+    outlivesLaunch: outlivesLaunch,
   );
 }

@@ -4,7 +4,6 @@ import 'package:chat_capabilities/chat_capabilities.dart'
     show CapabilityFeedback, ChatCapabilitiesSource;
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_recording.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/outgoing_recording.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/take_player.dart';
@@ -26,7 +25,7 @@ import 'package:uuid/uuid.dart';
 /// user and where a sent recording flies from, its screen gives it ([ask],
 /// [startFlight]).
 final class ChatRecording implements RecordingChat {
-  /// The recording of [chatId] through [app], sent by [sender] into [outbox].
+  /// The recording of [chatId] through [app], sent into [outbox].
   ///
   /// [offersViewOnce]: whether what is recorded here may be opened only once.
   /// [recordsRound] is told while a round video is recorded. [notice] says
@@ -37,7 +36,6 @@ final class ChatRecording implements RecordingChat {
     required AppRecording app,
     required OutboxChat outbox,
     required OutgoingMedia media,
-    required String Function() sender,
     required bool offersViewOnce,
     required ChatCapabilitiesSource capabilities,
     required CapabilityFeedback feedback,
@@ -48,7 +46,6 @@ final class ChatRecording implements RecordingChat {
   }) : _app = app,
        _outbox = outbox,
        _media = media,
-       _sender = sender,
        _offersViewOnce = offersViewOnce,
        _recordsRound = recordsRound,
        _notice = notice,
@@ -78,7 +75,6 @@ final class ChatRecording implements RecordingChat {
   final AppRecording _app;
   final OutboxChat _outbox;
   final OutgoingMedia _media;
-  final String Function() _sender;
   final bool _offersViewOnce;
   final ValueNotifier<bool> _recordsRound;
   final ValueChanged<String> _notice;
@@ -120,7 +116,7 @@ final class ChatRecording implements RecordingChat {
   @override
   Future<bool> send(RecordedTake take) async {
     final size = await _app.sizeOf(take.path);
-    if (size == 0 || _$disposed || _outbox.bindingOrNull == null) return false;
+    if (size == 0 || _$disposed) return false;
     final key = _media.mint();
     final recording = OutgoingRecording.of(
       take,
@@ -134,16 +130,11 @@ final class ChatRecording implements RecordingChat {
     } else {
       _app.pages.keep(recording.item.localKey, TakePlayer.uriOf(take.path));
     }
-    final message = _outbox.binding.sendTake(
+    final message = _outbox.sendTake(
       recording.take,
+      facts: facts,
       itemId: MediaItemId('take:${_uuid.v4()}'),
       origin: startFlight?.call(take.kind),
-      payload: (item, sentAt) => OutgoingPayload(
-        sender: _sender(),
-        body: '',
-        items: [facts],
-        sentAt: sentAt,
-      ),
       itemOf: (outgoing) => recording.item,
     );
     return message != null;

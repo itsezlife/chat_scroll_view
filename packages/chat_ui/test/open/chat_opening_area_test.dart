@@ -44,6 +44,7 @@ void main() {
               style: style,
               semanticLabel: 'Loading',
               skeleton: (_) => const Text('rows'),
+              sent: (_) => const Text('sent'),
               failure: (_) => GestureDetector(
                 onTap: onFailure,
                 child: const Text('failed'),
@@ -129,6 +130,20 @@ void main() {
     expect(find.text('failed'), findsNothing);
     await tester.pump(const Duration(milliseconds: 200));
     expect(skeleton, findsOneWidget);
+  });
+
+  testWidgets('a message sent stands in the spinner\'s place, and is gone in '
+      'the frame the chat lands', (tester) async {
+    final controller = controllerOf(ChatKind.direct);
+    await pump(tester, controller);
+    await tester.pump(const Duration(milliseconds: 200));
+    controller.send();
+    await tester.pump();
+    expect(spinner, findsNothing);
+    expect(find.text('sent'), findsOneWidget);
+    controller.land();
+    await tester.pump();
+    expect(find.text('sent'), findsNothing);
   });
 
   testWidgets("a browser's spinner is whole at once and cut", (tester) async {

@@ -6,6 +6,12 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a send while the chat opens)
+
+- `ahead` on `ChatOutbox.send` and `sendTake`, and on `OutboxChatBinding.send`,
+  `sendTake` and `sendInTurn`: a message sent before its chat is restored. Its
+  row and its sender call follow at the restore, after an earlier run's.
+
 ### Changed (a send from above the end)
 
 - `OutgoingAppearancePolicy.follow`: how the list goes to its end, for

@@ -10,9 +10,11 @@ import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_protection.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_file_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_sends.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_copy.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_messages_copy_format.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/controller/composer_commands.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/chat_outgoing_message.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/controller/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/chat_save_entries.dart';
@@ -22,7 +24,6 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_edita
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_delivery.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/message_tones.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
-import 'package:chat_scroll_view_example/src/feature/outbox/model/outbox_notice.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/controller/library_actions.dart';
 import 'package:content_model/content_model.dart'
     show
@@ -66,7 +67,7 @@ import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource;
 ///
 /// It shows nothing and takes no context. One per open chat, disposed with
 /// it; a command of a closed chat is quiet and does nothing.
-interface class ChatActions {
+interface class ChatActions implements ComposerCommands {
   /// The commands on the chat whose messages [source] holds and [outbox]
   /// sends.
   ///
@@ -77,6 +78,8 @@ interface class ChatActions {
   /// runs them; [describe] tells a sticker from text. [isSelf] says which
   /// messages are the user's own, and [editPolicy] which may be edited.
   /// [tones] saves a message's sound for notifications; null offers none.
+  /// [sends] sends, older than the chat's messages; without one the commands
+  /// have their own.
   ChatActions({
     required ChatDataSource source,
     required OutboxChat outbox,
@@ -95,6 +98,7 @@ interface class ChatActions {
     required MessageEditPolicy editPolicy,
     MessageTones? tones,
     String? Function(int messageId)? wordsOf,
+    ChatSends? sends,
   }) : _source = source,
        _outbox = outbox,
        _rights = rights,
@@ -109,7 +113,16 @@ interface class ChatActions {
        _isSelf = isSelf,
        _editPolicy = editPolicy,
        _tones = tones,
-       _wordsOf = wordsOf;
+       _wordsOf = wordsOf,
+       _sends = sends ?? ChatSends(outbox: outbox, rights: rights) {
+    _sends
+      ..atBottom = _isAtBottom
+      ..addSentListener(_onSent);
+  }
+
+  final ChatSends _sends;
+
+  bool _isAtBottom() => _scroll.isAtTail.value;
 
   final ChatDataSource _source;
   final OutboxChat _outbox;
@@ -128,7 +141,7 @@ interface class ChatActions {
   // The words open under a voice of a message.
   final String? Function(int messageId)? _wordsOf;
 
-  /// The commands on the user's packs and lists.
+  @override
   final LibraryActions library;
 
   bool _closed = false;
@@ -215,104 +228,37 @@ interface class ChatActions {
   void removeSentListener(VoidCallback listener) =>
       _$sentListeners.remove(listener);
 
-  /// Sends what the composer produced: its body, and its link preview and
-  /// `invertMedia` as the message's payload, which the bubbles read as a
-  /// received message's.
+  @override
   Future<ChatActionOutcome> sendComposed(ChatOutgoingMessage message) async =>
-      sendText(message.body, payload: message.toJson()..remove('body'));
+      _closed ? _quiet : _sends.sendComposed(message);
 
-  /// Sends [text] as one send of the chat, its row shown at once: in slow
-  /// mode the next send waits an interval. [payload] is the rest of the
-  /// message (its link preview, `invertMedia`).
+  /// Sends [text] as one send of the chat ([ChatSends.sendText]), its row
+  /// shown at once.
   ChatActionOutcome sendText(
     String text, {
     Map<String, Object?> payload = const {},
-  }) {
-    if (_closed) return _quiet;
-    final (sent, denied) = _hearingDenial(
-      () => _outbox.sendText(
-        text,
-        extras: payload,
-        atBottom: _scroll.isAtTail.value,
-      ),
-    );
-    if (sent != null) _onSent();
-    return denied ?? _quiet;
-  }
+  }) => _closed ? _quiet : _sends.sendText(text, payload: payload);
 
-  /// Sends the attach sheet's plan, [sends], each message at the platform's
-  /// pace once its previews are read; completes once the last one is in.
-  ///
-  /// The items not in [prepared] are prepared from [sources] in their own
-  /// jobs; [origins] are where the picker showed each item. A message shows
-  /// its items as media, and its text is the caption. The first accepted
-  /// starts slow mode's wait; a refused one denies the outcome.
+  @override
   Future<ChatActionOutcome> sendPlanned(
     List<PlannedSend> sends, {
     required Map<AttachItemId, PreparedMedia> prepared,
     required Map<AttachItemId, PublishSource> sources,
     required List<List<Rect?>> origins,
-  }) async {
-    if (_closed) return _quiet;
-    ChatActionOutcome? denied;
-    void hear(OutboxNotice notice) => denied ??= _deniedOf(notice);
-    var started = false;
-    _outbox.addNoticeListener(hear);
-    try {
-      await _outbox.sendPlannedInTurn(
-        sends,
-        bodies: [for (final send in sends) _captionOf(send)],
-        prepared: prepared,
-        sources: sources,
-        origins: origins,
-        atBottom: () => _closed ? null : _scroll.isAtTail.value,
-        onAccepted: (_) {
-          if (started || _closed) return;
-          started = true;
-          _onSent();
-        },
-      );
-    } finally {
-      _outbox.removeNoticeListener(hear);
-    }
-    return denied ?? _quiet;
-  }
+  }) async => _closed
+      ? _quiet
+      : _sends.sendPlanned(
+          sends,
+          prepared: prepared,
+          sources: sources,
+          origins: origins,
+        );
 
-  /// Sends [media] pasted into the composer.
+  @override
   ChatActionOutcome sendPasted(List<PastedMedia> media) =>
-      _closed ? _quiet : const ChatActionOutcome.notBuilt(NotBuilt.pastedMedia);
-
-  // The text a message of [send] shows beside its items: its caption (an
-  // album's on the item the plan put it on), empty without one.
-  static String _captionOf(PlannedSend send) => switch (send) {
-    PlannedSend$Single(:final caption) => caption?.plain ?? '',
-    final PlannedSend$Group group => [
-      for (var i = 0; i < group.items.length; i++) ?group.captionOf(i)?.plain,
-    ].join('\n'),
-    PlannedSend$Text(:final caption) => caption.plain,
-  };
-
-  // Runs [send], with the denial the outbox tells while it runs: a refused
-  // send answers nothing but that.
-  (T, ChatActionOutcome?) _hearingDenial<T>(T Function() send) {
-    ChatActionOutcome? denied;
-    void hear(OutboxNotice notice) => denied ??= _deniedOf(notice);
-    _outbox.addNoticeListener(hear);
-    try {
-      return (send(), denied);
-    } finally {
-      _outbox.removeNoticeListener(hear);
-    }
-  }
-
-  static ChatActionOutcome? _deniedOf(OutboxNotice notice) => switch (notice) {
-    OutboxNotice$Denied(:final action, :final reason) =>
-      ChatActionOutcome.denied(action, reason),
-    _ => null,
-  };
+      _closed ? _quiet : _sends.sendPasted(media);
 
   void _onSent() {
-    _rights.startInterval();
     for (final listener in List.of(_$sentListeners, growable: false)) {
       listener();
     }
@@ -389,6 +335,7 @@ interface class ChatActions {
 
   /// Saves [text] as the message [messageId]'s, with the [spoilers] changed
   /// of its media; the server keeps the edit.
+  @override
   Future<ChatActionOutcome> edit(
     int messageId,
     String text, {
@@ -748,7 +695,11 @@ interface class ChatActions {
 
   /// The chat closed: no command does anything from now on. Idempotent.
   void dispose() {
+    if (_closed) return;
     _closed = true;
     _$sentListeners.clear();
+    _sends
+      ..atBottom = null
+      ..removeSentListener(_onSent);
   }
 }

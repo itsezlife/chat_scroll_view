@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/common/util/chat_copy_feedback.dart
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/model/chat_moments.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_outcomes.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_selection_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_surfaces.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_bodies.dart';
@@ -55,6 +56,7 @@ final class ChatSession$Commands {
     required PanelContent panel,
     required ChatActions actions,
     required ChatSession$Feedback feedback,
+    required ChatOutcomes outcomes,
     required ChatSession$Rights rights,
     required ChatSession$Composer composer,
     required ChatSession$Bodies bodies,
@@ -70,8 +72,8 @@ final class ChatSession$Commands {
        _describe = panel.describe,
        _actions = actions,
        _feedback = feedback,
+       _outcomes = outcomes,
        _rights = rights,
-       _composer = composer,
        _bodies = bodies,
        _selection = selection,
        _surfaces = surfaces {
@@ -143,7 +145,7 @@ final class ChatSession$Commands {
   final ChatActions _actions;
   final ChatSession$Feedback _feedback;
   final ChatSession$Rights _rights;
-  final ChatSession$Composer _composer;
+  final ChatOutcomes _outcomes;
   final ChatSession$Bodies _bodies;
   final ChatSelectionController _selection;
   final ChatSurfaces _surfaces;
@@ -165,59 +167,8 @@ final class ChatSession$Commands {
 
   /// Carries [outcome] out: says what was done, opens what it opens, asks
   /// what it asks. Completes when what it opened has closed.
-  Future<void> carryOut(ChatActionOutcome outcome) async {
-    switch (outcome) {
-      // A denial is told by the capability feedback the command reported it
-      // to.
-      case ChatActionOutcome$Quiet() || ChatActionOutcome$Denied():
-        break;
-      case ChatActionOutcome$Done(:final notice):
-        _tell(notice);
-      case ChatActionOutcome$NotBuilt(:final feature):
-        _feedback.showNotBuilt(feature);
-      case ChatActionOutcome$Edits(
-        :final messageId,
-        :final content,
-        :final caption,
-        :final item,
-      ):
-        if (_feedback.isClosed) return;
-        _composer.input.beginEdit(
-          messageId,
-          content,
-          caption: caption,
-          item: item,
-        );
-      case ChatActionOutcome$OpensLink(:final url):
-        _feedback.showLink(url);
-      case ChatActionOutcome$OpensPack():
-        if (_feedback.isClosed) return;
-        await _composer.openPack(outcome);
-      case ChatActionOutcome$OpensEmojiPacks(:final packs):
-        if (_feedback.isClosed) return;
-        await _composer.openEmojiPacks(packs);
-      case ChatActionOutcome$AsksPackRemoval(:final requests):
-        if (_feedback.isClosed) return;
-        if (await _surfaces.confirmPackRemoval(requests)) {
-          await carryOut(_actions.library.applyPackEdits(requests));
-        }
-    }
-  }
-
-  void _tell(ChatActionNotice notice) {
-    switch (notice) {
-      case ChatActionNotice$Copied(:final kind, :final text):
-        _showCopied(kind, text);
-      case ChatActionNotice$FileNameCopied():
-        _feedback.showNotice(_feedback.l10n.noticeFileNameCopied);
-      case ChatActionNotice$LibraryEdited(:final applied):
-        _feedback.showLibraryEdit(applied);
-      case ChatActionNotice$ToneSaving(:final saving):
-        _feedback.showToneSaving(saving);
-      case ChatActionNotice$PacksEdited(:final edits):
-        _feedback.showPackEdits(edits);
-    }
-  }
+  Future<void> carryOut(ChatActionOutcome outcome) =>
+      _outcomes.carryOut(outcome);
 
   // --- The menu of a message -------------------------------------------------
 
@@ -399,5 +350,5 @@ final class ChatSession$Commands {
   );
 
   void _showCopied(ChatCopyKind kind, String text) =>
-      _feedback.showCopied(kind, text, policy: _selection.selectionPolicy);
+      _outcomes.showCopied(kind, text);
 }

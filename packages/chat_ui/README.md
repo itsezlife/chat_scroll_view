@@ -230,8 +230,7 @@ pushed another way (a deep link, a restored route) opens at once.
 
 The header and the composer never wait for the messages: a host builds them
 from what it knows of the chat, and only the message area has a loading form.
-`ChatOpeningController` says which, and what a press comes to meanwhile;
-`ChatOpeningArea` draws it.
+`ChatOpeningController` says which; `ChatOpeningArea` draws it.
 
 ```dart
 final opening = ChatOpeningController(
@@ -239,26 +238,28 @@ final opening = ChatOpeningController(
   kind: ChatKind.group,
 );
 
-ChatOpeningArea(controller: opening, skeleton: ..., failure: ..., ...);
+ChatOpeningArea(
+  controller: opening,
+  skeleton: ..., // shapes of messages
+  sent: ...,     // the messages the user sent meanwhile
+  failure: ...,
+  ...
+);
 
-// Search pressed early is remembered; the back and the menu run at once.
-if (opening.press(ChatOpeningPress.search) == ChatOpeningAnswer.run) { ... }
-
-final early = opening.land(); // the chat is there: do what was pressed
-opening.fail();               // or it could not be read; open() reads again
+opening.send(); // a message was sent before the chat was there
+opening.land(); // the chat is there
+opening.fail(); // or it could not be read; open() reads again
 ```
 
-| Preset | Private chat | Group, channel | The same in a wide window |
-| --- | --- | --- | --- |
-| `android` | spinner | shapes of messages | spinner |
-| `iOS` | spinner | shapes of messages | shapes of messages |
-| `desktop` | nothing | nothing | nothing |
-| `web` | spinner | spinner | spinner |
+| Preset | Private chat | Group, channel | The same in a wide window | A message sent meanwhile |
+| --- | --- | --- | --- | --- |
+| `android` | spinner | shapes of messages | spinner | at once, under the shapes or in the spinner's place |
+| `iOS` | spinner | shapes of messages | shapes of messages | at once, alone |
+| `desktop` | nothing | nothing | nothing | with the chat |
+| `web` | spinner | spinner | spinner | with the chat |
 
-| Press | Opening | Failed |
-| --- | --- | --- |
-| back, menu | runs | runs |
-| search, field, panel, attach | remembered, the last one alone | the control is absent |
+Every control works from the first frame. A chat that failed keeps its back
+and its menu; `ChatOpeningController.has` answers for each.
 
 A form shows once `ChatOpeningPolicy.delay` has passed, by default the time
 `HeldOpen` waits; `copyWith` changes it. `ChatOpeningStyle` holds each
