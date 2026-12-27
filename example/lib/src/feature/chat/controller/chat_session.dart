@@ -27,6 +27,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/controller/session/cha
 import 'package:chat_scroll_view_example/src/feature/chat/controller/session/chat_session_viewport.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_action_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_header_action.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/chat_session_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/debug_tools.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
@@ -35,6 +36,7 @@ import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_at
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/controller/library_actions.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatHeaderController;
 import 'package:content_model/content_model.dart' show ChatKind;
 import 'package:flutter/foundation.dart';
 import 'package:panel_presentation/panel_presentation.dart'
@@ -127,7 +129,8 @@ final class ChatSession {
   /// [attachPicker] stands in for the attach sheet. What is read of the chat
   /// goes to [reader], older than the session and still there after it.
   /// Feedback goes to [bulletinSurfaces], questions and
-  /// sheets to [surfaces]. [watch] hears each group made and freed.
+  /// sheets to [surfaces]. [header] is the header already on the page, which
+  /// outlives the session; the session makes its own without one. [watch] hears each group made and freed.
   factory ChatSession({
     required ChatDependencies dependencies,
     required OpenedChat chat,
@@ -142,6 +145,7 @@ final class ChatSession {
     SoftKeyboardPort softKeyboard = const PlatformSoftKeyboard(),
     PanelPresentationPolicy? presentationPolicy,
     AttachPicker? attachPicker,
+    ChatHeaderController<ChatHeaderAction>? header,
     @visibleForTesting ChatSessionWatch? watch,
   }) {
     final ChatDependencies(:account, :stores, :assets) = dependencies;
@@ -394,10 +398,14 @@ final class ChatSession {
           scroll: viewport.scroll,
         ),
       );
-      final header = group(
+      final headerGroup = group(
         ChatSessionGroup.header,
-        (teardowns) =>
-            ChatSession$Header(teardowns, commands: commands, search: search),
+        (teardowns) => ChatSession$Header(
+          teardowns,
+          commands: commands,
+          search: search,
+          shown: header,
+        ),
       );
       group(
         ChatSessionGroup.ear,
@@ -410,7 +418,7 @@ final class ChatSession {
           composer: composer,
           commands: commands,
           search: search,
-          header: header,
+          header: headerGroup,
         ),
       );
       final readingGroup = group(
@@ -443,7 +451,7 @@ final class ChatSession {
         debugTools: debugTools,
         commands: commands,
         search: search,
-        header: header,
+        header: headerGroup,
         reading: readingGroup,
       )..environment = environment;
       media.sounds.reveal = commands.showMessage;

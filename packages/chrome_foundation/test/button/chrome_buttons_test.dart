@@ -230,6 +230,13 @@ void main() {
       expect(tester.hasRunningAnimations, isTrue);
     });
 
+    testWidgets('takes a colour of its own', (tester) async {
+      const color = Color(0xFF123456);
+      await tester.pumpWidget(_scoped(const ChromeSpinner(color: color)));
+
+      expect(find.byType(ChromeSpinner), paints..arc(color: color));
+    });
+
     testWidgets('stands still under an instant speed', (tester) async {
       await tester.pumpWidget(
         _scoped(const ChromeSpinner(), speed: ChromeMotionSpeed.instant),
