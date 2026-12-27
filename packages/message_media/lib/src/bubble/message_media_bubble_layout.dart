@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:message_media/src/bubble/media_bubble_composition.dart';
 import 'package:message_media/src/bubble/media_bubble_geometry.dart';
 import 'package:message_media/src/bubble/media_row_room.dart';
+import 'package:message_media/src/chrome/media_countdown_ring.dart';
 import 'package:message_media/src/chrome/media_options_affordance.dart';
 import 'package:message_media/src/gesture/media_viewer_request.dart';
 import 'package:message_media/src/layout/link_preview_card.dart';
@@ -114,6 +115,7 @@ class MessageMediaBubbleLayout extends StatefulWidget {
     this.chromeHitAt,
     this.isOutgoing = false,
     this.contentOpened = true,
+    this.countdown,
     this.onPlaybackRefused,
     this.onSpeedMenu,
     super.key,
@@ -205,6 +207,9 @@ class MessageMediaBubbleLayout extends StatefulWidget {
   /// See `MessageMediaView.contentOpened`.
   final bool contentOpened;
 
+  /// See `MessageMediaView.countdown`.
+  final MediaRunningCountdown? countdown;
+
   /// See `MessageMediaView.onPlaybackRefused`.
   final MediaPlaybackRefused? onPlaybackRefused;
 
@@ -291,6 +296,7 @@ class _MessageMediaBubbleLayoutState extends State<MessageMediaBubbleLayout> {
     chromeHitAt: widget.chromeHitAt,
     isOutgoing: widget.isOutgoing,
     contentOpened: widget.contentOpened,
+    countdown: widget.countdown,
     onPlaybackRefused: widget.onPlaybackRefused,
     onSpeedMenu: widget.onSpeedMenu,
     builder: _bubble,

@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
+import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
@@ -22,8 +23,12 @@ import 'package:mpx_ui/mpx_ui.dart';
 import '../view_once_rig.dart';
 
 final class _Rig {
-  _Rig(this.tester, this.platform, this.request)
-    : once = ViewOnceRig(policy: ViewOncePolicy.of(platform));
+  _Rig(
+    this.tester,
+    this.platform,
+    this.request, {
+    DateTime Function() now = DateTime.now,
+  }) : once = ViewOnceRig(policy: ViewOncePolicy.of(platform), now: now);
 
   static Future<_Rig> pump(
     WidgetTester tester, {
@@ -32,6 +37,9 @@ final class _Rig {
     bool isIncoming = true,
     bool opens = true,
     PlayerPool? players,
+    MediaLifetime lifetime = MediaLifetime.once,
+    MediaCountdown? countdown,
+    DateTime Function() now = DateTime.now,
   }) async {
     tester.view
       ..physicalSize = const Size(400, 800)
@@ -40,7 +48,13 @@ final class _Rig {
     final rig = _Rig(
       tester,
       platform,
-      ViewOnceRig.request(kind: kind, isIncoming: isIncoming),
+      ViewOnceRig.request(
+        kind: kind,
+        isIncoming: isIncoming,
+        lifetime: lifetime,
+        countdown: countdown,
+      ),
+      now: now,
     )..players = players;
     addTearDown(rig.once.once.dispose);
     addTearDown(rig._cache.dispose);
@@ -112,9 +126,13 @@ final class _Rig {
     await run(const Duration(seconds: 1));
   }
 
+  /// What each step of [run] does besides.
+  void Function(Duration step)? onStep;
+
   Future<void> run(Duration time) async {
     const step = Duration(milliseconds: 20);
     for (var left = time; left > Duration.zero; left -= step) {
+      onStep?.call(step);
       await tester.pump(step);
     }
   }
@@ -241,6 +259,130 @@ void main() {
       ),
       isTrue,
     );
+  });
+
+  group('for some seconds', () {
+    const lifetime = MediaLifetime.seconds(10);
+    final start = DateTime.utc(2026, 5, 4, 12);
+    late DateTime now;
+    setUp(() => now = start);
+
+    Future<_Rig> pump(
+      WidgetTester tester, {
+      SoundPlatform platform = SoundPlatform.android,
+      ViewOnceKind kind = ViewOnceKind.photo,
+      bool isIncoming = true,
+      PlayerPool? players,
+    }) async {
+      final rig = await _Rig.pump(
+        tester,
+        platform: platform,
+        kind: kind,
+        isIncoming: isIncoming,
+        players: players,
+        lifetime: lifetime,
+        now: () => now,
+      );
+      rig.onStep = (step) => now = now.add(step);
+      return rig;
+    }
+
+    for (final (platform, says) in [
+      (SoundPlatform.android, null),
+      (SoundPlatform.ios, null),
+      (SoundPlatform.desktop, '7s'),
+    ]) {
+      testWidgets('${platform.name}: the mark burns down, no hint, no press', (
+        tester,
+      ) async {
+        final rig = await pump(tester, platform: platform);
+        await rig.run(const Duration(seconds: 3));
+        final ring = tester.widget<MediaCountdownRing>(
+          find.byType(MediaCountdownRing),
+        );
+        expect(ring.running!.countdown.endsAt, rig.once.counting.single.endsAt);
+        expect(
+          find.descendant(of: rig.mark, matching: find.byType(ChromeIcon)),
+          says == null ? findsOneWidget : findsNothing,
+        );
+        if (says != null) expect(find.text(says), findsOneWidget);
+        await tester.tap(rig.mark, warnIfMissed: false);
+        await rig.run(const Duration(milliseconds: 100));
+        expect(find.byType(ViewOnceHint), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(MediaViewer),
+            matching: find.ancestor(
+              of: rig.mark,
+              matching: find.byType(ChromeInk),
+            ),
+          ),
+          findsNothing,
+        );
+      });
+    }
+
+    for (final (platform, shows) in [
+      (SoundPlatform.android, false),
+      (SoundPlatform.ios, true),
+      (SoundPlatform.desktop, false),
+    ]) {
+      testWidgets('${platform.name}: one the user sent, that nobody opened, '
+          '${shows ? 'has a whole ring' : 'has no mark'}', (tester) async {
+        final rig = await pump(tester, platform: platform, isIncoming: false);
+        await rig.run(const Duration(seconds: 1));
+        final ring = find.byType(MediaCountdownRing);
+        expect(ring, shows ? findsOneWidget : findsNothing);
+        if (shows) {
+          expect(tester.widget<MediaCountdownRing>(ring).running, isNull);
+        }
+        expect(tester.hasRunningAnimations, isFalse);
+      });
+    }
+
+    testWidgets('closed before its end it goes back to its row, unspent', (
+      tester,
+    ) async {
+      final rig = await pump(tester);
+      expect(rig.viewer.bridge!.originOf(0), isNotNull);
+      await tester.tap(find.byKey(const ValueKey('mpx-viewer-back')));
+      await rig.run(const Duration(seconds: 1));
+      expect(find.byType(MediaViewer), findsNothing);
+      expect(rig.once.spent, isEmpty);
+    });
+
+    testWidgets('a photo closes at its end', (tester) async {
+      final rig = await pump(tester);
+      await rig.run(const Duration(seconds: 8));
+      expect(find.byType(MediaViewer), findsOneWidget);
+      await rig.run(const Duration(seconds: 3));
+      expect(find.byType(MediaViewer), findsNothing);
+      expect(rig.once.spent, hasLength(1));
+    });
+
+    testWidgets('a video longer than its time closes when it was played '
+        'through', (tester) async {
+      final backend = FakePlayerBackend(duration: const Duration(seconds: 20));
+      final players = PlayerPool(backend: backend, arbiter: FakeSoundArbiter());
+      final rig = await pump(
+        tester,
+        kind: ViewOnceKind.video,
+        players: players,
+      );
+      rig.onStep = (step) {
+        now = now.add(step);
+        backend.created.last.advance(step);
+      };
+      await rig.run(const Duration(seconds: 15));
+      expect(find.byType(MediaViewer), findsOneWidget);
+      expect(rig.once.once.isOverdue, isTrue);
+      await rig.run(const Duration(seconds: 7));
+      expect(find.byType(MediaViewer), findsNothing);
+      expect(rig.once.spent, hasLength(1));
+      await tester.pumpWidget(const SizedBox());
+      players.dispose();
+      await tester.pump(const Duration(seconds: 10));
+    });
   });
 
   testWidgets('a video is seen from its first frame on: one that cannot be '

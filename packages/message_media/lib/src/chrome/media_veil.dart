@@ -1,6 +1,7 @@
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
+import 'package:message_media/src/chrome/media_countdown_ring.dart';
 import 'package:mpx_core/mpx_core.dart' show MediaLoadingStyleScope;
 
 /// Where a row marks a photo or a video that is opened once.
@@ -20,7 +21,8 @@ enum MediaVeilMark {
 /// | | Android | iOS | Desktop |
 /// | --- | --- | --- | --- |
 /// | Opened once ([onceMark]) | the corner | the corner | the flame's edge |
-/// | Stays some seconds | their count in the corner | the same | the same |
+/// | Stays some seconds | their count in the corner, after a glyph | the same | the count |
+/// | Once it was opened | the count goes down, and a ring burns down around the flame | the same, a thinner ring | the same, a thicker ring |
 @immutable
 final class MediaVeilLook {
   /// A look of the given parts; each defaults to Android's.
@@ -30,10 +32,21 @@ final class MediaVeilLook {
     this.markSize = 15,
     this.discMarkSize = 14,
     this.discMarkOffset = const Offset(13, 13),
+    this.secondsGlyph = ChromeIconId.play,
+    this.secondsGlyphSize = 11,
+    this.ring = const MediaCountdownRingLook(),
   });
 
   /// A small mark at the flame's edge, nothing in the corner.
-  const MediaVeilLook.desktop() : this(onceMark: MediaVeilMark.disc);
+  const MediaVeilLook.desktop()
+    : this(
+        onceMark: MediaVeilMark.disc,
+        secondsGlyph: null,
+        ring: const MediaCountdownRingLook.desktop(),
+      );
+
+  /// Android's with a thinner ring.
+  const MediaVeilLook.ios() : this(ring: const MediaCountdownRingLook.ios());
 
   /// Where one that is opened once is marked.
   final MediaVeilMark onceMark;
@@ -50,6 +63,15 @@ final class MediaVeilLook {
   /// How far that mark's centre is from the disc's.
   final Offset discMarkOffset;
 
+  /// What is before the count of seconds in the corner; null for nothing.
+  final ChromeIconId? secondsGlyph;
+
+  /// Its size.
+  final double secondsGlyphSize;
+
+  /// The ring around the flame while the time runs.
+  final MediaCountdownRingLook ring;
+
   @override
   bool operator ==(Object other) =>
       other is MediaVeilLook &&
@@ -57,24 +79,43 @@ final class MediaVeilLook {
       other.flameShare == flameShare &&
       other.markSize == markSize &&
       other.discMarkSize == discMarkSize &&
-      other.discMarkOffset == discMarkOffset;
+      other.discMarkOffset == discMarkOffset &&
+      other.secondsGlyph == secondsGlyph &&
+      other.secondsGlyphSize == secondsGlyphSize &&
+      other.ring == ring;
 
   @override
-  int get hashCode =>
-      Object.hash(onceMark, flameShare, markSize, discMarkSize, discMarkOffset);
+  int get hashCode => Object.hash(
+    onceMark,
+    flameShare,
+    markSize,
+    discMarkSize,
+    discMarkOffset,
+    secondsGlyph,
+    secondsGlyphSize,
+    ring,
+  );
 }
 
 /// The flame over a covered photo or video whose content is here: the disc of
 /// the status control it stands in for.
 class MediaVeilDisc extends StatelessWidget {
   /// The disc of an item that stays for [lifetime].
-  const MediaVeilDisc({required this.lifetime, required this.look, super.key});
+  const MediaVeilDisc({
+    required this.lifetime,
+    required this.look,
+    this.running,
+    super.key,
+  });
 
   /// How long the item stays once opened.
   final MediaLifetime lifetime;
 
   /// Its look.
   final MediaVeilLook look;
+
+  /// The time it has left once it was opened; null before.
+  final MediaRunningCountdown? running;
 
   @override
   Widget build(BuildContext context) {
@@ -90,6 +131,14 @@ class MediaVeilDisc extends StatelessWidget {
         child: Stack(
           alignment: Alignment.center,
           children: [
+            if (running case final running?)
+              Positioned.fill(
+                child: MediaCountdownRing(
+                  running: running,
+                  look: look.ring,
+                  color: _white,
+                ),
+              ),
             ChromeIcon(
               ChromeIconId.flame,
               size: disc * look.flameShare,
@@ -121,6 +170,7 @@ class MediaVeilCorner extends StatelessWidget {
   const MediaVeilCorner({
     required this.lifetime,
     required this.look,
+    this.running,
     super.key,
   });
 
@@ -130,17 +180,22 @@ class MediaVeilCorner extends StatelessWidget {
   /// Its look.
   final MediaVeilLook look;
 
+  /// The time it has left once it was opened; null before.
+  final MediaRunningCountdown? running;
+
   @override
   Widget build(BuildContext context) {
     final style = MediaLoadingStyleScope.resolve(context).badge;
     final color = style.textStyle.color ?? const Color(0xFFFFFFFF);
     final content = switch (lifetime) {
-      MediaLifetime$Seconds(:final seconds) => Text(
-        ChromeStringsScope.chatListOf(context).veiled.seconds(seconds),
-        style: style.textStyle,
-        maxLines: 1,
-        softWrap: false,
-      ),
+      MediaLifetime$Seconds(:final seconds) => switch (running) {
+        final running? => MediaCountdownSeconds(
+          running: running,
+          builder: (context, left) =>
+              _seconds(context, left, style.textStyle, color),
+        ),
+        null => _seconds(context, seconds, style.textStyle, color),
+      },
       MediaLifetime$Once() when look.onceMark == MediaVeilMark.corner =>
         ChromeIcon(ChromeIconId.viewOnce, size: look.markSize, color: color),
       _ => null,
@@ -153,5 +208,30 @@ class MediaVeilCorner extends StatelessWidget {
       ),
       child: Padding(padding: style.padding, child: content),
     );
+  }
+
+  Widget _seconds(
+    BuildContext context,
+    int seconds,
+    TextStyle style,
+    Color color,
+  ) {
+    final count = Text(
+      ChromeStringsScope.chatListOf(context).veiled.seconds(seconds),
+      style: style,
+      maxLines: 1,
+      softWrap: false,
+    );
+    return switch (look.secondsGlyph) {
+      final glyph? => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ChromeIcon(glyph, size: look.secondsGlyphSize, color: color),
+          const SizedBox(width: 2),
+          count,
+        ],
+      ),
+      null => count,
+    };
   }
 }

@@ -1,10 +1,10 @@
 import 'package:chat_ui/src/view_once/skin/view_once_scope.dart';
-import 'package:chat_ui/src/view_once/skin/view_once_sparks.dart';
-import 'package:chat_ui/src/view_once/skin/view_once_style.dart';
 import 'package:chat_ui/src/view_once/view_once_state.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+import 'package:message_media/message_media.dart'
+    show MediaSparkLook, MediaSparks;
 
 /// Where the sparks of something that burns down start now, and which way the
 /// burning end looks, in radians.
@@ -26,15 +26,14 @@ class ViewOnceBurn extends StatefulWidget {
   });
 
   /// How the sparks fly; null for none.
-  final ViewOnceSparkLook? sparks;
+  final MediaSparkLook? sparks;
 
   /// Where they start in a box of a size; null for none now.
   final ViewOnceEmission? Function(Size size) emits;
 
   /// Paints what burns and its sparks, over [child]; it repaints by the
   /// listenable.
-  final CustomPainter Function(ViewOnceSparks? sparks, Listenable repaint)
-  painter;
+  final CustomPainter Function(MediaSparks? sparks, Listenable repaint) painter;
 
   /// What is under it.
   final Widget? child;
@@ -48,7 +47,7 @@ class _ViewOnceBurnState extends State<ViewOnceBurn>
   late final Ticker _ticker;
   final ValueNotifier<int> _frame = ValueNotifier(0);
   Duration _last = Duration.zero;
-  ViewOnceSparks? _sparks;
+  MediaSparks? _sparks;
   ViewOnceScope? _scope;
 
   @override
@@ -85,7 +84,7 @@ class _ViewOnceBurnState extends State<ViewOnceBurn>
     if (look == null || isStill) {
       _sparks = null;
     } else if (!identical(_sparks?.look, look)) {
-      _sparks = ViewOnceSparks(look);
+      _sparks = MediaSparks(look);
     }
   }
 

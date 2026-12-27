@@ -49,11 +49,17 @@ final class MediaDeadlines extends ChangeNotifier {
     if (_awaited.length < awaited) notifyListeners();
   }
 
+  /// Waits for none any more.
+  void forget() {
+    _timer?.cancel();
+    _timer = null;
+    _awaited.clear();
+  }
+
   @override
   void dispose() {
     _isDisposed = true;
-    _timer?.cancel();
-    _awaited.clear();
+    forget();
     super.dispose();
   }
 }

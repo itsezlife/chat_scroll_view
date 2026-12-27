@@ -3,6 +3,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:content_model/content_model.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+import 'package:message_media/src/chrome/media_countdown_ring.dart';
 import 'package:message_media/src/chrome/media_options_affordance.dart';
 import 'package:message_media/src/diagnostics/media_op.dart';
 import 'package:message_media/src/gesture/media_viewer_request.dart';
@@ -82,6 +83,7 @@ class MessageMediaTransition extends StatefulWidget {
     this.chromeHitAt,
     this.isOutgoing = false,
     this.contentOpened = true,
+    this.countdown,
     this.onPlaybackRefused,
     this.onSpeedMenu,
     super.key,
@@ -161,6 +163,9 @@ class MessageMediaTransition extends StatefulWidget {
 
   /// See `MessageMediaView.contentOpened`.
   final bool contentOpened;
+
+  /// See `MessageMediaView.countdown`.
+  final MediaRunningCountdown? countdown;
 
   /// See `MessageMediaView.onPlaybackRefused`.
   final MediaPlaybackRefused? onPlaybackRefused;
@@ -323,6 +328,7 @@ class _MessageMediaTransitionState extends State<MessageMediaTransition>
       chromeHitAt: widget.chromeHitAt,
       isOutgoing: widget.isOutgoing,
       contentOpened: widget.contentOpened,
+      countdown: widget.countdown,
       onPlaybackRefused: widget.onPlaybackRefused,
       onSpeedMenu: widget.onSpeedMenu,
       cardOpacity: frame.cardOpacity,

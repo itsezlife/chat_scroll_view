@@ -16,11 +16,12 @@ import 'package:chat_ui/src/view_once/view_once_controller.dart';
 import 'package:chat_ui/src/view_once/view_once_request.dart';
 import 'package:chat_ui/src/view_once/view_once_state.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:content_model/content_model.dart' show MediaLifetime$Seconds;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:message_media/message_media.dart' show MediaViewerRequest;
 import 'package:mpx_core/mpx_core.dart' show AssetCacheProvider;
-import 'package:mpx_player/mpx_player.dart' show PlayerState;
+import 'package:mpx_player/mpx_player.dart' show PlayerPhase, PlayerState;
 import 'package:mpx_ui/mpx_ui.dart';
 
 /// The viewer a photo or a video opened once is looked at in: the chat's
@@ -33,7 +34,11 @@ import 'package:mpx_ui/mpx_ui.dart';
 /// opened and when its content goes is the [ViewOnceController]'s.
 ///
 /// Spent, the picture leaves the way it was dragged; one that keeps its
-/// content (the user sent it) goes back to its row.
+/// content (the user sent it, or its seconds are not over) goes back to its
+/// row.
+///
+/// What stays for some seconds has their countdown for a mark, which takes no
+/// press; the viewer closes at its end.
 ///
 /// ```dart
 /// ViewOncePictureSurface.open(
@@ -148,6 +153,11 @@ class _ViewerState extends State<_Viewer> {
   bool _wasOpen = false;
   ValueListenable<PlayerState>? _player;
 
+  // Looks for the end of a video's first pass: its player starts over by
+  // itself and tells nobody.
+  Timer? _pass;
+  Duration _at = Duration.zero;
+
   @override
   void initState() {
     super.initState();
@@ -158,6 +168,7 @@ class _ViewerState extends State<_Viewer> {
 
   @override
   void dispose() {
+    _pass?.cancel();
     _follow(null);
     _viewer.removeListener(_onViewer);
     final once = widget.once..removeListener(_onOnce);
@@ -217,7 +228,40 @@ class _ViewerState extends State<_Viewer> {
     if (_player?.value.firstFrameRendered ?? false) {
       _follow(null);
       widget.once.arrived();
+      _watchPass();
     }
+  }
+
+  static const Duration _passStep = Duration(milliseconds: 100);
+
+  // A video that has seconds plays to its end, though they are over before.
+  void _watchPass() {
+    if (!widget.request.isTimed || _pass != null) return;
+    _pass = Timer.periodic(_passStep, (timer) {
+      final lease = _viewer.videoLease;
+      final length = lease?.state.value.duration;
+      if (lease == null || length == null) return;
+      final at = lease.position;
+      final wrapped = at < _at && _at > length - _passStep * 5;
+      _at = at;
+      if (!wrapped && lease.state.value.phase != PlayerPhase.ended) return;
+      timer.cancel();
+      widget.once.playedThrough();
+    });
+  }
+
+  // The countdown is no button.
+  Widget _barButton(BuildContext context, ViewerBarButton button) =>
+      widget.request.isTimed && button.label == _markLabel
+      ? SizedBox.square(dimension: button.extent, child: button.child)
+      : ChatViewerChrome.inkBarButton(context, button);
+
+  String get _markLabel {
+    final strings = ChromeStringsScope.viewOnceOf(context);
+    return switch (widget.request.entry.item.lifetime) {
+      MediaLifetime$Seconds(:final seconds) => strings.veiled.seconds(seconds),
+      _ => ViewOnceHint.textOf(strings, widget.request),
+    };
   }
 
   void _follow(ValueListenable<PlayerState>? player) {
@@ -267,7 +311,7 @@ class _ViewerState extends State<_Viewer> {
             flightLink: widget.chat.flightLink,
             onClosed: _onClosed,
             chrome: ViewerChrome(
-              barButton: ChatViewerChrome.inkBarButton,
+              barButton: _barButton,
               title: (_, _, _) => Text(
                 VeiledMediaWords.ofItem(
                   widget.request.entry.item.kind,
@@ -280,7 +324,7 @@ class _ViewerState extends State<_Viewer> {
               },
               actions: (_, _) => [
                 ViewerAction(
-                  label: ViewOnceHint.textOf(strings, widget.request),
+                  label: _markLabel,
                   icon: KeyedSubtree(
                     key: ViewOncePictureSurface.markKey,
                     child: ViewOnceSeal(key: _mark),
@@ -302,7 +346,8 @@ class _ViewerState extends State<_Viewer> {
                   ),
             ),
           ),
-          _HintLayer(viewer: _viewer, once: widget.once, mark: _mark),
+          if (!widget.request.isTimed)
+            _HintLayer(viewer: _viewer, once: widget.once, mark: _mark),
         ],
       ),
     );

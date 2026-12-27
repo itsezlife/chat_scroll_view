@@ -129,6 +129,9 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
 
   final DateTime Function() _now;
 
+  /// The time now, by the clock the countdowns are in.
+  DateTime now() => _now();
+
   /// The time the open item still has; null while none runs.
   MediaCountdown? get countdown => _play?.countdown;
 
@@ -622,6 +625,7 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
     _hintTimer?.cancel();
     _hintTimer = null;
     play.engine?.state.removeListener(_onEngine);
+    _deadlines.forget();
     _device
       ..removeScreenshotListener(_onScreenshot)
       ..release();

@@ -5,6 +5,7 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/src/chrome/media_cell_chrome.dart';
 import 'package:message_media/src/chrome/media_chrome_slots.dart';
+import 'package:message_media/src/chrome/media_countdown_ring.dart';
 import 'package:message_media/src/chrome/media_spoiler_cover.dart';
 import 'package:message_media/src/chrome/media_spoiler_reveal.dart';
 import 'package:message_media/src/chrome/media_veil.dart';
@@ -95,6 +96,7 @@ class MediaBoxCell extends StatelessWidget {
     this.skin,
     this.stands = false,
     this.veil,
+    this.running,
     super.key,
   });
 
@@ -117,6 +119,7 @@ class MediaBoxCell extends StatelessWidget {
           veil: data.item.isVeiled && data.sendState != MediaSendState.failed
               ? data.chrome?.veil ?? const MediaVeilLook()
               : null,
+          running: data.countdown,
         ),
       );
 
@@ -199,6 +202,7 @@ class MediaBoxCell extends StatelessWidget {
               child: MediaVeilDisc(
                 lifetime: data.item.lifetime,
                 look: slots?.veil ?? const MediaVeilLook(),
+                running: data.countdown,
               ),
             ),
           ),
@@ -280,6 +284,9 @@ class MediaBoxCell extends StatelessWidget {
   /// The look of the corner of an item that goes after it is opened, or null
   /// for no corner.
   final MediaVeilLook? veil;
+
+  /// The time such an item has left once it was opened; null before.
+  final MediaRunningCountdown? running;
 
   /// The picture's own size, when its descriptor knows it.
   Size? get pictureSize => switch (item.descriptor.size) {
@@ -393,7 +400,11 @@ class MediaBoxCell extends StatelessWidget {
                     ).badge.offset.dy,
                   ),
                   child: _ControlsFade(
-                    child: MediaVeilCorner(lifetime: item.lifetime, look: look),
+                    child: MediaVeilCorner(
+                      lifetime: item.lifetime,
+                      look: look,
+                      running: running,
+                    ),
                   ),
                 ),
               ),

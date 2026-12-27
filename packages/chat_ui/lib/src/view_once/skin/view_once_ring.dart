@@ -2,9 +2,9 @@ import 'dart:math' as math;
 
 import 'package:chat_ui/src/view_once/skin/view_once_burn.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_scope.dart';
-import 'package:chat_ui/src/view_once/skin/view_once_sparks.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_style.dart';
 import 'package:flutter/widgets.dart';
+import 'package:message_media/message_media.dart' show MediaSparks;
 
 /// What is left of a view-once item, as a ring around its box that burns down
 /// to its top.
@@ -83,7 +83,7 @@ class _RingPainter extends CustomPainter {
   final Color color;
   final ValueGetter<double> progress;
   final ValueGetter<double> shows;
-  final ViewOnceSparks? sparks;
+  final MediaSparks? sparks;
 
   @override
   void paint(Canvas canvas, Size size) {

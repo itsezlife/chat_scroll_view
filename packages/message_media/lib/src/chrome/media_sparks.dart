@@ -1,21 +1,109 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' show PointMode;
 
-import 'package:chat_ui/src/view_once/skin/view_once_style.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
-/// The sparks that fly off what burns down, as a [ViewOnceSparkLook] says.
+/// How a spark goes out over its life.
+enum MediaSparkFade {
+  /// Evenly.
+  even,
+
+  /// Fast at first.
+  early;
+
+  /// What is left [age] of its life in.
+  double at(double age) => switch (this) {
+    even => 1 - age,
+    early => (1 - age) * (1 - age),
+  };
+}
+
+/// The sparks that fly off what burns down.
+///
+/// A spark flies the way of the burning end, turned by an angle of [spread],
+/// its direction scaled by [stretch] and moved by [shift].
+@immutable
+final class MediaSparkLook {
+  /// At most [most] sparks, [perStep] of them at each of the [steps] of a
+  /// second.
+  const MediaSparkLook({
+    required this.most,
+    required this.speed,
+    required this.life,
+    this.perStep = 4,
+    this.steps = 60,
+    this.thins,
+    this.spread = (from: -70, to: 70),
+    this.stretch = const Offset(1, 1),
+    this.shift = Offset.zero,
+    this.lift = 0,
+    this.fades = MediaSparkFade.even,
+    this.size = 1.33,
+    this.alpha = 1,
+    this.trails = false,
+    this.cap = StrokeCap.round,
+  });
+
+  /// The most there are at once.
+  final int most;
+
+  /// The most that start in a step.
+  final int perStep;
+
+  /// How many steps a second has, whatever the frame rate.
+  final int steps;
+
+  /// One starts for this many still free, so that fewer do as they get
+  /// many; null for [perStep] always.
+  final int? thins;
+
+  /// The angles, in degrees.
+  final ({double from, double to}) spread;
+
+  /// What the direction is multiplied by.
+  final Offset stretch;
+
+  /// What is added to it.
+  final Offset shift;
+
+  /// How fast a spark is, in logical pixels a second.
+  final ({double min, double max}) speed;
+
+  /// How long it lives, in seconds.
+  final ({double min, double max}) life;
+
+  /// How much the direction turns upwards, a second.
+  final double lift;
+
+  /// How it goes out.
+  final MediaSparkFade fades;
+
+  /// How large it is.
+  final double size;
+
+  /// How opaque it is at first.
+  final double alpha;
+
+  /// Whether those of one step start spread over the way the burning end went
+  /// since the last, and not all where it is now.
+  final bool trails;
+
+  /// Round for dots; else each is a square.
+  final StrokeCap cap;
+}
+
+/// The sparks that fly off what burns down, as a [MediaSparkLook] says.
 ///
 /// One set lives as long as what burns. It is told how much time passed and
 /// where the burning end is, and then painted.
-final class ViewOnceSparks {
+final class MediaSparks {
   /// No sparks yet.
-  ViewOnceSparks(this.look, {math.Random? random})
+  MediaSparks(this.look, {math.Random? random})
     : _random = random ?? math.Random();
 
   /// How they fly.
-  final ViewOnceSparkLook look;
+  final MediaSparkLook look;
   final math.Random _random;
 
   final List<_Spark> _sparks = [];

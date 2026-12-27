@@ -8,6 +8,7 @@
 /// | comes, or is sent | cancel | the same |
 /// | here | a flame | the same |
 /// | here, own words | a flame | the same |
+/// | opened, its time runs | a flame in a ring that burns down | the seconds left |
 ///
 /// **Seam:** `MessageMediaView` over a `ContentAssetScope` whose media
 /// producer is a `FakeAssetProducer` and whose transfers are tracked.
@@ -42,6 +43,7 @@ void main() {
     MediaItem item, {
     MessageMediaPolicy policy = const MessageMediaPolicy.android(),
     AssetTransfer? transfer,
+    MediaRunningCountdown? countdown,
   }) async {
     final layout = policy.layout(
       MediaLayoutInput(
@@ -63,6 +65,7 @@ void main() {
                 layout: layout,
                 items: [item],
                 policy: policy,
+                countdown: countdown,
               ),
             ),
           ),
@@ -162,6 +165,50 @@ void main() {
       expect(icon(ChromeIconId.viewOnce), findsOneWidget);
     });
   }
+
+  group('its time runs', () {
+    final opened = DateTime.utc(2026, 5, 4, 12);
+    const lifetime = MediaLifetime.seconds(10);
+    final countdown = MediaCountdown.of(lifetime, openedAt: opened)!;
+    late DateTime now;
+    DateTime clock() => now;
+
+    double? shown(WidgetTester tester) => tester
+        .widgetList<MediaCountdownRing>(find.byType(MediaCountdownRing))
+        .map((it) => it.running?.countdown.shareAt(now))
+        .firstOrNull;
+
+    for (final MapEntry(key: name, value: policy) in families.entries) {
+      testWidgets('$name: a ring burns down around the flame and the corner '
+          'counts', (tester) async {
+        now = opened.add(const Duration(milliseconds: 2500));
+        final item = MediaItemFixtures.photo(lifetime: lifetime);
+        await show(
+          tester,
+          item,
+          policy: policy,
+          countdown: (countdown: countdown, now: clock),
+        );
+        expect(shown(tester), 0.75);
+        expect(icon(ChromeIconId.flame), findsOneWidget);
+        expect(find.text('8s'), findsOneWidget);
+        expect(
+          icon(ChromeIconId.play),
+          name == 'desktop' ? findsNothing : findsOneWidget,
+        );
+        now = opened.add(const Duration(milliseconds: 7100));
+        await tester.pump(const Duration(milliseconds: 4600));
+        expect(find.text('3s'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+
+    testWidgets('before it was opened there is no ring', (tester) async {
+      await show(tester, MediaItemFixtures.photo(lifetime: lifetime));
+      expect(find.byType(MediaCountdownRing), findsNothing);
+      expect(find.text('10s'), findsOneWidget);
+    });
+  });
 
   testWidgets('a picture that stays is as it was', (tester) async {
     await show(tester, MediaItemFixtures.photo());

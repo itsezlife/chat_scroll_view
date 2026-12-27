@@ -5,6 +5,7 @@ import 'package:chrome_foundation/chrome_foundation.dart'
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/src/chrome/media_cell_chrome.dart';
+import 'package:message_media/src/chrome/media_countdown_ring.dart';
 import 'package:message_media/src/chrome/media_options_affordance.dart';
 import 'package:message_media/src/diagnostics/media_build_guard.dart';
 import 'package:message_media/src/diagnostics/media_op.dart';
@@ -130,6 +131,7 @@ class MessageMediaView extends StatelessWidget {
     this.chromeHitAt,
     this.isOutgoing = false,
     this.contentOpened = true,
+    this.countdown,
     this.onPlaybackRefused,
     this.onSpeedMenu,
     super.key,
@@ -234,6 +236,10 @@ class MessageMediaView extends StatelessWidget {
   /// Whether the message's media was listened to or seen (the message's
   /// content opened state): a voice message that was not has a mark.
   final bool contentOpened;
+
+  /// The time what stays some seconds has left, once it was opened
+  /// (`MediaVeilDisc`); null while none runs.
+  final MediaRunningCountdown? countdown;
 
   /// Called when an item the user asked to play did not start, with why:
   /// the host words it on its denial feedback, on the surface on top. Null
@@ -421,6 +427,7 @@ class MessageMediaView extends StatelessWidget {
       fileRowColors: isRow ? fileRowColors : null,
       isOutgoing: isOutgoing,
       contentOpened: contentOpened,
+      countdown: countdown,
     );
   }
 }

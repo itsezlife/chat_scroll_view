@@ -4,7 +4,12 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
-import 'package:message_media/message_media.dart' show MediaRoundRowPolicy;
+import 'package:message_media/message_media.dart'
+    show
+        MediaCountdownRingLook,
+        MediaRoundRowPolicy,
+        MediaSparkFade,
+        MediaSparkLook;
 import 'package:mpx_core/mpx_core.dart' show SoundPlatform;
 
 /// How a view-once surface looks and moves: every size, colour, curve and
@@ -83,12 +88,12 @@ final class ViewOnceStyle {
         width: 4,
         inset: 6,
         color: Color(0x99FFFFFF),
-        sparks: ViewOnceSparkLook(
+        sparks: MediaSparkLook(
           most: 80,
           perStep: 1,
           speed: (min: 12.5, max: 14.5),
           life: (min: 0.25, max: 1.25),
-          fades: ViewOnceFade.early,
+          fades: MediaSparkFade.early,
           size: 1.4,
           alpha: 0.8,
         ),
@@ -96,12 +101,12 @@ final class ViewOnceStyle {
     ),
     voice: ViewOnceVoiceLook(
       reversed: false,
-      sparks: ViewOnceSparkLook(
+      sparks: MediaSparkLook(
         most: 200,
         spread: (from: -65, to: 35),
         speed: (min: 40, max: 42),
         life: (min: 0.65, max: 1.65),
-        fades: ViewOnceFade.early,
+        fades: MediaSparkFade.early,
         size: 1.4,
       ),
       control: ViewOnceControlLook(
@@ -110,18 +115,27 @@ final class ViewOnceStyle {
           width: 1.67,
           inset: 2.17,
           color: null,
-          sparks: ViewOnceSparkLook(
+          sparks: MediaSparkLook(
             most: 90,
             perStep: 1,
             speed: (min: 10, max: 12),
             life: (min: 0.4, max: 1.4),
-            fades: ViewOnceFade.early,
+            fades: MediaSparkFade.early,
             size: 1.3,
           ),
         ),
       ),
     ),
-    seal: ViewOnceSealLook(sparksFor: ViewOnceSide.incoming),
+    seal: ViewOnceSealLook(
+      sparksFor: ViewOnceSide.incoming,
+      countdown: ViewOnceCountdownLook(
+        size: 28,
+        color: Color(0xFFFFFFFF),
+        disc: Color(0x80000000),
+        ring: MediaCountdownRingLook.ios(),
+        flameShift: Offset.zero,
+      ),
+    ),
     hint: ViewOnceHintLook(
       textAlign: TextAlign.center,
       fill: Color(0xFF18181A),
@@ -156,6 +170,28 @@ final class ViewOnceStyle {
     ),
   );
 
+  /// A ring's sparks on a desktop.
+  static const MediaSparkLook desktopRingSparks = MediaSparkLook(
+    most: 40,
+    perStep: 3,
+    thins: 12,
+    speed: (min: 100, max: 120),
+    life: (min: 0.4, max: 0.5),
+    fades: MediaSparkFade.early,
+    size: 1.66,
+  );
+
+  /// A waveform's on a desktop.
+  static const MediaSparkLook desktopWaveSparks = MediaSparkLook(
+    most: 250,
+    spread: (from: -80, to: 120),
+    stretch: Offset(1.131, 1.414),
+    shift: Offset(0, -0.2),
+    speed: (min: 20, max: 34),
+    life: (min: 0.42, max: 0.55),
+    lift: 0.66,
+  );
+
   /// macOS, Windows and Linux.
   static const ViewOnceStyle desktop = ViewOnceStyle(
     backdrop: ViewOnceBackdropLook(
@@ -177,22 +213,34 @@ final class ViewOnceStyle {
     place: ViewOnceSpot(pull: 0, isCentred: true),
     round: ViewOnceRoundLook(
       size: null,
-      ring: ViewOnceRingLook(sparks: ViewOnceSparkLook.desktopRing),
+      ring: ViewOnceRingLook(sparks: ViewOnceStyle.desktopRingSparks),
     ),
     voice: ViewOnceVoiceLook(
       reversed: false,
-      sparks: ViewOnceSparkLook.desktopWave,
+      sparks: ViewOnceStyle.desktopWaveSparks,
       control: ViewOnceControlLook(
         flame: ViewOnceFlameLook(size: 32),
         ring: ViewOnceRingLook(
           width: 1.66,
           inset: 3,
           color: null,
-          sparks: ViewOnceSparkLook.desktopRing,
+          sparks: ViewOnceStyle.desktopRingSparks,
         ),
       ),
     ),
-    seal: ViewOnceSealLook(sparksFor: ViewOnceSide.none),
+    seal: ViewOnceSealLook(
+      sparksFor: ViewOnceSide.none,
+      countdown: ViewOnceCountdownLook(
+        size: 44,
+        color: Color(0xFFFFFFFF),
+        disc: Color(0x56000000),
+        ring: MediaCountdownRingLook(
+          inset: 4,
+          sparks: ViewOnceStyle.desktopRingSparks,
+        ),
+        flame: null,
+      ),
+    ),
     hint: ViewOnceHintLook(
       textAlign: TextAlign.center,
       radius: 4,
@@ -445,14 +493,14 @@ final class ViewOnceRoundLook {
       inset: 7,
       color: Color(0xB2FFFFFF),
       within: 0,
-      sparks: ViewOnceSparkLook(
+      sparks: MediaSparkLook(
         most: 120,
         perStep: 3,
         steps: 80,
         thins: 12,
         speed: (min: 53.3, max: 88.9),
         life: (min: 0.6, max: 0.8),
-        fades: ViewOnceFade.early,
+        fades: MediaSparkFade.early,
         size: 2.8,
         trails: true,
       ),
@@ -512,7 +560,7 @@ final class ViewOnceRingLook {
   final double? within;
 
   /// What flies off its end; null for nothing.
-  final ViewOnceSparkLook? sparks;
+  final MediaSparkLook? sparks;
 }
 
 /// The parts of a voice message that drain as it plays.
@@ -522,7 +570,7 @@ final class ViewOnceVoiceLook {
   const ViewOnceVoiceLook({
     this.drains = true,
     this.reversed = true,
-    this.sparks = const ViewOnceSparkLook(
+    this.sparks = const MediaSparkLook(
       most: 250,
       spread: (from: -80, to: 120),
       stretch: Offset(1.131, 1.414),
@@ -545,7 +593,7 @@ final class ViewOnceVoiceLook {
   final bool reversed;
 
   /// What flies off the last bar; null for nothing.
-  final ViewOnceSparkLook? sparks;
+  final MediaSparkLook? sparks;
 
   /// The share of the item from which none do.
   final double sparksUntil;
@@ -639,7 +687,7 @@ final class ViewOnceControlLook {
       color: null,
       cap: StrokeCap.butt,
       within: 1,
-      sparks: ViewOnceSparkLook(
+      sparks: MediaSparkLook(
         most: 40,
         perStep: 3,
         steps: 80,
@@ -647,7 +695,7 @@ final class ViewOnceControlLook {
         speed: (min: 35.6, max: 42.7),
         cap: StrokeCap.butt,
         life: (min: 0.4, max: 0.5),
-        fades: ViewOnceFade.early,
+        fades: MediaSparkFade.early,
         size: 1.66,
       ),
     ),
@@ -664,117 +712,6 @@ final class ViewOnceControlLook {
 
   /// The ring.
   final ViewOnceRingLook ring;
-}
-
-/// How a spark goes out over its life.
-enum ViewOnceFade {
-  /// Evenly.
-  even,
-
-  /// Fast at first.
-  early;
-
-  /// What is left [age] of its life in.
-  double at(double age) => switch (this) {
-    even => 1 - age,
-    early => (1 - age) * (1 - age),
-  };
-}
-
-/// The sparks that fly off what burns down.
-///
-/// A spark flies the way of the burning end, turned by an angle of [spread],
-/// its direction scaled by [stretch] and moved by [shift].
-@immutable
-final class ViewOnceSparkLook {
-  /// At most [most] sparks, [perStep] of them at each of the [steps] of a
-  /// second.
-  const ViewOnceSparkLook({
-    required this.most,
-    required this.speed,
-    required this.life,
-    this.perStep = 4,
-    this.steps = 60,
-    this.thins,
-    this.spread = (from: -70, to: 70),
-    this.stretch = const Offset(1, 1),
-    this.shift = Offset.zero,
-    this.lift = 0,
-    this.fades = ViewOnceFade.even,
-    this.size = 1.33,
-    this.alpha = 1,
-    this.trails = false,
-    this.cap = StrokeCap.round,
-  });
-
-  /// A ring's on a desktop.
-  static const ViewOnceSparkLook desktopRing = ViewOnceSparkLook(
-    most: 40,
-    perStep: 3,
-    thins: 12,
-    speed: (min: 100, max: 120),
-    life: (min: 0.4, max: 0.5),
-    fades: ViewOnceFade.early,
-    size: 1.66,
-  );
-
-  /// A waveform's on a desktop.
-  static const ViewOnceSparkLook desktopWave = ViewOnceSparkLook(
-    most: 250,
-    spread: (from: -80, to: 120),
-    stretch: Offset(1.131, 1.414),
-    shift: Offset(0, -0.2),
-    speed: (min: 20, max: 34),
-    life: (min: 0.42, max: 0.55),
-    lift: 0.66,
-  );
-
-  /// The most there are at once.
-  final int most;
-
-  /// The most that start in a step.
-  final int perStep;
-
-  /// How many steps a second has, whatever the frame rate.
-  final int steps;
-
-  /// One starts for this many still free, so that fewer do as they get
-  /// many; null for [perStep] always.
-  final int? thins;
-
-  /// The angles, in degrees.
-  final ({double from, double to}) spread;
-
-  /// What the direction is multiplied by.
-  final Offset stretch;
-
-  /// What is added to it.
-  final Offset shift;
-
-  /// How fast a spark is, in logical pixels a second.
-  final ({double min, double max}) speed;
-
-  /// How long it lives, in seconds.
-  final ({double min, double max}) life;
-
-  /// How much the direction turns upwards, a second.
-  final double lift;
-
-  /// How it goes out.
-  final ViewOnceFade fades;
-
-  /// How large it is.
-  final double size;
-
-  /// How opaque it is at first.
-  final double alpha;
-
-  /// Whether those of one step start spread over the way the burning end went
-  /// since the last, and not all where it is now.
-  final bool trails;
-
-  /// Round for dots; else each is a square.
-  final StrokeCap cap;
 }
 
 /// The words over the message.
@@ -863,9 +800,10 @@ final class ViewOnceSealLook {
     this.size = 26.25,
     this.ringShare = 0.8,
     this.color = const Color(0xFFFFFFFF),
-    this.sparks = ViewOnceSparkLook.desktopRing,
+    this.sparks = ViewOnceStyle.desktopRingSparks,
     this.sparksFor = ViewOnceSide.both,
     this.hides = const Duration(milliseconds: 200),
+    this.countdown = const ViewOnceCountdownLook(),
   });
 
   /// The side of the mark's box.
@@ -878,7 +816,7 @@ final class ViewOnceSealLook {
   final Color color;
 
   /// The sparks off the ring's top.
-  final ViewOnceSparkLook sparks;
+  final MediaSparkLook sparks;
 
   /// Whose items have them.
   final ViewOnceSide sparksFor;
@@ -886,6 +824,58 @@ final class ViewOnceSealLook {
   /// How long the words at it take to go with the viewer's bar, and to come
   /// back.
   final Duration hides;
+
+  /// The mark of what stays for some seconds.
+  final ViewOnceCountdownLook countdown;
+}
+
+/// The mark in a viewer's bar that counts down the time of a photo or a video
+/// that stays for some seconds: a ring that burns down around a flame, or
+/// around the seconds left.
+@immutable
+final class ViewOnceCountdownLook {
+  /// A mark [size] wide in [color].
+  const ViewOnceCountdownLook({
+    this.size = 23,
+    this.color = const Color(0xFFE6E6E6),
+    this.disc,
+    this.ring = const MediaCountdownRingLook(
+      inset: 1,
+      sparks: MediaSparkLook(
+        most: 40,
+        perStep: 3,
+        thins: 12,
+        speed: (min: 35.6, max: 42.7),
+        life: (min: 0.4, max: 0.5),
+        fades: MediaSparkFade.early,
+        size: 1.5,
+      ),
+    ),
+    this.flame = 16,
+    this.flameShift = const Offset(0, -1),
+    this.seconds = const TextStyle(fontSize: 13),
+  });
+
+  /// The side of its box.
+  final double size;
+
+  /// The ring and what is in it.
+  final Color color;
+
+  /// The disc behind them; null for none.
+  final Color? disc;
+
+  /// The ring and its sparks.
+  final MediaCountdownRingLook ring;
+
+  /// How large the flame is; null for the seconds left instead of it.
+  final double? flame;
+
+  /// How far the flame is off the middle.
+  final Offset flameShift;
+
+  /// The seconds, laid over the chrome's text.
+  final TextStyle seconds;
 }
 
 /// The button that closes the surface.

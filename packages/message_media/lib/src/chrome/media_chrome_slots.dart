@@ -161,6 +161,7 @@ final class MediaChromeSlots {
         reveal: const MediaSpoilerReveal.spot(),
         spoilerBlocksPinch: true,
         watchBar: MediaWatchBarStyle.$IOS,
+        veil: const MediaVeilLook.ios(),
       );
 
   /// Desktop: the pill's rect inset 4, a cross-fade reveal, no options

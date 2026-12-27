@@ -1,6 +1,7 @@
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/src/chrome/media_chrome_slots.dart';
+import 'package:message_media/src/chrome/media_countdown_ring.dart';
 import 'package:message_media/src/layout/media_file_row.dart';
 import 'package:message_media/src/layout/media_layout.dart';
 import 'package:message_media/src/outgoing/media_send_state.dart';
@@ -35,6 +36,7 @@ final class MediaCellData {
     this.pressable = false,
     this.isOutgoing = false,
     this.contentOpened = true,
+    this.countdown,
   });
 
   /// The cell: rect, fit, neighbours and resolved corner radii.
@@ -95,6 +97,10 @@ final class MediaCellData {
   /// an own message by someone it was sent to.
   final bool contentOpened;
 
+  /// The time what stays some seconds has left, once it was opened
+  /// (`MediaVeilDisc`); null while none runs.
+  final MediaRunningCountdown? countdown;
+
   @override
   bool operator ==(Object other) =>
       other is MediaCellData &&
@@ -113,7 +119,8 @@ final class MediaCellData {
       other.rows == rows &&
       other.pressable == pressable &&
       other.isOutgoing == isOutgoing &&
-      other.contentOpened == contentOpened;
+      other.contentOpened == contentOpened &&
+      other.countdown == countdown;
 
   @override
   int get hashCode => Object.hash(
@@ -133,6 +140,7 @@ final class MediaCellData {
     pressable,
     isOutgoing,
     contentOpened,
+    countdown,
   );
 }
 

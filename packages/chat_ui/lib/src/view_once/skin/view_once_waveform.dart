@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:chat_ui/src/view_once/skin/view_once_burn.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_scope.dart';
-import 'package:chat_ui/src/view_once/skin/view_once_sparks.dart';
 import 'package:chat_ui/src/view_once/skin/view_once_style.dart';
 import 'package:content_model/content_model.dart' show Waveform;
 import 'package:flutter/foundation.dart';
@@ -142,7 +141,7 @@ class _SparkPainter extends CustomPainter {
   const _SparkPainter(this.sparks, this.color, Listenable repaint)
     : super(repaint: repaint);
 
-  final ViewOnceSparks? sparks;
+  final MediaSparks? sparks;
   final Color color;
 
   @override
