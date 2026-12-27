@@ -20,6 +20,14 @@ this package is pre-1.0.
 - `RenderMediaBubbleBox.mediaRect`: the media in its bubble, under the name and
   beside the caption.
 
+### Fixed (the width of a text with a link preview)
+
+- The text of a message without items wraps at the bubble's max content width,
+  not at whatever room the row gives it, and the card goes to the bubble's end:
+  `MediaLayout.widthMetrics` is there for such a message too, and its
+  `MediaLayoutInput.captionWidth` widens the card. `LinkPreviewCardPolicy.shows`
+  says whether a preview draws a card.
+
 ### Added (flights by where the list is)
 
 - `SendFlightScope` around the chat's list and its `SendFlightPolicy`: from how

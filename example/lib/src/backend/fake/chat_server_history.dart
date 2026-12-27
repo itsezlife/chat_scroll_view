@@ -83,7 +83,7 @@ final class ChatServerHistory {
   /// How many messages [chatId] starts with, and the last of them, as the chat
   /// list shows it. For the server's own use.
   Future<({int count, IChatMessage? newest})> listed(ChatId chatId) async =>
-      switch (await _starting.listedOf(chatId)) {
+      switch (await _starting.of(chatId)) {
         ChatSeed(:final count, :final newest) => (count: count, newest: newest),
       };
 

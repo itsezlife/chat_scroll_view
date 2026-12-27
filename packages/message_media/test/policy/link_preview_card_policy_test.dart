@@ -515,10 +515,10 @@ void main() {
         isNull,
       );
       expect(
-        _android.layout(
-          _input(_page(site: null, title: null, description: '')),
-        ),
-        MediaLayout.empty,
+        _android
+            .layout(_input(_page(site: null, title: null, description: '')))
+            .size,
+        Size.zero,
       );
     });
 
@@ -1054,6 +1054,73 @@ void main() {
           expect(piece.cut, isNotNull, reason: '$name ${piece.part.name}');
         }
       }
+    });
+  });
+
+  group('a card beside a text', () {
+    const cap = 300.0;
+    MediaLayout laid(
+      MessageMediaPolicy policy, {
+      double? text,
+      double cap = cap,
+      LinkPreview? page,
+      LinkPreviewOptions? options,
+    }) => policy.layout(
+      _input(
+        page ?? _page(title: 'T', description: ''),
+        options: options,
+        width: 1000,
+        maxContentWidth: cap,
+      ).copyWith(captionWidth: text),
+    );
+
+    for (final (name, policy) in [
+      ('android', _android),
+      ('ios', _ios),
+      ('desktop', _desktop),
+    ]) {
+      final inset = 2 * policy.corners.bubbleInset;
+
+      test('$name: goes to the end of a wider text, which wraps there', () {
+        final own = laid(policy, text: 0);
+        for (final text in [200.0, cap]) {
+          final layout = laid(policy, text: text);
+          expect(own.size.width, lessThan(text));
+          expect(layout.size.width + inset, text);
+          expect(
+            layout.widthMetrics!.captionMaxWidth,
+            lessThanOrEqualTo(layout.size.width),
+          );
+        }
+      });
+
+      test('$name: keeps its width beside a narrower text', () {
+        final own = laid(policy, text: 0);
+        expect(laid(policy, text: 20).size, own.size);
+      });
+
+      test('$name: a text nobody measured wraps within the bubble', () {
+        expect(
+          laid(policy).widthMetrics!.captionMaxWidth,
+          lessThanOrEqualTo(cap),
+        );
+      });
+
+      test('$name: a text whose card is not drawn has all of the bubble', () {
+        final layout = laid(
+          policy,
+          text: 200,
+          options: LinkPreviewOptions(url: Uri(host: 'a'), removed: true),
+        );
+        expect(layout.blocks, isEmpty);
+        expect(layout.widthMetrics!.captionMaxWidth, 200);
+      });
+    }
+
+    test('desktop: both stop at 430 in a wider bubble', () {
+      final layout = laid(_desktop, text: 560, cap: 560);
+      expect(layout.size.width, 430);
+      expect(layout.widthMetrics!.captionMaxWidth, 430);
     });
   });
 }

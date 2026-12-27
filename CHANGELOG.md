@@ -7,6 +7,8 @@
   (the user's own, at the end of its line); any other moves by the check's slot,
   whatever it holds. `ChatSelectionChromeState.staysInPlace` has it for a chrome
   of the host's.
+- **ADDED**: `ChatMarkdownBody.widthOf`: the width a body's text takes, for what
+  is laid out beside it.
 - **ADDED**: `ChatScrollView.selfInsertFollow` (`ChatSelfInsertFollow`): how a
   list that is scrolled up goes to the user's own new message, by default the
   farther the longer.

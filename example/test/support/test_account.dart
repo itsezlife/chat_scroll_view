@@ -58,10 +58,6 @@ final class TestHistories implements SeedHistories {
   @override
   Future<ChatSeed> of(ChatId chatId, {required DateTime at}) async =>
       _of(chatId);
-
-  @override
-  Future<ChatSeed> listedOf(ChatId chatId, {required DateTime at}) =>
-      of(chatId, at: at);
 }
 
 /// A history told by its [count] and its [newest] message alone: a read of it

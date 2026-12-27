@@ -256,8 +256,10 @@ final class MediaLayoutInput {
   /// Where the message's text sits against the media.
   final MediaCaptionPosition captionPosition;
 
-  /// The caption's laid-out text width, when the host measured it; a
-  /// policy that widens media for its caption reads it.
+  /// The caption's laid-out width with its padding, when the host measured
+  /// it; a policy that widens media for its caption reads it. For a message
+  /// without items it is the widest of all the bubble holds beside the card:
+  /// the text, and the name, the reactions or the time where they widen it.
   final double? captionWidth;
 
   /// The link preview drawn as a card block after the media, if any; none

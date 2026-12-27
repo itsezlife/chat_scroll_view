@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_controller.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_text_body.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_body_selection_scope.dart';
@@ -198,6 +200,42 @@ class ChatMarkdownBody extends StatefulWidget {
       tablePanEnabled: tablePanEnabled,
       copyable: copyable,
     );
+  }
+
+  /// The width the text of [markdown] takes at most [maxWidth] wide, as the
+  /// body of [messageId] under [context] lays it out: for what is laid out
+  /// beside the body and before it (a card as wide as the text).
+  ///
+  /// It lays out the whole text (a `MarkdownPainterCache` keeps that for the
+  /// body): a caller keeps the answer while the text, its [theme] and the
+  /// width hold.
+  static double widthOf(
+    BuildContext context, {
+    required ChatSelectionController controller,
+    required int messageId,
+    required Markdown markdown,
+    required double maxWidth,
+    MarkdownThemeData? theme,
+    InlineEmbedResolver? embedResolver,
+  }) {
+    final body = MarkdownWidget(
+      markdown: markdown,
+      theme: resolvedTheme(
+        context,
+        controller: controller,
+        messageId: messageId,
+        theme: theme,
+      ),
+      embedResolver: adaptedEmbedResolver(embedResolver),
+    ).createRenderObject(context);
+    final width = switch (body) {
+      RenderBox() =>
+        body.getDryLayout(BoxConstraints(maxWidth: maxWidth)).width,
+      _ => 0.0,
+    };
+    body.dispose();
+    // A width cut short in its last digits would wrap the text again.
+    return math.min(maxWidth, width.ceilToDouble());
   }
 
   /// The resolver a body with [resolver] hands the engine: the same instance

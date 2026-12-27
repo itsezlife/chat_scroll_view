@@ -19,6 +19,7 @@ import 'package:chrome_foundation/chrome_foundation.dart' show ChromeWidthClass;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/markdown.dart' show RichTextMarkdown;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:message_media/message_media.dart';
 
 /// The bubble of a message with media or a link preview: its items laid out
@@ -30,7 +31,7 @@ import 'package:message_media/message_media.dart';
 /// came, a field without a page is looked up through the chat's resolver
 /// ([MessageMediaBinding.lookUp]) and drawn once it loads.
 ///
-/// The host measures the caption (its plain text in the bubble's style), so
+/// The host measures the caption ([captionWidth]), so
 /// a policy that widens media to its caption gets the width
 /// (`MediaLayoutInput.captionWidth`).
 ///
@@ -58,7 +59,9 @@ class MediaBubble extends StatefulWidget {
     required this.textPadding,
     this.edited = false,
     this.caption,
+    this.captionWidth,
     this.header,
+    this.headerWidth,
     this.gutter = 0,
     this.capIn,
     this.selection,
@@ -125,6 +128,13 @@ class MediaBubble extends StatefulWidget {
   /// The caption: the message's registered text body; null without text.
   final Widget? caption;
 
+  /// The width the [caption] takes at most `maxWidth` wide, without its
+  /// padding; null measures the plain text of [body] in [textStyle].
+  final double Function(BuildContext context, double maxWidth)? captionWidth;
+
+  /// The width the whole [header] takes, without its padding.
+  final double Function(BuildContext context)? headerWidth;
+
   /// The sender's name, for where the media's policy puts it; null without
   /// one.
   final Widget Function(MediaHeaderPlace place)? header;
@@ -166,6 +176,19 @@ class _MediaBubbleState extends State<MediaBubble> {
   ChatReceivedLinkPreview _received = ChatReceivedLinkPreview.none;
   LinkPreviewRequest? _lookup;
   MediaLayoutInput? _input;
+
+  /// The caption's width as last measured, and what it was measured of.
+  (
+    ({
+      String body,
+      TextStyle style,
+      TextScaler scaler,
+      TextDirection direction,
+      double maxWidth,
+    }),
+    double,
+  )?
+  _measured;
   MediaLayout? _layout;
 
   @override
@@ -244,6 +267,23 @@ class _MediaBubbleState extends State<MediaBubble> {
   // [maxWidth], with its padding.
   double? _captionWidthOf(double maxWidth) {
     if (widget.caption == null) return null;
+    if (widget.captionWidth case final measure?) {
+      final of = (
+        body: widget.body,
+        style: widget.textStyle,
+        scaler: MediaQuery.textScalerOf(context),
+        direction: Directionality.of(context),
+        maxWidth: maxWidth - widget.textPadding.horizontal,
+      );
+      if (_measured case (final last, final width) when last == of) {
+        return width;
+      }
+      final width =
+          measure(context, math.max(0, of.maxWidth)) +
+          widget.textPadding.horizontal;
+      _measured = (of, width);
+      return width;
+    }
     final text = RichTextMarkdown.decode(widget.body).plain;
     if (text.isEmpty) return null;
     final painter = TextPainter(
@@ -254,6 +294,51 @@ class _MediaBubbleState extends State<MediaBubble> {
     final width = painter.width + widget.textPadding.horizontal;
     painter.dispose();
     return width;
+  }
+
+  // What the bubble of a text holds beside its [card]: the widest of the
+  // text, the name, and the chips or the time that has a line of its own.
+  double? _besideCardOf(
+    double maxWidth, {
+    required MediaLinkPreviewInput? card,
+    required bool timeInText,
+  }) {
+    final text = _captionWidthOf(maxWidth);
+    if (text == null) return null;
+    final padding = widget.textPadding.horizontal;
+    final time = MessageMeta.sizeOf(
+      context,
+      createdAt: widget.createdAt,
+      delivery: widget.delivery,
+      edited: widget.edited,
+    );
+    // A desktop card has the name end with it.
+    final nameWidens =
+        card == null ||
+        widget.host.policy.family != MessageMediaPlatform.desktop;
+    return math.min(
+      maxWidth,
+      [
+        text,
+        if (widget.headerWidth case final name? when nameWidens)
+          name(context) + padding,
+        if (widget.reactions case final of? when widget._hasReactions)
+          math.max(
+            MediaBubble._minReactionsWidth,
+            ReactionChipsGeometry.of(
+                  context,
+                  of.reactions,
+                  kind: of.chat.kind,
+                  message: ReactionMessageKind.text,
+                  maxWidth: math.max(0, maxWidth - padding),
+                  time: time,
+                ).size.width +
+                padding,
+          )
+        else if (timeInText)
+          time.width + padding,
+      ].fold<double>(0, math.max),
+    );
   }
 
   // The time pill's content width: the meta as it lays out (the time, and
@@ -512,7 +597,13 @@ class _MediaBubbleState extends State<MediaBubble> {
         displaySize: screen,
         widthClass: ChromeWidthClass.of(context),
         maxContentWidth: maxWidth,
-        captionWidth: _captionWidthOf(maxWidth),
+        captionWidth: _items.isEmpty
+            ? _besideCardOf(
+                maxWidth,
+                card: card,
+                timeInText: card == null || invertMedia,
+              )
+            : _captionWidthOf(maxWidth),
         linkPreview: card,
         isOutgoing: widget.isOutgoing,
         playing: playing,
@@ -564,6 +655,10 @@ class _MediaBubbleState extends State<MediaBubble> {
       );
       final input = composition.inputFor(base);
       final layout = _layoutOf(input);
+      // The bubble's width: its media's, or its text's without any.
+      final contentWidth = layout.size.isEmpty
+          ? layout.widthMetrics?.captionMaxWidth ?? 0
+          : layout.size.width + 2 * widget.host.policy.corners.bubbleInset;
       final time = DeliveryMeta(
         createdAt: widget.createdAt,
         color: widget.metaColor,
@@ -717,13 +812,11 @@ class _MediaBubbleState extends State<MediaBubble> {
               ],
             ),
             if (widget.reactions case final reactions? when inBubble)
-              SizedBox(
-                width: widget._hasReactions
-                    ? math.max(
-                        layout.size.width,
-                        MediaBubble._minReactionsWidth,
-                      )
-                    : layout.size.width,
+              _GrowingWidth(
+                width: math.max(
+                  contentWidth,
+                  widget._hasReactions ? MediaBubble._minReactionsWidth : 0,
+                ),
                 child: MessageReactionChips(
                   of: reactions,
                   kind: kind,
@@ -771,19 +864,29 @@ class _MediaBubbleState extends State<MediaBubble> {
         null => placed,
       };
       final surface = widget.quickReaction?.call(marked) ?? marked;
+      // One shape wherever the chips go, and with none of them too: the
+      // media stays mounted, the first chip opens its row and the last one
+      // closes it.
       final below = switch (widget.reactions) {
-        final reactions? when !inBubble && widget._hasReactions => Column(
+        final reactions? => Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: widget.isOutgoing
               ? CrossAxisAlignment.end
               : CrossAxisAlignment.start,
           children: [
             surface,
-            SizedBox(height: chipPolicy.gapAbove(kind)),
-            MessageReactionChips(of: reactions, kind: kind),
+            if (!inBubble)
+              MessageReactionChips(
+                of: reactions,
+                kind: kind,
+                resizes: true,
+                padding: EdgeInsetsDirectional.only(
+                  top: chipPolicy.gapAbove(kind),
+                ),
+              ),
           ],
         ),
-        _ => surface,
+        null => surface,
       };
       // Beside the bubble the badge still answers through the media's hit
       // order: the message's row is where a press is looked up.
@@ -796,6 +899,37 @@ class _MediaBubbleState extends State<MediaBubble> {
         },
       );
     },
+  );
+}
+
+/// [child] laid out [width] wide, in a box that goes to a new width along the
+/// change of the reactions: a bubble widened by its first chip grows both
+/// ways at once.
+class _GrowingWidth extends StatelessWidget {
+  const _GrowingWidth({required this.width, required this.child});
+
+  final double width;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(end: width),
+    duration: ReactionChips.changeTimeIn(context),
+    curve: ChatMessageChangeParams.curve,
+    builder: (context, shown, child) => ClipRect(
+      clipBehavior: shown == width ? Clip.none : Clip.hardEdge,
+      child: SizedBox(
+        width: shown,
+        child: OverflowBox(
+          alignment: AlignmentDirectional.topStart,
+          minWidth: width,
+          maxWidth: width,
+          fit: OverflowBoxFit.deferToChild,
+          child: child,
+        ),
+      ),
+    ),
+    child: child,
   );
 }
 

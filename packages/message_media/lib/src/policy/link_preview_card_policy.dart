@@ -837,6 +837,10 @@ final class LinkPreviewEnlargeButton {
 /// | [time] / [timeLineHeight] / [timeSpacing] / [timeBelow] | The time when the card ends the bubble |
 /// | [mirrorsInRtl] | Whether the thumbnail moves to the trailing side in a right-to-left chat |
 ///
+/// Whatever [width] says, the card of a message without items is at least as
+/// wide as what the bubble holds beside it
+/// (`MediaLayoutInput.captionWidth`): both end together.
+///
 /// [layout] turns a page into the `linkPreview` block: nothing for a
 /// removed or empty page, else the card's geometry and its media as an
 /// ordinary cell, keyed by `MediaItemId.linkPreviewOf`.
@@ -983,9 +987,7 @@ final class LinkPreviewCardPolicy {
     required MediaBoxSizing box,
   }) {
     final preview = input.linkPreview;
-    if (preview == null) return null;
-    final page = preview.page;
-    if ((preview.options?.removed ?? false) || isEmpty(page)) return null;
+    if (preview == null || !shows(preview)) return null;
     MediaTrace.begin(MediaTrace.cardLayout);
     final block = _layout(input, preview, top: top, box: box);
     MediaTrace.end(MediaTrace.cardLayout);
@@ -1043,6 +1045,14 @@ final class LinkPreviewCardPolicy {
     }
     return TextSpan(style: style, children: children);
   }
+
+  /// Whether [preview] draws a card: none for no preview, a removed one or an
+  /// empty page.
+  static bool shows(MediaLinkPreviewInput? preview) => switch (preview) {
+    MediaLinkPreviewInput(:final page, :final options) =>
+      !(options?.removed ?? false) && !isEmpty(page),
+    null => false,
+  };
 
   /// Whether [page] has nothing to show: no card is drawn for it.
   static bool isEmpty(LinkPreview page) =>
@@ -1201,7 +1211,22 @@ final class LinkPreviewCardPolicy {
         input.cardIsLast && time == LinkPreviewTimePlacement.belowCard
         ? input.chrome.timeWidth + m.textInset.horizontal
         : 0.0;
-    final cardWidth = math.min(cardMax, math.max(fitted, timeHeld));
+    // The card goes to the bubble's end: a text wider than it, which may go
+    // on past the card's own budget, takes it along.
+    final filled = switch (input.captionWidth) {
+      final text? when input.hasText && input.items.isEmpty =>
+        math.min(
+              text,
+              math.min(input.contentWidth, m.maxWidth ?? double.infinity),
+            ) -
+            outerLeft -
+            outerRight,
+      _ => 0.0,
+    };
+    final cardWidth = math.max(
+      math.min(cardMax, math.max(fitted, timeHeld)),
+      filled,
+    );
 
     // The text at the card's width.
     final rtl = preview.textDirection == TextDirection.rtl && mirrorsInRtl;
