@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.d
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
 import 'package:chat_ui/chat_ui.dart' show MessageMenuDelivery;
 import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart' show MediaItemFixtures;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/seed_capabilities.dart';
@@ -227,6 +228,34 @@ void main() {
       expect(factsOf(album).content, EditableContent.photo);
       expect(factsOf(album).isInAlbum, isTrue);
       expect(factsOf(album, item: video).content, EditableContent.video);
+    });
+  });
+
+  group('a photo opened once', () {
+    final message = ChatMessage$User(
+      id: 1,
+      sender: 'me',
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+      content: '',
+      media: [MediaItemFixtures.photo(lifetime: MediaLifetime.once)],
+    );
+
+    test('stays in the chat, whatever the server flags', () {
+      expect(message.selfDestructs, isTrue);
+      expect(message.staysInChat, isTrue);
+      expect(_message('hello').staysInChat, isFalse);
+    });
+
+    test('gives its place to no other media', () {
+      expect(
+        MessageEditability.factsOf(
+          message,
+          isOwn: true,
+          describe: BundledPacks.describe,
+        ).selfDestructs,
+        isTrue,
+      );
     });
   });
 

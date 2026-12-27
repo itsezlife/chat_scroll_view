@@ -63,6 +63,19 @@ void main() {
     expect(host.server!.countOf(_heart)!.count, 2);
   });
 
+  test('a message that takes none offers no strip and sends nothing', () {
+    host.takesReactions = false;
+    expect(
+      reactions.stripAt(_row, setOrder: const [_heart, _thumb]).reactions,
+      isEmpty,
+    );
+    expect(
+      reactions.react(_row, _heart, ReactionTrigger.pick),
+      isA<ReactionTapResult$Denied>(),
+    );
+    expect(host.sent, isEmpty);
+  });
+
   test("the user's date on a choice stays from one read to the next; a later "
       'choice has its own', () {
     reactions.react(_row, _heart, ReactionTrigger.pick);
@@ -203,6 +216,11 @@ final class _Host implements ChatReactionsHost {
 
   @override
   final ReactorsSource reactors = FakeReactorsSource(const {});
+
+  bool takesReactions = true;
+
+  @override
+  bool takesReactionsAt(int id) => takesReactions;
 
   @override
   int? serverIdAt(int id) => id == _row ? _message : null;

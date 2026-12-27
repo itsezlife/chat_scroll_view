@@ -18,6 +18,7 @@ final class ChatReactionsHost$Outbox implements ChatReactionsHost {
     required ChatActions actions,
     required UserId Function() me,
     required this.reactors,
+    required bool Function(int id) takesReactionsAt,
     required int? Function(int id) serverIdAt,
     required MessageReactions? Function(int id) serverReactionsAt,
     required void Function(
@@ -30,6 +31,7 @@ final class ChatReactionsHost$Outbox implements ChatReactionsHost {
     required void Function() onRulesRefused,
   }) : _actions = actions,
        _me = me,
+       _takesReactionsAt = takesReactionsAt,
        _serverIdAt = serverIdAt,
        _serverReactionsAt = serverReactionsAt,
        _keep = keep,
@@ -42,6 +44,7 @@ final class ChatReactionsHost$Outbox implements ChatReactionsHost {
 
   final ChatActions _actions;
   final UserId Function() _me;
+  final bool Function(int id) _takesReactionsAt;
   final int? Function(int id) _serverIdAt;
   final MessageReactions? Function(int id) _serverReactionsAt;
   final void Function(
@@ -97,6 +100,9 @@ final class ChatReactionsHost$Outbox implements ChatReactionsHost {
       customAvailable: rights.customReactions.isAllowed,
     );
   }
+
+  @override
+  bool takesReactionsAt(int id) => _takesReactionsAt(id);
 
   @override
   int? serverIdAt(int id) => _serverIdAt(id);

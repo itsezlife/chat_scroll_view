@@ -61,6 +61,10 @@ abstract interface class ChatReactionsHost {
   /// What the chat allows the user now.
   ReactionRules get rules;
 
+  /// Whether the message at row [id] takes reactions, whatever the chat's
+  /// [rules]: one that goes once it was opened does not.
+  bool takesReactionsAt(int id);
+
   /// The server's id of the message at row [id]; null for one still sending,
   /// failed or not held.
   int? serverIdAt(int id);
@@ -177,7 +181,7 @@ final class ChatReactions {
       effective: effectiveAt(id),
       mode: rules.mode,
       limits: rules.limits,
-      canReact: rules.canReact,
+      canReact: rules.canReact && _host.takesReactionsAt(id),
       customAvailable: rules.customAvailable,
     );
   }
@@ -206,7 +210,7 @@ final class ChatReactions {
       reaction: reaction,
       limits: rules.limits,
       mode: rules.mode,
-      canReact: rules.canReact,
+      canReact: rules.canReact && _host.takesReactionsAt(id),
       customAvailable: rules.customAvailable,
     );
   }

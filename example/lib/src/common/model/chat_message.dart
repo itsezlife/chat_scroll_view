@@ -300,6 +300,13 @@ extension ChatMessageExtension on IChatMessage {
     _ => false,
   };
 
+  /// Whether what the message has goes once it was opened.
+  bool get selfDestructs => media.any((item) => item.lifetime.isLimited);
+
+  /// Whether nothing of the message may leave the chat: it is protected, or
+  /// goes once it was opened.
+  bool get staysInChat => isProtected || selfDestructs;
+
   /// The message's media items ([ChatMessage$User.media]); none for any other
   /// message.
   List<MediaItem> get media => switch (this) {

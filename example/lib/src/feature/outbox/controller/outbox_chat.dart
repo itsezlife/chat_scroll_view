@@ -302,6 +302,8 @@ final class OutboxChat {
       actions: _actions,
       me: () => _session.user?.id ?? const UserId(0),
       reactors: _reactors,
+      takesReactionsAt: (id) =>
+          !(_$source?.getMessage(id)?.selfDestructs ?? false),
       serverIdAt: (id) => switch (_$binding) {
         final binding?
             when _$source?.getMessage(id) is ChatMessage$User &&

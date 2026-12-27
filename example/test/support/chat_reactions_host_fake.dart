@@ -34,6 +34,9 @@ final class ChatReactionsHost$Fake extends Fake implements ChatReactionsHost {
   ReactionRules get rules => const ReactionRules();
 
   @override
+  bool takesReactionsAt(int id) => true;
+
+  @override
   int? serverIdAt(int id) => id;
 
   @override

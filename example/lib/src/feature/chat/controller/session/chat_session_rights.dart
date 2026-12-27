@@ -59,7 +59,7 @@ final class ChatSession$Rights {
         feedback: host.feedback,
         selection: selection,
         messageProtected: (id) =>
-            chat.source.getMessage(id)?.isProtected ?? false,
+            chat.source.getMessage(id)?.staysInChat ?? false,
       ),
       (protection) => protection.dispose(),
     );

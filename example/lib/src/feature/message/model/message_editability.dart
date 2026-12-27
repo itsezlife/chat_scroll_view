@@ -56,7 +56,8 @@ abstract final class MessageEditability {
     isOwn: isOwn,
     isSent: delivery == MessageMenuDelivery.sent,
     isInAlbum: message.media.length > 1,
-    isProtected: message.isProtected,
+    isProtected: message.staysInChat,
+    selfDestructs: message.selfDestructs,
   );
 
   static EditableContent _contentOf(
