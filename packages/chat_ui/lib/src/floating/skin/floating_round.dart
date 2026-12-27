@@ -134,12 +134,14 @@ class _FloatingRoundState extends State<FloatingRound>
 
   void _listen(FloatingRound to) {
     to.controller.addListener(_changed);
+    to.controller.addMoveListener(_tellTime);
     to.controller.window.addListener(_changed);
     to.areas?.addListener(_changed);
   }
 
   void _unlisten(FloatingRound from) {
     from.controller.removeListener(_changed);
+    from.controller.removeMoveListener(_tellTime);
     from.controller.window.removeListener(_changed);
     from.areas?.removeListener(_changed);
   }

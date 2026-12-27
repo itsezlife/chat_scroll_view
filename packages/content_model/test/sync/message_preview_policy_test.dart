@@ -72,7 +72,7 @@ void main() {
       expect(thumbs(lists, MediaItemFixtures.round()), [1, 1, 1, 1]);
       expect(
         thumbs(lists, MediaItemFixtures.round(lifetime: MediaLifetime.once)),
-        [1, 0, 1, 1],
+        [0, 0, 0, 0],
       );
       expect(thumbs(lists, MediaItemFixtures.voice()), [0, 0, 0, 0]);
     });
@@ -109,7 +109,7 @@ void main() {
       expect(thumbs(replies, MediaItemFixtures.round()), [1, 1, 1, 1]);
       expect(
         thumbs(replies, MediaItemFixtures.round(lifetime: MediaLifetime.once)),
-        [1, 0, 1, 1],
+        [0, 0, 0, 0],
       );
     });
   });

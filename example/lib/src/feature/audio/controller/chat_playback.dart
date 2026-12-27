@@ -193,6 +193,13 @@ final class ChatPlayback implements MessageSounds {
     onRefused?.call(refusal);
   }
 
+  /// Whether the account says that the message [id] was opened, and it was not
+  /// by this device.
+  bool wasOpenedElsewhere(int id) => switch (_source.getMessage(id)) {
+    ChatMessage$User(contentOpened: true) => !_app.openedContent.has(chat, id),
+    _ => false,
+  };
+
   /// The message [item] is in; null for one no row showed, or that is gone.
   int? messageOf(MediaItemId item) => switch (_$messages[item]) {
     final id? when _holds(id, item) => id,

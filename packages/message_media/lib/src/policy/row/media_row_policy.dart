@@ -52,7 +52,8 @@ enum MediaViewOncePlay {
 ///
 /// | Round row | [android] | [ios] | [desktop] | [web] |
 /// | --- | --- | --- | --- | --- |
-/// | Silent loop when idle | with autoplay | the same, not when seen once | with autoplay | with autoplay |
+/// | Silent loop when idle | with autoplay | with autoplay | with autoplay | with autoplay |
+/// | One seen once, sent or received | covered and still, its length told | the same, no length | covered and still, its length told | the same |
 /// | Grows to | the shorter side − 28, keyboard down, portrait | 404, or the width − 20 | — | — |
 /// | Clock, active | remaining | elapsed | remaining, the started second counted | remaining |
 /// | Mark while silent | — | — | — | a crossed speaker |

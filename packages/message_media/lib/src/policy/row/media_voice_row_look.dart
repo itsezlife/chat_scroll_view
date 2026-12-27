@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show Offset, Rect, Size;
+import 'dart:ui' show Offset, Path, PathOperation, Rect, Size;
 
 import 'package:flutter/animation.dart' show Cubic;
 import 'package:flutter/foundation.dart';
@@ -355,6 +355,15 @@ final class MediaOnceMark {
 
   /// How many dashes the dashed side has.
   final int dashes;
+
+  /// [control], a path around [centre], without the room around the mark.
+  Path cutFrom(Path control, {required Offset centre}) => Path.combine(
+    PathOperation.difference,
+    control,
+    Path()..addOval(
+      Rect.fromCircle(center: centre + shift, radius: radius + clear),
+    ),
+  );
 
   @override
   bool operator ==(Object other) =>

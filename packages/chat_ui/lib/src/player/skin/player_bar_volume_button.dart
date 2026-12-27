@@ -80,7 +80,6 @@ class _PlayerBarVolumeButtonState extends State<PlayerBarVolumeButton>
     return MouseRegion(
       onEnter: (_) => _over(),
       onExit: (_) => _left(),
-      opaque: false,
       child: OverlayPortal(
         controller: _portal,
         overlayChildBuilder: _overlay,

@@ -96,6 +96,18 @@ void main() {
     expect(playback.intents.where((it) => it.name == 'setSpeed'), isEmpty);
   });
 
+  test('V-30: one paused at its start runs forward, one at its end back', () {
+    for (final (at, forward) in [(0, true), (60000, false)]) {
+      put(MediaPlaybackPhase.paused, at: at);
+      expect(begin(forward: forward), isTrue);
+      session
+        ..advance(Duration.zero)
+        ..advance(_ms(200));
+      expect(session.state.value?.moved, _ms(600));
+      session.end();
+    }
+  });
+
   test('V-30: back moves the position each 350 ms, and once more at the '
       'end', () {
     put(MediaPlaybackPhase.playing);

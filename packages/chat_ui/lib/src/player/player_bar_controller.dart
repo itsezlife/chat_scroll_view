@@ -104,7 +104,8 @@ typedef PlayerBarVeto =
 /// ## Listeners
 ///
 /// [addListener] hears [value] change; a position that moves changes nothing,
-/// so a line reads [position] while painting. [addOpenListener] hears where
+/// so a line reads [position] while painting, and [addMoveListener] hears that
+/// somebody moved it. [addOpenListener] hears where
 /// the user wants to go, [addNoticeListener] what to tell them and
 /// [addSpeedMenuListener] that the speed menu opens. A listener added twice
 /// hears once. After [dispose] every call is a silent no-op.
@@ -185,6 +186,8 @@ final class PlayerBarController
   final ControllerListeners<ValueChanged<PlayerBarNotice>> _noticeListeners =
       ControllerListeners();
   final ControllerListeners<VoidCallback> _speedMenuListeners =
+      ControllerListeners();
+  final ControllerListeners<VoidCallback> _moveListeners =
       ControllerListeners();
 
   /// The slot the bar shows, null while it is hidden.
@@ -270,6 +273,13 @@ final class PlayerBarController
   @override
   void removeListener(VoidCallback listener) =>
       _$state.removeListener(listener);
+
+  @override
+  void addMoveListener(VoidCallback listener) => _moveListeners.add(listener);
+
+  @override
+  void removeMoveListener(VoidCallback listener) =>
+      _moveListeners.remove(listener);
 
   /// Hears where the user wants to go.
   void addOpenListener(ValueChanged<PlayerBarDestination> listener) =>
@@ -596,7 +606,13 @@ final class PlayerBarController
     }
     _waitLoading(held is PlaybackSlotState$Loading ? held.item : null);
     _$state.value = _stateOf(slot, held);
+    if (held.position == _movedTo) return;
+    _movedTo = held.position;
+    _moveListeners.tell((listener) => listener());
   }
+
+  /// Where the shown item was moved last.
+  Duration? _movedTo;
 
   void _follow(PlaybackItem? item) {
     _shownItem = item;
@@ -710,6 +726,7 @@ final class PlayerBarController
     _openListeners.close();
     _noticeListeners.close();
     _speedMenuListeners.close();
+    _moveListeners.close();
     _$state.dispose();
   }
 }

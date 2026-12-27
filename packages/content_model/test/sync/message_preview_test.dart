@@ -342,6 +342,17 @@ void main() {
     expect(stays.toSpent(), same(stays));
   });
 
+  test('what goes once opened has no picture, whatever made its preview', () {
+    const thumb = MessagePreviewThumb(ContentKey.document('r'), plays: true);
+    for (final kind in MessagePreviewKind.values) {
+      expect(
+        MessagePreview(kind: kind, thumbs: const [thumb], viewOnce: true),
+        MessagePreview(kind: kind, viewOnce: true),
+      );
+      expect(MessagePreview(kind: kind, thumbs: const [thumb]).thumbs, [thumb]);
+    }
+  });
+
   group('media that stays for some seconds once opened', () {
     final openedAt = DateTime.utc(2026, 1, 1, 12);
     MessagePreview of(

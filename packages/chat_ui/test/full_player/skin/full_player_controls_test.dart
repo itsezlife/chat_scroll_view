@@ -52,6 +52,19 @@ void main() {
     expect(rig.wordsIn(part(FullPlayerPart.total)), ['20:00']);
   });
 
+  testWidgets('a paused one follows a position that is moved elsewhere', (
+    tester,
+  ) async {
+    final rig = await android(tester);
+    rig.rig.full.toggle();
+    await tester.pumpAndSettle();
+    rig.rig.player.music.seekTo(const Duration(minutes: 10));
+    await tester.pump();
+    expect(rig.wordsIn(part(FullPlayerPart.elapsed)), ['10:00']);
+    final line = tester.state<FullPlayerLineState>(find.byType(FullPlayerLine));
+    expect(line.frame.played.right, closeTo(line.frame.track.center.dx, 1));
+  });
+
   testWidgets('iOS: the second time counts down', (tester) async {
     final rig = await ios(tester);
     rig.rig.player.music.position = const Duration(seconds: 65);

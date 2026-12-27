@@ -12,6 +12,13 @@ abstract interface class PlayerControls implements Listenable {
   /// Where the item is now, or where the user holds it; read while painting.
   Duration get position;
 
+  /// Hears that [position] was moved rather than went on: also of an item that
+  /// stands, by whoever moved it.
+  void addMoveListener(VoidCallback listener);
+
+  /// Stops [listener] from hearing it.
+  void removeMoveListener(VoidCallback listener);
+
   /// The rules of the speed button; null for no button.
   PlayerBarSpeedRule? get speedRule;
 

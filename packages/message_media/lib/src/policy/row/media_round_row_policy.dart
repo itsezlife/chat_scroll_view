@@ -264,7 +264,8 @@ final class MediaRoundRowPolicy {
     this.look = MediaRoundRowLook.android,
     this.scan = const MediaRoundScan(),
     this.slots = const MediaRoundRowSlots(),
-    this.loopsViewOnce = true,
+    this.veilsViewOnce = true,
+    this.timesViewOnce = true,
     this.growth,
     this.mutedMark = false,
     this.follow = MediaQueueFollow.never,
@@ -316,7 +317,7 @@ final class MediaRoundRowPolicy {
     ),
     look: MediaRoundRowLook.ios,
     buffering: MediaRowBuffering(first: Duration(milliseconds: 750)),
-    loopsViewOnce: false,
+    timesViewOnce: false,
     growth: MediaRoundGrowth(maxSize: 404, widthMargin: 20),
     follow: MediaQueueFollow(bothVisible: true),
     volumeStart: MediaVolumeStart.ios,
@@ -374,8 +375,13 @@ final class MediaRoundRowPolicy {
   /// The host's builders of its parts.
   final MediaRoundRowSlots slots;
 
-  /// Whether a round that is seen once loops silently before it is opened.
-  final bool loopsViewOnce;
+  /// Whether one that goes once it is opened is covered until then, whoever
+  /// sent it: a spoiler's cover that no tap takes off, over a picture that
+  /// stands still.
+  final bool veilsViewOnce;
+
+  /// Whether a covered one tells its length.
+  final bool timesViewOnce;
 
   /// How it grows while it plays, or null when it keeps its size.
   final MediaRoundGrowth? growth;
@@ -401,7 +407,10 @@ final class MediaRoundRowPolicy {
   /// Whether an idle round of [lifetime] loops silently, where the chat
   /// lets media [autoplay].
   bool loops({required bool autoplay, required MediaLifetime lifetime}) =>
-      autoplay && (loopsViewOnce || !lifetime.isLimited);
+      autoplay && !veils(lifetime);
+
+  /// Whether a round of [lifetime] is covered.
+  bool veils(MediaLifetime lifetime) => veilsViewOnce && lifetime.isLimited;
 
   /// This policy with some parts replaced; [growth] is cleared with
   /// [replaceGrowth], [volumeStart] with [replaceVolumeStart].
@@ -412,7 +421,8 @@ final class MediaRoundRowPolicy {
     MediaRoundRowLook? look,
     MediaRoundScan? scan,
     MediaRoundRowSlots? slots,
-    bool? loopsViewOnce,
+    bool? veilsViewOnce,
+    bool? timesViewOnce,
     MediaRoundGrowth? growth,
     bool replaceGrowth = false,
     bool? mutedMark,
@@ -429,7 +439,8 @@ final class MediaRoundRowPolicy {
     look: look ?? this.look,
     scan: scan ?? this.scan,
     slots: slots ?? this.slots,
-    loopsViewOnce: loopsViewOnce ?? this.loopsViewOnce,
+    veilsViewOnce: veilsViewOnce ?? this.veilsViewOnce,
+    timesViewOnce: timesViewOnce ?? this.timesViewOnce,
     growth: replaceGrowth ? growth : growth ?? this.growth,
     mutedMark: mutedMark ?? this.mutedMark,
     follow: follow ?? this.follow,

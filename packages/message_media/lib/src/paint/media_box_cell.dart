@@ -160,28 +160,11 @@ class MediaBoxCell extends StatelessWidget {
     final veiled = data.item.isVeiled;
     return AssetViewSkin(
       // Under the badge and the control, over the picture: what it covers is
-      // never seen in the row. A cover that fails is opaque.
+      // never seen in the row.
       reveal: veiled
           ? (context, state, picture) => Stack(
               fit: StackFit.expand,
-              children: [
-                picture,
-                MediaBuildGuard.run(
-                  MediaBuilder.spoiler,
-                  item: data.item,
-                  correlation: data.correlation,
-                  build: () => (slots?.spoiler ?? MediaSpoilerCover.builder)(
-                    context,
-                    MediaSpoilerData(
-                      chrome: chrome,
-                      reveal: kAlwaysDismissedAnimation,
-                      origin: data.cell.rect.size.center(Offset.zero),
-                      form: slots?.reveal ?? const MediaSpoilerReveal.circle(),
-                    ),
-                  ),
-                  fallback: const ColoredBox(color: Color(0xFF000000)),
-                ),
-              ],
+              children: [picture, veilOf(context, data)],
             )
           : null,
       badge: (context, state, stock) => guarded(
@@ -226,6 +209,38 @@ class MediaBoxCell extends StatelessWidget {
           ),
         ),
       },
+    );
+  }
+
+  /// The cover of [data]'s item, one that goes after it is opened, over
+  /// [cell], or over [data]'s own: the slots' spoiler, which nothing takes off.
+  /// One that fails is opaque.
+  static Widget veilOf(
+    BuildContext context,
+    MediaCellData data, {
+    MediaCell? cell,
+  }) {
+    final covered = cell ?? data.cell;
+    final slots = data.chrome;
+    return MediaBuildGuard.run(
+      MediaBuilder.spoiler,
+      item: data.item,
+      correlation: data.correlation,
+      build: () => (slots?.spoiler ?? MediaSpoilerCover.builder)(
+        context,
+        MediaSpoilerData(
+          chrome: MediaChromeData(
+            cell: covered,
+            item: data.item,
+            family: data.family,
+            downloadContext: data.downloadContext,
+          ),
+          reveal: kAlwaysDismissedAnimation,
+          origin: covered.rect.size.center(Offset.zero),
+          form: slots?.reveal ?? const MediaSpoilerReveal.circle(),
+        ),
+      ),
+      fallback: const ColoredBox(color: Color(0xFF000000)),
     );
   }
 

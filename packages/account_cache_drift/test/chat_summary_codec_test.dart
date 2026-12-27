@@ -30,7 +30,6 @@ void main() {
       ],
       fileName: 'a.pdf',
       emoji: '\u{1F44D}',
-      viewOnce: true,
     ),
     outgoing: true,
   );
@@ -49,7 +48,11 @@ void main() {
         id: top.id,
         sender: top.sender,
         date: top.date,
-        preview: top.preview.toSpent(),
+        preview: const MessagePreview(
+          kind: MessagePreviewKind.photo,
+          count: 2,
+          viewOnce: true,
+        ).toSpent(),
         outgoing: top.outgoing,
       );
       expect(spent.preview.spent, isTrue);
@@ -101,10 +104,22 @@ void main() {
           ],
           'file': 'a.pdf',
           'emoji': '\u{1F44D}',
-          'viewOnce': true,
         },
         'outgoing': true,
       });
+    });
+
+    test('reads what goes once opened without the picture an earlier build '
+        'kept of it', () {
+      final read = topCodec.decode(
+        '{"v": 3, "id": 1, "sender": "s", "date": 1, "outgoing": true, '
+        '"preview": {"kind": "round_video", "count": 1, "text": {"text": ""}, '
+        '"thumbs": [{"key": "document:r:1", "plays": true, "spoiler": false}], '
+        '"viewOnce": true}}',
+      );
+      expect(read.preview.kind, MessagePreviewKind.roundVideo);
+      expect(read.preview.viewOnce, isTrue);
+      expect(read.preview.thumbs, isEmpty);
     });
 
     test('reads version 1, its preview a plain line', () {

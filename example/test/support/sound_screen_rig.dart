@@ -77,6 +77,7 @@ final class SoundScreenRig {
   /// words are what [speech] hears. A [voice] is recorded by the real session
   /// over it instead of the fake one.
   /// With [endsInPicture] the last message is a photo of that lifetime.
+  /// The viewers play videos on [videos].
   /// With [onServer] the voices are not on the device: the server has them,
   /// and it refuses what [refusals] names.
   static Future<SoundScreenRig> pump(
@@ -93,6 +94,7 @@ final class SoundScreenRig {
     SpeechRecogniser? speech,
     ChatDeliveryKind kind = ChatDeliveryKind.standard,
     Duration? peerReadDelay,
+    FakePlayerBackend? videos,
   }) async {
     final engines = FakePlayerBackend();
     final toneFiles = FakeToneFiles();
@@ -102,6 +104,10 @@ final class SoundScreenRig {
     final volumeKeys = FakePlaybackVolumeKeys();
     final samples = FakeSampleHands();
     FakeRecordSession? session;
+    final pool = switch (videos) {
+      final videos? => PlayerPool(backend: videos, arbiter: FakeSoundArbiter()),
+      null => null,
+    };
     final transfers = FakeOutboxTransfers();
     final dependencies = (await tester.runAsync(
       () => createTestDependencies(
@@ -111,6 +117,7 @@ final class SoundScreenRig {
         speech: (_) => speech,
         outboxTransfers: transfers,
         mediaLibrary: () => FakeMediaLibrary(assets: 1),
+        videoPlayers: pool == null ? null : () => pool,
         sound: () => SoundPorts(
           platform: platform,
           hands: FakeSoundHands(),
@@ -162,6 +169,7 @@ final class SoundScreenRig {
     // rest would never be disposed, and would hear the next tests' lifecycle.
     addTearDown(() async {
       dependencies.dispose();
+      pool?.dispose();
       for (var i = 0; i < 5; i++) {
         await tester.runAsync(pumpEventQueue);
         await tester.pump(const Duration(seconds: 1));
@@ -352,11 +360,15 @@ final class SoundScreenRig {
     await publish();
   }
 
-  /// Sends a photo picked to be viewed once, or as [timer] says.
+  /// Sends a photo picked to be viewed once, or as [timer] says; a video with
+  /// [isVideo].
   Future<void> sendPhotoOnce({
     AttachTimer timer = const AttachTimer.once(),
+    bool isVideo = false,
   }) async {
-    final item = AttachItems.photo('once', timer: timer);
+    final item = isVideo
+        ? AttachItems.video('once', timer: timer)
+        : AttachItems.photo('once', timer: timer);
     await tester.runAsync(() async {
       final path = File('assets/media_photos/harbour.jpg').absolute.path;
       dependencies.account.outbox
@@ -366,7 +378,7 @@ final class SoundScreenRig {
             bodies: ['From the pier'],
             prepared: {
               item.id: PreparedMedia(
-                kind: PreparedKind.photo,
+                kind: isVideo ? PreparedKind.video : PreparedKind.photo,
                 path: path,
                 isOriginal: false,
                 byteSize: File(path).lengthSync(),

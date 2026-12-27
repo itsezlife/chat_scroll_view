@@ -156,19 +156,22 @@ final class MessagePreviewThumb {
 final class MessagePreview {
   /// A preview of [kind], [count] items of it, with [text] and [thumbs].
   ///
-  /// [text] is taken as given; [MessagePreview.of] makes it one line.
+  /// [text] is taken as given; [MessagePreview.of] makes it one line. One that
+  /// is [viewOnce] has no thumbs, whatever [thumbs] says: nobody sees such a
+  /// picture until they open it, nor after.
   const MessagePreview({
     this.kind = MessagePreviewKind.text,
     this.count = 1,
     this.text = RichText.empty,
-    this.thumbs = const [],
+    List<MessagePreviewThumb> thumbs = const [],
     this.fileName,
     this.emoji,
     this.viewOnce = false,
     this.staysFor,
     this.goesAt,
     this.spent = false,
-  }) : assert(count >= 1, 'A preview names at least one item.');
+  }) : assert(count >= 1, 'A preview names at least one item.'),
+       thumbs = viewOnce ? const [] : thumbs;
 
   /// A preview of words only: [text] as one line.
   factory MessagePreview.text(String text) =>
@@ -189,7 +192,8 @@ final class MessagePreview {
   /// that goes after it was opened is [toOpened], its caption with it.
   ///
   /// A picture that goes once it was opened ([MediaItem.isVeiled]) is told by
-  /// its kind alone: no thumb and no caption.
+  /// its kind alone: no thumb and no caption. A round video that does has no
+  /// thumb either.
   ///
   /// A file or a voice message has no thumb. [fileName] is the first item's
   /// name, so an album of files reads as its first file, as one of a single
@@ -285,7 +289,8 @@ final class MessagePreview {
   /// question, a service line), with its inline entities.
   final RichText text;
 
-  /// The pictures shown before the text, at most [maxThumbs].
+  /// The pictures shown before the text, at most [maxThumbs]; none of a
+  /// message that is [viewOnce].
   final List<MessagePreviewThumb> thumbs;
 
   /// The name of the first item's file, or null.

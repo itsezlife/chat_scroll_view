@@ -2,10 +2,12 @@ import 'dart:math' as math;
 
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
-import 'package:content_model/content_model.dart' show MediaItemId;
+import 'package:content_model/content_model.dart'
+    show MediaItemId, MediaLifetime;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+import 'package:message_media/src/layout/media_corner_radii.dart';
 import 'package:message_media/src/layout/media_layout.dart';
 import 'package:message_media/src/layout/media_round_geometry.dart';
 import 'package:message_media/src/layout/media_transcript.dart';
@@ -14,6 +16,7 @@ import 'package:message_media/src/motion/media_round_wait.dart';
 import 'package:message_media/src/outgoing/media_send_state.dart';
 import 'package:message_media/src/paint/media_box_cell.dart';
 import 'package:message_media/src/paint/media_cell_builders.dart';
+import 'package:message_media/src/paint/media_once_mark_view.dart';
 import 'package:message_media/src/paint/media_picture_view.dart';
 import 'package:message_media/src/paint/media_playback_select.dart';
 import 'package:message_media/src/paint/media_round_clock.dart';
@@ -30,6 +33,8 @@ import 'package:message_media/src/policy/row/media_round_row_look.dart';
 import 'package:message_media/src/policy/row/media_round_row_policy.dart';
 import 'package:message_media/src/policy/row/media_round_row_slots.dart';
 import 'package:message_media/src/policy/row/media_row_policy.dart';
+import 'package:message_media/src/policy/row/media_voice_row_look.dart'
+    show MediaOnceMark;
 import 'package:mpx_core/mpx_core.dart';
 
 /// The default cell of a round video message.
@@ -39,6 +44,7 @@ import 'package:mpx_core/mpx_core.dart';
 /// | rests | the silent loop, the length, and a control only where it does not loop or is not here (`MediaRowPolicy.roundMarkOf`) |
 /// | is a slot's | the loop held on its last frame until the player has a picture ([MediaItemPlayback.pictureOf]), that picture over it; the ring, the time; grown where the layout grew it |
 /// | leaves the slot | the loop again, the ring on its way out |
+/// | goes once it is opened | its still picture under a spoiler's cover, a play control with the mark of one seen once |
 /// | has its transcript open | a voice row ([MediaVoiceRowCell]) with the picture in its disc and its time at the length |
 ///
 /// Where nothing plays pictures (`MediaItemPlayback.playsPictures`) the loop
@@ -212,6 +218,7 @@ class _MediaRoundCellState extends State<MediaRoundCell>
           _look.ring,
           isActive: active != null,
           isPaused: active?.phase == MediaPlaybackPhase.paused,
+          progress: _progressOf(active),
           isHeld: _isHeld,
           showsBars: _showsBars,
           movesBars: true,
@@ -267,6 +274,11 @@ class _MediaRoundCellState extends State<MediaRoundCell>
     final slots = _policy.slots;
     final openness = block.openness;
     final row = block.row;
+    final veiled = _policy.veils(data.item.lifetime);
+    // One that stays for some seconds is not seen once.
+    final mark = veiled && data.item.lifetime == MediaLifetime.once
+        ? _look.once
+        : null;
     Widget at(Rect rect, Widget child, {MediaRoundSlotBuilder? slot}) =>
         Positioned.fromRect(
           rect: rect,
@@ -328,31 +340,50 @@ class _MediaRoundCellState extends State<MediaRoundCell>
                   block: block,
                   wait: _wait,
                   extent: _look.controlExtent,
+                  mark: mark,
                 ),
               ),
             ),
+            if (mark case final mark?)
+              at(
+                Rect.fromCircle(
+                  center: circle.center + mark.shift,
+                  radius: mark.radius,
+                ),
+                IgnorePointer(
+                  child: MediaOnceMarkView(
+                    key: const ValueKey('once-mark'),
+                    mark: mark,
+                    disc: MediaLoadingStyleScope.resolve(
+                      context,
+                    ).status.discColor,
+                    color: const Color(0xFFFFFFFF),
+                  ),
+                ),
+              ),
             at(
               circle,
               MediaRoundScanView(itemId: data.item.id, look: _look.scan),
               slot: slots.scan,
             ),
-            Positioned(
-              left: block.geometry.clockLeft + block.rect.left - origin.dx,
-              top: block.geometry.clockTop + block.rect.top - origin.dy,
-              height: _look.clock.height,
-              child: Opacity(
-                opacity: 1 - openness,
-                child: () {
-                  final stock = MediaRoundClock(
-                    item: data.item,
-                    contentOpened: data.contentOpened,
-                    policy: _policy,
-                    motion: _motion,
-                  );
-                  return slots.clock?.call(context, data, stock) ?? stock;
-                }(),
+            if (!veiled || _policy.timesViewOnce)
+              Positioned(
+                left: block.geometry.clockLeft + block.rect.left - origin.dx,
+                top: block.geometry.clockTop + block.rect.top - origin.dy,
+                height: _look.clock.height,
+                child: Opacity(
+                  opacity: 1 - openness,
+                  child: () {
+                    final stock = MediaRoundClock(
+                      item: data.item,
+                      contentOpened: data.contentOpened,
+                      policy: _policy,
+                      motion: _motion,
+                    );
+                    return slots.clock?.call(context, data, stock) ?? stock;
+                  }(),
+                ),
               ),
-            ),
             if (block.button case final button?
                 when block.geometry.buttonOpacity > 0)
               at(
@@ -426,26 +457,41 @@ class _RoundPicture extends StatelessWidget {
         holdsWhileTickersOff: stands,
       ),
     );
-    return ClipOval(
-      child: MediaStillnessView(
-        item: item,
-        stills: round.stills,
-        builder: (context, {required stands}) => MediaPlaybackSelect(
-          state: MediaPlaybackSelect.stateOf(context, item.id),
-          select: (state) =>
-              playsPictures && state is MediaPlaybackState$Active,
-          builder: (context, active) => MediaRowPictureGate(
+    final picture = MediaStillnessView(
+      item: item,
+      stills: round.stills,
+      builder: (context, {required stands}) => MediaPlaybackSelect(
+        state: MediaPlaybackSelect.stateOf(context, item.id),
+        select: (state) => playsPictures && state is MediaPlaybackState$Active,
+        builder: (context, active) => MediaRowPictureGate(
+          itemId: item.id,
+          reports: active,
+          builder: (context, {required hasPicture}) => _RowPicture(
             itemId: item.id,
-            reports: active,
-            builder: (context, {required hasPicture}) => _RowPicture(
-              itemId: item.id,
-              shows: active && hasPicture,
-              outset: round.look.pictureOutset,
-              loop: loop(stands: stands || active),
-            ),
+            shows: active && hasPicture,
+            outset: round.look.pictureOutset,
+            loop: loop(stands: stands || active),
           ),
         ),
       ),
+    );
+    return ClipOval(
+      child: round.veils(item.lifetime)
+          ? Stack(
+              fit: StackFit.expand,
+              children: [
+                picture,
+                MediaBoxCell.veilOf(
+                  context,
+                  data,
+                  cell: data.cell.copyWith(
+                    rect: block.picture,
+                    radii: MediaCornerRadii.all(block.picture.shortestSide / 2),
+                  ),
+                ),
+              ],
+            )
+          : picture,
     );
   }
 }
@@ -489,12 +535,16 @@ class _RoundControl extends StatelessWidget {
     required this.block,
     required this.wait,
     required this.extent,
+    this.mark,
   });
 
   final MediaCellData data;
   final MediaBlock$Round block;
   final ValueListenable<MediaRoundWait> wait;
   final double extent;
+
+  /// The mark on it, which it leaves room for.
+  final MediaOnceMark? mark;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
@@ -517,15 +567,18 @@ class _RoundControl extends StatelessWidget {
               state,
               loops: data.autoplay,
             ),
-        builder: (context, mark) => ValueListenableBuilder(
+        builder: (context, shown) => ValueListenableBuilder(
           valueListenable: wait,
           builder: (context, wait, _) {
-            final (status, opacity) = switch (mark) {
-              final mark? => (mark, 1.0),
+            final (status, opacity) = switch (shown) {
+              final shown? => (shown, 1.0),
               null => (const MediaStatus.progress(null), wait.opacity),
             };
             if (opacity == 0) return const SizedBox.shrink();
-            final stock = MediaStatusControl(status: status, diameter: extent);
+            Widget stock = MediaStatusControl(status: status, diameter: extent);
+            if (mark case final mark?) {
+              stock = ClipPath(clipper: _MarkClipper(mark), child: stock);
+            }
             return Opacity(
               key: const ValueKey('round-control'),
               opacity: opacity,
@@ -541,6 +594,21 @@ class _RoundControl extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _MarkClipper extends CustomClipper<Path> {
+  const _MarkClipper(this.mark);
+
+  final MediaOnceMark mark;
+
+  @override
+  Path getClip(Size size) => mark.cutFrom(
+    Path()..addRect(Offset.zero & size),
+    centre: size.center(Offset.zero),
+  );
+
+  @override
+  bool shouldReclip(_MarkClipper oldClipper) => oldClipper.mark != mark;
 }
 
 /// The play glyph of a paused round.

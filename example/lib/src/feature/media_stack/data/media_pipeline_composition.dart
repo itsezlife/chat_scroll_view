@@ -154,10 +154,17 @@ abstract final class MediaPipelineComposition {
 /// players all read the one library here; whichever reads first makes it.
 final class DeviceLibrary {
   /// A library [make] makes, on the first read: the platform's where it has
-  /// one, unless given.
-  DeviceLibrary({MediaLibrary? Function()? make}) : _make = make ?? _platform;
+  /// one, unless given. The videos play on what [players] makes: the
+  /// platform's players unless given.
+  DeviceLibrary({
+    MediaLibrary? Function()? make,
+    PlayerPool Function()? players,
+  }) : _make = make ?? _platform,
+       _makePlayers = players;
 
   final MediaLibrary? Function() _make;
+  final PlayerPool Function()? _makePlayers;
+  late final PlayerPool? _$given = _makePlayers?.call();
   MediaLibrary? _$library;
   bool _$made = false;
 
@@ -184,13 +191,15 @@ final class DeviceLibrary {
   /// The same players for the media editor, which plays a picked file too
   /// ([pickedVideos]): there without a library as well (a desktop); null
   /// without a native player.
-  PlayerPool? get editorPlayers => $libraryPlayers(
-    library,
-    ranged: ranged,
-    clipsOf: clipsOf,
-    arbiter: sound,
-    route: playerSources,
-  );
+  PlayerPool? get editorPlayers =>
+      _$given ??
+      $libraryPlayers(
+        library,
+        ranged: ranged,
+        clipsOf: clipsOf,
+        arbiter: sound,
+        route: playerSources,
+      );
 
   /// Where a player reads each key's file: the user's picked and outgoing
   /// media where they are, the chats' own files ([files]), and the rest as

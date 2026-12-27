@@ -100,7 +100,7 @@ final class MediaRoundScanSession {
       _show(live);
       return;
     }
-    if (live.target <= Duration.zero || live.target >= live.length) {
+    if (live.isAtEnd) {
       end();
       return;
     }
@@ -185,6 +185,9 @@ class _Live {
   double? rate;
 
   Duration get target => forward ? from + moved : from - moved;
+
+  /// Whether it can go no further its way.
+  bool get isAtEnd => forward ? target >= length : target <= Duration.zero;
 
   double get share =>
       (target.inMicroseconds / length.inMicroseconds).clamp(0.0, 1.0);

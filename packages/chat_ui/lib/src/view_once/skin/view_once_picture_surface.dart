@@ -153,11 +153,6 @@ class _ViewerState extends State<_Viewer> {
   bool _wasOpen = false;
   ValueListenable<PlayerState>? _player;
 
-  // Looks for the end of a video's first pass: its player starts over by
-  // itself and tells nobody.
-  Timer? _pass;
-  Duration _at = Duration.zero;
-
   @override
   void initState() {
     super.initState();
@@ -168,7 +163,6 @@ class _ViewerState extends State<_Viewer> {
 
   @override
   void dispose() {
-    _pass?.cancel();
     _follow(null);
     _viewer.removeListener(_onViewer);
     final once = widget.once..removeListener(_onOnce);
@@ -225,29 +219,17 @@ class _ViewerState extends State<_Viewer> {
       return widget.once.arrived();
     }
     _follow(_viewer.videoLease?.state);
-    if (_player?.value.firstFrameRendered ?? false) {
-      _follow(null);
-      widget.once.arrived();
-      _watchPass();
-    }
+    _onPlayer();
   }
 
-  static const Duration _passStep = Duration(milliseconds: 100);
-
-  // A video that has seconds plays to its end, though they are over before.
-  void _watchPass() {
-    if (!widget.request.isTimed || _pass != null) return;
-    _pass = Timer.periodic(_passStep, (timer) {
-      final lease = _viewer.videoLease;
-      final length = lease?.state.value.duration;
-      if (lease == null || length == null) return;
-      final at = lease.position;
-      final wrapped = at < _at && _at > length - _passStep * 5;
-      _at = at;
-      if (!wrapped && lease.state.value.phase != PlayerPhase.ended) return;
-      timer.cancel();
-      widget.once.playedThrough();
-    });
+  // At its end a video closes or starts again, as the controller says.
+  void _onPlayer() {
+    final player = _player?.value;
+    if (!mounted || player == null) return;
+    if (player.firstFrameRendered) widget.once.arrived();
+    if (player.phase != PlayerPhase.ended) return;
+    widget.once.playedThrough();
+    if (widget.once.value is ViewOnceState$Shown) _viewer.videoLease?.play();
   }
 
   // The countdown is no button.
@@ -266,8 +248,8 @@ class _ViewerState extends State<_Viewer> {
 
   void _follow(ValueListenable<PlayerState>? player) {
     if (identical(player, _player)) return;
-    _player?.removeListener(_lookForPicture);
-    _player = player?..addListener(_lookForPicture);
+    _player?.removeListener(_onPlayer);
+    _player = player?..addListener(_onPlayer);
   }
 
   void _onOnce() {
@@ -301,10 +283,9 @@ class _ViewerState extends State<_Viewer> {
             bridge: _bridge,
             policy: base.copyWith(
               plainCloseSlides: true,
-              video: base.video.copyWith(
-                loops: (_, {required hasAudio}) => true,
-              ),
+              video: base.video.copyWith(loops: ViewerVideoRules.loopNever),
             ),
+            videoHost: const _VideoEnd(),
             scope: AssetCacheProvider.maybeOf(context),
             players: widget.chat.players,
             controller: _viewer,
@@ -352,6 +333,35 @@ class _ViewerState extends State<_Viewer> {
       ),
     );
   }
+}
+
+/// Leaves the end of a video to the surface: the viewer would go back to its
+/// first frame and show the controls.
+final class _VideoEnd implements ViewerVideoHost {
+  const _VideoEnd();
+
+  static final Listenable _never = Listenable.merge(const []);
+
+  @override
+  Listenable get changes => _never;
+
+  @override
+  bool leads(GalleryItem item) => true;
+
+  @override
+  bool usesEffects(GalleryItem item) => false;
+
+  @override
+  bool hasTimeline(GalleryItem item) => false;
+
+  @override
+  ViewerVideoHold? holdOf(GalleryItem item) => null;
+
+  @override
+  Widget? buildPicture(BuildContext context, GalleryItem item) => null;
+
+  @override
+  bool back() => false;
 }
 
 /// The words under the mark, while the viewer's bar shows.

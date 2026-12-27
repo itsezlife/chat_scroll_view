@@ -122,6 +122,8 @@ final class FullPlayerController
       ControllerListeners();
   final ControllerListeners<VoidCallback> _speedMenuListeners =
       ControllerListeners();
+  final ControllerListeners<VoidCallback> _moveListeners =
+      ControllerListeners();
   final ControllerListeners<VoidCallback> _closeListeners =
       ControllerListeners();
 
@@ -172,6 +174,13 @@ final class FullPlayerController
   @override
   void removeListener(VoidCallback listener) =>
       _$state.removeListener(listener);
+
+  @override
+  void addMoveListener(VoidCallback listener) => _moveListeners.add(listener);
+
+  @override
+  void removeMoveListener(VoidCallback listener) =>
+      _moveListeners.remove(listener);
 
   /// Hears what to tell the user: a new speed.
   @override
@@ -634,7 +643,13 @@ final class FullPlayerController
     if (held.item != _item) _follow(held.item);
     if (_wasTurned != _isTurned) _listTracks();
     _$state.value = _stateOf(held);
+    if (held.position == _movedTo) return;
+    _movedTo = held.position;
+    _moveListeners.tell((listener) => listener());
   }
+
+  /// Where the track was moved last.
+  Duration? _movedTo;
 
   FullPlayerState _stateOf(PlaybackSlotState$Holding held) {
     final item = held.item;
@@ -700,6 +715,7 @@ final class FullPlayerController
     }
     _noticeListeners.close();
     _speedMenuListeners.close();
+    _moveListeners.close();
     _closeListeners.close();
     _$state.dispose();
   }

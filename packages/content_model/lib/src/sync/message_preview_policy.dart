@@ -50,7 +50,6 @@ final class MessagePreviewForm {
     this.glyphs = const {},
     this.forwardedVoiceGlyph = true,
     this.songThumb = false,
-    this.viewOnceThumb = true,
     this.namesViewOnce = false,
     this.marksUnlistened = false,
   });
@@ -81,9 +80,6 @@ final class MessagePreviewForm {
 
   /// Whether a song shows its cover.
   final bool songThumb;
-
-  /// Whether a round video that can be seen once shows its picture.
-  final bool viewOnceThumb;
 
   /// Whether a recording that can be opened once has a word of its own.
   final bool namesViewOnce;
@@ -124,9 +120,11 @@ final class MessagePreviewForm {
         .join(separator);
   }
 
-  /// Whether [item]'s picture is one of the preview's thumbs.
+  /// Whether [item]'s picture is one of the preview's thumbs. One that goes
+  /// once it is opened never is.
   bool showsThumb(MediaItem item) => switch (item.kind) {
-    MediaItemKind.round => viewOnceThumb || !item.lifetime.isLimited,
+    _ when item.lifetime.isLimited => false,
+    MediaItemKind.round => true,
     MediaItemKind.audio => songThumb,
     final kind => kind.isPicture,
   };
@@ -146,7 +144,8 @@ final class MessagePreviewForm {
 /// | A recording's caption | after the glyph | after the glyph | after the word | after the word |
 /// | A song | "performer - title", missing ones named | "title — performer" | "performer – title", a missing title named | "title - performer" |
 /// | A song's cover | no | yes | no | no |
-/// | A round video's picture | yes | not when seen once | yes | yes |
+/// | A round video's picture | yes | yes | yes | yes |
+/// | The picture of what goes once opened | no | no | no | no |
 /// | A word for one opened once | yes | no | yes | yes |
 /// | A dot when not listened to | no | no | yes | no |
 ///
@@ -195,13 +194,11 @@ final class MessagePreviewPolicy {
       glyphs: {MessagePreviewKind.voice, MessagePreviewKind.music},
       forwardedVoiceGlyph: false,
       songThumb: true,
-      viewOnceThumb: false,
     ),
     reply: MessagePreviewForm(
       song: SongPreviewText.titleThenPerformer,
       separator: ' — ',
       songThumb: true,
-      viewOnceThumb: false,
     ),
   );
 

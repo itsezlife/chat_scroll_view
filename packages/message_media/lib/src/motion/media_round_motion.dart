@@ -160,12 +160,14 @@ final class MediaRoundMotion {
   );
 
   /// Whether a further step under the same conditions would change nothing,
-  /// so no frame need be asked for. The bars of an item that plays never
-  /// settle where [movesBars].
+  /// so no frame need be asked for: also not where the item, moved while it
+  /// stands, is at another [progress] than drawn. The bars of an item that
+  /// plays never settle where [movesBars].
   bool isSettled(
     MediaRoundRingLook look, {
     required bool isActive,
     required bool isPaused,
+    required double progress,
     bool isHeld = false,
     bool showsBars = false,
     bool movesBars = false,
@@ -174,6 +176,7 @@ final class MediaRoundMotion {
     if (!isActive) return isAtRest;
     if (movesBars && !isPaused) return false;
     return opacity == 1 &&
+        this.progress == progress &&
         this.isPaused == isPaused &&
         pause == (isPaused ? 1 : 0) &&
         held == (isHeld ? 1 : 0) &&

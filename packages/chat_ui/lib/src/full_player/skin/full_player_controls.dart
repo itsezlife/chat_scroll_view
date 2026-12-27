@@ -173,33 +173,25 @@ class _FullPlayerControlsState extends State<FullPlayerControls> {
       FullPlayerPart.speed =>
         !has(FullPlayerControl.speed)
             ? null
-            // The line's room reaches under it: a press on it is its own.
-            : Listener(
-                behavior: HitTestBehavior.opaque,
-                child: PlayerSpeedControl(
-                  player: view.full,
-                  speed: shown.speed,
-                  spec: spec.time.speed,
-                  look: spec.speed,
-                  menu: view.style.speedMenu ?? view.style.menu,
-                  hint: view.style.hint,
-                  entries: switch (widget.slots.speedEntries) {
-                    final entries? => (context, stock) => entries(
-                      context,
-                      view,
-                      stock,
-                    ),
-                    _ => null,
-                  },
-                  hintBuilder: switch (widget.slots.hint) {
-                    final hint? => (context, stock) => hint(
-                      context,
-                      view,
-                      stock,
-                    ),
-                    _ => null,
-                  },
-                ),
+            : PlayerSpeedControl(
+                player: view.full,
+                speed: shown.speed,
+                spec: spec.time.speed,
+                look: spec.speed,
+                menu: view.style.speedMenu ?? view.style.menu,
+                hint: view.style.hint,
+                entries: switch (widget.slots.speedEntries) {
+                  final entries? => (context, stock) => entries(
+                    context,
+                    view,
+                    stock,
+                  ),
+                  _ => null,
+                },
+                hintBuilder: switch (widget.slots.hint) {
+                  final hint? => (context, stock) => hint(context, view, stock),
+                  _ => null,
+                },
               ),
       FullPlayerPart.modes || FullPlayerPart.order || FullPlayerPart.repeat =>
         switch (part) {

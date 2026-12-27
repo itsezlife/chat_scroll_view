@@ -7,16 +7,24 @@ import 'package:flutter/foundation.dart';
 /// Tells that time went by for what shows the position of a player's item: its
 /// line and its times.
 ///
-/// The player itself tells nobody: a position that moves is no change of its
-/// state. The clock ticks only while the item plays, as often as [step] asks
+/// The player itself tells only that somebody moved it: a position that goes on
+/// is no change of its state. The clock ticks only while the item plays, as often as [step] asks
 /// for and never more often than a screen shows. Once the player has nothing it
 /// stands at the last position, so that a row that leaves leaves as it was.
 final class PlayerBarClock extends ChangeNotifier {
   /// A clock of [player].
   PlayerBarClock(PlayerControls player) : _player = player {
-    player.addListener(_onPlayer);
+    _listen(player);
     _onPlayer();
   }
+
+  void _listen(PlayerControls player) => player
+    ..addListener(_onPlayer)
+    ..addMoveListener(_onPlayer);
+
+  void _unlisten(PlayerControls player) => player
+    ..removeListener(_onPlayer)
+    ..removeMoveListener(_onPlayer);
 
   /// The shortest step: a frame of a fast screen.
   static const Duration shortest = Duration(milliseconds: 8);
@@ -32,8 +40,8 @@ final class PlayerBarClock extends ChangeNotifier {
   PlayerControls get player => _player;
   set player(PlayerControls value) {
     if (value == _player) return;
-    _player.removeListener(_onPlayer);
-    _player = value..addListener(_onPlayer);
+    _unlisten(_player);
+    _listen(_player = value);
     _onPlayer();
   }
 
@@ -87,7 +95,7 @@ final class PlayerBarClock extends ChangeNotifier {
   @override
   void dispose() {
     _timer?.cancel();
-    _player.removeListener(_onPlayer);
+    _unlisten(_player);
     super.dispose();
   }
 }

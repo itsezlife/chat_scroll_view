@@ -395,16 +395,16 @@ void main() {
 
   group('round row', () {
     _row(
-      'V-42, P-52: loops silently, and when it is seen once',
+      'V-42, P-52: loops silently, but one that is seen once',
       (policy) => (
         policy.round.loops(autoplay: true, lifetime: MediaLifetime.none),
         policy.round.loops(autoplay: true, lifetime: MediaLifetime.once),
         policy.round.loops(autoplay: false, lifetime: MediaLifetime.none),
       ),
-      android: (true, true, false),
+      android: (true, false, false),
       ios: (true, false, false),
-      desktop: (true, true, false),
-      web: (true, true, false),
+      desktop: (true, false, false),
+      web: (true, false, false),
     );
     for (final (name, window, keyboard, android, ios) in [
       ('in portrait', const Size(400, 800), false, 372.0, 370.0),

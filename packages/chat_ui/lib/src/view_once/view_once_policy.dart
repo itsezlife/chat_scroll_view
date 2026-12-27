@@ -157,6 +157,7 @@ final class ViewOncePictureRules {
   const ViewOncePictureRules({
     this.closesAtScreenshot = ViewOnceChats.none,
     this.closesWhenGone = false,
+    this.closesPlayedThrough = true,
     this.hint = const ViewOnceHintRule(),
     this.timed = const ViewOnceTimedRules(),
   });
@@ -169,6 +170,11 @@ final class ViewOncePictureRules {
   /// it was opened on another device.
   final bool closesWhenGone;
 
+  /// Whether the viewer of a video seen once closes at the end of a pass, when
+  /// that takes its content or it went meanwhile. Any other video starts again
+  /// until the user closes it.
+  final bool closesPlayedThrough;
+
   /// When it is told that the item is seen once. A press on the viewer's mark
   /// tells it at any time.
   final ViewOnceHintRule hint;
@@ -180,11 +186,13 @@ final class ViewOncePictureRules {
   ViewOncePictureRules copyWith({
     ViewOnceChats? closesAtScreenshot,
     bool? closesWhenGone,
+    bool? closesPlayedThrough,
     ViewOnceHintRule? hint,
     ViewOnceTimedRules? timed,
   }) => ViewOncePictureRules(
     closesAtScreenshot: closesAtScreenshot ?? this.closesAtScreenshot,
     closesWhenGone: closesWhenGone ?? this.closesWhenGone,
+    closesPlayedThrough: closesPlayedThrough ?? this.closesPlayedThrough,
     hint: hint ?? this.hint,
     timed: timed ?? this.timed,
   );
@@ -194,12 +202,18 @@ final class ViewOncePictureRules {
       other is ViewOncePictureRules &&
       other.closesAtScreenshot == closesAtScreenshot &&
       other.closesWhenGone == closesWhenGone &&
+      other.closesPlayedThrough == closesPlayedThrough &&
       other.hint == hint &&
       other.timed == timed;
 
   @override
-  int get hashCode =>
-      Object.hash(closesAtScreenshot, closesWhenGone, hint, timed);
+  int get hashCode => Object.hash(
+    closesAtScreenshot,
+    closesWhenGone,
+    closesPlayedThrough,
+    hint,
+    timed,
+  );
 }
 
 /// What opens a view-once item, what closes it and when its content goes.
@@ -228,6 +242,7 @@ final class ViewOncePictureRules {
 /// | --- | --- | --- | --- | --- |
 /// | A screenshot closes it | – | – | – | – |
 /// | Closes as its message goes | no | no | no | – |
+/// | A video at the end of a pass | closes, when that takes its content or it went meanwhile; else starts again | starts again | as android | – |
 /// | Hint, once it is there | 3.5 s, three times | 3 s, twice | stays | – |
 ///
 /// One that stays for some seconds goes by [ViewOncePictureRules.timed]:
@@ -307,6 +322,7 @@ final class ViewOncePolicy {
       times: 2,
     ),
     picture: ViewOncePictureRules(
+      closesPlayedThrough: false,
       hint: ViewOnceHintRule(stays: Duration(seconds: 3), times: 2),
       timed: ViewOnceTimedRules(
         video: ViewOnceVideoEnd.lasts,

@@ -171,6 +171,7 @@ final class AppPlayback {
           opened: opened,
           onSpent: _spend,
           onCounting: _count,
+          isGone: _wentMeanwhile,
           now: _now,
           device: _device,
           hints: _hints,
@@ -355,6 +356,16 @@ final class AppPlayback {
   void _spend(ViewOnceRequest request) {
     final ChatPlaybackEntry(:chat, :messageId) = request.entry;
     if (_serverIdOf(chat, messageId) case final id?) spent.add(chat, id);
+  }
+
+  // By its item: a row that waited to be sent is numbered anew once it is.
+  bool _wentMeanwhile(ViewOnceRequest request) {
+    final open = _chatOf(request.entry);
+    if (open == null) return false;
+    return switch (open.messageOf(request.entry.item.id)) {
+      final id? => open.wasOpenedElsewhere(id),
+      null => true,
+    };
   }
 
   void _count(ViewOnceRequest request, MediaCountdown countdown) {

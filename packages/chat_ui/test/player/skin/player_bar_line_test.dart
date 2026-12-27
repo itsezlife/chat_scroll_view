@@ -42,6 +42,20 @@ void main() {
     expect(line(tester).frame.rect.right, 185);
   });
 
+  testWidgets('a paused one follows a position that is moved elsewhere', (
+    tester,
+  ) async {
+    final rig = await PlayerBarSkinRig.pump(tester);
+    rig.bar.toggle();
+    await tester.pumpAndSettle();
+    expect(line(tester).frame.rect.width, 0);
+    for (final (at, right) in [(5, 185.0), (2, 73.4)]) {
+      rig.rig.player.voice.seekTo(Duration(seconds: at));
+      await tester.pump();
+      expect(line(tester).frame.rect.right, closeTo(right, .5));
+    }
+  });
+
   testWidgets('there is none where the policy has none', (tester) async {
     await PlayerBarSkinRig.pump(
       tester,

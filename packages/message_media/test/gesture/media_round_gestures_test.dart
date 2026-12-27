@@ -16,6 +16,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
+import 'package:message_media/src/paint/media_round_painters.dart';
 
 import '../support/row_chat.dart';
 
@@ -75,6 +76,16 @@ void main() {
     }
     await run(tester, 400);
   }
+
+  // How far round the ring is drawn.
+  double drawn(WidgetTester tester) =>
+      (tester
+                  .widget<CustomPaint>(find.byKey(const ValueKey('round-ring')))
+                  .painter!
+              as MediaRoundRingPainter)
+          .motion
+          .value
+          .progress;
 
   List<Object?> seeks() => [
     for (final it in chat.playback.intents)
@@ -188,6 +199,63 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       });
     }
+  });
+
+  group('the ring of one that is paused goes where', () {
+    // At rest, as a user finds it: nothing asks for a frame any more.
+    Future<void> rests(WidgetTester tester) async {
+      await mount(tester, phase: MediaPlaybackPhase.paused);
+      await run(tester, 600);
+      expect(drawn(tester), closeTo(.25, .001));
+    }
+
+    for (final (side, forward) in [('right', true), ('left', false)]) {
+      testWidgets('its $side side is held', (tester) async {
+        await rests(tester);
+        final at = circle(tester);
+        final finger = await tester.startGesture(
+          forward
+              ? at.centerRight - const Offset(56, 0)
+              : at.centerLeft + const Offset(56, 0),
+        );
+        await run(tester, 900);
+        expect(chat.intents, isNot(contains('beginScrub')));
+        final held = drawn(tester);
+        expect(held, forward ? greaterThan(.26) : lessThan(.24));
+        await run(tester, 200);
+        expect(drawn(tester), forward ? greaterThan(held) : lessThan(held));
+        await finger.up();
+        await run(tester, 200);
+        expect(drawn(tester), closeTo(seeks().last! as double, .001));
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+
+    testWidgets('it is dragged, however long', (tester) async {
+      await rests(tester);
+      final finger = await tester.startGesture(ring(tester, .3));
+      await run(tester, 1000);
+      await finger.moveTo(ring(tester, .5));
+      await run(tester, 200);
+      expect(drawn(tester), closeTo(.5, .01));
+      await finger.up();
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('somebody else moves it', (tester) async {
+      await rests(tester);
+      chat.playback.put(
+        _id,
+        const MediaPlaybackState.active(
+          MediaPlaybackPhase.paused,
+          position: Duration(seconds: 9),
+          duration: Duration(seconds: 12),
+        ),
+      );
+      await run(tester, 40);
+      expect(drawn(tester), closeTo(.75, .001));
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 
   group('V-30, P-28: a held side', () {

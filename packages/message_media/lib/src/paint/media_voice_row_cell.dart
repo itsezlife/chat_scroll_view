@@ -13,6 +13,7 @@ import 'package:message_media/src/outgoing/media_send_state.dart';
 import 'package:message_media/src/paint/media_box_cell.dart';
 import 'package:message_media/src/paint/media_cell_builders.dart';
 import 'package:message_media/src/paint/media_level_view.dart';
+import 'package:message_media/src/paint/media_once_mark_view.dart';
 import 'package:message_media/src/paint/media_play_morph_view.dart';
 import 'package:message_media/src/paint/media_playback_select.dart';
 import 'package:message_media/src/paint/media_row_cell.dart';
@@ -139,7 +140,12 @@ class MediaVoiceRowCell extends StatelessWidget {
                 center: row.control.center + look.once.shift,
                 radius: look.once.radius,
               ),
-              _OnceMark(mark: look.once, disc: disc, color: _iconOf(data)),
+              MediaOnceMarkView(
+                key: const ValueKey('voice-once'),
+                mark: look.once,
+                disc: disc,
+                color: _iconOf(data),
+              ),
               slot: slots.onceMark,
             ),
           at(
@@ -475,96 +481,17 @@ class _DiscPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final centre = size.center(Offset.zero);
-    var disc = Path()
+    final disc = Path()
       ..addOval(Rect.fromCircle(center: centre, radius: size.shortestSide / 2));
-    if (mark case final mark?) {
-      disc = Path.combine(
-        PathOperation.difference,
-        disc,
-        Path()..addOval(
-          Rect.fromCircle(
-            center: centre + mark.shift,
-            radius: mark.radius + mark.clear,
-          ),
-        ),
-      );
-    }
-    canvas.drawPath(disc, Paint()..color = color);
+    canvas.drawPath(switch (mark) {
+      final mark? => mark.cutFrom(disc, centre: centre),
+      null => disc,
+    }, Paint()..color = color);
   }
 
   @override
   bool shouldRepaint(_DiscPainter oldDelegate) =>
       oldDelegate.color != color || oldDelegate.mark != mark;
-}
-
-class _OnceMark extends StatelessWidget {
-  const _OnceMark({
-    required this.mark,
-    required this.disc,
-    required this.color,
-  });
-
-  final MediaOnceMark mark;
-  final Color disc;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(
-    key: const ValueKey('voice-once'),
-    painter: _OncePainter(mark, disc: disc, color: color),
-    child: Center(
-      child: Text(
-        '1',
-        textScaler: TextScaler.noScaling,
-        style: ChromeTypography.of(context).copyWith(
-          fontSize: mark.textSize,
-          height: 1,
-          fontWeight: FontWeight.w700,
-          color: color,
-        ),
-      ),
-    ),
-  );
-}
-
-class _OncePainter extends CustomPainter {
-  const _OncePainter(this.mark, {required this.disc, required this.color});
-
-  final MediaOnceMark mark;
-  final Color disc;
-  final Color color;
-
-  // A gap is half as long again as a dash.
-  static const double _gap = 1.5;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final centre = size.center(Offset.zero);
-    canvas.drawCircle(centre, mark.radius, Paint()..color = disc);
-    final ring = Rect.fromCircle(center: centre, radius: mark.ring);
-    final stroke = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = mark.stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(ring, math.pi / 2, math.pi, false, stroke);
-    final dash = math.pi / (mark.dashes + (mark.dashes + 1) * _gap);
-    for (var index = 0; index < mark.dashes; index++) {
-      canvas.drawArc(
-        ring,
-        -math.pi / 2 + dash * (_gap + index * (1 + _gap)),
-        dash,
-        false,
-        stroke,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_OncePainter oldDelegate) =>
-      oldDelegate.mark != mark ||
-      oldDelegate.disc != disc ||
-      oldDelegate.color != color;
 }
 
 class _SpeedButton extends StatelessWidget {

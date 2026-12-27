@@ -38,6 +38,7 @@ const _loopKey = ValueKey('round-loop');
 const _pictureKey = ValueKey('round-picture');
 const _scanKey = ValueKey('round-scan');
 const _controlKey = ValueKey('round-control');
+const _onceKey = ValueKey('once-mark');
 
 final _video = MediaItem(
   id: const MediaItemId('video'),
@@ -325,14 +326,74 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('a round seen once opens from its control', (tester) async {
+  for (final MapEntry(key: name, value: policy) in _all.entries) {
+    for (final isOutgoing in [true, false]) {
+      testWidgets('P-52: $name, ${isOutgoing ? 'sent' : 'received'}: one seen '
+          'once stands still under a veil, with a play control and its mark', (
+        tester,
+      ) async {
+        await chat.pump(
+          tester,
+          items: [MediaItemFixtures.round(lifetime: MediaLifetime.once)],
+          policy: policy,
+          contentOpened: false,
+          isOutgoing: isOutgoing,
+        );
+        for (final attempt in chat.producer.attempts) {
+          attempt.advance(AssetStage.full);
+        }
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(loop(tester).preset.profile.animate, isFalse);
+        final veil = find.byType(MediaSpoilerCover);
+        expect(veil, findsOneWidget);
+        // The whole circle and nothing of the picture beside it.
+        expect(tester.getRect(veil), tester.getRect(find.byKey(_loopKey)));
+        expect(
+          find.ancestor(of: veil, matching: find.byType(ClipOval)),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<MediaStatusControl>(
+                find.descendant(
+                  of: find.byKey(_controlKey),
+                  matching: find.byType(MediaStatusControl),
+                ),
+              )
+              .status,
+          const MediaStatus.icon(MediaStatusIcon.play),
+        );
+        expect(find.byKey(_onceKey), findsOneWidget);
+        expect(
+          find.byKey(_clockKey),
+          name == 'ios' ? findsNothing : findsOneWidget,
+        );
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+  }
+
+  testWidgets('one seen once that is not here is veiled, under its download', (
+    tester,
+  ) async {
+    await chat.pump(
+      tester,
+      items: [MediaItemFixtures.round(lifetime: MediaLifetime.once)],
+    );
+    expect(find.byType(MediaSpoilerCover), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a host may let one seen once loop', (tester) async {
     await mount(
       tester,
-      policy: _ios,
+      policy: _with((round) => round.copyWith(veilsViewOnce: false)),
       item: MediaItemFixtures.round(lifetime: MediaLifetime.once),
     );
-    expect(find.byKey(_controlKey), findsOneWidget);
-    expect(loop(tester).preset.profile.animate, isFalse);
+    expect(loop(tester).preset.profile.animate, isTrue);
+    expect(find.byType(MediaSpoilerCover), findsNothing);
+    expect(find.byKey(_controlKey), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

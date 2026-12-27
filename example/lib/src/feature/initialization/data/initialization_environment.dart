@@ -26,6 +26,7 @@ import 'package:http/http.dart' as http;
 import 'package:mpx/mpx.dart' show IDeviceSignals;
 import 'package:mpx_library/mpx_library.dart' show FileOpener, MediaLibrary;
 import 'package:mpx_lottie/mpx_lottie.dart' show LottieEngine;
+import 'package:mpx_player/mpx_player.dart' show PlayerPool;
 import 'package:mpx_video_decoder/mpx_video_decoder.dart' show VideoEngine;
 import 'package:rich_clipboard/rich_clipboard.dart' show SystemRichClipboard;
 
@@ -75,6 +76,7 @@ final class InitializationEnvironment {
     this.startSaver = ChatSaveWiring.platform,
     this.fileOpener,
     this.mediaLibrary,
+    this.videoPlayers,
     this.firstFrame = firstFrameRasterized,
   });
 
@@ -235,6 +237,10 @@ final class InitializationEnvironment {
   /// Makes the device library on its first use: the platform's (Android and
   /// iOS) unless given.
   final MediaLibrary? Function()? mediaLibrary;
+
+  /// Makes the players the viewers play videos on, whoever gives them ends
+  /// them: the platform's unless given.
+  final PlayerPool Function()? videoPlayers;
 
   /// When the first frame is out: the work started to run after it (the
   /// journal's restore, the database's shrink, the panel's collections)

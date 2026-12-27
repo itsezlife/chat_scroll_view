@@ -505,7 +505,10 @@ _dependencySteps = <String, _InitializationStep>{
     // The device library for the attach sheet's Gallery, made on its
     // first use; its thumbnails go through the pipeline.
     final deviceLibrary = context.deviceLibrary = teardowns.ownAsync(
-      DeviceLibrary(make: context.environment.mediaLibrary),
+      DeviceLibrary(
+        make: context.environment.mediaLibrary,
+        players: context.environment.videoPlayers,
+      ),
       (library) => library.dispose(),
       what: 'the device library',
     )..sound = dependencies.audio.arbiter;

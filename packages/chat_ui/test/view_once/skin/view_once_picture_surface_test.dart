@@ -250,15 +250,116 @@ void main() {
     expect(shown(), 0);
   });
 
-  testWidgets('a video starts again at its end, however long', (tester) async {
-    final rig = await _Rig.pump(tester, kind: ViewOnceKind.video);
-    expect(
-      rig.viewer.policy!.video.loops(
-        const Duration(minutes: 10),
-        hasAudio: true,
-      ),
-      isTrue,
-    );
+  group('the end of a video', () {
+    const length = Duration(seconds: 20);
+
+    Future<(_Rig, FakePlayerEngine)> pump(
+      WidgetTester tester, {
+      SoundPlatform platform = SoundPlatform.android,
+      bool isIncoming = true,
+      bool countsOwn = false,
+    }) async {
+      final backend = FakePlayerBackend(duration: length);
+      final players = PlayerPool(backend: backend, arbiter: FakeSoundArbiter());
+      final rig = await _Rig.pump(
+        tester,
+        platform: platform,
+        kind: ViewOnceKind.video,
+        isIncoming: isIncoming,
+        players: players,
+        opens: false,
+      );
+      if (countsOwn) {
+        rig.once.once.policy = rig.once.once.policy.copyWith(
+          counts: ViewOnceSide.both,
+        );
+      }
+      await rig.open();
+      final engine = backend.created.last;
+      rig.onStep = engine.advance;
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox());
+        players.dispose();
+        await tester.pump(const Duration(seconds: 10));
+      });
+      return (rig, engine);
+    }
+
+    for (final (platform, isIncoming, countsOwn, closes) in [
+      (SoundPlatform.android, true, false, true),
+      (SoundPlatform.android, false, true, true),
+      (SoundPlatform.android, false, false, false),
+      (SoundPlatform.desktop, true, false, true),
+      (SoundPlatform.desktop, false, false, false),
+      (SoundPlatform.ios, true, false, false),
+      (SoundPlatform.ios, false, false, false),
+    ]) {
+      testWidgets('${platform.name}, ${isIncoming ? 'received' : 'sent'}'
+          '${countsOwn ? ', the own view counting' : ''}: it '
+          '${closes ? 'closes and is spent' : 'starts again'}', (tester) async {
+        final (rig, engine) = await pump(
+          tester,
+          platform: platform,
+          isIncoming: isIncoming,
+          countsOwn: countsOwn,
+        );
+        await rig.run(const Duration(seconds: 17));
+        expect(find.byType(MediaViewer), findsOneWidget);
+        expect(rig.once.spent, isEmpty);
+        await rig.run(const Duration(seconds: 5));
+        if (closes) {
+          expect(find.byType(MediaViewer), findsNothing);
+          expect(rig.once.spent, [rig.request]);
+          expect(rig.once.once.value, isA<ViewOnceState$Closed>());
+        } else {
+          expect(find.byType(MediaViewer), findsOneWidget);
+          expect(rig.once.spent, isEmpty);
+          expect(engine.state.value.playing, isTrue);
+          expect(engine.position, lessThan(const Duration(seconds: 5)));
+        }
+      });
+    }
+
+    testWidgets('its last picture stays until the viewer has closed', (
+      tester,
+    ) async {
+      final (rig, engine) = await pump(tester);
+      for (
+        var frame = 0;
+        frame < 1100 && engine.state.value.phase != PlayerPhase.ended;
+        frame++
+      ) {
+        await rig.run(const Duration(milliseconds: 20));
+      }
+      expect(rig.once.once.value, isA<ViewOnceState$Leaving>());
+      expect(engine.position, length);
+      expect(rig.viewer.controller!.controlsVisible, isFalse);
+      await rig.run(const Duration(seconds: 1));
+      expect(find.byType(MediaViewer), findsNothing);
+    });
+
+    testWidgets('one the user sent closes at the end of the pass in which '
+        'someone else opened it', (tester) async {
+      final (rig, _) = await pump(tester, isIncoming: false);
+      await rig.run(const Duration(seconds: 25));
+      expect(find.byType(MediaViewer), findsOneWidget);
+      rig.once.once.gone();
+      await rig.run(const Duration(seconds: 5));
+      expect(find.byType(MediaViewer), findsOneWidget);
+      await rig.run(const Duration(seconds: 15));
+      expect(find.byType(MediaViewer), findsNothing);
+      expect(rig.once.spent, isEmpty);
+    });
+
+    testWidgets('a move by hand is no end', (tester) async {
+      final (rig, engine) = await pump(tester);
+      await rig.run(const Duration(seconds: 1));
+      engine.seekTo(const Duration(milliseconds: 19800));
+      await rig.run(const Duration(milliseconds: 100));
+      engine.seekTo(Duration.zero);
+      await rig.run(const Duration(seconds: 3));
+      expect(find.byType(MediaViewer), findsOneWidget);
+    });
   });
 
   group('for some seconds', () {

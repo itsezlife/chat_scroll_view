@@ -57,7 +57,8 @@ import 'package:mpx_player/mpx_player.dart';
 /// A viewer shows it, and plays a video's sound as it does any other's: the
 /// controller makes no player and asks for no sound. The viewer tells that the
 /// picture is there with [arrived]; from then on it was seen, and its content
-/// goes as the viewer closes. Where its rules differ is
+/// goes as the viewer closes. It tells with [playedThrough] that a video came
+/// to its end. Where its rules differ is
 /// [ViewOncePolicy.picture].
 ///
 /// ## For some seconds
@@ -103,6 +104,7 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
     ViewOnceHintStore? hints,
     this.level,
     this.onCounting,
+    this.isGone,
     DateTime Function() now = DateTime.now,
   }) : _backend = backend,
        _arbiter = arbiter,
@@ -127,6 +129,11 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
   final void Function(ViewOnceRequest request, MediaCountdown countdown)?
   onCounting;
 
+  /// Whether the content of a message went while its item is open here: someone
+  /// else opened it, or the message was deleted. Asked at the end of a video's
+  /// pass; null for a host that says so by [gone] alone.
+  final bool Function(ViewOnceRequest request)? isGone;
+
   final DateTime Function() _now;
 
   /// The time now, by the clock the countdowns are in.
@@ -140,11 +147,20 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
   /// Whether the open item has run out of time and only plays on to its end.
   bool get isOverdue => countdown?.isOverAt(_now()) ?? false;
 
-  /// The open video was played through once: one whose time is over closes
-  /// now, by [ViewOnceVideoEnd.playsThrough].
+  /// The open video came to its end. One seen once closes, by
+  /// [ViewOncePictureRules.closesPlayedThrough]; one whose time is over does, by
+  /// [ViewOnceVideoEnd.playsThrough]. While it is still shown afterwards the
+  /// viewer starts it again.
   void playedThrough() {
-    _play?.isPlayedThrough = true;
-    _onDeadline();
+    final play = _play;
+    if (play == null || _shown == null) return;
+    play.isPlayedThrough = true;
+    final ViewOnceRequest(:isTimed) = play.request;
+    if (isTimed) return _onDeadline();
+    if (play.policy.picture.closesPlayedThrough &&
+        (play.counts || play.isGone || (isGone?.call(play.request) ?? false))) {
+      _close(ViewOnceEnd.finished);
+    }
   }
 
   // The seconds of the open item may be over.
@@ -432,10 +448,12 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
   ///
   /// The viewer of a photo or a video stays, but by
   /// [ViewOncePictureRules.closesWhenGone]: the row is gone, what is being
-  /// looked at is not.
+  /// looked at is not. A video's closes at the end of the pass, by
+  /// [ViewOncePictureRules.closesPlayedThrough].
   void gone() {
     final play = _play;
     if (play == null) return;
+    play.isGone = true;
     if (play.engine == null && !play.policy.picture.closesWhenGone) return;
     _close(ViewOnceEnd.gone);
   }
@@ -710,6 +728,9 @@ final class _Play {
 
   /// Whether the video came to its end once.
   bool isPlayedThrough = false;
+
+  /// Whether its message is not there any more.
+  bool isGone = false;
 
   void release() {
     engine?.dispose();

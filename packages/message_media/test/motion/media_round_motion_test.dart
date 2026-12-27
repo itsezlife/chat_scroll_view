@@ -176,8 +176,15 @@ void main() {
     test('a frame that comes late moves no further than its end', () {
       final it = run(playing, 5000, isPaused: true);
       expect(look.frameOf(it).inset, _near(21.5));
-      expect(it.isSettled(look, isActive: true, isPaused: true), isTrue);
-      expect(it.isSettled(look, isActive: true, isPaused: false), isFalse);
+      bool settled({required bool isPaused, double? progress}) => it.isSettled(
+        look,
+        isActive: true,
+        isPaused: isPaused,
+        progress: progress ?? it.progress,
+      );
+      expect(settled(isPaused: true), isTrue);
+      expect(settled(isPaused: false), isFalse);
+      expect(settled(isPaused: true, progress: it.progress + .1), isFalse);
     });
 
     test('V-30: the other platforms at play, at a pause and held', () {

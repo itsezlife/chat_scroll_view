@@ -184,6 +184,7 @@ class PlayerMenuAnchorState extends State<PlayerMenuAnchor> {
       );
     }
     if (widget.onHover == null) return button;
-    return MouseRegion(onEnter: _onEnter, opaque: false, child: button);
+    // Not `opaque: false`: it lets the press through to what is under it too.
+    return MouseRegion(onEnter: _onEnter, child: button);
   }
 }

@@ -238,8 +238,12 @@ import 'feature/audio/widget/chat_once_menu_test.dart' as chat_once_menu_test;
 import 'feature/audio/widget/chat_once_own_test.dart' as chat_once_own_test;
 import 'feature/audio/widget/chat_once_picture_test.dart'
     as chat_once_picture_test;
+import 'feature/audio/widget/chat_once_round_test.dart' as chat_once_round_test;
 import 'feature/audio/widget/chat_once_test.dart' as chat_once_test;
+import 'feature/audio/widget/chat_once_video_test.dart' as chat_once_video_test;
 import 'feature/audio/widget/chat_opened_test.dart' as chat_opened_test;
+import 'feature/audio/widget/chat_paused_seek_test.dart'
+    as chat_paused_seek_test;
 import 'feature/audio/widget/chat_record_keyboard_test.dart'
     as chat_record_keyboard_test;
 import 'feature/audio/widget/chat_record_veil_test.dart'
@@ -358,6 +362,8 @@ import 'feature/chat_list/widget/chat_list_header_screen_test.dart'
     as chat_list_header_screen_test;
 import 'feature/chat_list/widget/chat_list_held_open_test.dart'
     as chat_list_held_open_test;
+import 'feature/chat_list/widget/chat_list_once_screen_test.dart'
+    as chat_list_once_screen_test;
 import 'feature/chat_list/widget/chat_list_preview_screen_test.dart'
     as chat_list_preview_screen_test;
 import 'feature/chat_list/widget/chat_list_swipe_screen_test.dart'
@@ -811,6 +817,10 @@ void main() {
   group(
     'feature/chat_list/widget/chat_list_held_open_test.dart',
     chat_list_held_open_test.main,
+  );
+  group(
+    'feature/chat_list/widget/chat_list_once_screen_test.dart',
+    chat_list_once_screen_test.main,
   );
   group(
     'feature/chat/widget/chat_preview_expand_test.dart',
@@ -2208,7 +2218,15 @@ void main() {
     'feature/audio/widget/chat_once_picture_test.dart',
     chat_once_picture_test.main,
   );
+  group(
+    'feature/audio/widget/chat_once_round_test.dart',
+    chat_once_round_test.main,
+  );
   group('feature/audio/widget/chat_once_test.dart', chat_once_test.main);
+  group(
+    'feature/audio/widget/chat_once_video_test.dart',
+    chat_once_video_test.main,
+  );
   group('backend/fake/chat_server_seed_test.dart', chat_server_seed_test.main);
   group('backend/account_reactions_test.dart', account_reactions_test.main);
   group(
@@ -2288,6 +2306,10 @@ void main() {
     ear_volume_android_test.main,
   );
   group('feature/audio/widget/chat_opened_test.dart', chat_opened_test.main);
+  group(
+    'feature/audio/widget/chat_paused_seek_test.dart',
+    chat_paused_seek_test.main,
+  );
   group('feature/audio/data/sound_ports_test.dart', sound_ports_test.main);
   group('platform/host_declarations_test.dart', host_declarations_test.main);
   group(

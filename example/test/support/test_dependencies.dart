@@ -41,6 +41,7 @@ import 'package:mpx_cues/testing.dart' show FakeHapticPlayer, FakeSampleHands;
 import 'package:mpx_library/mpx_library.dart' show MediaLibrary, MediaSaver;
 import 'package:mpx_library/testing.dart';
 import 'package:mpx_lottie/mpx_lottie.dart' show LottieEngine;
+import 'package:mpx_player/mpx_player.dart' show PlayerPool;
 import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
 import 'package:mpx_video_decoder/mpx_video_decoder.dart' show VideoEngine;
 
@@ -86,7 +87,8 @@ const AppConfig testConfig = AppConfig(
 /// disk; with [transferEngine] it is the app's own engine, whose journal
 /// needs a [cacheDirectory]. The media saver is a `FakeMediaSaver` unless [startSaver] makes
 /// another: no test reaches the platform's save channel. The device library
-/// is the one [mediaLibrary] makes, the platform's unless given.
+/// is the one [mediaLibrary] makes, the platform's unless given, and the
+/// viewers' videos play on [videoPlayers], the platform's unless given.
 ///
 /// [cacheDirectory] gives the disk tiers folders (none: everything in
 /// memory), [databaseDirectory] the app database's (none: in memory),
@@ -106,6 +108,7 @@ InitializationEnvironment testEnvironment({
   FakeOutboxTransfers? outboxTransfers,
   MediaSaverStarter startSaver = _fakeSaver,
   MediaLibrary? Function()? mediaLibrary,
+  PlayerPool Function()? videoPlayers,
   Future<String?> Function(String name)? cacheDirectory,
   Future<String?> Function()? databaseDirectory,
   GlyphCacheStore? glyphCache,
@@ -170,6 +173,7 @@ InitializationEnvironment testEnvironment({
   // No test reaches the platform's open channel.
   fileOpener: FakeFileOpener(),
   mediaLibrary: mediaLibrary,
+  videoPlayers: videoPlayers,
   startLottie: startLottie,
   startVideo: startVideo,
   startLottieEngine: startLottieEngine,
@@ -209,6 +213,7 @@ Future<Dependencies> createTestDependencies({
   FakeOutboxTransfers? outboxTransfers,
   MediaSaverStarter startSaver = _fakeSaver,
   MediaLibrary? Function()? mediaLibrary,
+  PlayerPool Function()? videoPlayers,
   Future<String?> Function()? databaseDirectory,
   bool accountSync = false,
   bool presence = false,
@@ -242,6 +247,7 @@ Future<Dependencies> createTestDependencies({
     outboxTransfers: outboxTransfers,
     startSaver: startSaver,
     mediaLibrary: mediaLibrary,
+    videoPlayers: videoPlayers,
     databaseDirectory: databaseDirectory,
     serverLatency: serverLatency,
     serverRefusals: serverRefusals,

@@ -149,7 +149,6 @@ class _PlayerBarRowState extends State<PlayerBarRow>
     return MouseRegion(
       onEnter: (_) => _come(collapse, isOver: true),
       onExit: (_) => _come(collapse, isOver: false),
-      opaque: false,
       child: LayoutBuilder(
         builder: (context, constraints) =>
             constraints.maxWidth >= collapse.below

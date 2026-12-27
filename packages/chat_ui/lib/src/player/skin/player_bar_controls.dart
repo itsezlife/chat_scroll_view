@@ -388,7 +388,6 @@ class _PlayerBarSurfaceState extends State<PlayerBarSurface>
     return MouseRegion(
       onEnter: (_) => bar.hoverText(isOver: true),
       onExit: (_) => bar.hoverText(isOver: false),
-      opaque: false,
       child: Semantics(
         button: opens,
         label: opens ? ChromeStringsScope.playerControlsOf(context).open : null,

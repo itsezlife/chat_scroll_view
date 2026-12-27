@@ -467,6 +467,30 @@ void main() {
       expectChromeText(tester);
     });
 
+    testWidgets('a paused one follows a position that is moved elsewhere', (
+      tester,
+    ) async {
+      double? drawn;
+      final rig = await FloatingRoundRig.pump(
+        tester,
+        parts: FloatingRoundParts(
+          ring: (context, view) => ListenableBuilder(
+            listenable: view.clock,
+            builder: (context, _) {
+              drawn = view.controller.progress;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      rig.player.voice.pause();
+      await tester.pumpAndSettle();
+      expect(drawn, 0);
+      rig.player.voice.seekTo(FloatingRoundRig.item.duration! * .5);
+      await tester.pump();
+      expect(drawn, .5);
+    });
+
     testWidgets('V-42: with two windows it is in the last active one, there '
         'at once', (tester) async {
       final rig = await FloatingRoundRig.pump(tester);

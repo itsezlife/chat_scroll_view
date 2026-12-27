@@ -5,6 +5,8 @@ import 'package:chrome_foundation/chrome_foundation.dart' show ChromeWidthClass;
 import 'package:flutter/foundation.dart';
 import 'package:message_media/src/motion/media_round_motion.dart';
 import 'package:message_media/src/policy/row/media_round_ring_look.dart';
+import 'package:message_media/src/policy/row/media_voice_row_look.dart'
+    show MediaOnceMark;
 
 /// How large a round video is at rest.
 @immutable
@@ -328,6 +330,7 @@ final class MediaRoundPausedGlyph {
 /// | Time | pill of 17, moving bars while it plays | pill of 18 | pill of 17 | pill of 18 |
 /// | Transcribe button | 32, 12 beside | 30, 8 beside | 28, 8 beside | 32, 8 beside |
 /// | Paused | the ring's knob | the ring's knob and a play glyph | the ring's knob | a play control |
+/// | Seen once | a mark at the control's edge | a mark lower right of the control | as android | as android |
 /// | Side held | a lens, three marks, the seconds | — | — | — |
 ///
 /// The ring has a table of its own ([MediaRoundRingLook]).
@@ -342,6 +345,7 @@ final class MediaRoundRowLook {
     this.scan = MediaRoundScanLook.android,
     this.pausedGlyph,
     this.controlExtent = 44,
+    this.once = const MediaOnceMark(shift: Offset(18, 18), clear: 1.33),
     this.pictureOutset = 0,
     this.discScrim = const Color(0x40000000),
   });
@@ -371,6 +375,7 @@ final class MediaRoundRowLook {
     ),
     button: MediaRoundButtonLook(extent: 30, gap: 8, radius: 15),
     pausedGlyph: MediaRoundPausedGlyph(),
+    once: MediaOnceMark(shift: Offset(37, 37)),
   );
 
   /// See the table.
@@ -418,6 +423,9 @@ final class MediaRoundRowLook {
   /// or is seen once.
   final double controlExtent;
 
+  /// The mark on the control of one that is seen once.
+  final MediaOnceMark once;
+
   /// How far the player's picture reaches past the circle that clips it.
   final double pictureOutset;
 
@@ -436,6 +444,7 @@ final class MediaRoundRowLook {
     MediaRoundPausedGlyph? pausedGlyph,
     bool replacePausedGlyph = false,
     double? controlExtent,
+    MediaOnceMark? once,
     double? pictureOutset,
     Color? discScrim,
   }) => MediaRoundRowLook(
@@ -448,6 +457,7 @@ final class MediaRoundRowLook {
         ? pausedGlyph
         : pausedGlyph ?? this.pausedGlyph,
     controlExtent: controlExtent ?? this.controlExtent,
+    once: once ?? this.once,
     pictureOutset: pictureOutset ?? this.pictureOutset,
     discScrim: discScrim ?? this.discScrim,
   );

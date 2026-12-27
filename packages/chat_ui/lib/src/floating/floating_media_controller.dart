@@ -92,6 +92,8 @@ final class FloatingMediaController
 
   final ControllerListeners<ValueChanged<PlaybackItem>> _revealListeners =
       ControllerListeners();
+  final ControllerListeners<VoidCallback> _moveListeners =
+      ControllerListeners();
   final Map<FloatingMediaPlaceKey, FloatingMediaPlace> _kept = {};
   // The windows, the one the user was in last at the end.
   final List<Object> _windows = [];
@@ -124,7 +126,17 @@ final class FloatingMediaController
       }
     }
     _look();
+    final position = switch (_player.voice.state.value) {
+      PlaybackSlotState$Holding(:final position) => position,
+      _ => null,
+    };
+    if (position == _movedTo) return;
+    _movedTo = position;
+    _moveListeners.tell((listener) => listener());
   }
+
+  // Where the item was moved last.
+  Duration? _movedTo;
 
   void _waitForRow() {
     final wait = _wait = Object();
@@ -192,6 +204,14 @@ final class FloatingMediaController
 
   @override
   void removeListener(VoidCallback listener) => _state.removeListener(listener);
+
+  /// Hears that [progress] was moved rather than went on: also of an item that
+  /// stands, by whoever moved it.
+  void addMoveListener(VoidCallback listener) => _moveListeners.add(listener);
+
+  /// Stops telling [listener].
+  void removeMoveListener(VoidCallback listener) =>
+      _moveListeners.remove(listener);
 
   /// The player's picture of the item.
   ValueListenable<PlayerState?> get picture => _player.voice.picture;
@@ -365,6 +385,7 @@ final class FloatingMediaController
     _isDisposed = true;
     _wait = null;
     _revealListeners.close();
+    _moveListeners.close();
     _state.dispose();
     _window.dispose();
   }
