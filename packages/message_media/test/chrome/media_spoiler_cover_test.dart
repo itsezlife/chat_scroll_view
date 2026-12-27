@@ -97,6 +97,51 @@ class _Picture extends CustomPainter {
   bool shouldRepaint(_Picture oldDelegate) => false;
 }
 
+// The dust drawn the plain way, a circle for a particle.
+class _Circles extends CustomPainter {
+  const _Circles(this.look, this.seed, this.seconds);
+
+  final MediaSpoilerLook look;
+  final int seed;
+  final double seconds;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final random = math.Random(seed);
+    final count = math.min(
+      900,
+      (size.width * size.height / look.areaPerParticle).round(),
+    );
+    for (var i = 0; i < count; i++) {
+      final angle = random.nextDouble() * 2 * math.pi;
+      final speed = look.speed * (0.5 + random.nextDouble());
+      final x = random.nextDouble() * size.width;
+      final y = random.nextDouble() * size.height;
+      final radius =
+          look.minParticleRadius +
+          random.nextDouble() *
+              (look.maxParticleRadius - look.minParticleRadius);
+      final phase = random.nextDouble() * 2 * math.pi;
+      canvas.drawCircle(
+        Offset(
+          (x + math.cos(angle) * speed * seconds) % size.width,
+          (y + math.sin(angle) * speed * seconds) % size.height,
+        ),
+        radius,
+        Paint()
+          ..color = look.particleColor.withValues(
+            alpha:
+                look.particleColor.a *
+                (0.35 + 0.65 * (0.5 + 0.5 * math.sin(phase + seconds * 2))),
+          ),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Circles oldDelegate) => true;
+}
+
 void main() {
   group('a baked blur', () {
     testWidgets('looks as one blurred in every frame', (tester) async {
@@ -185,6 +230,74 @@ void main() {
       const at = ((270 * 720) + 360) * 4 + 3;
       expect(full[at], 255);
       expect(half[at], closeTo(128, 2));
+    });
+  });
+
+  group('the particles', () {
+    const look = MediaSpoilerLook.android();
+    final elapsed = ValueNotifier(const Duration(seconds: 7));
+    tearDownAll(elapsed.dispose);
+
+    testWidgets('are one draw, however many', (tester) async {
+      await tester.pumpWidget(
+        _framed(MediaSpoilerParticles(look: look, seed: 5, elapsed: elapsed)),
+      );
+      final dust = tester.renderObject(find.byType(MediaSpoilerParticles));
+      expect(dust, paintsExactlyCountTimes(#drawRawAtlas, 1));
+      expect(dust, paintsExactlyCountTimes(#drawCircle, 0));
+    });
+
+    testWidgets('look as a circle drawn for each', (tester) async {
+      _onPhone(tester);
+      const back = ColoredBox(color: Color(0xFF304050));
+      Future<Uint8List> of(Widget dust) async {
+        await tester.pumpWidget(
+          _framed(Stack(fit: StackFit.expand, children: [back, dust])),
+        );
+        return _pixels(tester);
+      }
+
+      final circles = await of(
+        const CustomPaint(painter: _Circles(look, 5, 7)),
+      );
+      final dust = await of(
+        MediaSpoilerParticles(look: look, seed: 5, elapsed: elapsed),
+      );
+      final none = await of(const SizedBox());
+      // Far nearer to the circles than nothing at all is.
+      final apart = _apart(circles, dust).mean;
+      expect(apart, lessThan(_apart(circles, none).mean / 5));
+      expect(apart, lessThan(2));
+    });
+
+    testWidgets('are as many as the budget lets', (tester) async {
+      Future<int> count(MediaSpoilerQuality quality) async {
+        await tester.pumpWidget(
+          _framed(
+            MediaSpoilerParticles(
+              look: look,
+              seed: 5,
+              elapsed: elapsed,
+              quality: quality,
+            ),
+          ),
+        );
+        var found = 0;
+        expect(
+          tester.renderObject(find.byType(MediaSpoilerParticles)),
+          paints..something((method, arguments) {
+            if (method != #drawRawAtlas) return false;
+            found = (arguments[3] as Int32List).length;
+            return true;
+          }),
+        );
+        return found;
+      }
+
+      // 240 × 180 over 60 a particle.
+      expect(await count(const MediaSpoilerQuality.high()), 720);
+      expect(await count(const MediaSpoilerQuality.average()), 600);
+      expect(await count(const MediaSpoilerQuality.low()), 300);
     });
   });
 }
