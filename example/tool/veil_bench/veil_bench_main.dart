@@ -1,7 +1,8 @@
 /// The veil bench: what the cover of hidden media costs, scenario by scenario
 /// and arm by arm, driven by itself.
 ///
-/// Run it with `run_phone.sh`. The plan comes as the initial route, so one build runs any of them:
+/// Run it with `run_phone.sh`. The plan comes as the initial route, so one
+/// build runs any of them:
 /// `/veil?scenarios=rest,flight&arms=shipped,none&rounds=2`.
 library;
 
