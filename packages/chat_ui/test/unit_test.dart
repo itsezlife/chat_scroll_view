@@ -136,6 +136,7 @@ import 'playback/chat_playback_store_test.dart'
     as playback_chat_playback_store_test;
 import 'playback/chat_volume_key_start_test.dart'
     as playback_chat_volume_key_start_test;
+import 'playback/playback_frames_test.dart' as playback_frames_test;
 import 'player/player_bar_notice_test.dart' as player_player_bar_notice_test;
 import 'player/player_bar_policy_test.dart' as player_player_bar_policy_test;
 import 'player/player_bar_speed_test.dart' as player_player_bar_speed_test;
@@ -311,6 +312,7 @@ void main() {
     'playback/chat_volume_key_start_test.dart',
     playback_chat_volume_key_start_test.main,
   );
+  group('playback/playback_frames_test.dart', playback_frames_test.main);
   group('playback/chat_playback_list_test.dart', chat_playback_list_test.main);
   group(
     'reactions/quick_reaction_controller_test.dart',

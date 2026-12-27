@@ -107,6 +107,7 @@ sealed class MediaLevelLook {
     double breath,
     double turn,
     Duration settle,
+    Duration restless,
     Duration enter,
     double opacity,
   }) = MediaLevelLook$Spectrum;
@@ -158,6 +159,7 @@ final class MediaLevelLook$Spectrum extends MediaLevelLook {
     this.breath = 0.04,
     this.turn = 0.6,
     this.settle = const Duration(milliseconds: 120),
+    this.restless = const Duration(milliseconds: 64),
     this.enter = const Duration(milliseconds: 120),
     this.opacity = 61 / 255,
   }) : super._();
@@ -189,6 +191,10 @@ final class MediaLevelLook$Spectrum extends MediaLevelLook {
   /// How long a band takes to its new strength.
   final Duration settle;
 
+  /// How often the corners start for another place while nothing is heard, on
+  /// the way to the last one, so silence moves too; zero leaves them.
+  final Duration restless;
+
   /// How long the blobs take to come and to go.
   final Duration enter;
 
@@ -208,6 +214,7 @@ final class MediaLevelLook$Spectrum extends MediaLevelLook {
     breath,
     turn,
     settle,
+    restless,
     enter,
     opacity,
   ];
@@ -244,6 +251,9 @@ final class _SpectrumBlobs implements MediaLevelBlobs {
   bool _breathesIn = false;
   double _degrees = 0;
 
+  // How long ago silence moved the corners last; null while there is none.
+  double? _silentFor;
+
   @override
   void listen(MediaPlaybackLevel level, {required bool playing}) {
     final loudness = playing ? level.loudness : 0.0;
@@ -262,14 +272,20 @@ final class _SpectrumBlobs implements MediaLevelBlobs {
       if (mean > _veryLoud) duration -= settle * (mean - _loud);
     }
     for (var index = 0; index < _loudness; index++) {
-      _aim(index, switch ((playing, silent)) {
-        (false, _) => 0,
-        (_, true) => (random.nextInt(999) - 499) / 1000,
-        _ => level.band(index),
-      }, duration);
+      _aim(index, playing && !silent ? level.band(index) : 0, duration);
     }
+    _silentFor = null;
+    if (silent) _stir(duration);
     _aim(_loudness, loudness, settle + 80);
     _aim(_entered, playing ? 1 : 0, look.enter.inMicroseconds / 1000);
+  }
+
+  // Silence has no bands: the corners go anywhere, half as far as a full one.
+  void _stir(double duration) {
+    _silentFor = 0;
+    for (var index = 0; index < _loudness; index++) {
+      _aim(index, (random.nextInt(999) - 499) / 1000, duration);
+    }
   }
 
   void _aim(int index, double to, double duration) {
@@ -283,6 +299,14 @@ final class _SpectrumBlobs implements MediaLevelBlobs {
   @override
   void advance(Duration time) {
     final elapsed = time.inMicroseconds / 1000;
+    final restless = look.restless.inMicroseconds / 1000;
+    if (_silentFor case final silentFor? when restless > 0) {
+      _silentFor = silentFor + elapsed;
+      // The player tells silence once, not over and over.
+      if (silentFor + elapsed >= restless) {
+        _stir(look.settle.inMicroseconds / 1000 * 2);
+      }
+    }
     for (var index = 0; index < _now.length; index++) {
       if (_now[index] == _to[index]) continue;
       final next = _now[index] + _speed[index] * elapsed;

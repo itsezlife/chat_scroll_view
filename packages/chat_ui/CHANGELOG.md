@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- What shows the position of an item that plays moves with every frame of the screen, whatever its rate: a row (`ChatItemPlayback(interval:)`, zero by default), the player bar's and the full player's line, and the view-once surface. A timer of 16 ms was out of step with the screen.
 - `ReactionChipsGeometry.of(time:)`: the row's size with the message's time after the chips.
 - A sent recording flies into its row by where the chat is (`SendFlightScope` of `message_media`): to a row still on its way, or not at all from too far, where the control goes at once. **Breaking**: `ChatRecordLanding` takes its `kind` and no `away`, `RecordFlyer.land` takes `flies` for `away`, and `RecordFlightSpec.reach` is gone.
 - A chat's page before the chat is there: `ChatOpeningPolicy` (what stands for the messages and what a press comes to, per platform), `ChatOpeningController` and `ChatOpeningArea`.

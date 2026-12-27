@@ -6,6 +6,12 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Fixed (the level in silence)
+
+- The spectrum's blobs move while an item plays in silence: their corners start
+  for another place every `MediaLevelLook.spectrum(restless:)`, 64 ms. They took
+  one at the first silence and stood there, since silence is told once.
+
 ### Fixed (the width of a text with a link preview)
 
 - The text of a message without items wraps at the bubble's max content width,

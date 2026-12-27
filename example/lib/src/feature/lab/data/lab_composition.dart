@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/feature/lab/data/pointer_tape.dart'
 import 'package:chat_scroll_view_example/src/feature/lab/model/lab_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/media_trace.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/model/playback_tuning.dart';
+import 'package:mpx_player/mpx_player.dart' show PlayerDiagnostics;
 
 /// Builds the lab and answers its part of each of the app's seams.
 ///
@@ -33,6 +34,8 @@ abstract final class LabComposition {
     required bool ownsProcess,
   }) {
     if (config.scrollLab && ownsProcess) ScrollLab.install();
+    // How the players report and which levels come, in the device's log.
+    if (config.debugTools && ownsProcess) PlayerDiagnostics.enabled = true;
     final net = config.scrollLab ? LabNet.instance : null;
     final networkCut = teardowns.own(NetworkCut(), (cut) => cut.dispose());
     return AppLab(
