@@ -233,8 +233,11 @@ Self-insert (`isSelfMessage` + insert mutation):
 
 - **Already at tail** (`_wasAtTailLastLayout` / `isAtTail`) → no `animateTo`;
   layout `tailAdvanced` pin only.
-- **Off-tail** → `animateTo(newest, preferBuilt, highlight: false)`. Pinning
-  is deferred to animate settle (`_onAnimateSettled`) / follow completion.
+- **Off-tail**, or on its way to the tail → `animateTo(newest, preferBuilt,
+  highlight: false)`, in the time and on the curve of
+  `ChatScrollView.selfInsertFollow` where it gives them, replacing a flight
+  under way. Pinning is deferred to animate settle (`_onAnimateSettled`) /
+  follow completion.
 
 Same-id newest height growth while at tail still uses instant `repinBottom`
 (edit expand).
@@ -316,8 +319,11 @@ at-tail for follow (no pin-snap).
 
 When [ChatScrollView.isSelfMessage] is set, an [InsertMutation] /
 [InsertBatchMutation] that includes a matching message forces
-`animateTo(newestKnownId)` (smooth scroll — not `jumpTo`) even if the
-viewport was scrolled into history. Incoming-only inserts still follow only
+`animateTo(newestKnownId)` even if the viewport was scrolled into history:
+travel-scaled by default, or as `selfInsertFollow` says. While it goes
+`ChatScrollController.travelLeft` is what the rows still have to come, and a
+row's paint transform includes the stitch translation, so a row's place less
+`travelLeft` is its place at rest. Incoming-only inserts still follow only
 when `_wasAtTailLastLayout`.
 
 `insertMessage` notifies mutations **before** storage write — the render

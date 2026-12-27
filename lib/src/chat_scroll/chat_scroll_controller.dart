@@ -150,6 +150,9 @@ abstract class ChatScrollAnimator {
   /// Different-target spam is ignored by default, or cancelled and replaced
   /// when [busyPolicy] is [AnimateToBusyPolicy.replace].
   ///
+  /// The time and the curve are a hint, for a way that is longer takes longer,
+  /// unless [keepsTiming].
+  ///
   /// Completes with the [AnimateToPath] the flight took — on settle and on
   /// cancel. A coalesced call completes with the in-flight flight's path; an
   /// ignored call completes at once with [AnimateToPath.none].
@@ -162,7 +165,12 @@ abstract class ChatScrollAnimator {
     AnimateToLoadPolicy loadPolicy = AnimateToLoadPolicy.immediate,
     AnimateToBusyPolicy busyPolicy = AnimateToBusyPolicy.ignore,
     double pixelOffset = 0.0,
+    bool keepsTiming = false,
   });
+
+  /// How far below its place the target is drawn now: what the rows still
+  /// have to go up, negative where they go down; 0 when nothing moves.
+  double get travelLeft;
 
   /// Whether an [animateBy] pixel flight is currently in flight.
   bool get isAnimatingBy;
@@ -227,6 +235,12 @@ class ChatScrollController {
 
   /// Whether an [animateBy] pixel flight is currently in flight.
   bool get isAnimatingBy => _animator?.isAnimatingBy ?? false;
+
+  /// How far the rows still have to go up until an [animateTo] or [animateBy]
+  /// in flight settles, negative where they go down; 0 when nothing moves.
+  ///
+  /// A row's place now less this is where it comes to rest.
+  double get travelLeft => _animator?.travelLeft ?? 0;
 
   // --- Jump: typed listener with payload ---
 
@@ -792,6 +806,9 @@ class ChatScrollController {
   ///
   /// **Absent targets:** same as [jumpTo] — completes without error but does
   /// not land on a deleted id.
+  ///
+  /// [duration] and [curve] are a hint: a longer way takes longer. With
+  /// [keepsTiming] they are what it takes, however far it goes.
   Future<AnimateToDisposition> animateTo(
     int messageId, {
     Duration duration = const Duration(milliseconds: 300),
@@ -801,6 +818,7 @@ class ChatScrollController {
     AnimateToLoadPolicy loadPolicy = AnimateToLoadPolicy.immediate,
     AnimateToBusyPolicy busyPolicy = AnimateToBusyPolicy.ignore,
     double pixelOffset = 0.0,
+    bool keepsTiming = false,
   }) async {
     if (_disposed) return AnimateToDisposition.ignored;
     _debugCheckNotDispatchingTailOrTarget('animateTo');
@@ -868,6 +886,7 @@ class ChatScrollController {
         loadPolicy: loadPolicy,
         busyPolicy: busyPolicy,
         pixelOffset: pixelOffset,
+        keepsTiming: keepsTiming,
       );
     } finally {
       if (!coalesce) {
