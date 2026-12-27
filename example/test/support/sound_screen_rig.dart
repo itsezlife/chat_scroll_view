@@ -1,6 +1,10 @@
 /// A chat's screen whose sounds are fakes: what plays, and what records.
 library;
 
+import 'dart:io';
+
+import 'package:attach_model/attach_model.dart';
+import 'package:attach_model/testing.dart';
 import 'package:chat_outbox/testing.dart' show FakeOutboxTransfers;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
@@ -34,8 +38,10 @@ import 'package:mpx_capture/mpx_capture.dart';
 import 'package:mpx_capture/testing.dart' show FakeVoiceRecorder;
 import 'package:mpx_core/mpx_core.dart'
     show MediaStatus, RecordKind, RecordSkinPolicies, SoundPlatform;
+import 'package:mpx_core/mpx_core.dart' show PreparedKind, PreparedMedia;
 import 'package:mpx_core/testing.dart';
 import 'package:mpx_cues/testing.dart';
+import 'package:mpx_library/testing.dart' show FakeMediaLibrary;
 import 'package:mpx_player/mpx_player.dart';
 import 'package:mpx_player/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart'
@@ -104,6 +110,7 @@ final class SoundScreenRig {
         peerReadDelay: peerReadDelay,
         speech: (_) => speech,
         outboxTransfers: transfers,
+        mediaLibrary: () => FakeMediaLibrary(assets: 1),
         sound: () => SoundPorts(
           platform: platform,
           hands: FakeSoundHands(),
@@ -334,6 +341,31 @@ final class SoundScreenRig {
       ..setViewOnce(viewOnce: playsOnce);
     await press.up();
     session.send();
+    await settle(30);
+    await publish();
+  }
+
+  /// Sends a photo picked to be viewed once.
+  Future<void> sendPhotoOnce() async {
+    final item = AttachItems.photo('once', timer: const AttachTimer.once());
+    await tester.runAsync(() async {
+      final path = File('assets/media_photos/harbour.jpg').absolute.path;
+      dependencies.account.outbox
+          .chat(chat)
+          .sendPlanned(
+            [PlannedSend.single(item, form: SendForm.media)],
+            bodies: ['From the pier'],
+            prepared: {
+              item.id: PreparedMedia(
+                kind: PreparedKind.photo,
+                path: path,
+                isOriginal: false,
+                byteSize: File(path).lengthSync(),
+              ),
+            },
+          );
+      await pumpEventQueue();
+    });
     await settle(30);
     await publish();
   }

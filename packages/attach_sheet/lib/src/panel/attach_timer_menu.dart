@@ -7,9 +7,11 @@ import 'package:flutter/widgets.dart';
 /// The menu of how long an item stays after it is opened: what it asks, the
 /// values, and keeping it, the one in use checked.
 abstract final class AttachTimerMenu {
-  /// The menu's look: over the control, with no dim.
-  static const ChromeMenuLook look = ChromeMenuLook.classic(
+  /// The menu's look: over the control, with no dim, in the colours of the
+  /// page at [context].
+  static ChromeMenuLook lookOf(BuildContext context) => ChromeMenuLook.classic(
     placement: ClassicMenuLook.popUp,
+    palette: ChromeThemeScope.paletteOf(context),
   );
 
   /// The rows for an item that has [current], of [timers] and keeping it (a

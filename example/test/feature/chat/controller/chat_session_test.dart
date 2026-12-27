@@ -114,11 +114,12 @@ void main() {
   ChatSession session({
     ChatOpenMissed missed = const ChatOpenMissed(),
     bool previewing = false,
+    ChatDeliveryKind kind = ChatDeliveryKind.standard,
   }) => ChatSession(
     dependencies: dependencies.chat,
     chat: opened,
     missed: missed,
-    kind: ChatDeliveryKind.standard,
+    kind: kind,
     title: 'Chat',
     surfaces: _BlankSurfaces(),
     bulletinSurfaces: BulletinSurfaces(),
@@ -189,6 +190,19 @@ void main() {
     );
     addTearDown(read.dispose);
     expect(read.reading.boundary.unseenFromId, isNull);
+  });
+
+  test('a photo or a video is offered to be viewed once in a chat with one '
+      'person alone', () {
+    for (final kind in ChatDeliveryKind.values) {
+      final made = session(kind: kind);
+      expect(
+        made.composer.attach.limits.timerAllowed,
+        kind == ChatDeliveryKind.privateChat,
+        reason: kind.name,
+      );
+      made.dispose();
+    }
   });
 
   test('a send clears the unread boundary of the open', () {

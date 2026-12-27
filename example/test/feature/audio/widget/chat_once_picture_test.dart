@@ -5,6 +5,7 @@
 /// **Seam:** `ChatScreen` over the composed dependencies.
 library;
 
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart' show MediaLifetime;
@@ -75,6 +76,42 @@ void main() {
     await tester.tap(back);
     await rig.settle(40);
     expect(find.byType(MediaViewer), findsNothing);
+    await rig.leave();
+  });
+
+  testWidgets('the user looks at their own as often as they like, and nobody '
+      'hears of it; whom it was sent to opens it, and it is over', (
+    tester,
+  ) async {
+    final rig = await SoundScreenRig.pump(
+      tester,
+      kind: ChatDeliveryKind.privateChat,
+    );
+    await rig.sendPhotoOnce();
+    await rig.transfers();
+    final sent = rig.server.history(SoundScreenRig.chat).last.id;
+    for (var time = 0; time < 2; time++) {
+      final row = rig.own.single;
+      expect(row.items.single.lifetime, MediaLifetime.once);
+      await tester.tapAt(
+        tester.getRect(rig.row(row.messageId!)).topCenter + const Offset(0, 60),
+      );
+      await rig.settle();
+      expect(find.byKey(ViewOncePictureSurface.markKey), findsOneWidget);
+      await tester.tap(back);
+      await rig.settle(40);
+      expect(find.byType(MediaViewer), findsNothing);
+      // The rows take one press in a while, by the real clock.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
+      );
+    }
+    expect(find.text(gone), findsNothing);
+    expect(rig.server.isContentOpened(SoundScreenRig.chat, sent), isFalse);
+
+    await rig.elsewhere((server) => server.peerOpensOnce(SoundScreenRig.chat));
+    expect(rig.own, isEmpty);
+    expect(find.text(gone), findsOneWidget);
     await rig.leave();
   });
 

@@ -83,6 +83,7 @@ final class ChatAttach extends AttachSheetHost {
     this.picker,
     this.chatKey,
     this.allowsCover = false,
+    this.offersViewOnce = false,
     MessageMediaPolicy? media,
     this.encoder = const PlatformPixelEncoder(),
     this.transcoder = const PlatformTranscoder(),
@@ -101,6 +102,10 @@ final class ChatAttach extends AttachSheetHost {
 
   /// Whether a video sent to this chat may have a cover the user chooses.
   final bool allowsCover;
+
+  /// Whether a photo or a video sent to this chat may go once it was viewed:
+  /// a chat with one person.
+  final bool offersViewOnce;
 
   /// Writes the edited photos: the platform's encoder, which a test
   /// replaces.
@@ -183,10 +188,14 @@ final class ChatAttach extends AttachSheetHost {
   );
 
   /// The host's own limits, before the chat's [capabilities] narrow them:
-  /// no timers (a group chat), scheduling allowed. The kinds, the caption,
-  /// file and album limits and one-send mode are the chat's, derived from
-  /// its capabilities by the picker.
-  static const AttachLimits limits = AttachLimits(timerAllowed: false);
+  /// scheduling allowed. The kinds, the caption, file and album limits and
+  /// one-send mode are the chat's, derived from its capabilities by the
+  /// picker.
+  AttachLimits get limits => AttachLimits(timerAllowed: offersViewOnce);
+
+  /// Being viewed once; a time after opening is not offered.
+  @override
+  List<AttachTimer> get timers => const [AttachTimer.once()];
 
   // The selection of the open picker: its limits are the chat's, live.
   AttachSelection? _$selection;

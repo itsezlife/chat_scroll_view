@@ -121,7 +121,13 @@ void main() {
     await open(tester);
     await tester.tap(timer);
     await run(tester, 10);
-    expect(find.byKey(const ValueKey('attach-timer-about')), findsOneWidget);
+    final about = find.byKey(const ValueKey('attach-timer-about'));
+    expect(about, findsOneWidget);
+    expect(
+      ChromeThemeScope.paletteOf(tester.element(about)),
+      const ChromePalette.dark(),
+      reason: 'the menu is of the dark viewer it opens over',
+    );
     final tops = [
       for (final id in ['once', '3', '10', '30', 'never'])
         tester.getRect(row(id)).top,

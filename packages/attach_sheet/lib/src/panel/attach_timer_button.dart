@@ -94,7 +94,7 @@ class _AttachTimerButtonState extends State<AttachTimerButton>
       await AttachMenu.show(
         context,
         anchor: box.localToGlobal(Offset.zero) & box.size,
-        look: AttachTimerMenu.look,
+        look: AttachTimerMenu.lookOf(context),
         heading: AttachTimerMenu.aboutOf(
           ChromeStringsScope.attachOf(context).timer,
           _style,

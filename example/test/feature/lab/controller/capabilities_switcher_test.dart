@@ -17,7 +17,6 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rights.dar
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/controller/capabilities_switcher.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/widget/capabilities_switcher_sheet.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -283,7 +282,7 @@ void main() {
           AttachHostPlatform.android,
           isWeb: false,
         ),
-        limits: ChatAttach.limits,
+        limits: const AttachLimits(timerAllowed: false),
       );
       final gate = AttachCapabilityGate(host.attach, selection: selection);
       addTearDown(gate.dispose);

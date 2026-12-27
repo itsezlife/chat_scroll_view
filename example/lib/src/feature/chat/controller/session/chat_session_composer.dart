@@ -141,6 +141,7 @@ final class ChatSession$Composer implements ComposerMedia {
         picker: attachPicker,
         surfaces: surfaces.attach,
         allowsCover: kind.takesCovers,
+        offersViewOnce: kind == ChatDeliveryKind.privateChat,
         media: media.host.policy,
         chatKey: () => chat.outlivesLaunch ? '${chat.chatId}' : null,
       ),
