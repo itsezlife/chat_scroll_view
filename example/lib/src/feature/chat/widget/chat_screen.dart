@@ -9,15 +9,14 @@ import 'package:chat_scroll_view_example/src/common/l10n/not_built.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
-import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
-import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/chat_recording.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/chat_float_area.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/chat_record_layer.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/chat_sound_bars.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_header_commands.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_page_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_search_controller.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_session.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_viewport_insets.dart';
@@ -28,9 +27,11 @@ import 'package:chat_scroll_view_example/src/feature/chat/model/side_control_tok
 import 'package:chat_scroll_view_example/src/feature/chat/model/unread_boundary_sender_run_layout.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_back_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_back_surfaces_screen.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_page.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_presence_subtitle.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_card.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_opening_forms.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_opening_page.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_page_header.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_page_scaffold.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_search_field.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_top_fade.dart';
@@ -51,16 +52,12 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/chat_reactor
 import 'package:chat_scroll_view_example/src/feature/message/widget/delivery_mark_motion.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/row_entrance.dart';
-import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
-import 'package:chat_scroll_view_example/src/feature/settings/model/settings_groups.dart';
-import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/app_wallpaper_scope.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:control/control.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide RichText;
-import 'package:flutter/services.dart';
 import 'package:flutter_md/flutter_md.dart' show MarkdownPainterCacheScope;
 import 'package:message_media/message_media.dart';
 import 'package:mpx_ui/mpx_ui.dart'
@@ -129,19 +126,19 @@ class ChatScreen extends StatelessWidget {
     softKeyboard: softKeyboard,
     presentationPolicy: presentationPolicy,
     attachPicker: attachPicker,
-    // A chat read from the device is ready within the grace: its wallpaper
-    // alone shows until the rows land, never a spinner.
-    openingBuilder: (context, {required isLong}) => Scaffold(
-      body: ChatWallpaperLayer(
-        child: isLong
-            ? const Center(child: CircularProgressIndicator())
-            : const SizedBox.expand(),
-      ),
-    ),
-    failedBuilder: (context, error, retry) => ChatOpenFailedPage(
-      error: error,
-      hints: dependencies.lab.debugTools?.openFailure(error),
-      onRetry: retry,
+    openingBuilder: (context, {required retry, error}) => ChatOpeningPage(
+      dependencies: dependencies,
+      chatId: chatId,
+      kind: kind,
+      title: title,
+      presentationPolicy: presentationPolicy,
+      failure: error == null
+          ? null
+          : ChatOpenFailedCard(
+              error: error,
+              hints: dependencies.lab.debugTools?.openFailure(error),
+              onRetry: retry,
+            ),
     ),
     child: _ChatLayout(
       dependencies: dependencies,
@@ -174,6 +171,9 @@ class _ChatLayoutState extends State<_ChatLayout> {
   /// The open chat, the scope's.
   late ChatSession _session;
 
+  /// What of the page is older than the chat, the scope's too.
+  late ChatPageChrome _chrome;
+
   final GlobalKey _composerGlassKey = GlobalKey(debugLabel: 'ComposerGlass');
   final GlobalKey _presentationSpace = GlobalKey(debugLabel: 'PanelSpace');
   // The box the chat's list fills, under its header and composer.
@@ -205,6 +205,7 @@ class _ChatLayoutState extends State<_ChatLayout> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _session = ChatScope.of(context);
+    _chrome = ChatScope.chromeOf(context);
     _arrival = ModalRoute.of(context)?.animation;
     _session.reactions
       ..visibleBand = _visibleBand
@@ -222,9 +223,33 @@ class _ChatLayoutState extends State<_ChatLayout> {
     _previewing.value = preview?.value ?? false;
     if (!_hasArrived) {
       _hasArrived = true;
+      // A menu opened before the chat was there.
+      _session.header.isMenuOpen = _chrome.isMenuOpen;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _session.media.sounds.arrived();
+        if (!mounted) return;
+        _session.media.sounds.arrived();
+        _doLanded();
       });
+    }
+  }
+
+  // What was pressed before the chat was there to do it; not over a page or
+  // a menu that has been opened over it since.
+  void _doLanded() {
+    final landed = _chrome.takeLanded();
+    if (landed == null || _previewing.value || _chrome.isMenuOpen) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    switch (landed) {
+      case ChatOpeningPress.search:
+        _session.search.controller.open();
+      case ChatOpeningPress.field:
+        _input.composer.requestKeyboard();
+      case ChatOpeningPress.panel:
+        _input.togglePanel();
+      case ChatOpeningPress.attach:
+        unawaited(_session.composer.attach.open(context));
+      case ChatOpeningPress.back || ChatOpeningPress.menu:
+        break;
     }
   }
 
@@ -249,9 +274,6 @@ class _ChatLayoutState extends State<_ChatLayout> {
   ComposerSession get _input => _session.composer.input;
 
   ChatSelectionController get _selection => _session.viewport.selection;
-
-  // What the header calls the chat.
-  String get _title => widget.title ?? context.l10n.chatFallbackTitle;
 
   // The preview ended: the expand starts. The card snaps to the window in
   // the next frame, and the composer (laid out offstage until now, so its
@@ -401,59 +423,41 @@ class _ChatLayoutState extends State<_ChatLayout> {
           ),
           child: child!,
         ),
-        child: AnnotatedRegion<SystemUiOverlayStyle>(
-          value: const SystemUiOverlayStyle(
-            statusBarColor: Colors.transparent,
-            statusBarIconBrightness: Brightness.light,
-            statusBarBrightness: Brightness.dark,
-            systemNavigationBarContrastEnforced: false,
-            systemNavigationBarColor: Colors.transparent,
-            systemNavigationBarDividerColor: Colors.transparent,
-            systemNavigationBarIconBrightness: Brightness.light,
-            systemStatusBarContrastEnforced: false,
-          ),
-          child: Scaffold(
-            resizeToAvoidBottomInset: false,
-            body: ChatSurface(
-              // Above the chat, the composer and the panel: the copy
-              // shortcut reaches here from any one's focus. The
-              // composer's own copy sits below and wins when it has a
-              // selection; otherwise its action is disabled and the
-              // intent comes up to this one.
-              child: Actions(
-                actions: <Type, Action<Intent>>{
-                  CopySelectionTextIntent: _CopySelectedAction(
-                    selection: _selection,
-                    onCopy: _session.commands.copySelected,
-                  ),
-                },
-                // Every scroll key has an owner (ADR 012, desktop key
-                // routing): the field keeps those it edits with, the
-                // panel under the mouse takes the rest, else the chat.
-                // On a desktop nobody is left with the focus: the router
-                // takes it when the field is left.
-                // The field is that fallback: it has the focus when the
-                // chat shows and keeps it while the history is clicked;
-                // with messages selected the history holds the keys (the
-                // router's own node, under the copy action).
-                child: ViewportScrollRouter(
-                  holdsFocus: switch (AppPlatformPolicy.current()) {
-                    AppPlatformPolicy$Desktop() => true,
-                    _ => false,
-                  },
-                  focusFallback: () =>
-                      _previewing.value ||
-                          _selection.isSelectionMode ||
-                          _selection.isTextSelectionActive
-                      ? null
-                      : _input.composer.focusNode,
-                  refocusOn: _selection,
-                  child: _buildScreenBody(
-                    search: search,
-                    mobilePanel: mobilePanel,
-                  ),
-                ),
+        child: ChatPageScaffold(
+          // Above the chat, the composer and the panel: the copy
+          // shortcut reaches here from any one's focus. The
+          // composer's own copy sits below and wins when it has a
+          // selection; otherwise its action is disabled and the
+          // intent comes up to this one.
+          child: Actions(
+            actions: <Type, Action<Intent>>{
+              CopySelectionTextIntent: _CopySelectedAction(
+                selection: _selection,
+                onCopy: _session.commands.copySelected,
               ),
+            },
+            // Every scroll key has an owner (ADR 012, desktop key
+            // routing): the field keeps those it edits with, the
+            // panel under the mouse takes the rest, else the chat.
+            // On a desktop nobody is left with the focus: the router
+            // takes it when the field is left.
+            // The field is that fallback: it has the focus when the
+            // chat shows and keeps it while the history is clicked;
+            // with messages selected the history holds the keys (the
+            // router's own node, under the copy action).
+            child: ViewportScrollRouter(
+              holdsFocus: switch (AppPlatformPolicy.current()) {
+                AppPlatformPolicy$Desktop() => true,
+                _ => false,
+              },
+              focusFallback: () =>
+                  _previewing.value ||
+                      _selection.isSelectionMode ||
+                      _selection.isTextSelectionActive
+                  ? null
+                  : _input.composer.focusNode,
+              refocusOn: _selection,
+              child: _buildScreenBody(search: search, mobilePanel: mobilePanel),
             ),
           ),
         ),
@@ -559,6 +563,8 @@ class _ChatLayoutState extends State<_ChatLayout> {
     fit: StackFit.expand,
     children: [
       history,
+      // What stood here until now leaves over the rows.
+      ChatOpeningForms(key: _chrome.formsKey, controller: _chrome.opening),
       ViewerFlightLayer(link: _flightLink),
     ],
   );
@@ -800,37 +806,26 @@ class _ChatLayoutState extends State<_ChatLayout> {
               top: 0,
               left: 0,
               right: 0,
-              // Its subtitle counts the members, which the server may say later.
-              child: ListenableBuilder(
-                listenable: _session.chat.facts,
-                builder: (context, _) => previewing
-                    ? ChatHeader.preview(
-                        title: _title,
-                        subtitle: _headerSubtitle,
-                        subtitleLine: _presenceSubtitle(),
-                        status: widget.dependencies.account.connection.status,
-                        chat: _session.chat.chatId,
-                      )
-                    : ChatHeader(
-                        controller: _session.header.controller,
-                        title: _title,
-                        subtitle: _headerSubtitle,
-                        subtitleLine: _presenceSubtitle(),
-                        status: widget.dependencies.account.connection.status,
-                        chat: _session.chat.chatId,
-                        commands: _headerCommands,
-                        // A chat that was a preview is pushed over the list once
-                        // the card's bounce is over, but it is the full chat
-                        // from the expand's start: its back shows with the
-                        // composer, not with the route.
-                        backInChat:
-                            _preview != null ||
-                            (ModalRoute.of(context)?.impliesAppBarDismissal ??
-                                false),
-                        searchField: const ChatSearchField(),
-                        menu: _headerMenu(),
-                        selectionCapHits: _selection.capHits,
-                      ),
+              child: ChatPageHeader(
+                key: _chrome.headerKey,
+                dependencies: widget.dependencies,
+                chatId: _session.chat.chatId,
+                kind: widget.kind,
+                title: widget.title,
+                facts: _session.chat.facts,
+                controller: _session.header.controller,
+                commands: _headerCommands,
+                previewing: previewing,
+                // A chat that was a preview is pushed over the list once
+                // the card's bounce is over, but it is the full chat
+                // from the expand's start: its back shows with the
+                // composer, not with the route.
+                backInChat:
+                    _preview != null ||
+                    (ModalRoute.of(context)?.impliesAppBarDismissal ?? false),
+                searchField: const ChatSearchField(),
+                debugTools: _session.debugTools,
+                selectionCapHits: _selection.capHits,
               ),
             ),
             // Over the chat and its header, under the composer: what records is
@@ -922,97 +917,6 @@ class _ChatLayoutState extends State<_ChatLayout> {
 
   // What the header's buttons do here.
   late final ChatHeaderCommands _headerCommands = _HeaderCommands(this);
-
-  /// What the header says under the chat's name while online, where the
-  /// account's presence says nothing: a line of its [ChatDeliveryKind]; none
-  /// for a group or channel whose server counts no members.
-  String? get _headerSubtitle {
-    final l10n = context.l10n;
-    final count = _session.chat.facts.value.facts.memberCount;
-    return switch ((widget.kind, count)) {
-      (ChatDeliveryKind.privateChat, _) => l10n.presenceLastSeenRecently,
-      (ChatDeliveryKind.group, final count?) => l10n.presenceMembers(count),
-      (ChatDeliveryKind.channel, final count?) => l10n.chatSubscribers(count),
-      _ => null,
-    };
-  }
-
-  /// The header's subtitle over the account's presence: a send action, the
-  /// peer's status, the group's members online; null without presence.
-  Widget? _presenceSubtitle() {
-    final account = widget.dependencies.account;
-    if (account is! Account$Synced) return null;
-    final presence = account.presence;
-    if (presence == null) return null;
-    final chat = _session.chat.chatId;
-    return ChatPresenceSubtitle(
-      presence: presence.presence,
-      chat: chat,
-      kind: widget.kind.chatKind,
-      peer: presence.peerOf(chat),
-      saved: widget.kind == ChatDeliveryKind.savedMessages,
-      // A direct chat whose peer is not known yet says nothing rather
-      // than a guess.
-      fallback: switch (widget.kind) {
-        ChatDeliveryKind.privateChat => null,
-        _ => _headerSubtitle,
-      },
-      connection: account.connection.status,
-      motion: AppPlatformPolicy.current().statusLineMotion,
-    );
-  }
-
-  /// The rows of the header's more-options menu.
-  List<ChromeMenuEntry> _headerMenu() {
-    final dependencies = widget.dependencies;
-    return [
-      if (_session.debugTools case final debug? when debug.tools.isNotEmpty)
-        ChromeMenuEntry.action(
-          id: 'debug',
-          icon: const Icon(Icons.bug_report_outlined),
-          label: context.l10n.pageDebugTools,
-          onSelected: () => unawaited(debug.show(context)),
-        ),
-      // The notes to oneself notify of nothing.
-      if (dependencies.notifications case NotificationsGroup$Synced(
-        :final soundPickers,
-      ) when widget.kind != ChatDeliveryKind.savedMessages)
-        ChromeMenuEntry.action(
-          id: 'sound',
-          icon: const ChromeIcon(ChromeIconId.unmute),
-          label: context.l10n.soundPickerTitle,
-          onSelected: () => unawaited(
-            soundPickers.open(
-              context,
-              SoundPickerScope.chat(_session.chat.chatId, widget.kind.chatKind),
-              name: _title,
-            ),
-          ),
-        ),
-      ChromeMenuEntry.action(
-        id: 'settings',
-        icon: const ChromeIcon(ChromeIconId.settings),
-        label: context.l10n.pageSettings,
-        onSelected: () => unawaited(
-          AppNavigator.push(
-            context,
-            SettingsPage.routeOf(
-              SettingsGroups(
-                messages: dependencies.stores.messages,
-                lastSeen: dependencies.account.lastSeen,
-                data: DataSettingsGroup(journal: dependencies.journal),
-                clipboard: dependencies.composer.clipboard,
-                pictures: PicturesSettingsGroup(
-                  pictures: dependencies.pictures,
-                  name: dependencies.account.backend.session.user?.name ?? '',
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ];
-  }
 }
 
 /// Search up/down + page-down chrome driven by [ChatSearchController].
@@ -1148,6 +1052,8 @@ final class _HeaderCommands implements ChatHeaderCommands {
   void openSearch() => _screen._session.search.controller.open();
 
   @override
-  void onMenu({required bool open}) =>
-      _screen._session.header.isMenuOpen = open;
+  void onMenu({required bool open}) {
+    _screen._chrome.isMenuOpen = open;
+    _screen._session.header.isMenuOpen = open;
+  }
 }

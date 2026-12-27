@@ -18,7 +18,7 @@ import 'package:mpx_core/mpx_core.dart' show MediaKey;
 ///
 /// | State | Next |
 /// | --- | --- |
-/// | opening | opened, or failed; `isLong` once [spinnerGrace] has passed |
+/// | opening | opened, or failed |
 /// | failed | opening, by [open] |
 /// | opened | none: the chat stays open until [dispose] |
 ///
@@ -50,21 +50,11 @@ final class ChatOpenController extends StateController<ChatOpenState>
        _kind = kind,
        super(initialState: const ChatOpenState.opening(message: 'initial'));
 
-  /// How long the chat prepares its messages before a spinner shows: a
-  /// chat read from the device (the bundled history, the message cache)
-  /// is ready well within it and opens with no spinner at all, its
-  /// wallpaper alone until the rows land. Opened held from the chat list,
-  /// it slides in only once it is ready (`HeldOpenScope.ready`) or the
-  /// hold's timeout passes, so the wallpaper alone shows only past that.
-  static const Duration spinnerGrace = Duration(milliseconds: 600);
-
   final ChatId _chatId;
   final ChatRepository _chats;
   final OutboxChat _outbox;
   final Future<int> Function(Iterable<MediaKey> keys) _warmPreviews;
   final ChatDeliveryKind _kind;
-
-  Timer? _$grace;
 
   /// What was told while nobody showed the chat.
   final List<OutboxNotice> _$notices = [];
@@ -83,7 +73,6 @@ final class ChatOpenController extends StateController<ChatOpenState>
       () async {
         final sinceOpen = Stopwatch()..start();
         _outbox.addNoticeListener(_onNotice);
-        _$grace = Timer(spinnerGrace, _onGrace);
         setState(const ChatOpenState.opening());
         final chat = await _inZone(caller, () => _read(sinceOpen));
         if (chat == null) return;
@@ -102,7 +91,6 @@ final class ChatOpenController extends StateController<ChatOpenState>
       error: (error, stackTrace) async {
         setState(ChatOpenState.failed(error: error, message: 'threw'));
       },
-      done: () async => _$grace?.cancel(),
       name: 'open',
       meta: {'chat': _chatId.value},
     );
@@ -149,12 +137,6 @@ final class ChatOpenController extends StateController<ChatOpenState>
     return outcome();
   }
 
-  void _onGrace() {
-    if (state.isOpening) {
-      setState(const ChatOpenState.opening(isLong: true, message: 'long'));
-    }
-  }
-
   // Of a send, where it stands now: "sending" is no news once it is sent.
   void _onNotice(OutboxNotice notice) {
     if (notice case OutboxNotice$SendPhase(:final message)) {
@@ -185,7 +167,6 @@ final class ChatOpenController extends StateController<ChatOpenState>
 
   @override
   void dispose() {
-    _$grace?.cancel();
     _stopListening();
     super.dispose();
   }

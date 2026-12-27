@@ -1730,6 +1730,7 @@
     }
   },
   "backendUnavailable": "Сервер недоступен",
+  "chatOpening": "Сообщения загружаются",
   "chatOpenFailed": "Не удалось открыть чат",
   "chatOpenFailedHint": "Проверьте подключение и попробуйте ещё раз.",
   "appStartFailed": "Не удалось запустить приложение",

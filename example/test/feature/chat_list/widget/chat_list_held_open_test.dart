@@ -5,11 +5,12 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_accou
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_page.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_card.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
-import 'package:chat_ui/chat_ui.dart' show HeldOpenPolicy;
+import 'package:chat_ui/chat_ui.dart' show ChatOpeningArea, HeldOpenPolicy;
 import 'package:content_model/content_model.dart' show CachedChatId;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,13 +82,14 @@ void main() {
 
     // The first frame the chat is on screen already shows its messages.
     expect(find.byType(MessageBubble), findsWidgets);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byKey(ChatOpeningArea.spinnerKey), findsNothing);
+    expect(find.byKey(ChatOpeningArea.skeletonKey), findsNothing);
     await settle(tester);
     expect(find.byType(ChatScrollView), findsOneWidget);
   });
 
-  testWidgets('a chat slow past the hold slides in anyway, its wallpaper '
-      'alone until its rows land', (tester) async {
+  testWidgets('a chat slow past the hold slides in anyway, what '
+      'stands for its rows there until they land', (tester) async {
     final read = Completer<ChatDataSource>();
     await pumpList(tester, () => read.future);
 
@@ -100,15 +102,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 16));
     expect(openProgress(tester), greaterThan(0));
     expect(find.byType(MessageBubble), findsNothing);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    final waits = find.byKey(ChatOpeningArea.spinnerKey);
+    expect(waits, findsNothing);
+    await tester.pump(ChatScope.openingDelay - HeldOpenPolicy.timeout);
+    expect(waits, findsOneWidget);
 
     read.complete(GeneratedChatDataSource(messageCount: 200));
     await settle(tester);
     expect(find.byType(MessageBubble), findsWidgets);
+    expect(waits, findsNothing);
   });
 
   testWidgets('a chat that fails to open within the hold slides in with its '
-      'error page at once', (tester) async {
+      'error at once', (tester) async {
     await pumpList(tester, () async => throw StateError('refused'));
 
     await tester.tap(SyncedChatList.row(BundledAccount.chats.first.id));
@@ -120,7 +126,7 @@ void main() {
       await tester.pump(frame);
       held += frame;
     }
-    expect(find.byType(ChatOpenFailedPage), findsOneWidget);
+    expect(find.byType(ChatOpenFailedCard), findsOneWidget);
     await settle(tester);
   });
 

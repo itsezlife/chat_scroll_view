@@ -302,6 +302,8 @@ import 'feature/chat/widget/chat_offline_sends_test.dart'
     as chat_offline_sends_test;
 import 'feature/chat/widget/chat_open_screen_test.dart'
     as chat_open_screen_test;
+import 'feature/chat/widget/chat_opening_chrome_test.dart'
+    as chat_opening_chrome_test;
 import 'feature/chat/widget/chat_outbox_screen_test.dart'
     as chat_outbox_screen_test;
 import 'feature/chat/widget/chat_overlay_back_test.dart'
@@ -1475,6 +1477,10 @@ void main() {
   group(
     'feature/chat/widget/chat_open_screen_test.dart',
     chat_open_screen_test.main,
+  );
+  group(
+    'feature/chat/widget/chat_opening_chrome_test.dart',
+    chat_opening_chrome_test.main,
   );
   group(
     'common/model/chat_body_markdown_test.dart',
