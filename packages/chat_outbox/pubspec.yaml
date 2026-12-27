@@ -46,9 +46,9 @@ dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_core
-      ref: 47f492ecb9edad1acc372c726f36dd4bb8f3e404
+      ref: 3e8736ae259155bc9e0e11fa34e8044525e0a87b
   mpx_transfer:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_transfer
-      ref: 47f492ecb9edad1acc372c726f36dd4bb8f3e404
+      ref: 3e8736ae259155bc9e0e11fa34e8044525e0a87b

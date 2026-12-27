@@ -15,6 +15,7 @@ import 'package:attach_sheet/src/gallery/gallery_banner.dart';
 import 'package:attach_sheet/src/gallery/gallery_captures.dart';
 import 'package:attach_sheet/src/gallery/gallery_fast_scroll.dart';
 import 'package:attach_sheet/src/gallery/gallery_hidden_cell.dart';
+import 'package:attach_sheet/src/gallery/gallery_hidden_picture.dart';
 import 'package:attach_sheet/src/gallery/gallery_shot_save.dart';
 import 'package:attach_sheet/src/gallery/gallery_strip_album.dart';
 import 'package:attach_sheet/src/header/attach_floating_header.dart';
@@ -915,9 +916,23 @@ class _GalleryViewState extends State<GalleryView>
       onReorder: _$picker.move,
       // The marks the grid shows on the item (a video's duration, HD).
       assetOf: _$picker.assetOf,
+      decorationBuilder: _previewMark,
       onRefused: (_, _) {},
     ),
   );
+
+  // A pick that goes hidden is hidden in the preview as in the grid.
+  Widget? _previewMark(BuildContext context, MediaKey key, Widget picture) {
+    final style = _look.hidden;
+    final asset = _$picker.assetOf(key);
+    if (style == null || asset == null) return null;
+    return GalleryHiddenPicture(
+      id: AttachPickerSelection.itemOf(asset).id,
+      selection: _selection,
+      style: style,
+      picture: picture,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

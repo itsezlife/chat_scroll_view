@@ -166,22 +166,55 @@ class _FormerCoverState extends State<FormerCover>
   }
 }
 
-/// The former cover over a cell of the attach gallery, whole.
-class FormerGalleryVeil extends StatefulWidget {
-  const FormerGalleryVeil({
+/// The former cover over a cell of the attach gallery, scaled as its picture.
+class FormerGalleryVeil extends StatelessWidget {
+  const FormerGalleryVeil({required this.seed, super.key});
+
+  final int seed;
+
+  @override
+  Widget build(BuildContext context) {
+    final cell = context.findAncestorWidgetOfExactType<LibraryGridCell>()!;
+    return IgnorePointer(
+      child: Transform.scale(
+        scale: cell.policy.selectedImageScale,
+        child: FormerPictureVeil(
+          seed: seed,
+          child: AssetView(
+            content: PickerCaptureKeys.thumbnailKeyOf(
+              cell.asset!,
+              cell.thumbnailPixels,
+            ),
+            preset: AssetPresets.square(
+              extent: cell.extent,
+              devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+              profile: const AssetProfile(fit: AssetFit.cover),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The former cover of any picture.
+class FormerPictureVeil extends StatefulWidget {
+  const FormerPictureVeil({
     required this.seed,
+    required this.child,
     this.look = const MediaSpoilerLook.android(),
     super.key,
   });
 
   final int seed;
   final MediaSpoilerLook look;
+  final Widget child;
 
   @override
-  State<FormerGalleryVeil> createState() => _FormerGalleryVeilState();
+  State<FormerPictureVeil> createState() => _FormerPictureVeilState();
 }
 
-class _FormerGalleryVeilState extends State<FormerGalleryVeil>
+class _FormerPictureVeilState extends State<FormerPictureVeil>
     with SingleTickerProviderStateMixin {
   final ValueNotifier<Duration> _elapsed = ValueNotifier(Duration.zero);
   late final Ticker _ticker = createTicker(
@@ -202,45 +235,27 @@ class _FormerGalleryVeilState extends State<FormerGalleryVeil>
   }
 
   @override
-  Widget build(BuildContext context) {
-    final cell = context.findAncestorWidgetOfExactType<LibraryGridCell>()!;
-    return IgnorePointer(
-      child: Transform.scale(
-        scale: cell.policy.selectedImageScale,
-        child: ClipRect(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              ImageFiltered(
-                imageFilter: ui.ImageFilter.blur(
-                  sigmaX: widget.look.blurSigma,
-                  sigmaY: widget.look.blurSigma,
-                  tileMode: TileMode.mirror,
-                ),
-                child: AssetView(
-                  content: PickerCaptureKeys.thumbnailKeyOf(
-                    cell.asset!,
-                    cell.thumbnailPixels,
-                  ),
-                  preset: AssetPresets.square(
-                    extent: cell.extent,
-                    devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-                    profile: const AssetProfile(fit: AssetFit.cover),
-                  ),
-                ),
-              ),
-              ColoredBox(color: widget.look.dim),
-              _FormerParticles(
-                look: widget.look,
-                seed: widget.seed,
-                elapsed: _elapsed,
-              ),
-            ],
+  Widget build(BuildContext context) => ClipRect(
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        ImageFiltered(
+          imageFilter: ui.ImageFilter.blur(
+            sigmaX: widget.look.blurSigma,
+            sigmaY: widget.look.blurSigma,
+            tileMode: TileMode.mirror,
           ),
+          child: widget.child,
         ),
-      ),
-    );
-  }
+        ColoredBox(color: widget.look.dim),
+        _FormerParticles(
+          look: widget.look,
+          seed: widget.seed,
+          elapsed: _elapsed,
+        ),
+      ],
+    ),
+  );
 }
 
 // The cell's rounded rect, less the reveal's hole around the origin.

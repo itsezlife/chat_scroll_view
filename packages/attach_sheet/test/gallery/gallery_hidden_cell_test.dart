@@ -291,4 +291,25 @@ void main() {
     await run(tester, const Duration(milliseconds: 500));
     expect(viewer, findsOneWidget);
   });
+
+  testWidgets('the preview of the picks hides them too, and the grid under it '
+      'moves nothing', (tester) async {
+    final rig = await open(tester);
+    await pick(tester, rig, 3);
+    hide(rig);
+    await run(tester, const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const ValueKey('attach-selection-header-tap')));
+    await run(tester, const Duration(milliseconds: 800));
+    final preview = find.byType(PickerSelectionPreview);
+    expect(
+      find.descendant(of: preview, matching: find.byType(MediaSpoilerVeil)),
+      findsNWidgets(3),
+    );
+    expect(tester.binding.transientCallbackCount, 1);
+    // Shown again there: the veils fade.
+    hide(rig, hidden: false);
+    await run(tester, const Duration(milliseconds: 400));
+    expect(find.byType(MediaSpoilerVeil), findsNothing);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
 }
