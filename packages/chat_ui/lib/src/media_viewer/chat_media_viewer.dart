@@ -144,7 +144,8 @@ final class ChatMediaViewerContext {
 abstract final class ChatMediaViewer {
   /// Whether [request] names a picture the viewer shows: a photo, a video,
   /// a GIF, or one of them sent as a file (`ChatMediaFilter.shownAs`). Any
-  /// other file is not one: it opens elsewhere.
+  /// other file is not one: it opens elsewhere. Nor is a photo or a video
+  /// opened once: that one is `ViewOncePictureSurface`'s.
   static bool shows(MediaViewerRequest request, List<MediaItem> items) =>
       _pictureIn(request, items) != null;
 
@@ -288,7 +289,7 @@ abstract final class ChatMediaViewer {
       };
 
   static bool _isPicture(MediaItem item) =>
-      ChatMediaFilter.shownAs(item) != null;
+      !item.isVeiled && ChatMediaFilter.shownAs(item) != null;
 
   // The item [request] names, when it is a picture.
   static MediaItem? _pictureIn(

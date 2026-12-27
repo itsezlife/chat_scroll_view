@@ -14,7 +14,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart';
-import 'package:mpx_core/testing.dart' show FakeAssetProducer;
+import 'package:mpx_core/testing.dart' show FakeAssetProducer, FakeSoundArbiter;
+import 'package:mpx_player/mpx_player.dart';
+import 'package:mpx_player/testing.dart';
 import 'package:mpx_ui/mpx_ui.dart';
 
 import '../view_once_rig.dart';
@@ -29,6 +31,7 @@ final class _Rig {
     ViewOnceKind kind = ViewOnceKind.photo,
     bool isIncoming = true,
     bool opens = true,
+    PlayerPool? players,
   }) async {
     tester.view
       ..physicalSize = const Size(400, 800)
@@ -38,7 +41,7 @@ final class _Rig {
       tester,
       platform,
       ViewOnceRig.request(kind: kind, isIncoming: isIncoming),
-    );
+    )..players = players;
     addTearDown(rig.once.once.dispose);
     addTearDown(rig._cache.dispose);
     addTearDown(rig.field.dispose);
@@ -70,6 +73,7 @@ final class _Rig {
   final ViewOnceRig once;
   final ViewOnceRequest request;
   final GlobalKey<NavigatorState> navigator = GlobalKey();
+  PlayerPool? players;
   final FocusNode field = FocusNode();
   final AssetCacheScope _cache = AssetCacheScope(producer: FakeAssetProducer());
   final List<ViewOnceRefusal> refused = [];
@@ -91,6 +95,7 @@ final class _Rig {
         ),
         chat: ChatMediaViewerContext(
           chatId: 'chat-1',
+          players: players,
           entriesOf: (id) => [
             ChatMediaEntry(
               messageId: id,
@@ -236,6 +241,32 @@ void main() {
       ),
       isTrue,
     );
+  });
+
+  testWidgets('a video is seen from its first frame on: one that cannot be '
+      'played is not spent', (tester) async {
+    for (final plays in [false, true]) {
+      final backend = FakePlayerBackend(autoFirstFrame: false);
+      final players = PlayerPool(backend: backend, arbiter: FakeSoundArbiter());
+      final rig = await _Rig.pump(
+        tester,
+        kind: ViewOnceKind.video,
+        players: players,
+      );
+      expect(rig.once.phase, ViewOncePhase.loading);
+      expect(rig.once.marked, isEmpty);
+      if (plays) {
+        backend.created.last.renderFirstFrame();
+        await rig.run(const Duration(milliseconds: 100));
+        expect(rig.once.marked, [1]);
+      }
+      await tester.tap(find.byKey(const ValueKey('mpx-viewer-back')));
+      await rig.run(const Duration(seconds: 1));
+      expect(rig.once.spent, hasLength(plays ? 1 : 0));
+      await tester.pumpWidget(const SizedBox());
+      players.dispose();
+      await tester.pump(const Duration(seconds: 10));
+    }
   });
 
   testWidgets('it closes the keyboard and does not bring it back', (

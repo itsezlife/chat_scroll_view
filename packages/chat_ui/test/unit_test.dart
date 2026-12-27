@@ -798,10 +798,7 @@ void main() {
   group('spent_media_row_test', spent_media_row_test.main);
   group('view_once_motion_test', view_once_motion_test.main);
   group('view_once_parts_test', view_once_parts_test.main);
-  group(
-    'view_once_picture_surface_test',
-    view_once_picture_surface_test.main,
-  );
+  group('view_once_picture_surface_test', view_once_picture_surface_test.main);
   group('view_once_surface_test', view_once_surface_test.main);
   group('view_once_controller_test', view_once_controller_test.main);
   group('view_once_device_test', view_once_device_test.main);

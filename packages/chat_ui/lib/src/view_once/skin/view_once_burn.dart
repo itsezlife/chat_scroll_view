@@ -45,11 +45,17 @@ class ViewOnceBurn extends StatefulWidget {
 
 class _ViewOnceBurnState extends State<ViewOnceBurn>
     with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker(_tick);
+  late final Ticker _ticker;
   final ValueNotifier<int> _frame = ValueNotifier(0);
   Duration _last = Duration.zero;
   ViewOnceSparks? _sparks;
   ViewOnceScope? _scope;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_tick);
+  }
 
   @override
   void didChangeDependencies() {
