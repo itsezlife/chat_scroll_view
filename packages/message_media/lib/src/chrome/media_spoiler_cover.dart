@@ -1,6 +1,5 @@
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/src/chrome/media_baked_blur.dart';
 import 'package:message_media/src/chrome/media_chrome_slots.dart';
@@ -21,9 +20,11 @@ import 'package:mpx_core/mpx_core.dart';
 /// decode, so it costs no second download or decode; it is blurred once, into a
 /// small image ([MediaBakedBlur]).
 ///
-/// The particles move as often as [quality] says. They stand still under reduce
-/// motion and while tickers are off. Two covers of one item have them in the
-/// same places.
+/// The particles of every cover move by the one clock of the content scope, as
+/// often as [quality] says. They stand still while that is paused (a host
+/// pauses it under whatever covers the chat), under reduce motion, while
+/// tickers are off, and while a viewer has the picture. Two covers of one item
+/// have them in the same places.
 class MediaSpoilerCover extends StatefulWidget {
   /// A cover of [item]'s picture, [size], rounded by [radii].
   const MediaSpoilerCover({
@@ -88,39 +89,48 @@ class MediaSpoilerCover extends StatefulWidget {
   State<MediaSpoilerCover> createState() => _MediaSpoilerCoverState();
 }
 
-class _MediaSpoilerCoverState extends State<MediaSpoilerCover>
-    with SingleTickerProviderStateMixin {
+class _MediaSpoilerCoverState extends State<MediaSpoilerCover> {
   final ValueNotifier<Duration> _elapsed = ValueNotifier(Duration.zero);
-  late final Ticker _ticker = createTicker((_) => _follow());
-
-  // The time of the frames, not the cover's own: another cover of the item,
-  // on a surface that takes over from its row, has its particles where this
-  // one has them.
-  void _follow() {
-    final now = SchedulerBinding.instance.currentFrameTimeStamp;
-    if (now - _elapsed.value >= widget.quality.frameInterval) {
-      _elapsed.value = now;
-    }
-  }
+  PlaybackClock? _clock;
+  PlaybackSubscription? _ticks;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (still && _ticker.isActive) {
-      _ticker.stop();
-    } else if (!still && !_ticker.isActive) {
-      if (SchedulerBinding.instance.schedulerPhase ==
-          SchedulerPhase.persistentCallbacks) {
-        _follow();
-      }
-      _ticker.start();
+    _follow(anew: false);
+  }
+
+  @override
+  void didUpdateWidget(MediaSpoilerCover oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.quality != widget.quality) _follow(anew: true);
+  }
+
+  void _follow({required bool anew}) {
+    final clock = ContentAssetProvider.of(context).clock;
+    final moves =
+        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false) &&
+        TickerMode.valuesOf(context).enabled &&
+        !MediaViewerSourceScope.awayOf(context);
+    if (anew || !moves || clock != _clock) {
+      _ticks?.cancel();
+      _ticks = null;
     }
+    _clock = clock;
+    if (!moves || _ticks != null) return;
+    // The clock's time, not the cover's own: another cover of the item, on a
+    // surface that takes over from its row, has its particles where this one
+    // has them.
+    _elapsed.value = clock.now;
+    _ticks = clock.follow(
+      (now) => _elapsed.value = now,
+      frameInterval: widget.quality.frameInterval,
+    );
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _ticks?.cancel();
     _elapsed.dispose();
     super.dispose();
   }
