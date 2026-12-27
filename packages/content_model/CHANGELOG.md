@@ -6,6 +6,15 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- What stays for some seconds after it is opened: `MediaCountdown`, over
+  `CachedMessage.contentOpenedAt`. `SyncUpdate.contentOpened(at:)` and
+  `SyncStore.markOpened(at:)` carry when, and a `MessagePreview` turns by itself
+  (`goesAt`, `at(now)`). **Breaking**: `SyncChatChanges.opened` is a map of the
+  message to when it was opened.
+- `MessagePreview.isRecordingOnce`: a voice message or a round video opened once.
+  `NoticeText.of(namesViewOnce:)` names it so, by default where the platform does.
+  **Breaking**: `NoticeStrings.veiledWord` words the two as well.
+
 - `MediaItem.isVeiled`: a photo or a video that goes once it is opened.
   `MessagePreview.isVeiled` says it by its kind alone, with neither caption nor
   thumbs. **Breaking**: `NoticeStrings.veiledWord` words it.

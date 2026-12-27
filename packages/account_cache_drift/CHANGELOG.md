@@ -7,6 +7,10 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- `cached_messages.content_opened_at`: when a message's content was opened, kept
+  with the first word of it. A migration step of its own. A stored top message
+  keeps how long its media stays and when that ends.
+
 - A stored top message keeps `MessagePreview.spent`, left out when false; one
   written before it reads as false.
 

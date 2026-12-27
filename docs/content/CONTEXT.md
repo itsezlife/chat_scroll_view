@@ -111,8 +111,12 @@ A small value that keeps a voice item's loudness profile in its packed wire form
 _Avoid_: Amplitudes, samples, spectrum
 
 **View once**:
-A lifetime on a **media item**, beside the spoiler flag: none, once, or a number of seconds. A consumed item keeps its row and loses its content.
+A lifetime on a **media item**, beside the spoiler flag: none, once, or a number of seconds. A consumed item keeps its row and loses its content: one of a number of seconds at the end of its **media countdown**.
 _Avoid_: Self-destruct, disappearing media, secret media
+
+**Media countdown**:
+What is left of a **media item** that stays for a number of seconds: from the server's date of its **content opened** on, the same on every device of both sides, whether or not anything shows it.
+_Avoid_: Timer, TTL, expiry
 
 **Link preview options**:
 A message's own choices about its link preview: which URL it shows, small, large or automatic media, and whether the preview is removed. Travels with the message and persists with the draft, apart from the page itself; the dismissal state the composer keeps lives in the draft only and is never sent. Whether the card sits above the text is not an option: it is the message's one above-or-below flag, which also places a caption above media.

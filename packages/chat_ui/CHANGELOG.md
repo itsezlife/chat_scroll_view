@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- A photo or a video that stays for some seconds: `ViewOnceController` starts its time once it is seen and opens it again until its end (`ViewOnceTimedRules`), `MediaDeadlines` tells the ends to rows and the chat list, and the viewer's bar shows what is left (`ViewOnceCountdownLook`).
+- The message menu of what goes once it was opened, and of the line it leaves: `MessageMenuSubject.life`, `MessageMenuQuery.isGroup`, `MessageMenuPolicy.selects`.
+- The chat list names a voice message and a round video opened once where the platform does (`ChatListView.namesViewOnce`).
+- The full player's panel and list and the bar's play glyph keep their time when they are built again as they move. The panel is gone once.
 - A photo or a video is viewed once in a viewer of its own: `ViewOncePictureSurface.open` over the same `ViewOnceController`, by `ViewOncePolicy.picture`. The chat's viewer and its media lists leave it out. **Breaking**: `ViewOnceHintStore` counts by `ViewOnceKind`.
 - `ChatReactionsHost.takesReactionsAt`: a message that goes once it was opened takes no reactions. **Breaking** for a host's own `ChatReactionsHost`.
 - A row that plays is told of its position every frame, not twenty times a second (`ChatItemPlayback(interval:)`).

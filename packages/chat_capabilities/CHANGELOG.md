@@ -8,6 +8,9 @@ this package is pre-1.0.
 
 ### Added
 
+- `ChatProtection.forMessage(selfDestructs:)`: what goes once it was opened is not
+  forwarded or saved; its caption may be copied.
+
 - `CapabilityConsumer.viewer`, for a try made in the media viewer.
 
 - Editing a sent message: the group `ChatCapabilities.editing`

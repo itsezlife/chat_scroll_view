@@ -6,6 +6,11 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a time of the user's own)
+
+- `AttachTimerBox` and `AttachTimerRange`: the timer's menu ends with a time to
+  choose, where the host gives an `AttachSheetHost.timerRange`.
+
 ### Added (photos and videos viewed once)
 
 - `AttachTimerButton` in the viewer's caption, and the box's item menu: how

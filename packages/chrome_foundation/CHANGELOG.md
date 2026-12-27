@@ -6,6 +6,11 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (content that goes once it is opened)
+
+- **Breaking**: `AttachTimerStrings` requires `custom` and `customSeconds`,
+  `VeiledMediaStrings` requires `voice` and `round`.
+
 ### Added (photos and videos viewed once)
 
 - `VeiledMediaStrings` and `AttachTimerStrings`. **Breaking**:

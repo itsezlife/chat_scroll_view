@@ -6,6 +6,10 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (content that stays for some seconds)
+
+- **Breaking**: `OutboxOpenedListener` is told when each message was opened.
+
 ### Added (content opened)
 
 - `OutboxChatBinding.addOpenedListener`: the messages, by server id, whose

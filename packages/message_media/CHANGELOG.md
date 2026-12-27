@@ -6,6 +6,12 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Added (photos and videos that stay for some seconds)
+
+- The veiled cell counts down once it was opened: `MediaRunningCountdown`,
+  `MediaCountdownRing` with its sparks (`MediaSparks`), `MediaCountdownSeconds`,
+  by `MediaVeilLook.ring` and `secondsGlyph`.
+
 ### Added (photos and videos viewed once)
 
 - The cell of a photo or a video that goes once it is opened stays covered:

@@ -352,8 +352,46 @@ Settled since:
   and is over when its viewer closes; one that never arrived stays. Its
   surface is the media viewer with one item and no actions. The chat's own
   viewer, its media lists and its previews know such an item by its kind
-  alone. A message with one is as a protected one (`staysInChat`), takes no
+  alone. A message with one is as a protected one but for its caption,
+  which may be copied (`ChatProtection.forMessage(selfDestructs:)`), takes no
   reactions and gives its place to no other media. The control that sets it
-  is `attach_sheet`'s, offered in a chat with one person. A lifetime in
-  seconds is carried by the model and offered by the package, but the app does
-  not offer it: its deadline has to outlive the viewer, in the account cache.
+  is `attach_sheet`'s, offered in a chat with one person.
+- Photos and videos that stay for some seconds (amended 2026-12-27).
+  - The time is on the message, not in the viewer: `CachedMessage` keeps when it
+    was opened (`content_opened_at`, one more step of the account cache's group)
+    and `MediaCountdown` is that and the item's seconds. A store beside the
+    cache was rejected: it could disagree with the flag it belongs to.
+  - It starts once the picture is open (the end of the 250 ms opening on
+    Android), a video's at its first frame, and the server's date of the opening
+    is every device's, the sender's too (MessagesStorage.java 15328–15370;
+    MarkMessageContentAsConsumedInteractively.swift; history_item.cpp
+    8190–8210). So the sender's row counts down as well.
+  - Until its end the item opens again as often as the user likes; at its end
+    its row is the spent line, whether or not its chat is open. A video in the
+    viewer at the end: Android plays its first pass out, iOS stays for the
+    longer of the time and the video, the desktop closes
+    (`ViewOnceTimedRules`).
+  - The values are 3, 10 and 30 seconds, and 1 to 60 of the user's own in the
+    desktop's box (send_files_box.cpp 1735–1790), offered on every platform here.
+  - Not taken over: the footer that says who has not opened it yet (iOS), and
+    the 150 ms in which the ring comes in on Android.
+- The menu of what goes once it was opened (amended 2026-12-27).
+  `MessageMenuSubject.life` says stays, goes or gone, and `MessageMenuPolicy`
+  answers. ChatActivity.java, ChatInterfaceStateContextMenus.swift,
+  history_view_context_menu.cpp and history_item.cpp, contextMenu.ts:
+
+  | | Before it is opened | The line it leaves |
+  | - | - | - |
+  | Reply, delete | yes | yes |
+  | Copy the caption, edit it | yes | no |
+  | Pin | yes | Android in groups, the web always, iOS and the desktop never |
+  | Forward, save, react | no | no |
+  | Select | yes; the web no | no |
+
+  Two quirks are not taken over: Android's edit of the line in a group, and the
+  desktop's reactions on it.
+- Words before opening (amended 2026-12-27). A voice message and a round video
+  opened once are named so in the chat list, a reply and a notice on Android,
+  the desktop and the web, and not on iOS (`MessagePreviewPolicy`;
+  MessageObject.java 6258–6261, NotificationsController.java 2442–2445,
+  data_media_types.cpp 1264–1276, messageForReply.ts 156–216).
