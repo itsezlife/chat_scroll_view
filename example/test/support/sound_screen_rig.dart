@@ -5,6 +5,7 @@ import 'package:chat_outbox/testing.dart' show FakeOutboxTransfers;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_sounds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
@@ -31,7 +32,7 @@ import 'package:message_media/message_media.dart';
 import 'package:mpx_capture/mpx_capture.dart';
 import 'package:mpx_capture/testing.dart' show FakeVoiceRecorder;
 import 'package:mpx_core/mpx_core.dart'
-    show RecordKind, RecordSkinPolicies, SoundPlatform;
+    show MediaStatus, RecordKind, RecordSkinPolicies, SoundPlatform;
 import 'package:mpx_core/testing.dart';
 import 'package:mpx_cues/testing.dart';
 import 'package:mpx_player/mpx_player.dart';
@@ -68,11 +69,15 @@ final class SoundScreenRig {
   /// one that is played once, with [endsInRound] a round video. The voices'
   /// words are what [speech] hears. A [voice] is recorded by the real session
   /// over it instead of the fake one.
+  /// With [onServer] the voices are not on the device: the server has them,
+  /// and it refuses what [refusals] names.
   static Future<SoundScreenRig> pump(
     WidgetTester tester, {
     bool canPlay = true,
     bool records = true,
     bool playsOnce = false,
+    bool onServer = false,
+    Map<ChatServerRequest, String> refusals = const {},
     bool endsInRound = false,
     FakeVoiceRecorder? voice,
     SoundPlatform platform = SoundPlatform.android,
@@ -92,6 +97,7 @@ final class SoundScreenRig {
     final dependencies = (await tester.runAsync(
       () => createTestDependencies(
         accountSync: true,
+        serverRefusals: refusals,
         peerReadDelay: peerReadDelay,
         speech: (_) => speech,
         outboxTransfers: transfers,
@@ -154,6 +160,7 @@ final class SoundScreenRig {
     // A file that is on the device, where a voice that needs its whole file
     // plays from.
     ContentDescriptor onDevice(BundledSound sound) {
+      if (onServer) return sound.descriptor;
       final media = dependencies.account.outbox.media;
       final key = media.mint();
       media.know(key, OutgoingSource.file(sound.assetPath));
@@ -314,6 +321,14 @@ final class SoundScreenRig {
     }
   }
 
+  /// Lets files come from the server, in real time.
+  Future<void> transfers() async {
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(pumpEventQueue);
+      await settle(2);
+    }
+  }
+
   /// Leaves the screen and lets what still waits run out.
   Future<void> leave() async {
     await tester.pumpWidget(const SizedBox());
@@ -332,6 +347,16 @@ final class SoundScreenRig {
     await tester.tapAt(rect.topLeft + Offset(34, rect.height / 2 - 4));
     await settle();
   }
+
+  /// What the control of the voice of [message] shows.
+  MediaStatus control(int message) => tester
+      .widget<MediaVoiceStatusGlyph>(
+        find.descendant(
+          of: row(message),
+          matching: find.byType(MediaVoiceStatusGlyph),
+        ),
+      )
+      .status;
 
   /// What was sent last could not be uploaded.
   Future<void> failLast() async {

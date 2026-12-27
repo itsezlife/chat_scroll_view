@@ -355,6 +355,30 @@ void main() {
     state.removeListener(hear);
   });
 
+  testWidgets('a row that plays is told of the position on every frame of a '
+      'usual screen', (tester) async {
+    final playback = ChatItemPlayback(
+      player: player,
+      owner: testChat,
+      entryOf: (id) => entries[id],
+    )..toggle(a);
+    final state = playback.stateOf(a);
+    final told = <Duration>[];
+    void hear() =>
+        told.add((state.value as MediaPlaybackState$Active).position);
+    state.addListener(hear);
+    for (var ms = 0; ms < 1000; ms += 2) {
+      player.voice.position += const Duration(milliseconds: 2);
+      await tester.pump(const Duration(milliseconds: 2));
+    }
+    state.removeListener(hear);
+    playback.dispose();
+    expect(told.length, greaterThanOrEqualTo(60));
+    for (final (index, at) in told.indexed.skip(1)) {
+      expect((at - told[index]).inMilliseconds, inInclusiveRange(0, 18));
+    }
+  });
+
   test('closed with its chat, it leaves the item playing', () {
     playback.toggle(a);
     var told = 0;

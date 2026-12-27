@@ -64,6 +64,8 @@ class _MediaSeekBarState extends State<MediaSeekBar>
   // From the thumb let go to the thumb held.
   late final AnimationController _grown = AnimationController(vsync: this);
 
+  late bool _wasHeld = _isHeld;
+
   bool get _isHeld => switch (widget.hold?.value) {
     MediaRowHold(:final itemId, isHeld: true) => itemId == widget.itemId,
     _ => false,
@@ -73,7 +75,7 @@ class _MediaSeekBarState extends State<MediaSeekBar>
   void initState() {
     super.initState();
     widget.hold?.addListener(_follow);
-    if (_isHeld) _grown.value = 1;
+    if (_wasHeld) _grown.value = 1;
   }
 
   @override
@@ -93,8 +95,13 @@ class _MediaSeekBarState extends State<MediaSeekBar>
     super.dispose();
   }
 
+  // The hold tells every move of the finger: only one that begins or ends
+  // starts the thumb.
   void _follow() {
-    final target = _isHeld ? 1.0 : 0.0;
+    final isHeld = _isHeld;
+    if (isHeld == _wasHeld) return;
+    _wasHeld = isHeld;
+    final target = isHeld ? 1.0 : 0.0;
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
       _grown.value = target;
       return;

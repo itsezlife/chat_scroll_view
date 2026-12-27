@@ -110,6 +110,9 @@ enum MediaHitOutcome {
   /// A hidden spoiler was revealed.
   reveal,
 
+  /// A download was asked for, a failed one again.
+  download,
+
   /// A download or an upload was stopped.
   cancel,
 

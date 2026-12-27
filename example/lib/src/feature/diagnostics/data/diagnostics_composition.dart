@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:chat_scroll_view_example/src/common/util/start_work.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/feature/diagnostics/data/journal_store.dart';
-import 'package:content_model/content_model.dart' show ChatDiagnostics;
+import 'package:content_model/content_model.dart'
+    show ChatDiagnostics, ChatEventLevel;
 import 'package:http_bytes_cache/http_bytes_cache.dart' show BytesDiagnostics;
 import 'package:l/l.dart';
 import 'package:mpx/mpx.dart';
@@ -16,7 +17,8 @@ abstract final class DiagnosticsComposition {
   /// `ChatDiagnostics.current`, the media side's through
   /// `MpxDiagnostics.current` as `JournalSource.media` records, and the bytes
   /// cache's bridged into the media side's (`CacheDiagnosticsBridge`,
-  /// category `cache`). It lives as long as the process and is never freed.
+  /// category `cache`). A warning or an error also goes to the app's log, in
+  /// every build. It lives as long as the process and is never freed.
   ///
   /// The store opens in [directory]'s folder behind the start
   /// (`PendingJournalStore`); one that cannot open leaves the journal in
@@ -37,7 +39,13 @@ abstract final class DiagnosticsComposition {
       onFallback: (error, stackTrace) =>
           l.w('The diagnostics journal stays in memory: $error', stackTrace),
     );
-    final journal = DiagnosticsJournal(store: store);
+    final journal = DiagnosticsJournal(
+      store: store,
+      onProblem: (record) => switch (record.level) {
+        ChatEventLevel.error => l.e(record.logLine),
+        _ => l.w(record.logLine),
+      },
+    );
     ChatDiagnostics.current = journal.chatDiagnostics;
     MpxDiagnostics.current = journal.mediaDiagnostics;
     BytesDiagnostics.current = CacheDiagnosticsBridge.policy;

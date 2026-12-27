@@ -4,12 +4,16 @@
 /// **Seam:** `ChatScreen` over the composed dependencies with fake engines.
 library;
 
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/testing.dart';
+import 'package:content_model/testing.dart' show RecordingDiagnostics;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
-import 'package:mpx_core/mpx_core.dart' show SoundPlatform;
+import 'package:mpx_core/mpx_core.dart'
+    show BindingOp, MediaStatusIcon, MpxEventLevel, SoundPlatform;
+import 'package:mpx_core/testing.dart' as mpx show RecordingDiagnostics;
 
 import '../../../support/sound_screen_rig.dart';
 
@@ -35,6 +39,57 @@ void main() {
     rig.dependencies.playback.bar.close();
     await rig.settle();
     expect(find.byType(PlayerBarRow), findsNothing);
+  });
+
+  testWidgets('a voice only the server has is downloaded, and plays', (
+    tester,
+  ) async {
+    final rig = await SoundScreenRig.pump(tester, onServer: true);
+    await rig.transfers();
+    expect(rig.control(58).icon, MediaStatusIcon.play);
+    expect(rig.control(59).icon, MediaStatusIcon.play);
+
+    await rig.press(58);
+    await rig.transfers();
+    expect(rig.control(58).icon, MediaStatusIcon.pause);
+    rig.dependencies.playback.bar.close();
+    await rig.leave();
+  });
+
+  testWidgets('a voice the server did not give is asked for again by a press '
+      'on its arrow', (tester) async {
+    final rig = await SoundScreenRig.pump(
+      tester,
+      onServer: true,
+      refusals: {ChatServerRequest.file: 'not_now'},
+    );
+    await rig.transfers();
+    expect(rig.control(58).icon, MediaStatusIcon.download);
+
+    // Refused once more: the press is heard, asks again, and both are told.
+    final pressed = RecordingDiagnostics.install();
+    final media = mpx.RecordingDiagnostics.install();
+    await rig.press(58);
+    await rig.transfers();
+    expect(
+      pressed.whereOp(MediaOp.hit).map((event) => event.fields['outcome']),
+      [MediaHitOutcome.download],
+    );
+    final failed = media.whereOp(BindingOp.attemptFailed);
+    expect(failed, hasLength(1));
+    expect(failed.single.level, MpxEventLevel.warning);
+    expect(rig.control(58).icon, MediaStatusIcon.download);
+
+    rig.server.requests.refusals.clear();
+    // A press soon after another is a burst, by the real clock.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 450)),
+    );
+    await rig.press(58);
+    await rig.transfers();
+
+    expect(rig.control(58).icon, MediaStatusIcon.play);
+    await rig.leave();
   });
 
   testWidgets('the full player does what the chat does with its track, and '

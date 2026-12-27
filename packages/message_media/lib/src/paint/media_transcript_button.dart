@@ -53,7 +53,9 @@ class MediaTranscriptGlyph extends StatefulWidget {
 class _MediaTranscriptGlyphState extends State<MediaTranscriptGlyph>
     with TickerProviderStateMixin {
   late final AnimationController _open = _controller(widget.transcript.isOpen);
-  late final AnimationController _lock = _controller(_locked);
+  late final AnimationController _lock = _controller(
+    _wearsLock(widget.transcript),
+  );
   late final AnimationController _work = _controller(
     widget.transcript.isLoading,
   );
@@ -61,10 +63,8 @@ class _MediaTranscriptGlyphState extends State<MediaTranscriptGlyph>
   final ValueNotifier<Duration> _elapsed = ValueNotifier(Duration.zero);
   bool _still = false;
 
-  bool get _locked =>
-      widget.transcript.isLocked &&
-      !widget.transcript.isOpen &&
-      !widget.transcript.isLoading;
+  static bool _wearsLock(MediaTranscript transcript) =>
+      transcript.isLocked && !transcript.isOpen && !transcript.isLoading;
 
   AnimationController _controller(bool on) =>
       AnimationController(vsync: this, value: on ? 1 : 0);
@@ -86,9 +86,11 @@ class _MediaTranscriptGlyphState extends State<MediaTranscriptGlyph>
   void didUpdateWidget(MediaTranscriptGlyph oldWidget) {
     super.didUpdateWidget(oldWidget);
     final MediaTranscriptMotion(:turn, :change) = widget.look.motion;
-    _go(_open, on: widget.transcript.isOpen, over: turn);
-    _go(_lock, on: _locked, over: change);
-    _go(_work, on: widget.transcript.isLoading, over: change);
+    final was = oldWidget.transcript;
+    final now = widget.transcript;
+    _go(_open, from: was.isOpen, to: now.isOpen, over: turn);
+    _go(_lock, from: _wearsLock(was), to: _wearsLock(now), over: change);
+    _go(_work, from: was.isLoading, to: now.isLoading, over: change);
     _run();
   }
 
@@ -102,15 +104,18 @@ class _MediaTranscriptGlyphState extends State<MediaTranscriptGlyph>
     super.dispose();
   }
 
+  // Only a change starts a motion: the row is built again on every frame
+  // while it opens, and one started anew each time would never keep its time.
   void _go(
     AnimationController controller, {
-    required bool on,
+    required bool from,
+    required bool to,
     required Duration over,
   }) {
-    final target = on ? 1.0 : 0.0;
+    final target = to ? 1.0 : 0.0;
     if (_still) {
       controller.value = target;
-    } else if (controller.value != target || controller.isAnimating) {
+    } else if (from != to) {
       controller.animateTo(target, duration: over).ignore();
     }
   }

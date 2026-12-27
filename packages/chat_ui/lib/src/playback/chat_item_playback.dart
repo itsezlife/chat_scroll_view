@@ -50,7 +50,7 @@ final class ChatItemPlayback implements MediaItemPlayback {
     this.level,
     this.onTranscript,
     this.playsPictures = true,
-    this.interval = const Duration(milliseconds: 50),
+    this.interval = const Duration(milliseconds: 16),
   }) {
     player.refusal.addListener(_onRefusal);
   }
@@ -76,7 +76,8 @@ final class ChatItemPlayback implements MediaItemPlayback {
   /// Hears that the transcript of an item was asked for.
   final ValueChanged<MediaItemId>? onTranscript;
 
-  /// How often the position of a playing item is told while a row looks at it.
+  /// How often the position of a playing item is told while a row looks at it:
+  /// as often as a usual screen shows a frame, so what follows it moves evenly.
   final Duration interval;
 
   @override

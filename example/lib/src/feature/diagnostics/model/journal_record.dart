@@ -169,6 +169,15 @@ final class JournalRecord {
     }
   }
 
+  /// The record as one line of a log: what happened to what, and why. Its
+  /// stack stays in the journal.
+  String get logLine => [
+    '$category.$op',
+    for (final (name, id) in correlation.entries) '$name=$id',
+    for (final MapEntry(:key, :value) in fields.entries) '$key=$value',
+    if (error case final error?) 'error: $error',
+  ].join(' ');
+
   /// The category name of [JournalSource.bytes] records.
   static const bytesCategory = 'bytes';
 

@@ -13,6 +13,7 @@ import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
+import 'package:message_media/src/paint/media_round_painters.dart';
 import 'package:mpx_core/mpx_core.dart';
 
 import '../support/row_chat.dart';
@@ -99,6 +100,38 @@ void main() {
     expect(find.byKey(_ringKey), findsNothing);
     expect(find.byKey(_controlKey), findsNothing);
     expect(find.text('00:08'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the ring never goes back while it plays, however the words of '
+      'the player fall between the frames', (tester) async {
+    await mount(tester);
+    chat.playback.toggle(_id);
+    await run(tester, 20);
+    double ring() =>
+        (tester.widget<CustomPaint>(find.byKey(_ringKey)).painter!
+                as MediaRoundRingPainter)
+            .motion
+            .value
+            .progress;
+    var last = ring();
+    const word = 50;
+    for (var ms = 1; ms <= 1500; ms++) {
+      if (ms % word == 0) {
+        chat.playback.tick(const Duration(milliseconds: word));
+      }
+      if (ms % 11 != 0) {
+        await tester.binding.delayed(const Duration(milliseconds: 1));
+        continue;
+      }
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(ring(), greaterThanOrEqualTo(last), reason: '$ms ms');
+      last = ring();
+    }
+    // A move of the user's takes it back at once.
+    chat.playback.seek(_id, 0.02);
+    await tester.pump(const Duration(milliseconds: 11));
+    expect(ring(), lessThan(last));
     await tester.pumpWidget(const SizedBox());
   });
 
