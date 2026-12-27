@@ -29,19 +29,20 @@ abstract final class TestAccount {
   );
 
   /// The account with [chats], each starting with [shipped] messages, the
-  /// last of them [newest]'s where it names one.
+  /// last of them [newest]'s where it names one, or as [histories] says.
   static AccountSeed of(
     List<SeedChat> chats, {
     List<SeedPerson> people = const [],
     int shipped = 0,
     Map<ChatId, IChatMessage> newest = const {},
+    SeedHistories? histories,
   }) => AccountSeed(
     self: me,
     people: people,
     chats: chats,
-    histories: TestHistories(
-      (chat) => TestChatSeed(shipped, newest: newest[chat]),
-    ),
+    histories:
+        histories ??
+        TestHistories((chat) => TestChatSeed(shipped, newest: newest[chat])),
   );
 }
 

@@ -87,6 +87,10 @@ final class ChatServerHistory {
         ChatSeed(:final count, :final newest) => (count: count, newest: newest),
       };
 
+  /// How many messages [chatId] opens with. For the server's own use.
+  Future<int> startingCount(ChatId chatId) async =>
+      (await _starting.of(chatId)).count;
+
   // A message of the starting history with what the server keeps of it. The
   // user's own there were heard and seen, as they were read, before the server
   // began.

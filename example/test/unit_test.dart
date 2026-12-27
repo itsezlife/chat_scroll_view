@@ -17,6 +17,7 @@ import 'backend/backend_imports_test.dart' as backend_imports_test;
 import 'backend/backend_test.dart' as backend_test;
 import 'backend/chat_history_remote_test.dart' as chat_history_remote_test;
 import 'backend/fake/chat_server_link_test.dart' as chat_server_link_test;
+import 'backend/fake/chat_server_move_test.dart' as chat_server_move_test;
 import 'backend/fake/chat_server_requests_test.dart'
     as chat_server_requests_test;
 import 'backend/fake/chat_server_seed_test.dart' as chat_server_seed_test;
@@ -37,6 +38,7 @@ import 'backend/fake/fixtures/static_sticker_pack_test.dart'
 import 'backend/fake/fixtures/video_sticker_pack_test.dart'
     as video_sticker_pack_test;
 import 'backend/fake/history_changes_test.dart' as history_changes_test;
+import 'backend/fake/longer_history_test.dart' as longer_history_test;
 import 'backend/fake/presence_source_test.dart' as presence_source_test;
 import 'backend/fake/reaction_peers_test.dart' as reaction_peers_test;
 import 'backend/fake/reactors_source_test.dart' as reactors_source_test;
@@ -1231,7 +1233,9 @@ void main() {
     'backend/fake/chat_server_requests_test.dart',
     chat_server_requests_test.main,
   );
+  group('backend/fake/chat_server_move_test.dart', chat_server_move_test.main);
   group('backend/fake/chat_server_test.dart', chat_server_test.main);
+  group('backend/fake/longer_history_test.dart', longer_history_test.main);
   group(
     'feature/account/controller/account_connection_test.dart',
     connection_status_test.main,

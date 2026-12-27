@@ -74,6 +74,19 @@ final class ChatServerMessage {
     editedAt: at,
   );
 
+  /// This message stored at [id].
+  ChatServerMessage at(int id) => ChatServerMessage(
+    id: id,
+    sender: sender,
+    senderId: senderId,
+    body: body,
+    sentAt: sentAt,
+    extras: extras,
+    clientMessageId: clientMessageId,
+    media: media,
+    editedAt: editedAt,
+  );
+
   @override
   bool operator ==(Object other) =>
       other is ChatServerMessage &&

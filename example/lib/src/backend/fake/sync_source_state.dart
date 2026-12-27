@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_move.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/storage/notify_settings_codec.dart';
 import 'package:content_model/content_model.dart';
@@ -71,6 +72,32 @@ final class SyncSourceState {
 
   /// The account's notification settings.
   final AccountNotifySettings notifySettings;
+
+  /// This state after the server made [moves], by chat: the marks go with the
+  /// messages, and the cursor goes on, so a device that follows the log is
+  /// behind it and reads the chats anew.
+  SyncSourceState moved(Map<ChatId, ChatServerMove> moves) {
+    if (moves.isEmpty) return this;
+    Map<ChatId, int> movedMarks(Map<ChatId, int> marks) => {
+      for (final MapEntry(key: chat, value: mark) in marks.entries)
+        chat: moves[chat]?.markOf(mark) ?? mark,
+    };
+    return SyncSourceState(
+      pts: pts + 1,
+      readMarks: movedMarks(readMarks),
+      pinned: pinned,
+      muted: muted,
+      markedUnread: markedUnread,
+      archived: archived,
+      left: left,
+      cleared: movedMarks(cleared),
+      filters: filters,
+      contacts: contacts,
+      seeded: seeded,
+      told: told,
+      notifySettings: notifySettings,
+    );
+  }
 }
 
 /// [SyncSourceState] ↔ the text the store keeps.

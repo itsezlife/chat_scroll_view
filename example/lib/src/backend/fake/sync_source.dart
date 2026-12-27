@@ -158,6 +158,11 @@ final class SyncSource$Fake implements SyncSource {
   /// on its next load, each seeded chat's summary then in the log so a device
   /// that already follows it hears of them; the user's later changes to them
   /// are kept as any others.
+  ///
+  /// The server's messages are moved after the histories first
+  /// ([ChatServer$Fake.moveAfterHistories]), the marks with them. A device
+  /// that already follows the log is then answered too long, and reads the
+  /// chats anew.
   static Future<SyncSource$Fake> load({
     required ChatServer$Fake server,
     required DescribeContent describe,
@@ -176,7 +181,8 @@ final class SyncSource$Fake implements SyncSource {
       for (final (:chat, shippedCount: _, newest: _, date: _) in chats)
         if (chat.unread) chat.id,
     };
-    final kept = await _read(store);
+    final moves = await server.moveAfterHistories();
+    final kept = (await _read(store)).moved(moves);
     // A server kept from before it told who is out of a chat learns it from the
     // log; nothing hears the change yet.
     kept.left.forEach(server.removeFromChat);
@@ -201,7 +207,10 @@ final class SyncSource$Fake implements SyncSource {
     // A first run's filters reach a device that kept its cursor too.
     if (kept.filters == null) log._append(SyncUpdate.filters(log._$filters));
     final retold = {...seeds, ...log._takeUntold()};
-    if (retold.isEmpty) return log;
+    if (retold.isEmpty) {
+      if (moves.isNotEmpty) log._persist();
+      return log;
+    }
     // A log that already has updates: a device may follow it, and hears of
     // the seeded chats and of other rights only through it.
     if (kept.pts > 0) {
