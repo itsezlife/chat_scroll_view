@@ -23,8 +23,7 @@ import 'package:chat_ui/chat_ui.dart'
     show ChatAvatar, ChatOpeningArea, HeldOpenPolicy;
 import 'package:chrome_foundation/chrome_foundation.dart' show PeekTiming;
 import 'package:chrome_foundation/testing.dart' show expectChromeText;
-import 'package:content_model/content_model.dart'
-    show CachedChatId;
+import 'package:content_model/content_model.dart' show CachedChatId;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
