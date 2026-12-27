@@ -4,7 +4,7 @@
 library;
 
 import 'package:chat_scroll_view_example/src/feature/audio/data/hint_counts.dart';
-import 'package:chat_ui/chat_ui.dart' show PlayerBarHintRecord;
+import 'package:chat_ui/chat_ui.dart' show PlayerBarHintRecord, ViewOnceKind;
 import 'package:chat_ui/testing.dart';
 import 'package:content_model/content_model.dart' show StoredValue;
 import 'package:content_model/testing.dart';

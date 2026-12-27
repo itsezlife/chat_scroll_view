@@ -17,7 +17,13 @@ import 'package:chat_scroll_view_example/src/feature/message/model/message_deliv
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_offer.dart';
 import 'package:chat_scroll_view_example/src/feature/message_menu/model/message_menu_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/model/lost_source.dart';
-import 'package:chat_ui/chat_ui.dart' show ChatMediaViewerContext;
+import 'package:chat_ui/chat_ui.dart'
+    show
+        ChatMediaViewerContext,
+        ViewOnceController,
+        ViewOnceRefusal,
+        ViewOnceRequest,
+        ViewOnceStyle;
 import 'package:chrome_foundation/chrome_foundation.dart' show PackSheetStrings;
 import 'package:content_model/content_model.dart'
     show
@@ -125,6 +131,19 @@ abstract interface class ChatSurfaces {
     BuildContext cell,
     MediaViewerRequest request,
     List<MediaItem> items, {
+    required ChatMediaViewerContext Function(ChatViewerStage? stage) chat,
+  });
+
+  /// Opens the viewer of a photo or a video opened once from the tapped cell at
+  /// [cell]: [request] is the tap, [item] what [once] opens. [onRefused] hears
+  /// why it did not. Completes once it closed.
+  Future<void> openOnce(
+    BuildContext cell,
+    MediaViewerRequest request,
+    ViewOnceRequest item, {
+    required ViewOnceController once,
+    required ViewOnceStyle style,
+    required ValueChanged<ViewOnceRefusal> onRefused,
     required ChatMediaViewerContext Function(ChatViewerStage? stage) chat,
   });
 

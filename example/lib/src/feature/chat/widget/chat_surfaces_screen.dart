@@ -302,6 +302,28 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
   );
 
   @override
+  Future<void> openOnce(
+    BuildContext cell,
+    MediaViewerRequest request,
+    ViewOnceRequest item, {
+    required ViewOnceController once,
+    required ViewOnceStyle style,
+    required ValueChanged<ViewOnceRefusal> onRefused,
+    required ChatMediaViewerContext Function(ChatViewerStage? stage) chat,
+  }) => AppNavigator.open<void>(
+    cell,
+    () => ViewOncePictureSurface.open(
+      cell,
+      once: once,
+      request: item,
+      tap: request,
+      chat: chat(ChatViewerStageScope.maybeOf(cell)),
+      style: style,
+      onRefused: onRefused,
+    ),
+  );
+
+  @override
   VoidCallback showSaveProgress(ChatSaveProgress progress) =>
       switch (_context()) {
         final context? => SaveProgressDialog.show(context, progress),

@@ -349,6 +349,22 @@ final class AppPlayback {
     ];
   }
 
+  /// The photo or video [item] of [message] of [chat], opened once; null once
+  /// it is gone. No queue plays it, so [entriesOf] leaves it out.
+  ChatPlaybackEntry? onceEntryOf(
+    ChatId chat,
+    ChatMessage$User message,
+    MediaItem item,
+  ) => isGone(chat, message)
+      ? null
+      : ChatPlaybackEntry(
+          chat: chat,
+          messageId: message.id,
+          item: item,
+          isIncoming: !message.isFrom(_self()),
+          isOpened: isOpened(chat, message),
+        );
+
   ChatPlaybackEntry _entryOf(
     ChatId chat,
     ChatMessage$User message,

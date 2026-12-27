@@ -250,6 +250,10 @@ final class ChatSession$Media implements MessageMediaTaps {
     List<MediaItem> items,
   ) {
     if (_feedback.isClosed) return;
+    if (items.where((item) => item.id == request.item).firstOrNull
+        case final item? when item.isVeiled) {
+      return _openOnce(cell, request, item);
+    }
     if (!ChatMediaViewer.shows(request, items)) {
       // A file the viewer does not page through opens with the system; a
       // browser opens no local file, so there a tap downloads it.
@@ -325,6 +329,41 @@ final class ChatSession$Media implements MessageMediaTaps {
       ),
     );
     unawaited(viewed.whenComplete(letFilesGo));
+  }
+
+  // A photo or a video opened once has a viewer of its own, that offers nothing
+  // to do with it.
+  void _openOnce(
+    BuildContext cell,
+    MediaViewerRequest request,
+    MediaItem item,
+  ) {
+    final asked = sounds.onceOf(item.id);
+    if (asked == null) return;
+    void refused(ViewOnceRefusal refusal) => sounds.onceRefused(asked, refusal);
+    final once = sounds.once;
+    if (once == null) return refused(ViewOnceRefusal.unplayable);
+    unawaited(
+      _surfaces.openOnce(
+        cell,
+        request,
+        asked,
+        once: once,
+        style: ViewOnceStyle.of(sounds.platform),
+        onRefused: refused,
+        chat: (stage) => ChatMediaViewerContext.forSource(
+          _chat.source,
+          chatId: _chat.chatId,
+          entriesOf: ChatMediaEntries.of,
+          state: state,
+          // A photo needs none, and making them reaches for the platform.
+          players: asked.kind == ViewOnceKind.video ? _library.players : null,
+          downloadContext: _kind.downloadContext,
+          visibleBand: stage?.visibleBand,
+          flightLink: stage?.flightLink,
+        ),
+      ),
+    );
   }
 
   // A viewer action on [item] of the viewer's message ([saves]'). What it

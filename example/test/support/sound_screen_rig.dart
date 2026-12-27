@@ -6,6 +6,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/backend/fake/account_backend.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_photos.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_sounds.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
@@ -69,6 +70,7 @@ final class SoundScreenRig {
   /// one that is played once, with [endsInRound] a round video. The voices'
   /// words are what [speech] hears. A [voice] is recorded by the real session
   /// over it instead of the fake one.
+  /// With [endsInPicture] the last message is a photo of that lifetime.
   /// With [onServer] the voices are not on the device: the server has them,
   /// and it refuses what [refusals] names.
   static Future<SoundScreenRig> pump(
@@ -79,6 +81,7 @@ final class SoundScreenRig {
     bool onServer = false,
     Map<ChatServerRequest, String> refusals = const {},
     bool endsInRound = false,
+    MediaLifetime? endsInPicture,
     FakeVoiceRecorder? voice,
     SoundPlatform platform = SoundPlatform.android,
     SpeechRecogniser? speech,
@@ -167,6 +170,13 @@ final class SoundScreenRig {
       return sound.descriptor.copyWith(key: key.contentKey);
     }
 
+    ContentDescriptor pictureOnDevice(BundledPhoto photo) {
+      final media = dependencies.account.outbox.media;
+      final key = media.mint();
+      media.know(key, OutgoingSource.file(photo.assetPath));
+      return photo.descriptor.copyWith(key: key.contentKey);
+    }
+
     final source = GeneratedChatDataSource(messageCount: 60);
     source.upsertMessages([
       for (final (index, sound) in [
@@ -189,6 +199,23 @@ final class SoundScreenRig {
               lifetime: playsOnce && index == 1
                   ? MediaLifetime.once
                   : MediaLifetime.none,
+            ),
+          ],
+        ),
+      if (endsInPicture != null)
+        ChatMessage.user(
+          id: 59,
+          sender: 'Ada',
+          createdAt: DateTime(2026, 12, 26, 10),
+          updatedAt: DateTime(2026, 12, 26, 10),
+          content: 'By the lake',
+          hasMedia: true,
+          media: [
+            MediaItem(
+              id: const MediaItemId('59.0'),
+              descriptor: pictureOnDevice(BundledPhotos.harbour),
+              kind: MediaItemKind.photo,
+              lifetime: endsInPicture,
             ),
           ],
         ),

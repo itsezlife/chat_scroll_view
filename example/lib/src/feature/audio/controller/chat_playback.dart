@@ -151,27 +151,35 @@ final class ChatPlayback implements MessageSounds {
   }
 
   @override
-  ViewOnceRequest? onceOf(MediaItemId item) => switch (_entryOf(item)) {
-    final entry? => ViewOnceRequest(
-      entry: entry,
-      peerName: peer.name,
-      isPersonal: peer.kind == ChatDeliveryKind.privateChat,
-      isOwnChat: peer.kind == ChatDeliveryKind.savedMessages,
-      timeLabel: switch (_source.getMessage(entry.messageId)) {
-        ChatMessage$User(:final createdAt) => MessageTime.clock(createdAt),
-        _ => '',
-      },
-    ),
-    null => null,
-  };
+  ViewOnceRequest? onceOf(MediaItemId item) =>
+      switch (_entryOf(item) ?? _pictureOf(item)) {
+        final entry? => ViewOnceRequest(
+          entry: entry,
+          peerName: peer.name,
+          isPersonal: peer.kind == ChatDeliveryKind.privateChat,
+          isOwnChat: peer.kind == ChatDeliveryKind.savedMessages,
+          timeLabel: switch (_source.getMessage(entry.messageId)) {
+            ChatMessage$User(:final createdAt) => MessageTime.clock(createdAt),
+            _ => '',
+          },
+        ),
+        null => null,
+      };
 
   @override
   void onceRefused(ViewOnceRequest request, ViewOnceRefusal refusal) =>
       onOnceRefused?.call(request, refusal);
 
   @override
-  void refused(MediaItemId item, MediaPlaybackRefusal refusal) =>
-      onRefused?.call(refusal);
+  void refused(MediaItemId item, MediaPlaybackRefusal refusal) {
+    // What is opened once has words of its own, that name who sent it.
+    if (refusal == MediaPlaybackRefusal.elsewhereOnly) {
+      if (onceOf(item) case final request?) {
+        return onceRefused(request, ViewOnceRefusal.elsewhereOnly);
+      }
+    }
+    onRefused?.call(refusal);
+  }
 
   /// The message [item] is in; null for one no row showed, or that is gone.
   int? messageOf(MediaItemId item) => switch (_$messages[item]) {
@@ -189,6 +197,19 @@ final class ChatPlayback implements MessageSounds {
     final id? => _entriesOf(
       _source.getMessage(id)!,
     ).firstWhereOrNull((entry) => entry.item.id == item),
+    null => null,
+  };
+
+  ChatPlaybackEntry? _pictureOf(MediaItemId item) => switch (messageOf(item)) {
+    final id? => switch (_source.getMessage(id)) {
+      final ChatMessage$User message => switch (message.media.firstWhereOrNull(
+        (held) => held.id == item,
+      )) {
+        final held? when held.isVeiled => _app.onceEntryOf(chat, message, held),
+        _ => null,
+      },
+      _ => null,
+    },
     null => null,
   };
 
