@@ -4640,6 +4640,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get attachTimerNever => 'Не удалять';
 
   @override
+  String get attachTimerCustom => 'Своё время…';
+
+  @override
+  String attachTimerCustomSeconds(int seconds) {
+    return 'Своё время ($seconds с)';
+  }
+
+  @override
   String get attachTimerPhotoOnce => 'Фотография исчезнет после просмотра.';
 
   @override

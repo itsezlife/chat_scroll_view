@@ -193,10 +193,6 @@ final class ChatAttach extends AttachSheetHost {
   /// picker.
   AttachLimits get limits => AttachLimits(timerAllowed: offersViewOnce);
 
-  /// Being viewed once; a time after opening is not offered.
-  @override
-  List<AttachTimer> get timers => const [AttachTimer.once()];
-
   // The selection of the open picker: its limits are the chat's, live.
   AttachSelection? _$selection;
 

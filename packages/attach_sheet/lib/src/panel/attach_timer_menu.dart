@@ -16,11 +16,15 @@ abstract final class AttachTimerMenu {
 
   /// The rows for an item that has [current], of [timers] and keeping it (a
   /// null timer). [onChosen] hears a value other than [current].
+  ///
+  /// With [onCustom] the last row asks for a time of the user's own; it says
+  /// the one in use when that is none of [timers].
   static List<AttachMenuEntry> entriesOf(
     BuildContext context, {
     required List<AttachTimer> timers,
     required AttachTimer? current,
     required ValueChanged<AttachTimer?> onChosen,
+    Future<void> Function(BuildContext context)? onCustom,
   }) {
     final strings = ChromeStringsScope.attachOf(context).timer;
     return [
@@ -37,6 +41,21 @@ abstract final class AttachTimerMenu {
             if (timer != current) onChosen(timer);
           },
         ),
+      if (onCustom != null)
+        switch (current) {
+          AttachTimer(:final after?) when !timers.contains(current) =>
+            AttachMenuEntry(
+              id: 'timer-custom',
+              label: strings.customSeconds(after.inSeconds),
+              checked: true,
+              onSelected: onCustom,
+            ),
+          _ => AttachMenuEntry(
+            id: 'timer-custom',
+            label: strings.custom,
+            onSelected: onCustom,
+          ),
+        },
     ];
   }
 

@@ -1153,6 +1153,15 @@
   "attachTimerOnce": "View once",
   "attachTimerSeconds": "{seconds, plural, one{{seconds} second} other{{seconds} seconds}}",
   "attachTimerNever": "Do not delete",
+  "attachTimerCustom": "Custom time…",
+  "attachTimerCustomSeconds": "Custom time ({seconds} s)",
+  "@attachTimerCustomSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "attachTimerPhotoOnce": "Photo set to view once.",
   "attachTimerVideoOnce": "Video set to view once.",
   "attachTimerPhotoSeconds": "{seconds, plural, one{Photo will be deleted {seconds} second after opening.} other{Photo will be deleted {seconds} seconds after opening.}}",

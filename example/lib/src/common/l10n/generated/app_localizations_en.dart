@@ -4659,6 +4659,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attachTimerNever => 'Do not delete';
 
   @override
+  String get attachTimerCustom => 'Custom time…';
+
+  @override
+  String attachTimerCustomSeconds(int seconds) {
+    return 'Custom time ($seconds s)';
+  }
+
+  @override
   String get attachTimerPhotoOnce => 'Photo set to view once.';
 
   @override

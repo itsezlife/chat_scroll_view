@@ -2742,6 +2742,15 @@
     }
   },
   "attachTimerNever": "Не удалять",
+  "attachTimerCustom": "Своё время…",
+  "attachTimerCustomSeconds": "Своё время ({seconds} с)",
+  "@attachTimerCustomSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "attachTimerPhotoOnce": "Фотография исчезнет после просмотра.",
   "attachTimerVideoOnce": "Видео исчезнет после просмотра.",
   "attachTimerPhotoSeconds": "{seconds, plural, one{Фотография исчезнет через {seconds} секунду после открытия.} few{Фотография исчезнет через {seconds} секунды после открытия.} many{Фотография исчезнет через {seconds} секунд после открытия.} other{Фотография исчезнет через {seconds} секунды после открытия.}}",

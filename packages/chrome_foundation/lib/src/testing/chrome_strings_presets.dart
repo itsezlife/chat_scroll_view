@@ -332,6 +332,8 @@ abstract final class ChromeStringsPresets {
         once: 'View once',
         seconds: (seconds) => '$seconds seconds',
         never: 'Do not delete',
+        custom: 'Custom time…',
+        customSeconds: (seconds) => 'Custom time ($seconds s)',
         photoOnce: 'Photo set to view once.',
         videoOnce: 'Video set to view once.',
         photoSeconds: (seconds) =>
@@ -1226,6 +1228,8 @@ abstract final class ChromeStringsPresets {
         seconds: (seconds) =>
             '$seconds ${_ru(seconds, 'секунда', 'секунды', 'секунд')}',
         never: 'Не удалять',
+        custom: 'Своё время…',
+        customSeconds: (seconds) => 'Своё время ($seconds с)',
         photoOnce: 'Фотография исчезнет после просмотра.',
         videoOnce: 'Видео исчезнет после просмотра.',
         photoSeconds: (seconds) =>

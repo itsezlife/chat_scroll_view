@@ -501,6 +501,48 @@ void main() {
       expect(rig.box.selection.items.single.timer, isNull);
     });
 
+    testWidgets("a photo is given a time of the user's own", (tester) async {
+      final rig = await ConfirmBoxRig.open(tester, files: [photo('a')]);
+      final item = rig.box.selection.items.single;
+      Future<void> choose(String words) async {
+        await tester.tap(_key('confirm-box-menu-${item.id}'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(strings.setTimer));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(words));
+        await tester.pumpAndSettle();
+      }
+
+      Duration? time() => rig.box.selection.items.single.timer?.after;
+      final wheel = _key('attach-timer-wheel');
+      await choose(strings.timer.custom);
+      expect(wheel, findsOneWidget);
+      expectChromeText(tester);
+      await tester.tap(find.text(strings.cancelAction).last);
+      await tester.pumpAndSettle();
+      expect(time(), isNull);
+
+      await choose(strings.timer.custom);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      // A burst answers once.
+      await tester.tap(find.text(strings.box.save));
+      await tester.tap(find.text(strings.box.save), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(wheel, findsNothing);
+      expect(time(), const Duration(seconds: 12));
+
+      // It starts from the one it has, and ends at the last one.
+      await choose(strings.timer.customSeconds(12));
+      await tester.drag(wheel, const Offset(0, -9000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.box.save));
+      await tester.pumpAndSettle();
+      expect(time(), const Duration(seconds: 60));
+    });
+
     testWidgets('has a caption of its own, shown under it and sent with it', (
       tester,
     ) async {

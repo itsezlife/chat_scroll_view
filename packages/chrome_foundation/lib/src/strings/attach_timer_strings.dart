@@ -10,6 +10,8 @@ final class AttachTimerStrings {
     required this.once,
     required this.seconds,
     required this.never,
+    required this.custom,
+    required this.customSeconds,
     required this.photoOnce,
     required this.videoOnce,
     required this.photoSeconds,
@@ -29,6 +31,12 @@ final class AttachTimerStrings {
 
   /// It stays ("Do not delete").
   final String never;
+
+  /// Asks for a time of the user's own ("Custom time...").
+  final String custom;
+
+  /// The same, once it has one ("Custom time (12 s)").
+  final String Function(int seconds) customSeconds;
 
   /// Tells that a photo now goes after one view.
   final String photoOnce;

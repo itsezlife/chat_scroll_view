@@ -228,6 +228,8 @@ abstract final class ChromeStringsSnapshot {
       'attach.timer[once]': attach.timer.once,
       'attach.timer[seconds,10]': attach.timer.seconds(10),
       'attach.timer[never]': attach.timer.never,
+      'attach.timer[custom]': attach.timer.custom,
+      'attach.timer[customSeconds,10]': attach.timer.customSeconds(10),
       'attach.timer[photoOnce]': attach.timer.photoOnce,
       'attach.timer[videoOnce]': attach.timer.videoOnce,
       'attach.timer[photoSeconds,10]': attach.timer.photoSeconds(10),

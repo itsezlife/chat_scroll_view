@@ -7016,6 +7016,18 @@ abstract class AppLocalizations {
   /// **'Не удалять'**
   String get attachTimerNever;
 
+  /// No description provided for @attachTimerCustom.
+  ///
+  /// In ru, this message translates to:
+  /// **'Своё время…'**
+  String get attachTimerCustom;
+
+  /// No description provided for @attachTimerCustomSeconds.
+  ///
+  /// In ru, this message translates to:
+  /// **'Своё время ({seconds} с)'**
+  String attachTimerCustomSeconds(int seconds);
+
   /// No description provided for @attachTimerPhotoOnce.
   ///
   /// In ru, this message translates to:

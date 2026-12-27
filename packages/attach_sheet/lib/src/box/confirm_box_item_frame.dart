@@ -8,7 +8,9 @@ import 'package:attach_sheet/src/box/confirm_box_dialogs.dart';
 import 'package:attach_sheet/src/box/confirm_box_media.dart';
 import 'package:attach_sheet/src/box/confirm_box_slots.dart';
 import 'package:attach_sheet/src/panel/attach_panel.dart';
+import 'package:attach_sheet/src/panel/attach_timer_box.dart';
 import 'package:attach_sheet/src/panel/attach_timer_menu.dart';
+import 'package:attach_sheet/src/panel/attach_timer_range.dart';
 import 'package:attach_sheet/src/policy/attach_panel_style.dart';
 import 'package:attach_sheet/src/policy/attach_timer_style.dart';
 import 'package:attach_sheet/src/policy/confirm_box_part_styles.dart';
@@ -211,9 +213,31 @@ class _ConfirmBoxItemFrameState extends State<ConfirmBoxItemFrame> {
           timers: box.host.timers,
           current: _item.timer,
           onChosen: (timer) => AttachTimerMenu.set(box.selection, _item, timer),
+          onCustom: switch (box.host.timerRange) {
+            final range? => (context) => ConfirmBoxScope.over(
+              context,
+              () => _customTimer(context, box, range),
+            ),
+            null => null,
+          },
         ),
       ),
     );
+  }
+
+  Future<void> _customTimer(
+    BuildContext context,
+    ConfirmBoxController box,
+    AttachTimerRange range,
+  ) async {
+    final item = _item;
+    final time = await AttachTimerBox.show(
+      context,
+      range: range,
+      initial: item.timer?.after,
+    );
+    if (time == null) return;
+    AttachTimerMenu.set(box.selection, item, AttachTimer.after(time));
   }
 
   List<_ItemButton> _buttons(BuildContext context, {required Color press}) {

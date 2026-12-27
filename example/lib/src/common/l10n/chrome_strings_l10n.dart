@@ -249,6 +249,8 @@ abstract final class ChromeStringsL10n {
         once: l10n.attachTimerOnce,
         seconds: l10n.attachTimerSeconds,
         never: l10n.attachTimerNever,
+        custom: l10n.attachTimerCustom,
+        customSeconds: l10n.attachTimerCustomSeconds,
         photoOnce: l10n.attachTimerPhotoOnce,
         videoOnce: l10n.attachTimerVideoOnce,
         photoSeconds: l10n.attachTimerPhotoSeconds,

@@ -3,6 +3,7 @@ import 'package:attach_sheet/src/host/attach_caption_dock.dart';
 import 'package:attach_sheet/src/host/attach_caption_popup.dart';
 import 'package:attach_sheet/src/host/attach_discard_question.dart';
 import 'package:attach_sheet/src/panel/attach_interaction.dart';
+import 'package:attach_sheet/src/panel/attach_timer_range.dart';
 import 'package:attach_sheet/src/policy/attach_sheet_policy.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:content_model/content_model.dart';
@@ -68,6 +69,10 @@ base class AttachSheetHost {
     AttachTimer.after(Duration(seconds: 10)),
     AttachTimer.after(Duration(seconds: 30)),
   ];
+
+  /// The times of the user's own that a confirm box offers after [timers], the
+  /// one it proposes first; null offers none.
+  AttachTimerRange? get timerRange => const AttachTimerRange();
 
   /// Opens the platform's own picker (the overflow menu's "open in an
   /// external app"); the host adds what comes back.
