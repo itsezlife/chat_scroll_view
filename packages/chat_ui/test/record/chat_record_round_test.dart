@@ -4,6 +4,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -229,6 +230,119 @@ void main() {
       await tester.pump();
       expect(rig.frame.cover, 1);
       expect(rig.frame.sheen, isNull);
+    });
+
+    group('under the cover of a change', () {
+      const still = RecordPicture(
+        textureId: 7,
+        size: MediaDimensions(640, 480),
+        quarterTurns: 1,
+        isMirrored: true,
+        isStill: true,
+      );
+
+      Iterable<ImageFilterLayer> filters(WidgetTester tester) =>
+          tester.layers.whereType<ImageFilterLayer>();
+
+      testWidgets('is blurred once, however long that takes, and let go '
+          'after it', (tester) async {
+        final frames = _Frames();
+        final rig = await RoundRig.pump(
+          tester,
+          pictureBuilder: (_, _) => CustomPaint(painter: frames),
+        );
+        await rig.lock();
+        final alive = <ui.Image>{};
+        var made = 0;
+        ui.Image.onCreate = (image) {
+          alive.add(image);
+          made++;
+        };
+        ui.Image.onDispose = alive.remove;
+        addTearDown(() => ui.Image.onCreate = ui.Image.onDispose = null);
+
+        rig.session.show(still);
+        for (var i = 0; i < 20; i++) {
+          await rig.run(20);
+          expect(filters(tester), isEmpty);
+        }
+        expect(rig.frame.cover, 1);
+        expect(made, 1);
+        rig.session.show(RoundRig.front);
+        await rig.run(60);
+        expect(rig.frame.cover, inExclusiveRange(0, 1));
+        expect(made, 1);
+        expect(filters(tester), isEmpty);
+        await rig.run(200);
+        expect(rig.frame.cover, 0);
+        expect(alive, isEmpty);
+
+        // The next change has the picture of its own.
+        rig.session.show(still);
+        await rig.run(100);
+        expect(made, 2);
+      });
+
+      testWidgets('of a texture is the frame it had', (tester) async {
+        final rig = await RoundRig.pump(tester);
+        await rig.lock();
+        final sizes = <(int, int)>[];
+        ui.Image.onCreate = (image) => sizes.add((image.width, image.height));
+        addTearDown(() => ui.Image.onCreate = null);
+        rig.session.show(still);
+        await rig.run(300);
+        rig.session.show(RoundRig.front);
+        await rig.run(60);
+        expect(rig.frame.cover, inExclusiveRange(0, 1));
+        final (width, height) = sizes.single;
+        expect(width, height);
+        expect(width, lessThan(120));
+        await rig.run(200);
+      });
+
+      testWidgets('looks as one blurred in every frame', (tester) async {
+        final rig = await RoundRig.pump(
+          tester,
+          pixelRatio: 2,
+          pictureBuilder: (_, _) => CustomPaint(painter: _Frames()),
+        );
+        await rig.lock();
+        rig.session.show(still);
+        await rig.run(700);
+        final spec = rig.round.spec;
+        final baked = await _stagePixels(tester);
+        await tester.pumpWidget(const SizedBox());
+        // The same with a blur in every frame, put in by the host's slot.
+        final other = await RoundRig.pump(
+          tester,
+          pixelRatio: 2,
+          pictureBuilder: (_, _) => ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(
+              sigmaX: spec.coverBlur,
+              sigmaY: spec.coverBlur,
+              tileMode: TileMode.clamp,
+            ),
+            child: CustomPaint(painter: _Frames()),
+          ),
+          style: ChatRecordStyle.android.copyWith(
+            round: spec.copyWith(coverBlur: 0),
+          ),
+        );
+        await other.lock();
+        other.session.show(still);
+        await other.run(700);
+        final live = await _stagePixels(tester);
+        expect(baked.length, live.length);
+        var sum = 0;
+        var most = 0;
+        for (var i = 0; i < live.length; i++) {
+          final apart = (live[i] - baked[i]).abs();
+          sum += apart;
+          most = math.max(most, apart);
+        }
+        expect(sum / live.length, lessThan(2));
+        expect(most, lessThan(24));
+      });
     });
 
     testWidgets('is the take\'s in the preview, the ring left as it was', (
@@ -1166,4 +1280,45 @@ class _RowPictureState extends State<_RowPicture> {
 
   @override
   Widget build(BuildContext context) => const SizedBox.expand();
+}
+
+/// What a camera might show: areas a blur runs together.
+class _Frames extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFF3A6EA5),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(0, size.height * 0.6, size.width, size.height * 0.4),
+      Paint()..color = const Color(0xFF5E8C3A),
+    );
+    canvas.drawCircle(
+      size.center(Offset.zero),
+      size.width / 5,
+      Paint()..color = const Color(0xFFE8C9A0),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Frames oldDelegate) => false;
+}
+
+/// What the stage draws.
+Future<Uint8List> _stagePixels(WidgetTester tester) async {
+  final stage = tester.renderObject<RenderRepaintBoundary>(
+    find
+        .descendant(
+          of: find.byType(ChatRecordRound),
+          matching: find.byType(RepaintBoundary),
+        )
+        .first,
+  );
+  return (await tester.runAsync(() async {
+    final image = await stage.toImage(pixelRatio: 2);
+    final bytes = await image.toByteData();
+    image.dispose();
+    return bytes!.buffer.asUint8List();
+  }))!;
 }

@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:chat_ui/src/record/skin/chat_record_round_skin.dart';
 import 'package:chat_ui/src/record/skin/record_light.dart';
@@ -60,7 +59,8 @@ class ChatRecordRound extends StatefulWidget {
   final double covered;
 
   /// The moving picture, in a square the circle is cut from; null for the
-  /// texture of `skin.picture`.
+  /// texture of `skin.picture`. Under the cover of a change of the camera it
+  /// is a still, blurred.
   final ChatRecordRoundPartBuilder? pictureBuilder;
 
   /// What the circle shows before there is any picture, such as the last one
@@ -368,7 +368,9 @@ class _ChatRecordRoundState extends State<ChatRecordRound> {
       fit: StackFit.expand,
       children: [
         if (_skin.coversPicture)
-          _Blurred(blur: spec.coverBlur, child: _picture(context))
+          // The frame it had as it was covered, blurred once: a texture that
+          // moves on under the cover does not repaint it.
+          MediaBakedBlur(sigma: spec.coverBlur, child: _picture(context))
         else
           widget.placeholderBuilder?.call(context, _skin) ??
               ColoredBox(color: tokens.stand),
@@ -410,25 +412,6 @@ class RecordPictureView extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _Blurred extends StatelessWidget {
-  const _Blurred({required this.blur, required this.child});
-
-  final double blur;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => blur <= 0
-      ? child
-      : ImageFiltered(
-          imageFilter: ImageFilter.blur(
-            sigmaX: blur,
-            sigmaY: blur,
-            tileMode: TileMode.clamp,
-          ),
-          child: child,
-        );
 }
 
 /// Draws the ring around a circle that fills its box: the part to come and
