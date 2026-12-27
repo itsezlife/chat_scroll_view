@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - A photo or a video opened once leaves its row and comes back smoothly: its cover fades itself (`MediaCoverFade`) instead of a layer as large as the screen; a cover of the host's own is faded as before. Hidden thumbs in the chat list are blurred once.
+- A sent recording has one picture or control from the air into its row: `ChatRecordLanding` takes its child along and puts it back with the state it has, where it built a second one. A round video that began to play in the air plays on in the row.
 - A sent round video has its picture in the air and in its row: the row's own comes over the flying one and stays over it until that is gone (`ChatRecordRoundSkin.arriving`, `ChatRecordLanding`). The skin draws `RecordedTake.cover` behind the preview's player (`cover`).
 - The screen as the light of a front camera is as bright as on the platform: `RecordLightSpec` in `RecordRoundSpec.light`, over and under the circle on Android, over it on iOS. `ChatRecordRoundSkin(onScreenLight:)` tells the host when to raise the screen's brightness and when to put it back.
 - Two fingers bring the camera of a round video nearer: `RecordRoundSpec.zoomArea`, `ChatRecordController.zoom` and `endZoom`, `ChatRecordRoundSkin.canZoom`.

@@ -28,6 +28,7 @@ import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dar
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_markdown_theme.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -37,7 +38,13 @@ import 'package:message_media/message_media.dart';
 import 'package:mpx_capture/mpx_capture.dart';
 import 'package:mpx_capture/testing.dart' show FakeVoiceRecorder;
 import 'package:mpx_core/mpx_core.dart'
-    show MediaStatus, RecordKind, RecordSkinPolicies, SoundPlatform;
+    show
+        FrameTexturePool,
+        MediaStatus,
+        PlaybackClock,
+        RecordKind,
+        RecordSkinPolicies,
+        SoundPlatform;
 import 'package:mpx_core/mpx_core.dart' show PreparedKind, PreparedMedia;
 import 'package:mpx_core/testing.dart';
 import 'package:mpx_cues/testing.dart';
@@ -51,6 +58,12 @@ import 'soft_keyboard_port_fake.dart';
 import 'test_account.dart';
 import 'test_dependencies.dart';
 import 'tone_ports_fake.dart';
+
+Future<VideoPlayback?> _noVideo({
+  required PlaybackClock clock,
+  required Listenable memoryPressure,
+  FrameTexturePool? textures,
+}) async => null;
 
 /// What a bundled file is once it is on the device.
 typedef SoundScreenFiles = ({
@@ -88,6 +101,7 @@ final class SoundScreenRig {
   /// The viewers play videos on [videos].
   /// With [ending] the last messages are what it makes of the device's files
   /// and the user's id.
+  /// Clips play in their rows with [startVideo], and stay their covers without.
   /// With [onServer] the voices are not on the device: the server has them,
   /// and it refuses what [refusals] names.
   static Future<SoundScreenRig> pump(
@@ -105,6 +119,7 @@ final class SoundScreenRig {
     ChatDeliveryKind kind = ChatDeliveryKind.standard,
     Duration? peerReadDelay,
     FakePlayerBackend? videos,
+    VideoPlaybackStarter? startVideo,
     List<ChatMessage> Function(SoundScreenFiles files, UserId self)? ending,
     TextDirection? direction,
   }) async {
@@ -125,6 +140,7 @@ final class SoundScreenRig {
       () => createTestDependencies(
         accountSync: true,
         serverRefusals: refusals,
+        startVideo: startVideo ?? _noVideo,
         peerReadDelay: peerReadDelay,
         speech: (_) => speech,
         outboxTransfers: transfers,

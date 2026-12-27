@@ -259,6 +259,8 @@ import 'feature/audio/widget/chat_record_keyboard_test.dart'
 import 'feature/audio/widget/chat_record_veil_test.dart'
     as chat_record_veil_test;
 import 'feature/audio/widget/chat_recording_test.dart' as chat_recording_test;
+import 'feature/audio/widget/chat_round_landing_test.dart'
+    as chat_round_landing_test;
 import 'feature/audio/widget/chat_send_flight_test.dart'
     as chat_send_flight_test;
 import 'feature/audio/widget/chat_sounds_test.dart' as chat_sounds_test;
@@ -2255,6 +2257,10 @@ void main() {
   group(
     'feature/audio/widget/chat_recording_test.dart',
     chat_recording_test.main,
+  );
+  group(
+    'feature/audio/widget/chat_round_landing_test.dart',
+    chat_round_landing_test.main,
   );
   group(
     'feature/audio/widget/chat_send_flight_test.dart',

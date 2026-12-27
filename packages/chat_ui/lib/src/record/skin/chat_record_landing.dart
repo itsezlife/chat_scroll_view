@@ -23,9 +23,12 @@ import 'package:message_media/message_media.dart'
 ///
 /// Built for the first time it asks the chat's media state for the item's
 /// send origin, once. Without one it is [child] and nothing else. With one,
-/// and a [flyer] that waits, it leaves [child] out of its place until the
-/// flight is over; the flight has [child] in it, over what flies, until that
-/// is gone.
+/// and a [flyer] that waits, [child] is unseen in its place until the flight
+/// begins, goes along in it over what flies, and comes back to its place once
+/// that is gone.
+///
+/// There is one [child] all the way, with the state it has: a picture that
+/// began to play in the air plays on in the row.
 ///
 /// Whether it flies this far, and where to while the list moves, is the policy
 /// of the `SendFlightScope` around the list.
@@ -67,6 +70,13 @@ class _ChatRecordLandingState extends State<ChatRecordLanding> {
   // later would build the row's control anew.
   bool _hasPortal = false;
   bool _isAwaited = false;
+
+  // The one child, in its place or in the air: two of them would each load,
+  // fade in and play by themselves, and the hand-over would show it.
+  final GlobalKey _child = GlobalKey();
+
+  // The place's size while the child is away from it; null while it is there.
+  Size? _left;
   late final SendFlightCourse _course;
 
   @override
@@ -103,6 +113,7 @@ class _ChatRecordLandingState extends State<ChatRecordLanding> {
       color: widget.color,
     );
     if (widget.flyer.flight.value == RecordFlight.flying) {
+      setState(() => _left = context.size);
       _portal.show();
     } else {
       _end();
@@ -113,7 +124,7 @@ class _ChatRecordLandingState extends State<ChatRecordLanding> {
     switch (widget.flyer.flight.value) {
       case RecordFlight.waiting || RecordFlight.flying:
         break;
-      // What flew fades off the row under the child it has over it.
+      // What flew fades off the row under the child, which stays over it.
       case RecordFlight.landed:
         if (mounted && _isAwaited) setState(() => _isAwaited = false);
       case RecordFlight.none:
@@ -125,7 +136,11 @@ class _ChatRecordLandingState extends State<ChatRecordLanding> {
     widget.flyer.flight.removeListener(_onFlight);
     if (!mounted) return;
     if (_portal.isShowing) _portal.hide();
-    if (_isAwaited) setState(() => _isAwaited = false);
+    if (!_isAwaited && _left == null) return;
+    setState(() {
+      _isAwaited = false;
+      _left = null;
+    });
   }
 
   Rect? _rect() {
@@ -146,26 +161,27 @@ class _ChatRecordLandingState extends State<ChatRecordLanding> {
     builder: (context, child) {
       final arriving = widget.flyer.arriving;
       final page = Overlay.of(this.context).context.findRenderObject();
-      final box = this.context.findRenderObject();
-      if (arriving == null ||
-          page is! RenderBox ||
-          box is! RenderBox ||
-          !box.hasSize) {
-        return const SizedBox.shrink();
-      }
-      final rect = arriving.rect.shift(-page.localToGlobal(Offset.zero));
+      final size = _left ?? Size.zero;
+      // With nowhere to be seen it is still here, or its state would go.
+      final (:rect, :shown) = switch (page) {
+        final RenderBox page when arriving != null => (
+          rect: arriving.rect.shift(-page.localToGlobal(Offset.zero)),
+          shown: arriving.shown,
+        ),
+        _ => (rect: Offset.zero & size, shown: 0.0),
+      };
       return Stack(
         children: [
           Positioned.fromRect(
             rect: Rect.fromCenter(
               center: rect.center,
-              width: box.size.width,
-              height: box.size.height,
+              width: size.width,
+              height: size.height,
             ),
             child: Opacity(
-              opacity: arriving.shown.clamp(0, 1),
+              opacity: shown.clamp(0, 1),
               child: Transform.scale(
-                scale: box.size.height <= 0 ? 0 : rect.height / box.size.height,
+                scale: size.height <= 0 ? 0 : rect.height / size.height,
                 child: child,
               ),
             ),
@@ -174,7 +190,10 @@ class _ChatRecordLandingState extends State<ChatRecordLanding> {
       );
     },
     child: IgnorePointer(
-      child: ExcludeSemantics(child: ChromeTextRoot(child: widget.child)),
+      ignoring: _isAwaited,
+      child: ChromeTextRoot(
+        child: KeyedSubtree(key: _child, child: widget.child),
+      ),
     ),
   );
 
@@ -183,14 +202,17 @@ class _ChatRecordLandingState extends State<ChatRecordLanding> {
       ? OverlayPortal(
           controller: _portal,
           overlayChildBuilder: _flying,
-          child: Visibility(
-            visible: !_isAwaited,
-            maintainState: true,
-            maintainAnimation: true,
-            maintainSize: true,
-            maintainSemantics: true,
-            child: widget.child,
-          ),
+          child: switch (_left) {
+            final size? => SizedBox.fromSize(size: size),
+            null => Visibility(
+              visible: !_isAwaited,
+              maintainState: true,
+              maintainAnimation: true,
+              maintainSize: true,
+              maintainSemantics: true,
+              child: KeyedSubtree(key: _child, child: widget.child),
+            ),
+          },
         )
       : widget.child;
 }

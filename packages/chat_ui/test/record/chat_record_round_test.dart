@@ -391,6 +391,7 @@ void main() {
       const row = Rect.fromLTWH(156, 380, 220, 220);
       final isThere = ValueNotifier(false);
       addTearDown(isThere.dispose);
+      final pictures = <State>{};
       Rect? origin;
       final state = MessageMediaState(
         sendOrigin: (_) {
@@ -414,7 +415,7 @@ void main() {
                       flyer: round,
                       kind: SendFlightKind.round,
                       itemId: id,
-                      child: const SizedBox.expand(),
+                      child: _RowPicture(pictures.add),
                     ),
                   ),
               ],
@@ -429,15 +430,22 @@ void main() {
       isThere.value = true;
       await tester.pump();
       expect(origin, isNull);
-      bool isShown() => tester
-          .widget<Visibility>(
-            find.descendant(
-              of: find.byType(ChatRecordLanding),
-              matching: find.byType(Visibility),
-            ),
-          )
-          .visible;
-      expect(isShown(), isFalse);
+      // The row's picture: the only one there is, over what flies or at home.
+      final picture = find.byType(_RowPicture);
+      bool isAlong() => find
+          .ancestor(of: picture, matching: find.byType(Opacity))
+          .evaluate()
+          .isNotEmpty;
+      // Unseen in its place until the next frame takes it along.
+      expect(isAlong(), isFalse);
+      expect(
+        tester
+            .widget<Visibility>(
+              find.ancestor(of: picture, matching: find.byType(Visibility)),
+            )
+            .visible,
+        isFalse,
+      );
       expect(rig.round.flight.value, RecordFlight.flying);
       // To the very frame the flown picture is over the row: no jump, and no
       // frame without either of the two.
@@ -446,14 +454,16 @@ void main() {
         await tester.pump(const Duration(milliseconds: 2));
         if (rig.round.flight.value != RecordFlight.flying) break;
         last = rig.frame;
-        expect(isShown(), isFalse);
+        expect(picture, findsOneWidget);
+        expect(isAlong(), isTrue);
         // The row's own picture goes along, over the flying one.
         final arriving = rig.round.arriving!;
         expect(arriving.rect, last.picture);
         expect(arriving.shown, last.arrival);
       }
       expect(rig.round.flight.value, RecordFlight.landed);
-      expect(isShown(), isTrue);
+      // It stays over the flown one until that is gone.
+      expect(isAlong(), isTrue);
       expect(last!.picture.width, closeTo(220, 0.05));
       expect((last.picture.topLeft - row.topLeft).distance, lessThan(0.05));
       expect(last.arrival, 1);
@@ -461,6 +471,9 @@ void main() {
       expect(rig.frame.alpha, closeTo(1, 0.05));
       await rig.run(600);
       expect(rig.round.moment.isShown, isFalse);
+      expect(isAlong(), isFalse);
+      expect(tester.getRect(picture), row);
+      expect(pictures, hasLength(1), reason: 'one picture all the way');
     });
 
     testWidgets('after the row as it moves, and lets go of one that is gone', (
@@ -1132,4 +1145,25 @@ Future<Color Function(Offset)> _pixels(WidgetTester tester) async {
   }
 
   return colorAt;
+}
+
+/// A row's picture that tells of every state made for it.
+class _RowPicture extends StatefulWidget {
+  const _RowPicture(this.onMade);
+
+  final ValueChanged<State> onMade;
+
+  @override
+  State<_RowPicture> createState() => _RowPictureState();
+}
+
+class _RowPictureState extends State<_RowPicture> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onMade(this);
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
 }
