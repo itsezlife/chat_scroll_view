@@ -346,3 +346,14 @@ Settled since:
 - The surface closes at the player's own end, not at the message's duration
   or at a position, and does not pause a player that has ended: its last
   sounds may still be on their way out.
+- Photos and videos viewed once (amended 2026-12-27). One controller and one
+  policy serve all four kinds (`ViewOnceKind`). A picture has no engine and
+  takes no claim, is told as opened when its first picture is on the screen
+  and is over when its viewer closes; one that never arrived stays. Its
+  surface is the media viewer with one item and no actions. The chat's own
+  viewer, its media lists and its previews know such an item by its kind
+  alone. A message with one is as a protected one (`staysInChat`), takes no
+  reactions and gives its place to no other media. The control that sets it
+  is `attach_sheet`'s, offered in a chat with one person. A lifetime in
+  seconds is carried by the model and offered by the package, but the app does
+  not offer it: its deadline has to outlive the viewer, in the account cache.

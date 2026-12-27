@@ -6,6 +6,13 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (photos and videos viewed once)
+
+- `AttachTimerButton` in the viewer's caption, and the box's item menu: how
+  long a photo or a video stays after it is opened, where the limits allow a
+  timer. `AttachPanelStyle.timer` is its look, `AttachSheetHost.timers` its
+  values. **Breaking**: `AttachSheetHost.pickTimer` is gone.
+
 ### Changed (haptics through the cue door)
 
 - A refused send and the grid's fast scrollbar name `ChromeMoment`s to

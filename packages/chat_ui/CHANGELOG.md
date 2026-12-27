@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A photo or a video is viewed once in a viewer of its own: `ViewOncePictureSurface.open` over the same `ViewOnceController`, by `ViewOncePolicy.picture`. The chat's viewer and its media lists leave it out. **Breaking**: `ViewOnceHintStore` counts by `ViewOnceKind`.
+- `ChatReactionsHost.takesReactionsAt`: a message that goes once it was opened takes no reactions. **Breaking** for a host's own `ChatReactionsHost`.
 - A row that plays is told of its position every frame, not twenty times a second (`ChatItemPlayback(interval:)`).
 - What is left of a message whose media went once it was opened: `MessageRowForm` says what its row is, `SpentMediaRow` turns the row into the line on the screen, and `StandaloneSenderRunLayout` takes it out of the sender runs. The chat list and a notice say it in the same words. A bubble in a `ViewOnceRow` stays away until the surface has left, also when the message is spent.
 - `ViewOncePolicy.counts`: whose messages playing them here opens; received ones by default.

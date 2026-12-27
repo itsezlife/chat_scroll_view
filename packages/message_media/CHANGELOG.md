@@ -6,6 +6,12 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Added (photos and videos viewed once)
+
+- The cell of a photo or a video that goes once it is opened stays covered:
+  `MediaChromeSlots.veil`, `MediaVeilLook`, `MediaVeilMark`. A tap opens it,
+  never uncovers it in place.
+
 ### Fixed (rows that play)
 
 - A press that asks for a download is told to the diagnostics

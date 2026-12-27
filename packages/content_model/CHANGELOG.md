@@ -6,6 +6,10 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- `MediaItem.isVeiled`: a photo or a video that goes once it is opened.
+  `MessagePreview.isVeiled` says it by its kind alone, with neither caption nor
+  thumbs. **Breaking**: `NoticeStrings.veiledWord` words it.
+
 - `MessagePreview.spent` and `toSpent`: a top message whose media went once it
   was opened, with neither caption nor thumbs. `MessagePreview.of` takes
   `opened`; the chat list follows the content opened update and

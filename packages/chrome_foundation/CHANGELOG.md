@@ -6,6 +6,12 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (photos and videos viewed once)
+
+- `VeiledMediaStrings` and `AttachTimerStrings`. **Breaking**:
+  `ViewOnceStrings` and `ChatListStrings` require `veiled`, `AttachStrings`
+  requires `timer`, and `ViewOnceStrings` has the hints of a photo and a video.
+
 ### Added (view once)
 
 - `SpentMediaStrings`: the line in place of media that went once it was opened.
