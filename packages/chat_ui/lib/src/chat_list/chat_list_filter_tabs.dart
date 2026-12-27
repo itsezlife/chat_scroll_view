@@ -85,8 +85,8 @@ final class ChatListFilterTabActions {
 /// A tap on another tab shows its page ([ChatListPages.select]); the pager
 /// slides there. Taps are refused while the pager slides or settles (the
 /// input guard), and in the edit mode. A tap on the tab shown scrolls its
-/// list to the top. A press shows as ink in the indicator's shape
-/// ([ChatListTokens.tabPressed]).
+/// list to the top. What a tab draws under a press or the mouse is the style's
+/// ([ChatListFilterTabsStyle.press]); nothing on a phone.
 ///
 /// ## Counters
 ///
@@ -1103,6 +1103,8 @@ class _Tab extends StatelessWidget {
   final VoidCallback onHoldEnd;
   final void Function(BuildContext tab) onSecondaryTap;
 
+  bool get _hovers => style.press == ChatListTabsPress.hover;
+
   bool get _pressFills => style.indicatorAlignment.y == 1;
 
   @override
@@ -1199,32 +1201,37 @@ class _Tab extends StatelessWidget {
             children: [
               // The press, in the indicator's shape (the whole tab's over a
               // line); the detector above takes the tap.
-              Positioned.fill(
-                child: Center(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: _pressFills
-                          ? 0
-                          : math.max(0, style.indicatorInset),
-                    ),
-                    child: ChromeInk(
-                      color: tokens.tabPressed,
-                      hoverColor: tokens.tabPressed,
-                      onTap: null,
-                      yieldsTap: true,
-                      borderRadius: BorderRadius.circular(
-                        _pressFills ? 0 : style.indicatorRadius,
+              if (style.press != ChatListTabsPress.none)
+                Positioned.fill(
+                  child: Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: _pressFills
+                            ? 0
+                            : math.max(0, style.indicatorInset),
                       ),
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: _pressFills
-                            ? double.infinity
-                            : style.indicatorHeight,
+                      child: ChromeInk(
+                        // Only the pointer's ink has a hover fill.
+                        kind: _hovers ? ChromeInkKind.pointer : null,
+                        color: _hovers
+                            ? const Color(0x00000000)
+                            : tokens.tabPressed,
+                        hoverColor: _hovers ? tokens.tabPressed : null,
+                        onTap: null,
+                        yieldsTap: true,
+                        borderRadius: BorderRadius.circular(
+                          _pressFills ? 0 : style.indicatorRadius,
+                        ),
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: _pressFills
+                              ? double.infinity
+                              : style.indicatorHeight,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
               Positioned.fill(
                 child: IgnorePointer(
                   ignoring: !(removable && edit > 0),

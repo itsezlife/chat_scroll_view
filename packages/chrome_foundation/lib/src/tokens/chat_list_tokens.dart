@@ -339,7 +339,8 @@ final class ChatListTokens {
   /// strip draws at its style's opacity; [tabActive] unless given.
   final Color tabLine;
 
-  /// The folder tabs over the list: a tab's press and its hover.
+  /// The folder tabs over the list: a tab's press or its hover,
+  /// where the strip's style draws one.
   final Color tabPressed;
 
   /// A tab's press by default: the text's colour at 7 %.
