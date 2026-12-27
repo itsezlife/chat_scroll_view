@@ -30,6 +30,8 @@ library;
 
 export 'src/bubble/media_bubble_composition.dart';
 export 'src/bubble/media_bubble_geometry.dart';
+export 'src/bubble/media_bubble_outline.dart';
+export 'src/bubble/media_row_room.dart';
 export 'src/bubble/message_media_bubble_layout.dart';
 export 'src/chrome/media_cell_chrome.dart' show MediaControlsScope;
 export 'src/chrome/media_chrome_slots.dart';

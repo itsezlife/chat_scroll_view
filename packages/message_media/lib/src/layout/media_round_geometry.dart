@@ -10,7 +10,9 @@ import 'package:message_media/src/policy/row/media_round_row_look.dart';
 /// One function of [growth]: a layout holds it at 0 or 1, a frame of a
 /// transition between them. The circle keeps the side it stands at (the right
 /// one on a message of the user's own); the transcribe button goes out from
-/// that side as the circle takes its room.
+/// that side as the circle takes its room. Where the row has a gutter beside
+/// it, the circle grows into that too: the block is then [leading] further out
+/// than at rest, and what stands on it stays where it was in the row.
 @immutable
 final class MediaRoundGeometry {
   /// The parts of a round [idle] wide at rest and [grown] while it plays,
@@ -22,6 +24,8 @@ final class MediaRoundGeometry {
     required this.growth,
     required this.isOutgoing,
     required this.hasButton,
+    this.gutter = 0,
+    this.timeShift = 0,
   });
 
   /// The frame [t] of the way from [a] to [b].
@@ -36,6 +40,8 @@ final class MediaRoundGeometry {
     growth: lerpDouble(a.growth, b.growth, t)!,
     isOutgoing: b.isOutgoing,
     hasButton: b.hasButton,
+    gutter: lerpDouble(a.gutter, b.gutter, t)!,
+    timeShift: b.timeShift,
   );
 
   /// What it looks like.
@@ -55,6 +61,21 @@ final class MediaRoundGeometry {
 
   /// Whether a transcribe button stands beside it.
   final bool hasButton;
+
+  /// The room beside the row's content that the circle has when grown.
+  final double gutter;
+
+  /// How much of the growth the message's time stays behind the circle's
+  /// side, where the circle took a [gutter].
+  final double timeShift;
+
+  /// How far into the row's gutter the block reaches now.
+  double get leading => grown > idle ? gutter * growth : 0;
+
+  /// The right side the message's time is placed from.
+  double get timeRight =>
+      circle.right -
+      (leading > 0 ? math.max(0, (diameter - idle) * timeShift - leading) : 0);
 
   /// The circle's diameter now.
   double get diameter => lerpDouble(idle, grown, growth)!;
@@ -90,6 +111,7 @@ final class MediaRoundGeometry {
   double get clockLeft =>
       circle.left +
       look.clock.left +
+      leading +
       (isOutgoing ? (diameter - idle) * look.clock.growthShift : 0);
 
   /// The top of the time's pill.
@@ -103,6 +125,8 @@ final class MediaRoundGeometry {
     growth: growth,
     isOutgoing: isOutgoing,
     hasButton: hasButton,
+    gutter: gutter,
+    timeShift: timeShift,
   );
 
   @override
@@ -113,9 +137,19 @@ final class MediaRoundGeometry {
       other.grown == grown &&
       other.growth == growth &&
       other.isOutgoing == isOutgoing &&
-      other.hasButton == hasButton;
+      other.hasButton == hasButton &&
+      other.gutter == gutter &&
+      other.timeShift == timeShift;
 
   @override
-  int get hashCode =>
-      Object.hash(look, idle, grown, growth, isOutgoing, hasButton);
+  int get hashCode => Object.hash(
+    look,
+    idle,
+    grown,
+    growth,
+    isOutgoing,
+    hasButton,
+    gutter,
+    timeShift,
+  );
 }

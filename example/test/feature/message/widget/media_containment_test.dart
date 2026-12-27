@@ -145,7 +145,7 @@ void main() {
           of: media,
           matching: find.byWidgetPredicate(
             (widget) => switch (widget) {
-              DecoratedBox(decoration: BoxDecoration(:final boxShadow?)) =>
+              MediaBubbleBox(decoration: BoxDecoration(:final boxShadow?)) =>
                 boxShadow.isNotEmpty,
               _ => false,
             },

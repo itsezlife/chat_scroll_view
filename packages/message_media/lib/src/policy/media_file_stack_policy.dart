@@ -1060,6 +1060,13 @@ final class MediaFileStackPolicy {
     );
   }
 
+  /// Whether [item] stands in the row as a circle with nothing around it: a
+  /// round video whose transcript is not open.
+  bool isBare(MediaItem item, MediaLayoutInput input) =>
+      round != null &&
+      item.kind == MediaItemKind.round &&
+      _openOf(item, input) == null;
+
   MediaRoundGeometry _roundOf(
     MediaRoundRowPolicy round,
     MediaItem item,
@@ -1085,10 +1092,13 @@ final class MediaFileStackPolicy {
       ),
       null => idle,
     };
+    final widest = input.growthWidth ?? input.availableWidth;
     return MediaRoundGeometry(
       look: round.look,
       idle: idle,
-      grown: math.max(idle, math.min(grown, input.availableWidth)),
+      grown: math.max(idle, math.min(grown, widest)),
+      gutter: round.growth?.takesGutter ?? false ? input.gutter : 0,
+      timeShift: round.growth?.timeShift ?? 0,
       growth: playing ? 1 : 0,
       isOutgoing: input.isOutgoing,
       hasButton: hasButton,

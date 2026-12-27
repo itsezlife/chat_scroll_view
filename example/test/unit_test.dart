@@ -238,6 +238,8 @@ import 'feature/audio/widget/chat_once_test.dart' as chat_once_test;
 import 'feature/audio/widget/chat_opened_test.dart' as chat_opened_test;
 import 'feature/audio/widget/chat_record_keyboard_test.dart'
     as chat_record_keyboard_test;
+import 'feature/audio/widget/chat_record_veil_test.dart'
+    as chat_record_veil_test;
 import 'feature/audio/widget/chat_recording_test.dart' as chat_recording_test;
 import 'feature/audio/widget/chat_sounds_test.dart' as chat_sounds_test;
 import 'feature/audio/widget/chat_transcripts_test.dart'
@@ -627,6 +629,9 @@ import 'feature/message/widget/outgoing_media_bubble_test.dart'
     as outgoing_media_bubble_test;
 import 'feature/message/widget/outgoing_row_appearance_test.dart'
     as outgoing_row_appearance_test;
+import 'feature/message/widget/round_row_test.dart' as round_row_test;
+import 'feature/message/widget/seek_page_swipe_test.dart'
+    as seek_page_swipe_test;
 import 'feature/message/widget/static_sticker_message_test.dart'
     as static_sticker_message_test;
 import 'feature/message/widget/status_click_test.dart' as status_click_test;
@@ -1869,6 +1874,11 @@ void main() {
     'feature/message/widget/message_row_frame_test.dart',
     message_row_frame_test.main,
   );
+  group('feature/message/widget/round_row_test.dart', round_row_test.main);
+  group(
+    'feature/message/widget/seek_page_swipe_test.dart',
+    seek_page_swipe_test.main,
+  );
   group(
     'feature/composer/widget/link_url_dialog_test.dart',
     link_url_dialog_test.main,
@@ -2267,6 +2277,10 @@ void main() {
   group(
     'feature/audio/widget/chat_record_keyboard_test.dart',
     chat_record_keyboard_test.main,
+  );
+  group(
+    'feature/audio/widget/chat_record_veil_test.dart',
+    chat_record_veil_test.main,
   );
   group('common/platform/secure_window_test.dart', secure_window_test.main);
   group(

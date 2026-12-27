@@ -30,6 +30,8 @@ MediaLayoutInput _input({
   double available = 384,
   MediaTranscript? transcript,
   double timeWidth = 0,
+  double gutter = 0,
+  double? growthWidth,
 }) => MediaLayoutInput(
   items: [MediaItemFixtures.round()],
   availableWidth: available,
@@ -40,6 +42,8 @@ MediaLayoutInput _input({
   keyboardUp: keyboardUp,
   transcripts: {_id: ?transcript},
   chrome: MediaLayoutChrome(timeWidth: timeWidth),
+  gutter: gutter,
+  growthWidth: growthWidth,
 );
 
 MediaBlock$Round _round(MediaLayout layout) =>
@@ -86,6 +90,108 @@ void main() {
   test('it never grows past the room there is', () {
     final layout = android.layout(_input(playing: true, available: 300));
     expect(layout.size.width, 300);
+  });
+
+  test('it grows no wider than its row lets it', () {
+    final layout = android.layout(_input(playing: true, growthWidth: 320));
+    expect(layout.size.width, 320);
+  });
+
+  group('beside a gutter', () {
+    MediaLayout at({required bool playing, MessageMediaPolicy? policy}) =>
+        (policy ?? android).layout(
+          _input(playing: playing, gutter: 40, timeWidth: 30),
+        );
+    // Where something of the layout is in the row, past the gutter.
+    double inRow(MediaLayout layout, double x) => 40 - layout.leading + x;
+
+    test('it takes the gutter as it grows, and only then', () {
+      expect(at(playing: false).leading, 0);
+      expect(at(playing: true).leading, 40);
+      final half = MediaLayout.lerp(at(playing: false), at(playing: true), .5);
+      expect(half.leading, 20);
+    });
+
+    test('the pills on it stay with the row, not with its sides', () {
+      final rest = at(playing: false);
+      final grown = at(playing: true);
+      expect(
+        inRow(grown, _round(grown).geometry.clockLeft),
+        inRow(rest, _round(rest).geometry.clockLeft),
+      );
+      // Three tenths of the 126 it grew by.
+      expect(
+        inRow(grown, grown.timePill!.right) - inRow(rest, rest.timePill!.right),
+        closeTo(126 * .3, 1e-9),
+      );
+    });
+
+    test('a growth that leaves the gutter grows from the row\'s side', () {
+      final own = android.copyWith(
+        rows: android.rows.copyWith(
+          round: android.rows.round.copyWith(
+            growth: const MediaRoundGrowth(maxSize: 300, takesGutter: false),
+          ),
+        ),
+      );
+      final grown = at(playing: true, policy: own);
+      expect(grown.size.width, 300);
+      expect(grown.leading, 0);
+    });
+  });
+
+  group('what is around it', () {
+    MediaBubbleChrome around(
+      MessageMediaPolicy policy, {
+      bool isOutgoing = false,
+      bool hasCaption = false,
+      MediaTranscript? transcript,
+    }) => policy.bubbleOf(
+      _input(isOutgoing: isOutgoing, transcript: transcript),
+      hasCaption: hasCaption,
+    );
+    final web = MessageMediaPolicy.web();
+
+    for (final (name, policy, header) in [
+      ('android', android, MediaHeaderPlace.hidden),
+      ('ios', const MessageMediaPolicy.ios(), MediaHeaderPlace.hidden),
+      ('desktop', const MessageMediaPolicy.desktop(), MediaHeaderPlace.hidden),
+      ('web', web, MediaHeaderPlace.beside),
+    ]) {
+      test('$name: no bubble, the header ${header.name}', () {
+        expect(
+          around(policy),
+          MediaBubbleChrome(hasBubble: false, header: header),
+        );
+        expect(
+          around(policy, isOutgoing: true).header,
+          MediaHeaderPlace.hidden,
+        );
+      });
+    }
+
+    test('an open transcript, a caption or another item has a bubble', () {
+      expect(around(android, transcript: _heard).hasBubble, isTrue);
+      expect(around(android, hasCaption: true), MediaBubbleChrome.bubble);
+      expect(
+        android.bubbleOf(
+          _input().copyWith(items: [MediaItemFixtures.voice()]),
+          hasCaption: false,
+        ),
+        MediaBubbleChrome.bubble,
+      );
+    });
+
+    test('a host puts the header beside it on any platform', () {
+      final own = android.copyWith(
+        rows: android.rows.copyWith(
+          round: android.rows.round.copyWith(
+            header: const MediaRoundHeader.beside(gap: 4),
+          ),
+        ),
+      );
+      expect(around(own).header, MediaHeaderPlace.beside);
+    });
   });
 
   test('its button stands outside the circle, on the side of the list', () {

@@ -773,6 +773,19 @@ final class MediaLayout {
     return least;
   }
 
+  /// How far the media reaches into the gutter beside the row
+  /// (`MediaLayoutInput.gutter`): a round video that plays takes it. The media
+  /// starts there, so what holds it moves out by as much (`MediaRowRoom`).
+  double get leading {
+    var most = 0.0;
+    for (final block in blocks) {
+      if (block case MediaBlock$Round(:final geometry, :final openness)) {
+        most = math.max(most, geometry.leading * (1 - openness));
+      }
+    }
+    return most;
+  }
+
   /// Every cell, block by block, in item order.
   Iterable<MediaCell> get cells => blocks.expand((block) => block.cells);
 

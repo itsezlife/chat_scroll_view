@@ -74,6 +74,9 @@ this claim as its exception.
 - **Other horizontal gestures.** The claim is offered before the viewport's own
   recognizers, so it goes first when several pass their slop in one move, and
   before everything round the list (a page swipe, the route's back swipe). A
+  part whose own slop is longer than the device's still wins the pointer at the
+  device's, where a page would take it; the part hears of the drag at its own,
+  and a pointer lifted between the two is the tap. A
   detector a host puts inside a row would hear the pointer earlier; rows must
   not have one (the viewport's rule since ADR 003).
 - **A mouse may hold at pointer-down**, as the claim says

@@ -6,6 +6,10 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (the chat behind a round video)
+
+- `RecordRoundTokens.veil` is the palette's `contentFade`, not its `surface`.
+
 ### Added (the words of a recording)
 
 - `RecordStrings.listening`, `noWords` and `sendAsText`. **Breaking** for a host

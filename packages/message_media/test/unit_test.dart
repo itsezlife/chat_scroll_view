@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'bubble/media_bubble_composition_test.dart'
     as bubble_media_bubble_composition_test;
+import 'bubble/media_row_room_test.dart' as bubble_media_row_room_test;
 import 'bubble/message_media_bubble_layout_test.dart'
     as bubble_message_media_bubble_layout_test;
 import 'chrome/media_cell_chrome_test.dart' as chrome_media_cell_chrome_test;
@@ -106,6 +107,7 @@ void main() {
     'bubble/media_bubble_composition_test',
     bubble_media_bubble_composition_test.main,
   );
+  group('bubble/media_row_room_test', bubble_media_row_room_test.main);
   group(
     'bubble/message_media_bubble_layout_test',
     bubble_message_media_bubble_layout_test.main,

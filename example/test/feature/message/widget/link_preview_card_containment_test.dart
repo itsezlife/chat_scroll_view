@@ -170,7 +170,7 @@ void main() {
           of: card,
           matching: find.byWidgetPredicate(
             (widget) => switch (widget) {
-              DecoratedBox(decoration: BoxDecoration(:final boxShadow?)) =>
+              MediaBubbleBox(decoration: BoxDecoration(:final boxShadow?)) =>
                 boxShadow.isNotEmpty,
               _ => false,
             },

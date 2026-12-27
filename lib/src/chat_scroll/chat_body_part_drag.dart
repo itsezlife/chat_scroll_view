@@ -21,8 +21,12 @@ import 'package:flutter/painting.dart' show Offset;
 ///
 /// A body gives an equal claim for an equal part: hits are compared by value.
 abstract interface class ChatBodyPartDrag {
-  /// How far the pointer moves before the drag is the part's, or null for the
-  /// device's slop.
+  /// How far the pointer moves sideways before the drag begins, or null for
+  /// the device's slop.
+  ///
+  /// A longer one than the device's holds the pointer from the device's on:
+  /// neither the list nor a page round it takes it meanwhile, and a pointer
+  /// that lifts before the drag began is the tap.
   double? get slop;
 
   /// Whether a mouse's primary press is the drag at once, before any move:

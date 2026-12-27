@@ -15,7 +15,7 @@ enum ReactionMessageKind {
   /// Media without a caption.
   media,
 
-  /// A lone sticker.
+  /// A lone sticker, or media that has no bubble.
   sticker,
 
   /// Nothing but emoji, drawn large without a bubble.

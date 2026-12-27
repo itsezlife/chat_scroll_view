@@ -26,7 +26,7 @@ void main() {
   test('the round has colours of its own, seen over any picture', () {
     for (final palette in const [ChromePalette.light(), ChromePalette.dark()]) {
       final round = RecordTokens.fromPalette(palette).round;
-      expect(round.veil.withValues(alpha: 1), palette.surface);
+      expect(round.veil.withValues(alpha: 1), palette.contentFade);
       expect(round.veil.a, closeTo(232 / 255, 0.002));
       expect(round.ring, const Color(0xFFFFFFFF));
       expect(round.cameraIcon, isNot(round.cameraFill));
