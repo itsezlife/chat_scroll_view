@@ -365,12 +365,16 @@ import 'feature/chat_list/widget/chat_folders_page_test.dart'
     as chat_folders_page_test;
 import 'feature/chat_list/widget/chat_list_archive_screen_test.dart'
     as chat_list_archive_screen_test;
+import 'feature/chat_list/widget/chat_list_bar_and_tabs_test.dart'
+    as chat_list_bar_and_tabs_test;
 import 'feature/chat_list/widget/chat_list_commands_screen_test.dart'
     as chat_list_commands_screen_test;
 import 'feature/chat_list/widget/chat_list_drop_screen_test.dart'
     as chat_list_drop_screen_test;
 import 'feature/chat_list/widget/chat_list_folders_screen_test.dart'
     as chat_list_folders_screen_test;
+import 'feature/chat_list/widget/chat_list_header_layout_test.dart'
+    as chat_list_header_layout_test;
 import 'feature/chat_list/widget/chat_list_header_screen_test.dart'
     as chat_list_header_screen_test;
 import 'feature/chat_list/widget/chat_list_held_open_test.dart'
@@ -852,12 +856,20 @@ void main() {
     chat_list_archive_screen_test.main,
   );
   group(
+    'feature/chat_list/widget/chat_list_bar_and_tabs_test.dart',
+    chat_list_bar_and_tabs_test.main,
+  );
+  group(
     'feature/chat_list/widget/chat_list_commands_screen_test.dart',
     chat_list_commands_screen_test.main,
   );
   group(
     'feature/chat_list/widget/chat_list_folders_screen_test.dart',
     chat_list_folders_screen_test.main,
+  );
+  group(
+    'feature/chat_list/widget/chat_list_header_layout_test.dart',
+    chat_list_header_layout_test.main,
   );
   group(
     'feature/chat_list/widget/chat_list_header_screen_test.dart',

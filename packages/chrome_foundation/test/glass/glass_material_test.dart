@@ -32,6 +32,7 @@ void main() {
     GlassColorRole.panel: GlassMaterial.panel,
     GlassColorRole.bubble: GlassMaterial.bubble,
     GlassColorRole.tabs: GlassMaterial.tabs,
+    GlassColorRole.topPanel: GlassMaterial.topPanel,
     GlassColorRole.header: GlassMaterial.header,
   };
 
@@ -65,6 +66,31 @@ void main() {
     expect(dark.strokeTop, const Color(0x06FFFFFF));
     expect(dark.strokeBottom, const Color(0x11FFFFFF));
     expect(dark.shadow, const Color(0x04FFFFFF));
+  });
+
+  test('a list\'s top cards: the tabs\' pill closer over the rows than a '
+      'panel\'s card, in the same colours', () {
+    expect(GlassMaterial.topTabs.colorRole, GlassColorRole.topPanel);
+    expect(GlassMaterial.topTabs.cornerRadius, 18);
+    expect(GlassMaterial.topTabs.shadowBlur, 1.75);
+    expect(GlassMaterial.topTabs.shadowOffset, const Offset(0, 0.6));
+    expect(GlassMaterial.topPanel.cornerRadius, 24);
+    expect(GlassMaterial.topPanel.shadowBlur, closeTo(2.667, 1e-3));
+    expect(GlassMaterial.topPanel.shadowOffset, const Offset(0, 0.85));
+  });
+
+  test('a list\'s top cards stand out in the dark: over the list they read '
+      '5 % of the text lighter than it; in light, the surface', () {
+    const light = ChromePalette.light();
+    expect(GlassMaterialTokens.fromPalette(light).topPanel.tint, light.surface);
+    const dark = ChromePalette.dark();
+    final tokens = GlassMaterialTokens.fromPalette(dark);
+    expect(tokens.topPanel.strokeBottom, tokens.tabs.strokeBottom);
+    final over = Color.lerp(dark.surface, tokens.topPanel.tint, 0.76)!;
+    final want = Color.lerp(dark.surface, dark.onSurface, 0.05)!;
+    expect(over.r, closeTo(want.r, 0.004));
+    expect(over.g, closeTo(want.g, 0.004));
+    expect(over.b, closeTo(want.b, 0.004));
   });
 
   test('a menu on a scrim: the menu geometry with a 4 dp shadow', () {

@@ -79,6 +79,11 @@ The chat viewport keeps its rows in place when the inset changes, except a
 place a jump has just made: that one stands at the inset's edge and moves
 with it until the reader scrolls (`ChatScrollView.topPadding`).
 
+In the chat list the stack is one part of the header, which the list's own
+layout places among the search band and the folder tabs (ADR 059, "One
+layout"): under the tabs on Android, on one card with them on iOS, over the
+band on the desktop and the web.
+
 ### The player bar
 
 | Area | Decision |

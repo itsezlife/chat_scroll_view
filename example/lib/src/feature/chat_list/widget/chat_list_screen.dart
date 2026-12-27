@@ -22,7 +22,6 @@ import 'package:chat_scroll_view_example/src/common/router/app_navigator.dart';
 import 'package:chat_scroll_view_example/src/common/router/app_page_route.dart';
 import 'package:chat_scroll_view_example/src/common/theme/glass_header_metrics.dart';
 import 'package:chat_scroll_view_example/src/common/widget/command_notice.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/model/sound_platform_target.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/sound_bars.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_list_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/controller/chat_list_session.dart';
@@ -31,6 +30,7 @@ import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_e
 import 'package:chat_scroll_view_example/src/feature/chat_list/model/chat_list_outcome.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_bars.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_header.dart';
+import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_header_layout.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_notices.dart';
 import 'package:chat_scroll_view_example/src/feature/chat_list/widget/chat_list_routes.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/controller/chat_attach.dart';
@@ -48,6 +48,7 @@ import 'package:chat_ui/chat_ui.dart'
         ChatListFilterTabActions,
         ChatListFilterTabs,
         ChatListPreview,
+        ChatListTopFade,
         ChatListView,
         ChatMuteChoices,
         ChatPreviewMenu,
@@ -55,8 +56,7 @@ import 'package:chat_ui/chat_ui.dart'
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, ChatFilterId, ChatFolder, ChatSummary;
-import 'package:flutter/foundation.dart'
-    show ValueListenable, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart' show Scaffold;
 import 'package:flutter/widgets.dart';
 import 'package:mpx_library/mpx_library.dart'
@@ -303,6 +303,7 @@ class _ChatListPageState extends State<_ChatListPage>
       ..addChangeListener(_onChange)
       ..addOutcomeListener(_show)
       ..start();
+    _header.showTabs(shown: _tabbed, animate: false);
     // The archive's help waits for the page's transition, there once the
     // page is built.
     if (_session.isArchive) {
@@ -321,11 +322,15 @@ class _ChatListPageState extends State<_ChatListPage>
     super.dispose();
   }
 
+  // Whether the folders show as tabs: never on the archive's own page.
+  bool get _tabbed => !_session.isArchive && _session.pages.paged;
+
   void _onChange() {
     _header
       ..scrolled(_scrolledOf[_session.pages.current] ?? 0)
       ..selecting = _session.controller.selecting
-      ..editing = _session.editing.editing;
+      ..editing = _session.editing.editing
+      ..showTabs(shown: _tabbed);
     if (mounted) setState(() {});
   }
 
@@ -587,15 +592,18 @@ class _ChatListPageState extends State<_ChatListPage>
 
   // --- Layout ----------------------------------------------------------------
 
-  EdgeInsets _padding(BuildContext context, {bool tabs = false}) =>
-      EdgeInsets.only(
-        top:
-            MediaQuery.viewPaddingOf(context).top +
-            ChatListHeaderMetrics.barHeightOf(context) +
-            ChatListHeaderMetrics.band +
-            (tabs ? ChatListHeaderMetrics.tabsRoom : 0),
-        bottom: MediaQuery.viewPaddingOf(context).bottom,
-      );
+  // How the header's parts look and stand here.
+  final ChatListHeaderForm _form = ChatListHeaderForm.forPlatform(
+    defaultTargetPlatform,
+  );
+
+  EdgeInsets _padding(BuildContext context) => EdgeInsets.only(
+    top:
+        MediaQuery.viewPaddingOf(context).top +
+        ChatListHeaderMetrics.barHeightOf(context) +
+        ChatListHeaderRoom.of(context),
+    bottom: MediaQuery.viewPaddingOf(context).bottom,
+  );
 
   Widget _lists(BuildContext context) => ListenableBuilder(
     listenable: widget.dependencies.unsent.changes,
@@ -607,58 +615,57 @@ class _ChatListPageState extends State<_ChatListPage>
               controller: _pager,
               editing: _session.editing,
               swipePolicy: _swipePolicyOf(context),
-              pageBuilder: (context, scope, controller) => _dropTargets(
-                scope,
-                controller,
-                _listOf(context, scope, controller, tabs: true),
-              ),
+              slide: _form.tabs.slide,
+              pageBuilder: (context, scope, controller) =>
+                  _dropTargets(scope, controller, _listOf(scope, controller)),
             )
           : _dropTargets(
               pages.first,
               pages.controller,
-              _listOf(context, pages.first, pages.controller),
+              _listOf(pages.first, pages.controller),
             );
     },
   );
 
   // One page's list: [scope]'s chats under [controller].
-  Widget _listOf(
-    BuildContext context,
-    ChatListScope scope,
-    ChatListController controller, {
-    bool tabs = false,
-  }) => ChatListView(
-    key: _listKeys[scope] ??= GlobalKey(),
-    dataSource: _session.data,
-    controller: controller,
-    presence: widget.dependencies.presence,
-    padding: _padding(context, tabs: tabs),
-    onScrolled: (scrolled) => _onScrolled(scope, scrolled),
-    // The search band collapses with the rows: a short list still scrolls
-    // it away, and a fling to the top over a hidden archive stops with it
-    // collapsed.
-    collapseExtent: ChatListHeaderMetrics.band,
-    emptyBuilder: switch (scope) {
-      ChatListScope$Filter() => (_) => const ChatListFilterEmpty(),
-      ChatListScope$Folder() => null,
-    },
-    preview: _preview,
-    actionPolicy: _session.policy,
-    swipePolicy: _swipePolicyOf(context),
-    archivePull: _pullOf(context),
-    onMarkArchiveRead: _session.commands.markRead,
-    deliveryOf: (summary) => switch (widget.dependencies.unsent.statusOf(
-      ChatId.ofAccount(summary.chat),
-    )) {
-      OutgoingStatus$Failed() => ChatDeliveryMark.failed,
-      null => null,
-      _ => ChatDeliveryMark.sending,
-    },
+  Widget _listOf(ChatListScope scope, ChatListController controller) => Builder(
+    builder: (context) => ChatListView(
+      key: _listKeys[scope] ??= GlobalKey(),
+      dataSource: _session.data,
+      controller: controller,
+      presence: widget.dependencies.presence,
+      padding: _padding(context),
+      onScrolled: (scrolled) => _onScrolled(scope, scrolled),
+      // The search band collapses with the rows: a short list still scrolls
+      // it away, and a fling to the top over a hidden archive stops with it
+      // collapsed.
+      collapseExtent: ChatListHeaderMetrics.band,
+      emptyBuilder: switch (scope) {
+        ChatListScope$Filter() => (_) => const ChatListFilterEmpty(),
+        ChatListScope$Folder() => null,
+      },
+      preview: _preview,
+      actionPolicy: _session.policy,
+      swipePolicy: _swipePolicyOf(context),
+      archivePull: _pullOf(context),
+      onMarkArchiveRead: _session.commands.markRead,
+      deliveryOf: (summary) => switch (widget.dependencies.unsent.statusOf(
+        ChatId.ofAccount(summary.chat),
+      )) {
+        OutgoingStatus$Failed() => ChatDeliveryMark.failed,
+        null => null,
+        _ => ChatDeliveryMark.sending,
+      },
+    ),
   );
 
   @override
   Widget build(BuildContext context) {
-    final tabs = _session.isArchive ? null : _tabs();
+    final onCard = _form.panels == ChatListPanelsPlace.withTabs;
+    // Built here, not as the header moves.
+    final tabs = onCard || _session.isArchive
+        ? null
+        : _tabs(visibility: _header.tabs);
     return PopScope<Object?>(
       canPop: _session.canLeave,
       onPopInvokedWithResult: (didPop, _) {
@@ -669,55 +676,45 @@ class _ChatListPageState extends State<_ChatListPage>
         _session.back();
       },
       child: ChromeTextRoot(
-        child: switch (widget.dependencies.playback) {
-          final playback? => SoundBars(
-            playback: playback,
-            policy: HeaderPanelPolicy.list(
-              playback.platform.target,
-              web: playback.platform.isWeb,
+        child: SoundBars(
+          playback: widget.dependencies.playback,
+          policy: _form.policy,
+          style: _form.panelStyle,
+          rows: [if (onCard && _tabbed) _tabsRow],
+          builder: (context, panels, stack) => ListenableBuilder(
+            listenable: Listenable.merge([_header, panels]),
+            builder: (context, list) => _layers(
+              context,
+              list!,
+              tabs: tabs,
+              panels: panels,
+              panelStack: stack,
             ),
-            style: HeaderPanelStyle.list(
-              playback.platform.target,
-              web: playback.platform.isWeb,
-            ),
-            builder: (context, bar, height) =>
-                _moving(context, tabs, bar: bar, barHeight: height),
+            child: _lists(context),
           ),
-          null => _moving(context, tabs),
-        },
+        ),
       ),
     );
   }
 
-  Widget _moving(
-    BuildContext context,
-    Widget? tabs, {
-    Widget? bar,
-    ValueListenable<double>? barHeight,
-  }) => ListenableBuilder(
-    listenable: Listenable.merge([_header, barHeight]),
-    builder: (context, list) => _layers(
-      context,
-      list!,
-      tabs,
-      sounds: bar,
-      soundsHeight: barHeight?.value ?? 0,
-    ),
-    child: _lists(context),
+  // The tabs as the first row of the panels' card, which moves them.
+  late final HeaderPanelRow _tabsRow = HeaderPanelRow(
+    id: #tabs,
+    kind: HeaderPanelKind.tabs,
+    extent: _form.tabs.height,
+    builder: (_) => _tabs(visibility: kAlwaysCompleteAnimation),
   );
 
-  // The list under the header's parts, laid out by the header's motion:
-  // the band (its colour, the search field) collapsing with the rows, the
-  // tabs riding on its bottom, the bar over all of it, and the shadow
-  // under the bar once the rows have scrolled away.
-  // [sounds], what plays, is under all of it and moves the list down by its
-  // height.
+  // The list under the header's parts, where the header's one layout puts
+  // them: the band (its colour, the search field) collapsing with the rows,
+  // the tabs and the panels riding on its bottom, the bar over all of it,
+  // and the shadow once the rows have scrolled away.
   Widget _layers(
     BuildContext context,
-    Widget list,
-    Widget? tabs, {
-    Widget? sounds,
-    double soundsHeight = 0,
+    Widget list, {
+    required Widget? tabs,
+    required HeaderPanelController panels,
+    required Widget panelStack,
   }) {
     final header = _header;
     final top =
@@ -725,6 +722,18 @@ class _ChatListPageState extends State<_ChatListPage>
         ChatListHeaderMetrics.barHeightOf(context);
     final background = ChromeThemeScope.chatListOf(context).background;
     final field = header.fieldOpacity;
+    final layout = ChatListHeaderLayout.of(
+      _form,
+      bandShown: header.bandShown,
+      fieldOpacity: field,
+      listShift: header.listShift,
+      tabs: tabs == null ? 0 : header.tabs.value,
+      panels: (
+        height: panels.rowsHeight,
+        presence: panels.presence,
+        room: panels.rowsRoom,
+      ),
+    );
     // The header's words stay within a bar's height at the largest text
     // sizes; the rows keep the app's scale.
     Widget clamped(Widget child) => MediaQuery.withClampedTextScaling(
@@ -733,27 +742,43 @@ class _ChatListPageState extends State<_ChatListPage>
     );
     return Stack(
       children: [
-        // The rows rise with the band as the selection takes the bar
-        // over; the list grows by as much, so its bottom stays.
         Positioned(
-          top: soundsHeight - header.listShift,
+          top: -layout.listShift,
           left: 0,
           right: 0,
           bottom: 0,
-          child: list,
+          child: ChatListHeaderRoom(inset: layout.listInset, child: list),
         ),
+        if (layout.fadeOpacity > 0)
+          Positioned(
+            top: top + layout.fadeTop,
+            left: 0,
+            right: 0,
+            child: Opacity(
+              opacity: layout.fadeOpacity,
+              child: ChatListTopFade(
+                color: background,
+                solid: layout.fadeSolid,
+                height: layout.fadeHeight,
+              ),
+            ),
+          ),
         // The band: the list's colour from the top to its bottom, so the
         // rows never show under it.
         Positioned(
           top: 0,
           left: 0,
           right: 0,
-          height: top + header.bandShown,
+          height: top + layout.bandBottom,
           child: ColoredBox(color: background),
         ),
         if (field > 0)
           Positioned(
-            top: top + ChatListHeaderMetrics.fieldTop - header.fieldShift,
+            top:
+                top +
+                layout.bandTop +
+                ChatListHeaderMetrics.fieldTop -
+                header.fieldShift,
             left: ChatListHeaderMetrics.fieldSide,
             right: ChatListHeaderMetrics.fieldSide,
             height: ChatListHeaderMetrics.fieldHeight,
@@ -772,7 +797,17 @@ class _ChatListPageState extends State<_ChatListPage>
             ),
           ),
         if (tabs != null)
-          Positioned(top: top + header.tabsTop, left: 0, right: 0, child: tabs),
+          Positioned(top: top + layout.tabsTop, left: 0, right: 0, child: tabs),
+        // Over a field that collapses under it, where it stands over the
+        // band.
+        Positioned(
+          top: top + layout.panelsTop,
+          left: 0,
+          right: 0,
+          child: layout.bandTop > 0
+              ? ColoredBox(color: background, child: panelStack)
+              : panelStack,
+        ),
         Positioned(
           top: 0,
           left: 0,
@@ -780,7 +815,7 @@ class _ChatListPageState extends State<_ChatListPage>
           child: ColoredBox(color: background, child: clamped(_bar(context))),
         ),
         Positioned(
-          top: top + header.bandShown,
+          top: top + layout.shadowTop,
           left: 0,
           right: 0,
           child: ChromeHeaderShadow(
@@ -788,13 +823,6 @@ class _ChatListPageState extends State<_ChatListPage>
             opacity: header.shadow,
           ),
         ),
-        if (sounds != null)
-          Positioned(
-            top: top + header.bandShown,
-            left: 0,
-            right: 0,
-            child: sounds,
-          ),
         if (widget.dependencies.notificationSuggestion case final access?
             when !_session.isArchive)
           Positioned(
@@ -844,8 +872,9 @@ class _ChatListPageState extends State<_ChatListPage>
     );
   }
 
-  // The folder tabs over the list, their menu on the commands.
-  Widget _tabs() {
+  // The folder tabs over the list, their menu on the commands, there as
+  // [visibility] says; what is behind them is the header's.
+  Widget _tabs({required Animation<double> visibility}) {
     final actions = _session.actions;
     return ChatListFilterTabs(
       pages: _session.pages,
@@ -853,6 +882,9 @@ class _ChatListPageState extends State<_ChatListPage>
       dataSource: _session.data,
       counter: const ChatFilterCounter(),
       editing: _session.editing,
+      style: _form.tabs,
+      visibility: visibility,
+      drawsBackdrop: _form.panels == ChatListPanelsPlace.overBand,
       actions: ChatListFilterTabActions(
         onEdit: _editFolder,
         onMuteAll: (chats, {required mute}) =>

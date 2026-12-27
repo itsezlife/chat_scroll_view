@@ -279,7 +279,7 @@ void main() {
           HeaderPanelStyle.androidChat,
           HeaderPanelStyle.androidList,
         ),
-        TargetPlatform.iOS => (HeaderPanelStyle.iOS, HeaderPanelStyle.iOS),
+        TargetPlatform.iOS => (HeaderPanelStyle.iOS, HeaderPanelStyle.iOSList),
         _ => (HeaderPanelStyle.desktop, HeaderPanelStyle.desktop),
       };
       expect(HeaderPanelStyle.chat(platform, web: false), chat);

@@ -84,11 +84,9 @@ void main() {
       motion.scrolled(20);
       expect(motion.bandShown, 28);
       expect(motion.fieldOpacity, moreOrLessEquals(28 / 48));
-      expect(motion.tabsTop, moreOrLessEquals(28 - 4 * 28 / 48));
       motion.scrolled(53);
       await _run(tester, 400);
       expect(motion.bandShown, 0);
-      expect(motion.tabsTop, 0);
       expect(motion.shadow, 0, reason: 'not past the slop yet');
       expect(motion.searchCell, 1);
       motion.scrolled(54);

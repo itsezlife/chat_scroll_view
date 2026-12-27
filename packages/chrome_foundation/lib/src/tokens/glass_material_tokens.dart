@@ -1,6 +1,7 @@
 import 'dart:ui' show Brightness, Color;
 
 import 'package:chrome_foundation/src/glass/glass_material.dart';
+import 'package:chrome_foundation/src/glass/glass_style.dart';
 import 'package:chrome_foundation/src/palette/chrome_palette.dart';
 import 'package:meta/meta.dart';
 
@@ -150,6 +151,7 @@ final class GlassMaterialTokens {
     required this.panel,
     required this.bubble,
     required this.tabs,
+    required this.topPanel,
     required this.header,
   });
 
@@ -170,6 +172,11 @@ final class GlassMaterialTokens {
   /// shadow ink at 0x11 (top) and 0x20 (bottom) under a 0x20 shadow; its
   /// dark ones white at 0x06 and 0x11 under a 0x04 white glow.
   ///
+  /// The cards at the top of a list take the tab bar's edges and shadow. In
+  /// a light theme they tint [ChromePalette.surface]; in a dark one, where a
+  /// shadow parts nothing, the tint is lifted so that the card over the
+  /// frosted list reads 5 % of [ChromePalette.onSurface] lighter than it.
+  ///
   /// A header tints [ChromePalette.surface]. Its light edges are opaque
   /// white over a 0x20 shadow; its dark ones white at 0x20 (top) and 0x14
   /// (bottom), with no shadow.
@@ -189,6 +196,16 @@ final class GlassMaterialTokens {
     );
     final island = material(palette.surface, darkTop: 0x28, shadowAlpha: 0x20);
     final bar = material(palette.surfaceDim, darkTop: 0x20, shadowAlpha: 0x20);
+    final tabs = GlassMaterialColors(
+      tint: palette.surface,
+      strokeTop: isDark
+          ? white.withAlpha(0x06)
+          : palette.shadow.withAlpha(0x11),
+      strokeBottom: isDark
+          ? white.withAlpha(0x11)
+          : palette.shadow.withAlpha(0x20),
+      shadow: isDark ? white.withAlpha(0x04) : palette.shadow.withAlpha(0x20),
+    );
     return GlassMaterialTokens(
       island: island,
       button: material(palette.surface, darkTop: 0x28, shadowAlpha: 0x40),
@@ -203,16 +220,17 @@ final class GlassMaterialTokens {
       ),
       panel: island,
       bubble: bar,
-      tabs: GlassMaterialColors(
-        tint: palette.surface,
-        strokeTop: isDark
-            ? white.withAlpha(0x06)
-            : palette.shadow.withAlpha(0x11),
-        strokeBottom: isDark
-            ? white.withAlpha(0x11)
-            : palette.shadow.withAlpha(0x20),
-        shadow: isDark ? white.withAlpha(0x04) : palette.shadow.withAlpha(0x20),
-      ),
+      tabs: tabs,
+      topPanel: isDark
+          ? tabs.copyWith(
+              tint: Color.alphaBlend(
+                palette.onSurface.withValues(
+                  alpha: _topPanelLift / GlassStyle.frostedTintOpacity,
+                ),
+                palette.surface,
+              ),
+            )
+          : tabs,
       header: material(palette.surface, darkTop: 0x20, shadowAlpha: 0x20),
     );
   }
@@ -238,8 +256,15 @@ final class GlassMaterialTokens {
   /// Tab bars floating over content.
   final GlassMaterialColors tabs;
 
+  /// The cards at the top of a list, over its rows.
+  final GlassMaterialColors topPanel;
+
   /// The pills of a page's header and the menu that grows out of them.
   final GlassMaterialColors header;
+
+  // How much of the text's colour a dark card at the top of a list has over
+  // the list's, through its tint's opacity.
+  static const double _topPanelLift = 0.05;
 
   /// The colours of [role].
   GlassMaterialColors of(GlassColorRole role) => switch (role) {
@@ -250,6 +275,7 @@ final class GlassMaterialTokens {
     GlassColorRole.panel => panel,
     GlassColorRole.bubble => bubble,
     GlassColorRole.tabs => tabs,
+    GlassColorRole.topPanel => topPanel,
     GlassColorRole.header => header,
   };
 
@@ -266,6 +292,7 @@ final class GlassMaterialTokens {
     GlassMaterialColors? panel,
     GlassMaterialColors? bubble,
     GlassMaterialColors? tabs,
+    GlassMaterialColors? topPanel,
     GlassMaterialColors? header,
   }) => GlassMaterialTokens(
     island: island ?? this.island,
@@ -275,6 +302,7 @@ final class GlassMaterialTokens {
     panel: panel ?? this.panel,
     bubble: bubble ?? this.bubble,
     tabs: tabs ?? this.tabs,
+    topPanel: topPanel ?? this.topPanel,
     header: header ?? this.header,
   );
 
@@ -293,6 +321,7 @@ final class GlassMaterialTokens {
     panel: GlassMaterialColors.lerp(a.panel, b.panel, t),
     bubble: GlassMaterialColors.lerp(a.bubble, b.bubble, t),
     tabs: GlassMaterialColors.lerp(a.tabs, b.tabs, t),
+    topPanel: GlassMaterialColors.lerp(a.topPanel, b.topPanel, t),
     header: GlassMaterialColors.lerp(a.header, b.header, t),
   );
 
