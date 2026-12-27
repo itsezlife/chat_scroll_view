@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- What shows the position of an item that plays moves with every frame of the screen, whatever its rate: a row (`ChatItemPlayback(interval:)`, zero by default), the player bar's and the full player's line, and the view-once surface. A timer of 16 ms was out of step with the screen.
 - What is seen once leaves the row from where it is drawn there and comes back to it, under a sender's name or over a caption: `ViewOnceAnchor.between(part:)` is what travels, `ViewOnceRow.part` its shape. The rest of the bubble goes along and fades (`ViewOnceController.away`).
 - A chat opened with unread messages reads the ones on screen, however many are below them and however tall they are; so are the rows that come into view with no scroll. **Breaking**: `PageDownReadPolicy.readUpTo` takes the place of `candidate` and `reads`.
 - `ReactionChipsGeometry.of(time:)`: the row's size with the message's time after the chips.

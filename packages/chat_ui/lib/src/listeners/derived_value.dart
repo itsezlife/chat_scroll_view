@@ -1,5 +1,4 @@
-import 'dart:async';
-
+import 'package:chat_ui/src/listeners/frame_pace.dart';
 import 'package:flutter/foundation.dart';
 
 /// A value read from others, told when it is another one. It hears them only
@@ -26,14 +25,13 @@ final class DerivedValue<T> extends ChangeNotifier
   /// The last listener left.
   final VoidCallback? onUnheard;
 
-  /// How soon a value is another one without a source saying so; null for
-  /// never.
+  /// How soon a value is another one without a source saying so: zero for with
+  /// every frame, null for never.
   final Duration? Function(T value)? tick;
 
   late T _value;
   Listenable? _followed;
-  Timer? _timer;
-  Duration? _interval;
+  late final FramePace _pace = FramePace(_look);
   bool _isGone = false;
 
   @override
@@ -60,24 +58,21 @@ final class DerivedValue<T> extends ChangeNotifier
   }
 
   /// Reads the value again and tells when it changed.
-  void look() {
-    if (!hasListeners) return;
+  void look() => _look();
+
+  bool _look() {
+    if (!hasListeners) return false;
     final before = _value;
     _value = _read();
     _sync();
-    if (_value != before) notifyListeners();
+    if (_value == before) return false;
+    notifyListeners();
+    return true;
   }
 
   void _sync() {
     _follow(follows?.call());
-    final interval = tick?.call(_value);
-    if (interval == _interval) return;
-    _timer?.cancel();
-    _interval = interval;
-    _timer = switch (interval) {
-      final interval? => Timer.periodic(interval, (_) => look()),
-      null => null,
-    };
+    if (tick case final tick?) _pace.every = tick(_value);
   }
 
   void _follow(Listenable? source) {
@@ -87,9 +82,7 @@ final class DerivedValue<T> extends ChangeNotifier
   }
 
   void _leave() {
-    _timer?.cancel();
-    _timer = null;
-    _interval = null;
+    _pace.stop();
     _follow(null);
     _sources.removeListener(look);
   }

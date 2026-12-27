@@ -26,31 +26,34 @@ void main() {
     return rig;
   }
 
-  test('the open item is active where it is, any other idle', () {
-    fakeAsync((async) {
-      final rig = opened(async);
-      final state = rig.once.playback.stateOf(id);
-      final told = <MediaPlaybackState>[];
-      void hear() => told.add(state.value);
-      state.addListener(hear);
-      rig.engine.advance(const Duration(seconds: 3));
-      async.elapse(const Duration(milliseconds: 60));
-      expect(
-        told.last,
-        const MediaPlaybackState.active(
-          MediaPlaybackPhase.playing,
-          position: Duration(seconds: 3),
-          duration: Duration(seconds: 10),
-        ),
-      );
-      expect(
-        rig.once.playback.stateOf(const MediaItemId('other')).value,
-        const MediaPlaybackState.idle(),
-      );
-      state.removeListener(hear);
-      expect(async.pendingTimers.where((it) => it.isPeriodic), isEmpty);
-      rig.once.dispose();
-    });
+  testWidgets('the open item is active where it is, any other idle', (
+    tester,
+  ) async {
+    final rig = ViewOnceRig(autoFirstFrame: false);
+    unawaited(rig.once.open(ViewOnceRig.request()));
+    await tester.pump();
+    final state = rig.once.playback.stateOf(id);
+    final told = <MediaPlaybackState>[];
+    void hear() => told.add(state.value);
+    state.addListener(hear);
+    rig.engine.advance(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(
+      told.last,
+      const MediaPlaybackState.active(
+        MediaPlaybackPhase.playing,
+        position: Duration(seconds: 3),
+        duration: Duration(seconds: 10),
+      ),
+    );
+    expect(
+      rig.once.playback.stateOf(const MediaItemId('other')).value,
+      const MediaPlaybackState.idle(),
+    );
+    state.removeListener(hear);
+    await tester.pump();
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    rig.once.dispose();
   });
 
   test('as it leaves the item stands where it was, then is idle', () {

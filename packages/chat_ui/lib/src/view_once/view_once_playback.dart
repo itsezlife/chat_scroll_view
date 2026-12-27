@@ -16,14 +16,11 @@ import 'package:mpx_player/mpx_player.dart';
 final class ViewOncePlayback implements MediaItemPlayback {
   /// The item [_once] has open. While it plays and a row looks at it, its
   /// position is told every [interval].
-  ViewOncePlayback(
-    this._once, {
-    this.interval = const Duration(milliseconds: 50),
-  });
+  ViewOncePlayback(this._once, {this.interval = Duration.zero});
 
   final ViewOnceController _once;
 
-  /// How often the position is told.
+  /// How often the position is told: zero with every frame of the screen.
   final Duration interval;
 
   final Map<MediaItemId, DerivedValue<MediaPlaybackState>> _states = {};

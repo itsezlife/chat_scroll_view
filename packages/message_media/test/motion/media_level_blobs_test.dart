@@ -65,6 +65,29 @@ void main() {
       expect(blobs.shapes.first.nodes.first.degrees, closeTo(6, 1e-9));
     });
 
+    // How far each corner of both blobs is out.
+    List<double> corners() => [
+      for (final shape in blobs.shapes)
+        for (final node in shape.nodes) node.radius,
+    ];
+
+    test('in silence it does not stand: its corners reach out anew all the '
+        'while, though nothing more is told', () {
+      blobs.listen(MediaPlaybackLevel.silent, playing: true);
+      run(blobs, const Duration(milliseconds: 400));
+      for (var at = 0; at < 20; at++) {
+        final before = corners();
+        run(blobs, const Duration(milliseconds: 100));
+        final after = corners();
+        final moved = [
+          for (final (index, radius) in after.indexed)
+            (radius - before[index]).abs(),
+        ].reduce(math.max);
+        expect(moved, greaterThan(0.1), reason: 'after ${at * 100} ms');
+        expect(after, everyElement(inInclusiveRange(23.98 - 2.2, 23.98 + 2.2)));
+      }
+    });
+
     test('it leaves once the item stops', () {
       blobs.listen(loud, playing: true);
       run(blobs, const Duration(milliseconds: 200));

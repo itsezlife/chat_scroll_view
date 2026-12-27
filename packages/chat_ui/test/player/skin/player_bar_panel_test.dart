@@ -65,6 +65,10 @@ void main() {
           .pause,
       1,
     );
+    // Only the position is looked at, and that stands.
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(height(tester), 36 + 14);
+    await tester.pumpAndSettle();
     expect(tester.hasRunningAnimations, isFalse);
   });
 

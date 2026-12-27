@@ -1,5 +1,4 @@
-import 'dart:async';
-
+import 'package:chat_ui/src/listeners/frame_pace.dart';
 import 'package:chat_ui/src/player/player_bar_state.dart';
 import 'package:chat_ui/src/player/player_controls.dart';
 import 'package:flutter/foundation.dart';
@@ -8,8 +7,9 @@ import 'package:flutter/foundation.dart';
 /// line and its times.
 ///
 /// The player itself tells only that somebody moved it: a position that goes on
-/// is no change of its state. The clock ticks only while the item plays, as often as [step] asks
-/// for and never more often than a screen shows. Once the player has nothing it
+/// is no change of its state. The clock ticks only while the item plays, as
+/// often as [step] asks for: with every frame where that is close to one
+/// ([byFrames]), else by a timer, which asks for no frame between. Once the player has nothing it
 /// stands at the last position, so that a row that leaves leaves as it was.
 final class PlayerBarClock extends ChangeNotifier {
   /// A clock of [player].
@@ -29,11 +29,15 @@ final class PlayerBarClock extends ChangeNotifier {
   /// The shortest step: a frame of a fast screen.
   static const Duration shortest = Duration(milliseconds: 8);
 
+  /// A step this short is taken with every frame: a timer would be out of step
+  /// with the screen, and some frames would show none and some two.
+  static const Duration byFrames = Duration(milliseconds: 50);
+
   /// The longest step: a time in whole seconds is never late by more.
   static const Duration longest = Duration(milliseconds: 250);
 
   PlayerControls _player;
-  Timer? _timer;
+  late final FramePace _pace = FramePace(_tick);
   Duration _position = Duration.zero;
 
   /// The player it is of.
@@ -77,24 +81,25 @@ final class PlayerBarClock extends ChangeNotifier {
   }
 
   void _run() {
-    _timer?.cancel();
-    _timer = null;
     final isPlaying = _player.reading?.phase == PlayerBarPhase.playing;
-    if (isPlaying && !_isMuted) {
-      _timer = Timer.periodic(_step, (_) => _tick());
-    }
+    _pace.every = switch (isPlaying && !_isMuted) {
+      true when _step <= byFrames => Duration.zero,
+      true => _step,
+      false => null,
+    };
   }
 
-  void _tick() {
+  bool _tick() {
     final position = _player.position;
-    if (position == _position) return;
+    if (position == _position) return false;
     _position = position;
     notifyListeners();
+    return true;
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _pace.stop();
     _unlisten(_player);
     super.dispose();
   }
