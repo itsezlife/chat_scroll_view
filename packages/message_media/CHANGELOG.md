@@ -6,6 +6,20 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Fixed (an open transcript and the message's time)
+
+- The words never stand where the message's time does. The time's whole width is
+  kept free on the last line, its status and a failed message's badge with it
+  (`MediaLayoutChrome.timeLine`), or it has a line of its own; with
+  reactions under the row neither is kept. While the bubble grows or closes only
+  the words it has room for are seen, without the corner of the time.
+  **Breaking**: `MediaTranscriptBox` takes `across` and `below`.
+
+### Added (where a bubble's media is)
+
+- `RenderMediaBubbleBox.mediaRect`: the media in its bubble, under the name and
+  beside the caption.
+
 ### Fixed (the width of a text with a link preview)
 
 - The text of a message without items wraps at the bubble's max content width,

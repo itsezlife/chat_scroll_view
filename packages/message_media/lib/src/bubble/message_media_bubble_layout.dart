@@ -459,7 +459,8 @@ class _MediaBubble
 }
 
 class _RenderMediaBubble extends RenderBox
-    with SlottedContainerRenderObjectMixin<_Part, RenderBox> {
+    with SlottedContainerRenderObjectMixin<_Part, RenderBox>
+    implements MediaBubbleContent {
   Rect? _timePill;
   double? _captionMaxWidth;
   double _mediaInset = 0;
@@ -473,29 +474,45 @@ class _RenderMediaBubble extends RenderBox
   double _leading = 0;
   double _bubbleOpacity = 1;
 
-  /// What holds this one, once it has something to tell them.
+  /// What holds this one.
   RenderMediaRowRoom? _room;
   RenderMediaBubbleBox? _box;
 
-  void _tell() {
-    if (_room == null && _box == null && (_leading > 0 || _bubbleOpacity < 1)) {
-      for (
-        var above = parent;
-        above != null && _room == null;
-        above = above.parent
-      ) {
-        if (above is RenderMediaBubbleBox) _box ??= above;
-        if (above is RenderMediaRowRoom) _room = above;
-      }
+  void _find() {
+    for (
+      var above = parent;
+      above != null && _room == null;
+      above = above.parent
+    ) {
+      if (above is RenderMediaBubbleBox) _box ??= above;
+      if (above is RenderMediaRowRoom) _room = above;
     }
+    _box?.content = this;
+  }
+
+  void _tell() {
     _room?.taken = _leading;
     _box?.opacity = _bubbleOpacity;
   }
 
   @override
+  Rect? mediaRectIn(RenderBox bubble) {
+    final media = _child(_Part.media);
+    if (media == null || !media.hasSize) return null;
+    return MatrixUtils.transformRect(
+      media.getTransformTo(bubble),
+      Offset.zero & media.size,
+    );
+  }
+
+  @override
   void detach() {
     _room?.taken = 0;
-    _box?.opacity = 1;
+    if (_box case final box? when identical(box.content, this)) {
+      box
+        ..opacity = 1
+        ..content = null;
+    }
     _room = null;
     _box = null;
     super.detach();
@@ -504,6 +521,7 @@ class _RenderMediaBubble extends RenderBox
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
+    _find();
     if (_leading > 0 || _bubbleOpacity < 1) markNeedsLayout();
   }
 

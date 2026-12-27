@@ -1,5 +1,12 @@
 ## Unreleased
 
+- **FIXED**: entering and leaving message selection built every row in view anew
+  and laid it out narrower on each frame. A row is laid out once and stays the
+  same element: the check's slide only moves what is painted.
+- **ADDED**: `ChatSelectionAllowed.stays`: a row that makes no room for the check
+  (the user's own, at the end of its line); any other moves by the check's slot,
+  whatever it holds. `ChatSelectionChromeState.staysInPlace` has it for a chrome
+  of the host's.
 - **ADDED**: `ChatMarkdownBody.widthOf`: the width a body's text takes, for what
   is laid out beside it.
 - **ADDED**: `ChatScrollView.selfInsertFollow` (`ChatSelfInsertFollow`): how a
@@ -14,6 +21,8 @@
 - **FIXED**: a message's change on its way (a reaction taking its place) keeps
   its pace when the message is told again: it started over with its whole
   duration, and slowed down at the end.
+- **ADDED**: `ChatMetaPacking`: whether a message's meta stands on the last line
+  of a text, the rule of the message's body for a text beside it.
 - **ADDED**: `ChatDataSource.loadedMessages`: the messages held now.
 - **ADDED**: `ChatDataSource.isConfirmedAbsent`: whether there is certainly no
   message at an id, as against one not read yet.

@@ -162,3 +162,45 @@ class _MediaTranscriptViewState extends State<MediaTranscriptView>
     );
   }
 }
+
+/// An open transcript, of which the bubble around it has room for [shown] as
+/// it grows or closes; all of it when null.
+@internal
+class MediaTranscriptClip extends StatelessWidget {
+  /// Clips [child] to [shown].
+  const MediaTranscriptClip({
+    required this.shown,
+    required this.child,
+    super.key,
+  });
+
+  /// What is seen, in the text's own box; null for all.
+  final Path? shown;
+
+  /// The text.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ClipPath(
+    clipper: switch (shown) {
+      final shown? => _ShownClipper(shown),
+      null => null,
+    },
+    // The same tree at rest: what is selected in the text stays.
+    clipBehavior: shown == null ? Clip.none : Clip.hardEdge,
+    child: child,
+  );
+}
+
+class _ShownClipper extends CustomClipper<Path> {
+  const _ShownClipper(this.shown);
+
+  final Path shown;
+
+  @override
+  Path getClip(Size size) => shown;
+
+  @override
+  bool shouldReclip(_ShownClipper oldClipper) =>
+      !identical(oldClipper.shown, shown);
+}

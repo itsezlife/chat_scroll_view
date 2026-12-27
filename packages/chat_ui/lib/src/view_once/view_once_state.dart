@@ -1,3 +1,5 @@
+import 'dart:ui' show Offset;
+
 import 'package:chat_ui/src/view_once/view_once_request.dart';
 import 'package:flutter/foundation.dart';
 
@@ -243,4 +245,35 @@ final class ViewOnceState$Leaving extends ViewOnceState {
   String toString() =>
       'ViewOnceState.leaving(${end.name}${isSpent ? ', spent' : ''}'
       '${refusal == null ? '' : ', ${refusal!.name}'})';
+}
+
+/// How far an open item is from its row.
+@immutable
+final class ViewOnceAway {
+  /// The item [share] of the way, [shift] from where its row has it.
+  const ViewOnceAway(this.share, this.shift)
+    : assert(share >= 0 && share <= 1, 'A share is in [0, 1].');
+
+  /// In its row.
+  static const ViewOnceAway home = ViewOnceAway(0, Offset.zero);
+
+  /// On its surface, or on no way between the two: it does not come from its
+  /// row, or does not go back.
+  static const ViewOnceAway gone = ViewOnceAway(1, Offset.zero);
+
+  /// 0 in the row, 1 on the surface.
+  final double share;
+
+  /// The way it has come, in the window's coordinates.
+  final Offset shift;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ViewOnceAway && other.share == share && other.shift == shift;
+
+  @override
+  int get hashCode => Object.hash(share, shift);
+
+  @override
+  String toString() => 'ViewOnceAway($share, $shift)';
 }

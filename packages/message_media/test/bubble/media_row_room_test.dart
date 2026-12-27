@@ -33,6 +33,7 @@ void main() {
     bool playing = false,
     bool open = false,
     MessageMediaPolicy? of,
+    MediaHeaderPlace? header,
     TextDirection direction = TextDirection.ltr,
   }) async {
     final policy = of ?? _android;
@@ -77,9 +78,9 @@ void main() {
                           policy: policy,
                           composition: const MediaBubbleComposition(),
                           header: const SizedBox(key: _header, height: 10),
-                          headerPlace: policy
-                              .bubbleOf(input, hasCaption: false)
-                              .header,
+                          headerPlace:
+                              header ??
+                              policy.bubbleOf(input, hasCaption: false).header,
                         ),
                       ),
                     ),
@@ -97,6 +98,28 @@ void main() {
       tester.renderObject(find.byType(MediaBubbleBox));
   Rect bubble(WidgetTester tester) =>
       tester.getRect(find.byType(MediaBubbleBox));
+
+  testWidgets('it knows where its media is, under a name too', (tester) async {
+    await pump(tester, open: true, header: MediaHeaderPlace.inBubble);
+    await tester.pump(const Duration(seconds: 1));
+    final media = tester.getRect(find.byType(MessageMediaView));
+    expect(
+      box(tester).mediaRect!.shift(bubble(tester).topLeft),
+      rectMoreOrLessEquals(media),
+    );
+    expect(
+      box(tester).mediaRect!.top,
+      greaterThanOrEqualTo(tester.getSize(find.byKey(_header)).height),
+    );
+
+    await tester.pumpWidget(
+      const MediaBubbleBox(
+        decoration: BoxDecoration(),
+        child: SizedBox(height: 10),
+      ),
+    );
+    expect(box(tester).mediaRect, isNull);
+  });
 
   testWidgets('the bubble comes and goes with the transcript', (tester) async {
     await pump(tester);

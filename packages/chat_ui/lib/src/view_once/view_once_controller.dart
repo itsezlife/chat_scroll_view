@@ -215,6 +215,18 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
   late final MediaItemPlayback playback = _playback;
   late final ViewOncePlayback _playback = ViewOncePlayback(this);
 
+  /// How far the open item is from its row, as its surface tells: what else
+  /// the row's bubble holds follows it (`ViewOnceRow`).
+  ValueListenable<ViewOnceAway> get away => _$away;
+  final ControllerValue<ViewOnceAway> _$away = ControllerValue(
+    ViewOnceAway.home,
+  );
+
+  /// The surface has the item at [away] from its row.
+  void moved(ViewOnceAway away) {
+    if (!_isDisposed) _$away.value = away;
+  }
+
   _Play? _play;
   Timer? _hintTimer;
   bool _isOpening = false;
@@ -324,6 +336,7 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
       }
     }
     _play = play;
+    _$away.value = ViewOnceAway.home;
     _device.guard(
       isHidden: policy.hidesFromScreenshots,
       staysAwake: policy.keepsAwake,
@@ -697,6 +710,7 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
     _playback.dispose();
     play?.release();
     _$state.dispose();
+    _$away.dispose();
   }
 }
 

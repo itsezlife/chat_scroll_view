@@ -48,8 +48,15 @@ import 'package:mpx_transfer/mpx_transfer.dart'
     show PublishFailureReason, PublishJobState, PublishStage;
 
 import 'soft_keyboard_port_fake.dart';
+import 'test_account.dart';
 import 'test_dependencies.dart';
 import 'tone_ports_fake.dart';
+
+/// What a bundled file is once it is on the device.
+typedef SoundScreenFiles = ({
+  ContentDescriptor Function(BundledSound sound) sound,
+  ContentDescriptor Function(BundledPhoto photo) photo,
+});
 
 /// A [ChatScreen] of sixty messages, the last two voices of Ada's (58 and 59),
 /// over the composed dependencies with a fake player and recorder.
@@ -62,7 +69,8 @@ final class SoundScreenRig {
     this.keyboard,
     this._session,
     this._source,
-    this._kind, {
+    this._kind,
+    this._direction, {
     required this.ear,
     required this.volumeKeys,
     required this.samples,
@@ -78,6 +86,8 @@ final class SoundScreenRig {
   /// over it instead of the fake one.
   /// With [endsInPicture] the last message is a photo of that lifetime.
   /// The viewers play videos on [videos].
+  /// With [ending] the last messages are what it makes of the device's files
+  /// and the user's id.
   /// With [onServer] the voices are not on the device: the server has them,
   /// and it refuses what [refusals] names.
   static Future<SoundScreenRig> pump(
@@ -95,6 +105,8 @@ final class SoundScreenRig {
     ChatDeliveryKind kind = ChatDeliveryKind.standard,
     Duration? peerReadDelay,
     FakePlayerBackend? videos,
+    List<ChatMessage> Function(SoundScreenFiles files, UserId self)? ending,
+    TextDirection? direction,
   }) async {
     final engines = FakePlayerBackend();
     final toneFiles = FakeToneFiles();
@@ -234,6 +246,10 @@ final class SoundScreenRig {
             ),
           ],
         ),
+      ...?ending?.call((
+        sound: onDevice,
+        photo: pictureOnDevice,
+      ), TestAccount.me.id),
     ]);
     addTearDown(() => tester.pumpWidget(const SizedBox()));
     final rig = SoundScreenRig._(
@@ -245,6 +261,7 @@ final class SoundScreenRig {
       () => session!,
       source,
       kind,
+      direction,
       ear: ear,
       volumeKeys: volumeKeys,
       samples: samples,
@@ -266,7 +283,14 @@ final class SoundScreenRig {
               playback: dependencies.playback,
               navigator: () => null,
               openChat: (_) {},
-              child: MessageMarkdownTheme(child: ChatWidthTheme(child: child!)),
+              child: MessageMarkdownTheme(
+                child: ChatWidthTheme(
+                  child: Directionality(
+                    textDirection: _direction ?? Directionality.of(context),
+                    child: child!,
+                  ),
+                ),
+              ),
             ),
           ),
           home: ChatScreen(
@@ -309,6 +333,7 @@ final class SoundScreenRig {
   final FakeRecordSession Function() _session;
   final ChatDataSource _source;
   final ChatDeliveryKind _kind;
+  final TextDirection? _direction;
 
   /// The account's server.
   ChatServer$Fake get server =>

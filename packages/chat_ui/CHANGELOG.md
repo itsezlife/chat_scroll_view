@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- What is seen once leaves the row from where it is drawn there and comes back to it, under a sender's name or over a caption: `ViewOnceAnchor.between(part:)` is what travels, `ViewOnceRow.part` its shape. The rest of the bubble goes along and fades (`ViewOnceController.away`).
 - A chat opened with unread messages reads the ones on screen, however many are below them and however tall they are; so are the rows that come into view with no scroll. **Breaking**: `PageDownReadPolicy.readUpTo` takes the place of `candidate` and `reads`.
 - `ReactionChipsGeometry.of(time:)`: the row's size with the message's time after the chips.
 - A sent recording flies into its row by where the chat is (`SendFlightScope` of `message_media`): to a row still on its way, or not at all from too far, where the control goes at once. **Breaking**: `ChatRecordLanding` takes its `kind` and no `away`, `RecordFlyer.land` takes `flies` for `away`, and `RecordFlightSpec.reach` is gone.
