@@ -19,6 +19,7 @@ import 'package:chrome_foundation/testing.dart' show ChromeStringsPresets;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart' show FakeContentOpenedReport;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -178,8 +179,13 @@ class _VeilBenchState extends State<VeilBench>
 
   // Frames of an app that is not in front say nothing, and the phone is
   // somebody's then: the bench ends for good.
-  static bool get _isAway =>
-      WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
+  // A desktop's window draws on beside the one in use.
+  static bool get _isAway => switch (WidgetsBinding.instance.lifecycleState) {
+    AppLifecycleState.resumed => false,
+    AppLifecycleState.inactive =>
+      defaultTargetPlatform == TargetPlatform.android,
+    _ => true,
+  };
 
   Future<void> _run() async {
     final plan = widget.plan;
