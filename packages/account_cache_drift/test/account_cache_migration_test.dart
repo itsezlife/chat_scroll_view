@@ -361,12 +361,17 @@ void main() {
   // The versions a host may come from: which columns of the messages it did
   // not have yet, and the steps that add them.
   for (final (name, missing, steps) in [
-    ('the opened column', ['content_opened'], [_addContentOpened]),
+    (
+      'the opened column',
+      ['content_opened_at', 'content_opened'],
+      [_addContentOpened, _addContentOpenedAt],
+    ),
     (
       'the opened column after the reactions one',
-      ['content_opened', 'reactions'],
-      [_addReactions, _addContentOpened],
+      ['content_opened_at', 'content_opened', 'reactions'],
+      [_addReactions, _addContentOpened, _addContentOpenedAt],
     ),
+    ('the opened time column', ['content_opened_at'], [_addContentOpenedAt]),
   ]) {
     test('$name added by its step keeps the messages, not opened until '
         'they are marked', () async {
@@ -391,6 +396,7 @@ void main() {
       });
 
       const chat = CachedChatId('c');
+      final openedAt = DateTime.utc(2026, 1, 1, 12);
       final store = DriftSyncStore(database);
       expect(dropped, isEmpty);
       final before = await store.messages.read(chat, 0, 63);
@@ -405,15 +411,35 @@ void main() {
       await store.apply(
         SyncApplication(
           state: SyncState(pts: 5, date: DateTime.utc(2026)),
-          opened: const {
-            chat: {1},
+          opened: {
+            chat: {1: openedAt},
           },
         ),
       );
       final after = await store.messages.read(chat, 0, 63);
       expect(after.messages.single.contentOpened, isTrue);
+      expect(after.messages.single.contentOpenedAt, openedAt);
     });
   }
+
+  test('an opened time column step that fails drops only the cache '
+      'group', () async {
+    final dropped = <Object?>[];
+    final database = await upgrade((m, from, to) async {
+      final account = AccountCacheMigration(
+        m,
+        onDropped: (_, _, error, _) => dropped.add(error),
+      );
+      // The column is already there: adding it again fails.
+      await account.step(() => _addContentOpenedAt(m));
+      await account.finish(from, to);
+    });
+
+    expect(dropped, hasLength(1));
+    expect(await cachedIds(database), isEmpty);
+    await expectSynced(database, null, []);
+    expect(await database.select(database.messageExtras).get(), hasLength(1));
+  });
 
   test('an opened column step that fails drops only the cache '
       'group', () async {
@@ -534,6 +560,15 @@ Future<void> _addContentOpened(Migrator m) {
   return m.addColumn(
     tables.cachedMessages,
     tables.cachedMessages.contentOpened,
+  );
+}
+
+// The host's step for the opened time column.
+Future<void> _addContentOpenedAt(Migrator m) {
+  final tables = AccountCacheTables(m.database);
+  return m.addColumn(
+    tables.cachedMessages,
+    tables.cachedMessages.contentOpenedAt,
   );
 }
 

@@ -18,7 +18,8 @@
 /// A preview is `{"kind": string, "count": int, "text": (rich text),
 /// "thumbs": [{"key": string, "plays": bool, "spoiler": bool,
 /// "descriptor": object?}], "file": string?, "emoji": string?,
-/// "viewOnce": true?, "spent": true?}`: the kind is
+/// "viewOnce": true?, "staysFor": int?, "goesAt": int?,
+/// "spent": true?}`: the kind is
 /// `MessagePreviewKind.value` (an unknown one reads as words), the key
 /// `ContentKey.encoded` (a thumb whose key does not parse is dropped), the
 /// descriptor what the item is (`ContentDescriptorCodec`'s form: its form,
@@ -27,7 +28,8 @@
 /// descriptor; a version 2 thumb reads without one. A descriptor that does
 /// not read, or names another key, is dropped and the thumb kept.
 /// `viewOnce` and `spent` are left out when false; a preview written before
-/// them reads as false.
+/// them reads as false. `staysFor` is how many seconds what it shows stays
+/// once opened, and `goesAt` when it goes, a date; each is left out when null.
 ///
 /// Dates are microseconds since the epoch and decode as UTC: the summary
 /// compares instants, not zones. `v` is the format's version: a decoder
@@ -83,6 +85,8 @@ abstract final class _Key {
   static const String file = 'file';
   static const String emoji = 'emoji';
   static const String viewOnce = 'viewOnce';
+  static const String staysFor = 'staysFor';
+  static const String goesAt = 'goesAt';
   static const String spent = 'spent';
   static const String descriptor = 'descriptor';
 
@@ -123,6 +127,8 @@ final class _TopMessageEncoder extends Converter<ChatTopMessage, String> {
     _Key.file: ?preview.fileName,
     _Key.emoji: ?preview.emoji,
     if (preview.viewOnce) _Key.viewOnce: true,
+    _Key.staysFor: ?preview.staysFor?.inSeconds,
+    _Key.goesAt: ?preview.goesAt?.microsecondsSinceEpoch,
     if (preview.spent) _Key.spent: true,
   };
 }
@@ -195,6 +201,14 @@ final class _TopMessageDecoder extends Converter<String, ChatTopMessage> {
           _ => null,
         },
         viewOnce: json[_Key.viewOnce] == true,
+        staysFor: switch (json[_Key.staysFor]) {
+          final int seconds => Duration(seconds: seconds),
+          _ => null,
+        },
+        goesAt: switch (json[_Key.goesAt]) {
+          final int at => DateTime.fromMicrosecondsSinceEpoch(at, isUtc: true),
+          _ => null,
+        },
         spent: json[_Key.spent] == true,
       );
 

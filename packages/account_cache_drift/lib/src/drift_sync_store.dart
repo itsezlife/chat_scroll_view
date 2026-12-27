@@ -93,8 +93,11 @@ final class DriftSyncStore implements SyncStore {
         in application.reactions.entries) {
       await messages.putReactions(chat, pictures);
     }
-    for (final MapEntry(key: chat, value: ids) in application.opened.entries) {
-      await messages.markOpened(chat, ids);
+    for (final MapEntry(key: chat, value: times)
+        in application.opened.entries) {
+      for (final MapEntry(key: at, value: ids) in _byTime(times).entries) {
+        await messages.markOpened(chat, ids, at: at);
+      }
     }
     for (final chat in application.removedChats) {
       await (_db.delete(
@@ -130,8 +133,17 @@ final class DriftSyncStore implements SyncStore {
   });
 
   @override
-  Future<void> markOpened(CachedChatId chat, Set<int> ids) =>
-      messages.markOpened(chat, ids);
+  Future<void> markOpened(CachedChatId chat, Set<int> ids, {DateTime? at}) =>
+      messages.markOpened(chat, ids, at: at);
+
+  // The ids opened at each time: those of one update share it.
+  static Map<DateTime?, Set<int>> _byTime(Map<int, DateTime?> times) {
+    final ids = <DateTime?, Set<int>>{};
+    for (final MapEntry(key: id, value: at) in times.entries) {
+      (ids[at] ??= {}).add(id);
+    }
+    return ids;
+  }
 
   @override
   Future<void> reset() => _db.transaction(() async {

@@ -56,6 +56,30 @@ void main() {
       expect(topCodec.decode(topCodec.encode(spent)), spent);
     });
 
+    test('round-trips one that stays some seconds, and one counted down', () {
+      const timed = MessagePreview(
+        kind: MessagePreviewKind.video,
+        viewOnce: true,
+        staysFor: Duration(seconds: 30),
+      );
+      for (final preview in [
+        timed,
+        timed.toOpened(at: DateTime.utc(2026, 1, 1, 12, 0, 0, 0, 7)),
+      ]) {
+        final written = ChatTopMessage(
+          id: top.id,
+          sender: top.sender,
+          date: top.date,
+          preview: preview,
+          outgoing: top.outgoing,
+        );
+        final read = topCodec.decode(topCodec.encode(written));
+        expect(read.preview.staysFor, const Duration(seconds: 30));
+        expect(read.preview.goesAt, preview.goesAt);
+        expect(read, written);
+      }
+    });
+
     test('is written in version 3, a thumb with its descriptor', () {
       expect(jsonDecode(topCodec.encode(top)), {
         'v': 3,

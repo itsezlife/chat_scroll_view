@@ -45,9 +45,13 @@ CREATE TABLE IF NOT EXISTS cached_messages (
     reactions BLOB,
     -- Whether the message's media was played or viewed; false for a row
     -- stored before the column was added, until the message is fetched
-    -- again. Last, for the same reason.
+    -- again. At the end, for the same reason.
     content_opened BOOLEAN NOT NULL DEFAULT FALSE
         CHECK (content_opened IN (0, 1)),
+    -- When it was, by the server's clock, in microseconds; null while it was
+    -- not, when nobody said when, and for a row stored before the column was
+    -- added. Last, for the same reason.
+    content_opened_at INTEGER,
     PRIMARY KEY (chat_id, id)
 ) STRICT AS MessageRow;
 

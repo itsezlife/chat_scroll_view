@@ -254,17 +254,30 @@ final class DriftMessageCache implements MessageCache {
     });
   }
 
-  /// Marks the messages [ids] of [chat] as opened. Only messages held
+  /// Marks the messages [ids] of [chat] as opened, [at] a time of the
+  /// server's clock. Only messages held and not opened yet
   /// change, and only in that: one that is not held, or is a tombstone, is
   /// left out, and no change time or complete span moves.
-  Future<void> markOpened(CachedChatId chat, Set<int> ids) async {
+  Future<void> markOpened(
+    CachedChatId chat,
+    Set<int> ids, {
+    DateTime? at,
+  }) async {
     _checkChat(chat);
     if (ids.isEmpty) return;
     await (_db.update(_t.cachedMessages)..where(
           (m) =>
-              m.chatId.equals(chat) & m.id.isIn(ids) & m.deleted.equals(false),
+              m.chatId.equals(chat) &
+              m.id.isIn(ids) &
+              m.deleted.equals(false) &
+              m.contentOpened.equals(false),
         ))
-        .write(const CachedMessagesCompanion(contentOpened: Value(true)));
+        .write(
+          CachedMessagesCompanion(
+            contentOpened: const Value(true),
+            contentOpenedAt: Value(at?.microsecondsSinceEpoch),
+          ),
+        );
   }
 
   Future<void> _upsert(CachedChatId chat, List<CachedMessage> messages) =>
@@ -282,6 +295,9 @@ final class DriftMessageCache implements MessageCache {
               // Both set even at their defaults: a put replaces the row whole.
               reactions: Value(_reactionBytes(message.reactions)),
               contentOpened: Value(message.contentOpened),
+              contentOpenedAt: Value(
+                message.contentOpenedAt?.microsecondsSinceEpoch,
+              ),
             ),
         ]),
       );
@@ -324,6 +340,10 @@ final class DriftMessageCache implements MessageCache {
     body: row.body,
     reactions: _reactions(row),
     contentOpened: row.contentOpened,
+    contentOpenedAt: switch (row.contentOpenedAt) {
+      final at? => DateTime.fromMicrosecondsSinceEpoch(at, isUtc: true),
+      null => null,
+    },
   );
 
   static const MessageReactionsCodec _reactionsCodec = MessageReactionsCodec();
