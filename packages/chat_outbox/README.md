@@ -342,6 +342,7 @@ argument of the call that needs it:
 | a mark may have changed | `deliveryChanges`, read with `deliveryOf` |
 | the chat's capabilities while it is open | `followCapabilities(source)`, which answers its own end |
 | the list was at its bottom at the send | `send(atBottom:)`, `sendInTurn(atBottom:)`, which may answer null once no list is open |
+| a send while the chat's messages are still read | `ahead: true` on `send`, `sendTake` and `sendInTurn`: the job is stored now, the row and the sender call come with `restore()` |
 | the kind of chat the marks follow, when this open knows it | `delivery`, which can be set |
 | the file of a lost source | `retry(askForSource:)` |
 
@@ -376,7 +377,8 @@ on the web whatever the system, and the host passes the live one to
 | | Android | iOS | Desktop |
 | --- | --- | --- | --- |
 | list at the bottom | `slideUp`: the rows translate up by the added height, 250 ms on `(0.199, 0.011, 0.279, 0.910)` | `flight` while an item holds its send origin (the media cells fly, the row stays still); otherwise as Android | `none` |
-| list scrolled up | `fadeScale`: opacity 0 → 1 and scale 0.9 → 1 around the bubble centre, 250 ms, after `(1 − rowBottom / listHeight) · 100 ms` (`delayAt`) | the same | `none` |
+| list scrolled up | `none`: the row comes with the list | `flight` or `fadeScale`: opacity 0 → 1 and scale 0.9 → 1 around the bubble centre, 250 ms, after `(1 − rowBottom / listHeight) · 100 ms` (`delayAt`) | `none` |
+| the list then (`follow`, for `ChatScrollView.selfInsertFollow`) | to its end in 250 ms on the same curve, however far | in 180 ms | at once |
 | text-only message | as media | as media, never a flight | `none` |
 
 Reduce motion answers `none`. `appearanceOf` reads the message's items and

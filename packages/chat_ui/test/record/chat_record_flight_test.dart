@@ -4,6 +4,8 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ChatScrollController;
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
@@ -20,7 +22,10 @@ import 'chat_record_skin_rig.dart';
 class FakeChat {
   FakeChat({this.away = 0});
 
+  /// How many heights of a row the rows are below their places.
   final double away;
+  late final ValueNotifier<double> slide = ValueNotifier(away * 48);
+  final ChatScrollController scroll = ChatScrollController();
   final ValueNotifier<List<MediaItemId>> rows = ValueNotifier(const []);
   final ValueNotifier<double> bottom = ValueNotifier(100);
   final Map<MediaItemId, Rect> origins = {};
@@ -41,30 +46,37 @@ class FakeChat {
 
   Widget build(ChatRecordSkin skin) => MessageMediaStateScope(
     state: state,
-    child: ListenableBuilder(
-      listenable: Listenable.merge([rows, bottom]),
-      builder: (context, _) => Stack(
-        children: [
-          for (final (index, id) in rows.value.indexed)
-            Positioned(
-              left: 40,
-              bottom: bottom.value + 60.0 * (rows.value.length - 1 - index),
-              width: 48,
-              height: 48,
-              child: ChatRecordLanding(
-                key: ValueKey(id),
-                flyer: skin,
-                itemId: id,
-                away: away,
-                color: const Color(0xFF00FF00),
-                child: const ColoredBox(
-                  key: ValueKey('control'),
-                  color: Color(0xFF00FF00),
-                ),
+    child: SendFlightScope(
+      scroll: scroll,
+      rowSlide: slide,
+      policy: const SendFlightPolicy.android(),
+      child: _rows(skin),
+    ),
+  );
+
+  Widget _rows(ChatRecordSkin skin) => ListenableBuilder(
+    listenable: Listenable.merge([rows, bottom]),
+    builder: (context, _) => Stack(
+      children: [
+        for (final (index, id) in rows.value.indexed)
+          Positioned(
+            left: 40,
+            bottom: bottom.value + 60.0 * (rows.value.length - 1 - index),
+            width: 48,
+            height: 48,
+            child: ChatRecordLanding(
+              key: ValueKey(id),
+              flyer: skin,
+              kind: SendFlightKind.voice,
+              itemId: id,
+              color: const Color(0xFF00FF00),
+              child: const ColoredBox(
+                key: ValueKey('control'),
+                color: Color(0xFF00FF00),
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     ),
   );
 }
@@ -280,6 +292,12 @@ void main() {
     expect(rig.skin.flight.value, RecordFlight.none);
     expect(rig.skin.moment.leaving, RecordLeaving.sent);
     expect(showsControl(tester, const MediaItemId('v0')), isTrue);
+    // From the start on, in the time a flight takes.
+    await rig.run(ms(110));
+    final half = RecordCircleFrame.at(rig.skin.moment, rig.skin.style);
+    expect(half.alpha, closeTo(0.5, 0.1));
+    await rig.run(ms(120));
+    expect(RecordCircleFrame.at(rig.skin.moment, rig.skin.style).alpha, 0);
     await rig.run(ms(700));
     // A little nearer it would have flown.
     final near = FakeChat(away: 2.9);

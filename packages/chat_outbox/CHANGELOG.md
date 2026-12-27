@@ -12,6 +12,12 @@ this package is pre-1.0.
   `sendTake` and `sendInTurn`: a message sent before its chat is restored. Its
   row and its sender call follow at the restore, after an earlier run's.
 
+### Changed (a send from above the end)
+
+- `OutgoingAppearancePolicy.follow`: how the list goes to its end, for
+  `ChatScrollView.selfInsertFollow`. On Android a row sent from there comes with
+  the list, without a fade of its own.
+
 ### Changed (content that stays for some seconds)
 
 - **Breaking**: `OutboxOpenedListener` is told when each message was opened.

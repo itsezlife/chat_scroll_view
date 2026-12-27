@@ -163,4 +163,7 @@ enum MediaFlightOutcome {
 enum MediaFlightSkip {
   /// No overlay above the cell to fly in.
   noOverlay,
+
+  /// The row has too far to come (`SendFlightPolicy`).
+  tooFar,
 }

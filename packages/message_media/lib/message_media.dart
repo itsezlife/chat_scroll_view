@@ -72,6 +72,8 @@ export 'src/motion/media_waveform_frame.dart';
 export 'src/outgoing/media_send_flight_policy.dart';
 export 'src/outgoing/media_send_state.dart';
 export 'src/outgoing/media_sent_check.dart';
+export 'src/outgoing/send_flight_policy.dart';
+export 'src/outgoing/send_flight_scope.dart';
 export 'src/paint/link_preview_card_view.dart' show LinkPreviewCardColors;
 export 'src/paint/media_audio_row_cell.dart';
 export 'src/paint/media_box_cell.dart';

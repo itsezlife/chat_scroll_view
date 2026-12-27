@@ -1245,7 +1245,9 @@ the package README has every duty). In order:
    from `onStatusChanged`, animate a fresh row with `appearanceOf` (on the
    web with the policy the live width and input class pick), close an
    open message menu through `ChatDataSource.rowPresence`, and wire
-   `MessageMediaState(sendOrigin: outbox.takeSendOrigin)`.
+   `MessageMediaState(sendOrigin: outbox.takeSendOrigin)`. Put a
+   `SendFlightScope` around the list and give it the policy's `follow` as its
+   `selfInsertFollow`.
 
 The outbox keeps no store, so its lifetime is the app's; the jobs run on in
 the engine after `dispose()`. A chat's data source outlives its screen while a

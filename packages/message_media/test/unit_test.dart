@@ -55,6 +55,7 @@ import 'motion/media_round_wait_test.dart' as motion_media_round_wait_test;
 import 'motion/media_waveform_frame_test.dart'
     as motion_media_waveform_frame_test;
 import 'outgoing/media_outgoing_test.dart' as outgoing_media_outgoing_test;
+import 'outgoing/send_flight_policy_test.dart' as send_flight_policy_test;
 import 'paint/link_preview_card_test.dart' as paint_link_preview_card_test;
 import 'paint/media_audio_row_cell_test.dart'
     as paint_media_audio_row_cell_test;
@@ -180,6 +181,7 @@ void main() {
     motion_media_waveform_frame_test.main,
   );
   group('outgoing/media_outgoing_test', outgoing_media_outgoing_test.main);
+  group('outgoing/send_flight_policy_test', send_flight_policy_test.main);
   group('paint/link_preview_card_test', paint_link_preview_card_test.main);
   group(
     'paint/media_audio_row_cell_test',

@@ -137,6 +137,7 @@ abstract final class RecordLandings {
           context,
           data,
           stock,
+          kind: SendFlightKind.voice,
           of: (slot) => slot.skin,
           color: data.fileRowColors?.disc,
         ),
@@ -144,8 +145,13 @@ abstract final class RecordLandings {
     ),
     round: rows.round.copyWith(
       slots: rows.round.slots.copyWith(
-        picture: (context, data, stock) =>
-            _landing(context, data, stock, of: (slot) => slot.round),
+        picture: (context, data, stock) => _landing(
+          context,
+          data,
+          stock,
+          kind: SendFlightKind.round,
+          of: (slot) => slot.round,
+        ),
       ),
     ),
   );
@@ -154,11 +160,13 @@ abstract final class RecordLandings {
     BuildContext context,
     MediaCellData data,
     Widget stock, {
+    required SendFlightKind kind,
     required RecordFlyer Function(ComposerRecordSlot slot) of,
     Color? color,
   }) => switch (ChatRecordScope.maybeOf(context)) {
     final slot? => ChatRecordLanding(
       flyer: of(slot),
+      kind: kind,
       itemId: data.item.id,
       color: color,
       child: stock,

@@ -76,6 +76,7 @@ export 'src/chat_scroll/chat_selection_diagnostics.dart'
         ChatSelectionOp;
 export 'src/chat_scroll/chat_selection_interaction.dart';
 export 'src/chat_scroll/chat_selection_policy.dart';
+export 'src/chat_scroll/chat_self_insert_follow.dart';
 export 'src/chat_scroll/chat_sender_run_layout.dart';
 export 'src/chat_scroll/chat_spoiler_dust.dart';
 export 'src/chat_scroll/chat_sticker_tap_policy.dart';

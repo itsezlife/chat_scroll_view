@@ -2,7 +2,8 @@ import 'package:chat_ui/src/record/skin/record_flight.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show MediaItemId;
 import 'package:flutter/widgets.dart';
-import 'package:message_media/message_media.dart' show MessageMediaStateScope;
+import 'package:message_media/message_media.dart'
+    show MessageMediaStateScope, SendFlightCourse, SendFlightKind;
 
 /// The control or the picture of a row a sent recording lands on.
 ///
@@ -13,6 +14,7 @@ import 'package:message_media/message_media.dart' show MessageMediaStateScope;
 /// MediaVoiceRowSlots(
 ///   control: (context, data, stock) => ChatRecordLanding(
 ///     flyer: skin,
+///     kind: SendFlightKind.voice,
 ///     itemId: data.item.id,
 ///     child: stock,
 ///   ),
@@ -23,13 +25,16 @@ import 'package:message_media/message_media.dart' show MessageMediaStateScope;
 /// send origin, once. Without one it is [child] and nothing else. With one,
 /// and a [flyer] that waits, it leaves [child] out of its place until the
 /// flight is over; a circle's flight has [child] in it, over the circle.
+///
+/// Whether it flies this far, and where to while the list moves, is the policy
+/// of the `SendFlightScope` around the list.
 class ChatRecordLanding extends StatefulWidget {
   /// The landing place [child] of [itemId].
   const ChatRecordLanding({
     required this.flyer,
+    required this.kind,
     required this.itemId,
     required this.child,
-    this.away = 0,
     this.color,
     super.key,
   });
@@ -37,14 +42,14 @@ class ChatRecordLanding extends StatefulWidget {
   /// What flies here.
   final RecordFlyer flyer;
 
+  /// What was recorded.
+  final SendFlightKind kind;
+
   /// The row's item.
   final MediaItemId itemId;
 
   /// The row's own control or picture.
   final Widget child;
-
-  /// See [RecordFlyer.land].
-  final double away;
 
   /// What the flying circle turns into; null for the colour it has.
   final Color? color;
@@ -61,6 +66,7 @@ class _ChatRecordLandingState extends State<ChatRecordLanding> {
   // later would build the row's control anew.
   bool _hasPortal = false;
   bool _isAwaited = false;
+  late final SendFlightCourse _course;
 
   @override
   void didChangeDependencies() {
@@ -77,6 +83,7 @@ class _ChatRecordLandingState extends State<ChatRecordLanding> {
     }
     _hasPortal = true;
     _isAwaited = true;
+    _course = SendFlightCourse.of(context, widget.kind);
     widget.flyer.flight.addListener(_onFlight);
     WidgetsBinding.instance.addPostFrameCallback((_) => _land());
   }
@@ -89,15 +96,11 @@ class _ChatRecordLandingState extends State<ChatRecordLanding> {
 
   void _land() {
     if (!mounted || !_isAwaited) return;
-    final page = Overlay.of(context).context.findRenderObject();
-    final rect = _rect();
-    final isSeen =
-        rect != null &&
-        page is RenderBox &&
-        rect.overlaps(page.localToGlobal(Offset.zero) & page.size);
-    if (isSeen) {
-      widget.flyer.land(_rect, away: widget.away, color: widget.color);
-    }
+    widget.flyer.land(
+      _rect,
+      flies: _course.reaches(context),
+      color: widget.color,
+    );
     if (widget.flyer.flight.value == RecordFlight.flying) {
       _portal.show();
     } else {
@@ -124,11 +127,12 @@ class _ChatRecordLandingState extends State<ChatRecordLanding> {
   Rect? _rect() {
     if (!mounted) return null;
     return switch (context.findRenderObject()) {
-      final RenderBox box when box.attached && box.hasSize =>
+      final RenderBox box when box.attached && box.hasSize => _course.aimAt(
         MatrixUtils.transformRect(
           box.getTransformTo(null),
           Offset.zero & box.size,
         ),
+      ),
       _ => null,
     };
   }

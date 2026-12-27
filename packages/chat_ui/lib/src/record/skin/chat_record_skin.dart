@@ -238,6 +238,7 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
   Duration? _awaitsAt;
   Duration? _landsAt;
   bool _isSending = false;
+  Duration? _goesIn;
 
   /// The circle as it was let go; null while none flies.
   RecordCircleFrame? get flightFrom => _landsAt == null ? null : _flightFrom;
@@ -325,7 +326,7 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
   }
 
   @override
-  void land(Rect? Function() target, {double away = 0, Color? color}) {
+  void land(Rect? Function() target, {bool flies = true, Color? color}) {
     final spec = _style.flight;
     if (_$disposed ||
         spec == null ||
@@ -335,11 +336,12 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
     }
     _awaitsAt = null;
     final from = RecordCircleFrame.at(_moment, _style);
-    if (away < spec.reach) {
+    if (flies) {
       _landsAt = _now;
       _flightFrom = from;
       _landingColor = color;
     } else {
+      _goesIn = spec.unflown;
       _row.clear();
     }
     _leave(RecordLeaving.sent);
@@ -351,6 +353,7 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
     _awaitsAt = null;
     _landsAt = null;
     _isSending = false;
+    _goesIn = null;
     _flightFrom = null;
     _landingColor = null;
     _row.clear();
@@ -358,7 +361,6 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
 
   /// Without a row in time the control goes by itself.
   void _awaitRow() {
-    _row.follow();
     final awaitsAt = _awaitsAt;
     if (awaitsAt == null) return;
     if (_since(awaitsAt) < (_style.flight?.wait ?? Duration.zero)) return;
@@ -922,6 +924,7 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
         paused: _paused,
         isResumed: _isResumed,
         isFlying: _landsAt != null,
+        goesIn: _goesIn,
         rowWidth: _rowWidth,
         clock: _speed.isInstant ? _style.motion.sway ~/ 4 : _now,
         leaving: _leaving,
