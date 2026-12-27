@@ -397,8 +397,9 @@ void main() {
       expect(third.pts, second.pts);
     });
 
-    test('a build that ships a longer history: the chat is read up to its '
-        'end, told again once, and what is posted next is unread', () async {
+    test('a build that ships a longer history: the messages posted before '
+        'come after it still read, the device reads the chats again once, and '
+        'what is posted next is unread', () async {
       final store = FakeKeyValueStore();
       Future<(ChatServer$Fake, SyncSource$Fake)> run({
         required int shipped,
@@ -429,14 +430,15 @@ void main() {
 
       const longer = _shipped + 5;
       final (server2, log2) = await run(shipped: longer);
-      final updates = await since(log2, pts);
-      final told = updates.cast<SyncUpdate$ChatSummary>();
-      final summary = told
-          .firstWhere((update) => update.summary.chat == ada)
-          .summary;
-      expect(summary.readInboxMaxId, longer - 1);
+      expect(
+        await log2.difference(SyncState(pts: pts, date: DateTime.utc(2026))),
+        isA<Difference$TooLong>(),
+      );
+      final [summary] = await log2.chatsById([ada]);
+      expect(summary.topMessage?.id, longer);
+      expect(summary.readInboxMaxId, longer);
       expect(summary.unreadCount, 0);
-      expect(log2.postPeer(ada, body: 'new').id, longer);
+      expect(log2.postPeer(ada, body: 'new').id, longer + 1);
       final [after] = await log2.chatsById([ada]);
       expect(after.unreadCount, 1);
       final pts2 = log2.pts;

@@ -9,6 +9,7 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_library.da
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_log.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_marks.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_message.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_move.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_people.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_reactions.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
@@ -346,14 +347,36 @@ final class ChatServer$Fake {
     _persist();
   }
 
-  /// Moves the counter of [chatId], when it is open, past the [shipped]
-  /// messages it starts with: a server kept by a build that shipped fewer
-  /// would number what comes next among them.
-  void countFrom(ChatId chatId, {required int shipped}) {
-    final chat = _$chats[chatId];
-    if (chat == null || chat.nextId >= shipped) return;
-    chat.nextId = shipped;
-    _persist();
+  /// Moves what each chat stores after the messages the chat starts with, where
+  /// this build starts it with more of them than the build that stored it
+  /// ([ChatServerMove]), and answers the moves made, by chat.
+  ///
+  /// Called as the account opens on the server, before anything reads a chat.
+  /// A chat whose history cannot be read stays as it is until the next run,
+  /// and one the account does not have always: the server knows of no history
+  /// it starts with.
+  Future<Map<ChatId, ChatServerMove>> moveAfterHistories() async {
+    final moves = <ChatId, ChatServerMove>{};
+    for (final chatId in [..._$chats.keys]) {
+      if (_seed.chat(chatId) == null) continue;
+      final int count;
+      try {
+        count = (await messages.listed(chatId)).count;
+      } on Object catch (error, stack) {
+        l.w('The history $chatId starts with was not read: $error', stack);
+        continue;
+      }
+      final chat = _$chats[chatId];
+      if (chat == null || _$disposed) continue;
+      final log = chat.toLog();
+      final move = ChatServerMove.of(log, count: count);
+      if (move == null) continue;
+      _$chats[chatId] = _ChatLog.of(chatId, move.apply(log), messageCodec);
+      chat.close();
+      moves[chatId] = move;
+    }
+    if (moves.isNotEmpty) _persist();
+    return moves;
   }
 
   /// The chats open on the server.
