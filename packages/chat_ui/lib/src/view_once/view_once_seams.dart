@@ -1,3 +1,4 @@
+import 'package:chat_ui/src/view_once/view_once_request.dart';
 import 'package:flutter/foundation.dart';
 
 /// What a view-once surface asks of the device; the host fills it.
@@ -83,21 +84,21 @@ final class ViewOnceDevice$None implements ViewOnceDevice {
 /// in `testing.dart`.
 abstract interface class ViewOnceHintStore {
   /// How many times it was shown.
-  int timesOf({required bool isRound, required bool isIncoming});
+  int timesOf({required ViewOnceKind kind, required bool isIncoming});
 
   /// It is shown once more.
-  void shown({required bool isRound, required bool isIncoming});
+  void shown({required ViewOnceKind kind, required bool isIncoming});
 }
 
 /// A store that forgets with the app.
 final class ViewOnceHintStore$Memory implements ViewOnceHintStore {
-  final Map<(bool, bool), int> _times = {};
+  final Map<(ViewOnceKind, bool), int> _times = {};
 
   @override
-  int timesOf({required bool isRound, required bool isIncoming}) =>
-      _times[(isRound, isIncoming)] ?? 0;
+  int timesOf({required ViewOnceKind kind, required bool isIncoming}) =>
+      _times[(kind, isIncoming)] ?? 0;
 
   @override
-  void shown({required bool isRound, required bool isIncoming}) => _times
-      .update((isRound, isIncoming), (times) => times + 1, ifAbsent: () => 1);
+  void shown({required ViewOnceKind kind, required bool isIncoming}) => _times
+      .update((kind, isIncoming), (times) => times + 1, ifAbsent: () => 1);
 }

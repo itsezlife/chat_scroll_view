@@ -27,15 +27,15 @@ void main() {
   test('every count is there at the next launch', () async {
     (await launch())
       ..keepRecording(hint, 2)
-      ..shown(isRound: true, isIncoming: true)
-      ..shown(isRound: true, isIncoming: true)
+      ..shown(kind: ViewOnceKind.round, isIncoming: true)
+      ..shown(kind: ViewOnceKind.round, isIncoming: true)
       ..playerBar = const PlayerBarHintRecord(taps: 5, shown: 1);
     await pumpEventQueue();
 
     final next = await launch();
     expect(next.ofRecording(hint), 2);
-    expect(next.timesOf(isRound: true, isIncoming: true), 2);
-    expect(next.timesOf(isRound: false, isIncoming: true), 0);
+    expect(next.timesOf(kind: ViewOnceKind.round, isIncoming: true), 2);
+    expect(next.timesOf(kind: ViewOnceKind.voice, isIncoming: true), 0);
     expect(next.playerBar, const PlayerBarHintRecord(taps: 5, shown: 1));
   });
 

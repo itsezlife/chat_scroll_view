@@ -126,6 +126,23 @@ final Map<String, _Row> _table = {
       ViewOnceHintRule(),
     ],
   ),
+  'C6 the hint of a photo or a video': (
+    (it) => it.picture.hint,
+    const [
+      ViewOnceHintRule(stays: Duration(milliseconds: 3500), times: 3),
+      ViewOnceHintRule(stays: Duration(seconds: 3), times: 2),
+      ViewOnceHintRule(),
+      ViewOnceHintRule(),
+    ],
+  ),
+  'C6 a screenshot closes a photo or a video': (
+    (it) => it.picture.closesAtScreenshot,
+    List.filled(4, ViewOnceChats.none),
+  ),
+  'C6 a photo or a video closes when its message goes': (
+    (it) => it.picture.closesWhenGone,
+    List.filled(4, false),
+  ),
 };
 
 void main() {

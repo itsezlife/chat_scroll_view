@@ -97,6 +97,51 @@ final class ViewOnceHintRule {
   int get hashCode => Object.hash(delay, stays, times, inOwnChat);
 }
 
+/// Where the rules of a photo or a video differ from those of an item that
+/// sounds: it is looked at for as long as the user likes, in a viewer.
+@immutable
+final class ViewOncePictureRules {
+  /// The rules.
+  const ViewOncePictureRules({
+    this.closesAtScreenshot = ViewOnceChats.none,
+    this.closesWhenGone = false,
+    this.hint = const ViewOnceHintRule(),
+  });
+
+  /// In which chats a screenshot, or a recording of the screen that begins,
+  /// closes the viewer.
+  final ViewOnceChats closesAtScreenshot;
+
+  /// Whether the viewer closes as the message goes: the sender deleted it, or
+  /// it was opened on another device.
+  final bool closesWhenGone;
+
+  /// When it is told that the item is seen once. A press on the viewer's mark
+  /// tells it at any time.
+  final ViewOnceHintRule hint;
+
+  /// These rules with some parts replaced.
+  ViewOncePictureRules copyWith({
+    ViewOnceChats? closesAtScreenshot,
+    bool? closesWhenGone,
+    ViewOnceHintRule? hint,
+  }) => ViewOncePictureRules(
+    closesAtScreenshot: closesAtScreenshot ?? this.closesAtScreenshot,
+    closesWhenGone: closesWhenGone ?? this.closesWhenGone,
+    hint: hint ?? this.hint,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ViewOncePictureRules &&
+      other.closesAtScreenshot == closesAtScreenshot &&
+      other.closesWhenGone == closesWhenGone &&
+      other.hint == hint;
+
+  @override
+  int get hashCode => Object.hash(closesAtScreenshot, closesWhenGone, hint);
+}
+
 /// What opens a view-once item, what closes it and when its content goes.
 ///
 /// | | [android] | [ios] | [desktop] | [web] |
@@ -114,6 +159,16 @@ final class ViewOnceHintRule {
 /// | A press outside closes | outgoing | both | – | – |
 /// | Takes every key | no | no | yes | – |
 /// | Hint | 3.5 s | after 0.3 s for 3 s, twice | stays | – |
+///
+/// A photo or a video is looked at in a viewer, so what is about sound, a
+/// question or a press outside is not for it, and its content goes on closing
+/// everywhere. The rest is [picture]:
+///
+/// | Photo or video | [android] | [ios] | [desktop] | [web] |
+/// | --- | --- | --- | --- | --- |
+/// | A screenshot closes it | – | – | – | – |
+/// | Closes as its message goes | no | no | no | – |
+/// | Hint, once it is there | 3.5 s, three times | 3 s, twice | stays | – |
 ///
 /// Nothing pauses, moves, speeds up, saves or sends on the item on any
 /// platform. A message the user sent is not opened by being played here: nobody
@@ -139,6 +194,7 @@ final class ViewOncePolicy {
     this.closesOutside = ViewOnceSide.none,
     this.takesKeys = false,
     this.hint = const ViewOnceHintRule(),
+    this.picture = const ViewOncePictureRules(),
   });
 
   /// The preset of [platform].
@@ -163,6 +219,9 @@ final class ViewOncePolicy {
       stays: Duration(milliseconds: 3500),
       inOwnChat: false,
     ),
+    picture: ViewOncePictureRules(
+      hint: ViewOnceHintRule(stays: Duration(milliseconds: 3500), times: 3),
+    ),
   );
 
   /// See the table.
@@ -176,6 +235,9 @@ final class ViewOncePolicy {
       delay: Duration(milliseconds: 300),
       stays: Duration(seconds: 3),
       times: 2,
+    ),
+    picture: ViewOncePictureRules(
+      hint: ViewOnceHintRule(stays: Duration(seconds: 3), times: 2),
     ),
   );
 
@@ -240,6 +302,9 @@ final class ViewOncePolicy {
   /// When it is told that the item plays once.
   final ViewOnceHintRule hint;
 
+  /// What differs for a photo or a video.
+  final ViewOncePictureRules picture;
+
   /// This policy with some parts replaced.
   ViewOncePolicy copyWith({
     ViewOncePlace? place,
@@ -257,6 +322,7 @@ final class ViewOncePolicy {
     ViewOnceSide? closesOutside,
     bool? takesKeys,
     ViewOnceHintRule? hint,
+    ViewOncePictureRules? picture,
   }) => ViewOncePolicy(
     place: place ?? this.place,
     refusesSilent: refusesSilent ?? this.refusesSilent,
@@ -273,6 +339,7 @@ final class ViewOncePolicy {
     closesOutside: closesOutside ?? this.closesOutside,
     takesKeys: takesKeys ?? this.takesKeys,
     hint: hint ?? this.hint,
+    picture: picture ?? this.picture,
   );
 
   List<Object?> get _values => [
@@ -291,6 +358,7 @@ final class ViewOncePolicy {
     closesOutside,
     takesKeys,
     hint,
+    picture,
   ];
 
   @override

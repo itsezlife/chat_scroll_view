@@ -46,9 +46,18 @@ import 'package:mpx_player/mpx_player.dart';
 /// | [keepPlaying] | closes an open question | – |
 /// | [pressOutside] | closes, where the policy says so | – |
 /// | [resume] | goes on with a held item | – |
+/// | [toggleHint] | tells that it is seen once, or stops | – |
 ///
 /// There is no pause, no seek, no speed: [playback], which the rows of the
 /// surface read, ignores them all.
+///
+/// ## A photo or a video
+///
+/// A viewer shows it, and plays a video's sound as it does any other's: the
+/// controller makes no player and asks for no sound. The viewer tells that the
+/// picture is there with [arrived]; from then on it was seen, and its content
+/// goes as the viewer closes. Where its rules differ is
+/// [ViewOncePolicy.picture].
 ///
 /// ## Opened and spent
 ///
@@ -125,16 +134,16 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
   };
 
   /// What the small player tells, its picture with it; null while the surface
-  /// is closed.
-  ValueListenable<PlayerState>? get player => _play?.engine.state;
+  /// is closed, and for a photo or a video.
+  ValueListenable<PlayerState>? get player => _play?.engine?.state;
 
   /// Where the item is now; read while painting.
-  Duration get position => _play?.engine.position ?? Duration.zero;
+  Duration get position => _play?.engine?.position ?? Duration.zero;
 
   /// How long the open item is, or null.
   Duration? get duration => switch (_play) {
     final play? =>
-      play.engine.state.value.duration ??
+      play.engine?.state.value.duration ??
           play.request.entry.item.descriptor.duration,
     null => null,
   };
@@ -160,7 +169,8 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
     if (policy.refusesRecorded && _device.isScreenRecorded) {
       return const ViewOnceOpening.refused(ViewOnceRefusal.screenRecorded);
     }
-    if (policy.refusesSilent.covers(isIncoming: request.isIncoming)) {
+    if (!request.kind.isPicture &&
+        policy.refusesSilent.covers(isIncoming: request.isIncoming)) {
       _isOpening = true;
       final double? volume;
       try {
@@ -181,37 +191,61 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
   }
 
   ViewOnceRefusal? _open(ViewOnceRequest request) {
+    final isPicture = request.kind.isPicture;
     final play = _Play(
       request,
       policy,
-      _backend.create(
-        request.entry.item.descriptor.key.mediaKey,
-        use: PlayerEngineUse(
-          hasPicture: request.isRound,
-          playsInBackground: policy.playsInBackground,
-        ),
-      ),
+      isPicture
+          ? null
+          : _backend.create(
+              request.entry.item.descriptor.key.mediaKey,
+              use: PlayerEngineUse(
+                hasPicture: request.isRound,
+                playsInBackground: policy.playsInBackground,
+              ),
+            ),
     );
-    final refusal = _file(play);
-    if (refusal != null) {
-      play.engine.dispose();
-      return refusal;
+    if (play.engine case final engine?) {
+      if (_file(play, engine) case final refusal?) {
+        engine.dispose();
+        return refusal;
+      }
     }
     _play = play;
     _device.guard(
       isHidden: policy.hidesFromScreenshots,
       staysAwake: policy.keepsAwake,
     );
-    if (policy.closesAtScreenshot.covers(isPersonal: request.isPersonal)) {
+    final closesAtScreenshot = isPicture
+        ? policy.picture.closesAtScreenshot
+        : policy.closesAtScreenshot;
+    if (closesAtScreenshot.covers(isPersonal: request.isPersonal)) {
       _device.addScreenshotListener(_onScreenshot);
     }
     _$state.value = ViewOnceState.shown(request);
-    _tell(play, ContentOpenedMoment.asked);
-    play.engine.state.addListener(_onEngine);
-    play.engine.prepare();
-    _follow();
-    _scheduleHint(request);
+    if (play.engine case final engine?) {
+      _tell(play, ContentOpenedMoment.asked);
+      engine.state.addListener(_onEngine);
+      engine.prepare();
+      _follow();
+      _scheduleHint(request);
+    }
     return null;
+  }
+
+  /// The picture of a photo or a video is on the screen: from now on it was
+  /// seen. An item with a sound tells that by its player.
+  void arrived() {
+    final play = _play;
+    final shown = _shown;
+    if (play == null || shown == null) return;
+    if (play.engine != null || play.hasStarted) return;
+    play.hasStarted = true;
+    _$state.value = shown.copyWith(phase: ViewOncePhase.playing);
+    for (final moment in ContentOpenedMoment.values) {
+      _tell(play, moment);
+    }
+    _scheduleHint(play.request);
   }
 
   /// Closes the surface: the close button, or "delete" to the question.
@@ -222,7 +256,9 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
     final shown = _shown;
     if (shown == null) return;
     if (shown.isAsking) return keepPlaying();
-    if (_play!.policy.asksOnBack.covers(isIncoming: shown.request.isIncoming)) {
+    final ViewOnceRequest(:kind, :isIncoming) = shown.request;
+    if (!kind.isPicture &&
+        _play!.policy.asksOnBack.covers(isIncoming: isIncoming)) {
       _$state.value = shown.copyWith(isAsking: true);
     } else {
       close();
@@ -251,18 +287,20 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
   /// cannot.
   ViewOnceRefusal? resume() {
     final play = _play;
-    if (_shown?.phase != ViewOncePhase.held || play == null) return null;
+    final engine = play?.engine;
+    if (play == null || engine == null) return null;
+    if (_shown?.phase != ViewOncePhase.held) return null;
     switch (play.sound?.verdict) {
       case SoundVerdict$GoOn() || SoundVerdict$GoOnAtLevel():
         play
           ..isHeld = false
-          ..engine.play()
           ..sound!.answer(SoundAnswer.done);
+        engine.play();
       case SoundVerdict$Pause(after: SoundAfter.nothing) ||
           SoundVerdict$Refused() ||
           null:
         play.sound?.dispose();
-        final refusal = _file(play);
+        final refusal = _file(play, engine);
         if (refusal != null) return refusal;
         play.isHeld = false;
         _follow();
@@ -282,8 +320,27 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
     }
   }
 
+  /// Tells that the item is seen once, or stops telling it: a press on the
+  /// viewer's mark.
+  void toggleHint() {
+    final shown = _shown;
+    if (shown == null) return;
+    if (shown.isHintShown) return hideHint();
+    _hintTimer?.cancel();
+    _showHint(_hintRuleOf(shown.request));
+  }
+
   /// The message is not there any more.
-  void gone() => _close(ViewOnceEnd.gone);
+  ///
+  /// The viewer of a photo or a video stays, but by
+  /// [ViewOncePictureRules.closesWhenGone]: the row is gone, what is being
+  /// looked at is not.
+  void gone() {
+    final play = _play;
+    if (play == null) return;
+    if (play.engine == null && !play.policy.picture.closesWhenGone) return;
+    _close(ViewOnceEnd.gone);
+  }
 
   /// The surface has left the screen: the player and its place at the arbiter
   /// go.
@@ -298,7 +355,7 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
   // --- The sound ---
 
   /// Files the sound of [play]; the reason when it is refused at once.
-  ViewOnceRefusal? _file(_Play play) {
+  ViewOnceRefusal? _file(_Play play, PlayerEngine engine) {
     final handle = _arbiter.file(
       SoundClaim(
         play.request.isRound ? play.policy.roundSound : play.policy.voiceSound,
@@ -307,16 +364,16 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
         if (identical(_play, play)) _follow();
       },
       onOutput: (output) {
-        if (identical(_play, play)) play.engine.setOutput(output);
+        if (identical(_play, play)) engine.setOutput(output);
       },
     );
     play.sound = handle;
     if (handle.verdict case SoundVerdict$Refused(:final reason)) {
       return _refusalOf(reason);
     }
-    handle.outputId = play.engine.soundOutput;
+    handle.outputId = engine.soundOutput;
     if (handle.output != const SoundOutput.system()) {
-      play.engine.setOutput(handle.output);
+      engine.setOutput(handle.output);
     }
     return null;
   }
@@ -331,16 +388,17 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
   void _follow() {
     final play = _play;
     final sound = play?.sound;
-    if (play == null || sound == null) return;
+    final engine = play?.engine;
+    if (play == null || sound == null || engine == null) return;
     // It is silent already, and stays so until it has left.
     if (_shown == null) {
       if (!sound.isOver) sound.answer(SoundAnswer.silent);
       return;
     }
     void sounds(double level, Duration fade, {required bool plays}) {
-      play.engine.setVolume(level, over: fade);
+      engine.setVolume(level, over: fade);
       play.isHeld = !plays;
-      if (plays) play.engine.play();
+      if (plays) engine.play();
     }
 
     switch (sound.verdict) {
@@ -350,9 +408,8 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
         // A level is no leave to go on for one that is held.
         sounds(level, fade, plays: !play.isHeld);
       case SoundVerdict$Pause():
-        play
-          ..isHeld = true
-          ..engine.pause();
+        play.isHeld = true;
+        engine.pause();
         sound.answer(SoundAnswer.done);
       case SoundVerdict$Stop():
         _close(ViewOnceEnd.stopped);
@@ -370,9 +427,10 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
   void _onEngine() {
     final play = _play;
     final shown = _shown;
-    if (play == null || shown == null) return;
-    final engine = play.engine.state.value;
-    play.sound?.outputId = play.engine.soundOutput;
+    final player = play?.engine;
+    if (play == null || shown == null || player == null) return;
+    final engine = player.state.value;
+    play.sound?.outputId = player.soundOutput;
     if (engine.isRefused) {
       play.sound?.answer(SoundAnswer.refused);
       return;
@@ -396,12 +454,12 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
       _ => ViewOncePhase.loading,
     };
     _$state.value = shown.copyWith(phase: phase);
-    if (phase == ViewOncePhase.playing && !play.hasSounded) {
-      play.hasSounded = true;
+    if (phase == ViewOncePhase.playing && !play.hasStarted) {
+      play.hasStarted = true;
       _tell(play, ContentOpenedMoment.playing);
       if (play.policy.consumes == ViewOnceConsume.playing) _spend(play);
     }
-    if (play.hasSounded && !play.hasMoved && position > Duration.zero) {
+    if (play.hasStarted && !play.hasMoved && position > Duration.zero) {
       play.hasMoved = true;
       _tell(play, ContentOpenedMoment.progressed);
     }
@@ -437,11 +495,14 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
     final spends = switch (end) {
       ViewOnceEnd.gone => false,
       ViewOnceEnd.failed =>
-        play.hasSounded && refusal == ViewOnceRefusal.unplayable,
+        play.hasStarted && refusal == ViewOnceRefusal.unplayable,
       ViewOnceEnd.finished ||
       ViewOnceEnd.closed ||
       ViewOnceEnd.screenshot ||
-      ViewOnceEnd.stopped => play.policy.consumes == ViewOnceConsume.closing,
+      ViewOnceEnd.stopped =>
+        play.engine == null
+            ? play.hasStarted
+            : play.policy.consumes == ViewOnceConsume.closing,
     };
     _$state.value = ViewOnceState.leaving(
       play.request,
@@ -449,9 +510,9 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
       isSpent: play.isSpent || spends && play.counts,
       refusal: refusal,
     );
-    play.engine.state.removeListener(_onEngine);
+    play.engine?.state.removeListener(_onEngine);
     // At its end the last sounds may still be on their way out of the device.
-    if (end != ViewOnceEnd.finished) play.engine.pause();
+    if (end != ViewOnceEnd.finished) play.engine?.pause();
     if (spends) _spend(play);
   }
 
@@ -462,7 +523,7 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
     _play = null;
     _hintTimer?.cancel();
     _hintTimer = null;
-    play.engine.state.removeListener(_onEngine);
+    play.engine?.state.removeListener(_onEngine);
     _device
       ..removeScreenshotListener(_onScreenshot)
       ..release();
@@ -471,28 +532,31 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
 
   // --- The hint ---
 
+  ViewOnceHintRule _hintRuleOf(ViewOnceRequest request) =>
+      request.kind.isPicture ? policy.picture.hint : policy.hint;
+
   void _scheduleHint(ViewOnceRequest request) {
-    final rule = policy.hint;
-    final ViewOnceRequest(:isRound, :isIncoming) = request;
+    final rule = _hintRuleOf(request);
+    final ViewOnceRequest(:kind, :isIncoming) = request;
     if (request.isOwnChat && !rule.inOwnChat) return;
     if (rule.times case final times?
-        when _hints.timesOf(isRound: isRound, isIncoming: isIncoming) >=
-            times) {
+        when _hints.timesOf(kind: kind, isIncoming: isIncoming) >= times) {
       return;
     }
-    void show() {
-      final shown = _shown;
-      if (shown == null) return;
-      _hints.shown(isRound: isRound, isIncoming: isIncoming);
-      _$state.value = shown.copyWith(isHintShown: true);
-      _hintTimer = switch (rule.stays) {
-        final stays? => Timer(stays, hideHint),
-        null => null,
-      };
-    }
+    if (rule.delay == Duration.zero) return _showHint(rule);
+    _hintTimer = Timer(rule.delay, () => _showHint(rule));
+  }
 
-    if (rule.delay == Duration.zero) return show();
-    _hintTimer = Timer(rule.delay, show);
+  void _showHint(ViewOnceHintRule rule) {
+    final shown = _shown;
+    if (shown == null) return;
+    final ViewOnceRequest(:kind, :isIncoming) = shown.request;
+    _hints.shown(kind: kind, isIncoming: isIncoming);
+    _$state.value = shown.copyWith(isHintShown: true);
+    _hintTimer = switch (rule.stays) {
+      final stays? => Timer(stays, hideHint),
+      null => null,
+    };
   }
 
   @override
@@ -522,19 +586,23 @@ final class _Play {
 
   /// The rules it was opened under.
   final ViewOncePolicy policy;
-  final PlayerEngine engine;
+
+  /// Its small player; null for a photo or a video, which its viewer plays.
+  final PlayerEngine? engine;
   SoundHandle? sound;
 
   /// Whether being played here counts as being opened.
   late final bool counts = policy.counts.covers(isIncoming: request.isIncoming);
 
   bool isHeld = false;
-  bool hasSounded = false;
+
+  /// Whether it was heard, or seen.
+  bool hasStarted = false;
   bool hasMoved = false;
   bool isSpent = false;
 
   void release() {
-    engine.dispose();
+    engine?.dispose();
     sound?.dispose();
   }
 }

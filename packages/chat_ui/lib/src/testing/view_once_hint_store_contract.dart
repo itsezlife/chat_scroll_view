@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_ui/src/view_once/view_once_request.dart';
 import 'package:chat_ui/src/view_once/view_once_seams.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -14,24 +15,29 @@ abstract final class ViewOnceHintStoreContract {
       setUp(() async => store = await create());
 
       test('counts each time, at once', () {
-        expect(store.timesOf(isRound: false, isIncoming: true), 0);
-        store.shown(isRound: false, isIncoming: true);
-        expect(store.timesOf(isRound: false, isIncoming: true), 1);
-        store.shown(isRound: false, isIncoming: true);
-        expect(store.timesOf(isRound: false, isIncoming: true), 2);
+        int times() =>
+            store.timesOf(kind: ViewOnceKind.voice, isIncoming: true);
+        expect(times(), 0);
+        store.shown(kind: ViewOnceKind.voice, isIncoming: true);
+        expect(times(), 1);
+        store.shown(kind: ViewOnceKind.voice, isIncoming: true);
+        expect(times(), 2);
       });
 
-      test('counts each kind and each side by itself', () {
-        store.shown(isRound: true, isIncoming: true);
-        expect(
-          [
-            for (final isRound in [true, false])
-              for (final isIncoming in [true, false])
-                store.timesOf(isRound: isRound, isIncoming: isIncoming),
-          ],
-          [1, 0, 0, 0],
-        );
-      });
+      for (final counted in ViewOnceKind.values) {
+        test('counts ${counted.name} and each side by itself', () {
+          store.shown(kind: counted, isIncoming: true);
+          for (final kind in ViewOnceKind.values) {
+            for (final isIncoming in [true, false]) {
+              expect(
+                store.timesOf(kind: kind, isIncoming: isIncoming),
+                kind == counted && isIncoming ? 1 : 0,
+                reason: '${kind.name}, ${isIncoming ? 'incoming' : 'sent'}',
+              );
+            }
+          }
+        });
+      }
     });
   }
 }

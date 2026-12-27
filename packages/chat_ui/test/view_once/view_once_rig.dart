@@ -66,9 +66,11 @@ final class ViewOnceRig {
     _ => null,
   };
 
-  /// A voice message, or a round video, that is seen once.
+  /// An item that is seen once: a voice message, a round video by [isRound],
+  /// or what [kind] says.
   static ViewOnceRequest request({
     bool isRound = false,
+    ViewOnceKind? kind,
     bool isIncoming = true,
     bool isPersonal = true,
     bool isOwnChat = false,
@@ -76,18 +78,29 @@ final class ViewOnceRig {
     Waveform? waveform,
     String timeLabel = '',
   }) {
-    final item = isRound
-        ? MediaItemFixtures.round(
-            id: 'once-$message',
-            duration: const Duration(seconds: 10),
-            lifetime: MediaLifetime.once,
-          )
-        : MediaItemFixtures.voice(
-            id: 'once-$message',
-            duration: const Duration(seconds: 10),
-            waveform: waveform,
-            lifetime: MediaLifetime.once,
-          );
+    const duration = Duration(seconds: 10);
+    const lifetime = MediaLifetime.once;
+    final id = 'once-$message';
+    final item = switch (kind ??
+        (isRound ? ViewOnceKind.round : ViewOnceKind.voice)) {
+      ViewOnceKind.voice => MediaItemFixtures.voice(
+        id: id,
+        duration: duration,
+        waveform: waveform,
+        lifetime: lifetime,
+      ),
+      ViewOnceKind.round => MediaItemFixtures.round(
+        id: id,
+        duration: duration,
+        lifetime: lifetime,
+      ),
+      ViewOnceKind.photo => MediaItemFixtures.photo(id: id, lifetime: lifetime),
+      ViewOnceKind.video => MediaItemFixtures.video(
+        id: id,
+        duration: duration,
+        lifetime: lifetime,
+      ),
+    };
     return ViewOnceRequest(
       entry: ChatPlaybackEntry(
         chat: const CachedChatId('7:chat'),

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:chat_ui/chat_ui.dart'
-    show PlayerBarHintRecord, ViewOnceHintStore;
+    show PlayerBarHintRecord, ViewOnceHintStore, ViewOnceKind;
 import 'package:content_model/content_model.dart'
     show KeyValueStore, WriteBehindRecord;
 import 'package:mpx_core/mpx_core.dart' show RecordHint;
@@ -50,17 +50,19 @@ final class HintCounts implements ViewOnceHintStore {
   static String _nameOf(RecordHint hint) => 'record.${hint.name}';
 
   @override
-  int timesOf({required bool isRound, required bool isIncoming}) =>
-      _of(_onceName(isRound: isRound, isIncoming: isIncoming));
+  int timesOf({required ViewOnceKind kind, required bool isIncoming}) =>
+      _of(_onceName(kind: kind, isIncoming: isIncoming));
 
   @override
-  void shown({required bool isRound, required bool isIncoming}) {
-    final name = _onceName(isRound: isRound, isIncoming: isIncoming);
+  void shown({required ViewOnceKind kind, required bool isIncoming}) {
+    final name = _onceName(kind: kind, isIncoming: isIncoming);
     _keep({name: _of(name) + 1});
   }
 
-  static String _onceName({required bool isRound, required bool isIncoming}) =>
-      'once.${isRound ? 'round' : 'voice'}.${isIncoming ? 'in' : 'out'}';
+  static String _onceName({
+    required ViewOnceKind kind,
+    required bool isIncoming,
+  }) => 'once.${kind.name}.${isIncoming ? 'in' : 'out'}';
 
   /// What the user has seen of the player bar's hint.
   PlayerBarHintRecord get playerBar =>
