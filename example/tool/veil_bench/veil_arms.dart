@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -53,7 +54,7 @@ enum VeilArm {
 
   /// The spoiler slot of this arm.
   Widget cover(BuildContext context, MediaSpoilerData data) {
-    final look = MediaSpoilerLook.of(data.chrome.family);
+    final look = data.chrome.family.spoilerLook;
     final size = data.chrome.cell.rect.size;
     final count = (size.width * size.height / look.areaPerParticle).clamp(
       1,

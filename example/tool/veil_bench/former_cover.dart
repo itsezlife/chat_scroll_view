@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -9,6 +10,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_ui/mpx_ui.dart';
 
 /// The cover as it was before this bench: blurred again in every frame, a draw
 /// for each particle, a ticker of its own. The arm the others are held against.
@@ -35,7 +37,7 @@ class FormerCover extends StatefulWidget {
         reveal: data.reveal,
         origin: data.origin,
         form: data.form,
-        look: MediaSpoilerLook.of(data.chrome.family),
+        look: data.chrome.family.spoilerLook,
         downloadContext: data.chrome.downloadContext,
       );
 
@@ -158,6 +160,83 @@ class _FormerCoverState extends State<FormerCover>
               elapsed: _elapsed,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The former cover over a cell of the attach gallery, whole.
+class FormerGalleryVeil extends StatefulWidget {
+  const FormerGalleryVeil({
+    required this.seed,
+    this.look = const MediaSpoilerLook.android(),
+    super.key,
+  });
+
+  final int seed;
+  final MediaSpoilerLook look;
+
+  @override
+  State<FormerGalleryVeil> createState() => _FormerGalleryVeilState();
+}
+
+class _FormerGalleryVeilState extends State<FormerGalleryVeil>
+    with SingleTickerProviderStateMixin {
+  final ValueNotifier<Duration> _elapsed = ValueNotifier(Duration.zero);
+  late final Ticker _ticker = createTicker(
+    (_) => _elapsed.value = SchedulerBinding.instance.currentFrameTimeStamp,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_ticker.start());
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _elapsed.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cell = context.findAncestorWidgetOfExactType<LibraryGridCell>()!;
+    return IgnorePointer(
+      child: Transform.scale(
+        scale: cell.policy.selectedImageScale,
+        child: ClipRect(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ImageFiltered(
+                imageFilter: ui.ImageFilter.blur(
+                  sigmaX: widget.look.blurSigma,
+                  sigmaY: widget.look.blurSigma,
+                  tileMode: TileMode.mirror,
+                ),
+                child: AssetView(
+                  content: PickerCaptureKeys.thumbnailKeyOf(
+                    cell.asset!,
+                    cell.thumbnailPixels,
+                  ),
+                  preset: AssetPresets.square(
+                    extent: cell.extent,
+                    devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+                    profile: const AssetProfile(fit: AssetFit.cover),
+                  ),
+                ),
+              ),
+              ColoredBox(color: widget.look.dim),
+              _FormerParticles(
+                look: widget.look,
+                seed: widget.seed,
+                elapsed: _elapsed,
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -28,6 +28,7 @@ import 'package:mpx_core/testing.dart' show FakeSoundArbiter;
 import 'package:mpx_player/testing.dart' show FakePlayerBackend;
 
 import 'frame_log.dart';
+import 'gallery_scene.dart';
 import 'veil_arms.dart';
 
 void main() {
@@ -61,6 +62,20 @@ enum VeilScenario {
 
   /// Albums with hidden pictures scroll by.
   scroll,
+
+  /// The attach gallery's grid with ten hidden picks on screen; every frame is
+  /// drawn.
+  grid,
+
+  /// The same with nothing else asking for frames.
+  gridIdle,
+
+  /// A grid with every third picture hidden scrolls by.
+  gridScroll,
+
+  /// A grid with nothing hidden scrolls by: what a cell pays for the veil it
+  /// may get.
+  gridBare,
 }
 
 /// Which scenarios run with which arms, how often.
@@ -190,11 +205,20 @@ class _VeilBenchState extends State<VeilBench>
     await _wait(900);
     _log.begin();
     switch (scenario) {
-      case VeilScenario.idle:
+      case VeilScenario.idle || VeilScenario.gridIdle:
         _log.counting = true;
         await _wait(widget.plan.seconds * 1000);
-      case VeilScenario.rest || VeilScenario.scroll:
-        _scrolls = scenario == VeilScenario.scroll;
+      case VeilScenario.rest ||
+          VeilScenario.scroll ||
+          VeilScenario.grid ||
+          VeilScenario.gridScroll ||
+          VeilScenario.gridBare:
+        _scrolls = switch (scenario) {
+          VeilScenario.scroll ||
+          VeilScenario.gridScroll ||
+          VeilScenario.gridBare => true,
+          _ => false,
+        };
         unawaited(_driver.start());
         await _wait(300);
         _log.counting = true;
@@ -403,6 +427,19 @@ class _VeilBenchState extends State<VeilBench>
         itemBuilder: (_, index) =>
             _album('d' * (index % 6) + '$index', hidden: 2),
       ),
+      VeilScenario.grid ||
+      VeilScenario.gridIdle => GalleryScene(arm: _arm, hidden: 10),
+      VeilScenario.gridScroll => GalleryScene(
+        arm: _arm,
+        hidden: 99,
+        stride: 3,
+        controller: _scroll,
+      ),
+      VeilScenario.gridBare => GalleryScene(
+        arm: _arm,
+        hidden: 0,
+        controller: _scroll,
+      ),
     },
   );
 
@@ -462,7 +499,12 @@ final class _BundleFetcher implements ContentFetcher {
 
   @override
   Future<FetchedContent> fetch(FetchRequest request) async {
-    final asset = _assets[request.descriptor.key];
+    final key = request.descriptor.key;
+    final photos = [..._assets.values];
+    final asset = switch (GalleryScene.pictureOf(key, photos.length)) {
+      final index? => photos[index],
+      null => _assets[key],
+    };
     if (asset == null) {
       throw const FetchFailure.permanent('No such picture in the bundle.');
     }
