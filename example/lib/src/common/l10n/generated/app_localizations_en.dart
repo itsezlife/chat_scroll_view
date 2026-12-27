@@ -4607,6 +4607,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get veiledVideo => 'Self-destructing video';
 
   @override
+  String veiledSeconds(int seconds) {
+    return '${seconds}s';
+  }
+
+  @override
   String get viewOncePhotoHint => 'This photo can only be viewed once.';
 
   @override

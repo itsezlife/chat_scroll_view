@@ -23,16 +23,17 @@ extension MediaSemanticsLabels on MediaStrings {
     _ => fileKind,
   };
 
-  /// The node's label: the kind, then [duration] or [size] where the item
+  /// The node's label: the kind ([name] where it has a name of its own), then [duration] or [size] where the item
   /// has one, then the progress while [loading].
   String label({
     required MediaItemKind kind,
+    String? name,
     Duration? duration,
     int? size,
     bool loading = false,
     double? fraction,
   }) => [
-    kindOf(kind),
+    name ?? kindOf(kind),
     if (duration != null) this.duration(duration),
     if (size != null) this.size(size),
     if (loading) downloadProgress(fraction),

@@ -407,6 +407,7 @@ abstract final class ChromeStringsL10n {
       veiled: VeiledMediaStrings(
         photo: l10n.veiledPhoto,
         video: l10n.veiledVideo,
+        seconds: l10n.veiledSeconds,
       ),
       spent: _spentMedia(l10n),
       header: ChatListHeaderStrings(
@@ -778,6 +779,7 @@ abstract final class ChromeStringsL10n {
       veiled: VeiledMediaStrings(
         photo: l10n.veiledPhoto,
         video: l10n.veiledVideo,
+        seconds: l10n.veiledSeconds,
       ),
       spent: _spentMedia(l10n),
     ),

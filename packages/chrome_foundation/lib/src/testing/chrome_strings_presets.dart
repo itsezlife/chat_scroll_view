@@ -490,9 +490,10 @@ abstract final class ChromeStringsPresets {
       album: 'Album',
       photos: (count) => count == 1 ? '1 photo' : '$count photos',
       media: (count) => '$count media',
-      veiled: const VeiledMediaStrings(
+      veiled: VeiledMediaStrings(
         photo: 'Self-destructing photo',
         video: 'Self-destructing video',
+        seconds: (seconds) => '${seconds}s',
       ),
       spent: const SpentMediaStrings(
         photo: 'Photo has expired',
@@ -864,9 +865,10 @@ abstract final class ChromeStringsPresets {
           '$name sent you a self-destructing photo. Please view it on your phone.',
       videoElsewhere: (name) =>
           '$name sent you a self-destructing video. Please view it on your phone.',
-      veiled: const VeiledMediaStrings(
+      veiled: VeiledMediaStrings(
         photo: 'Self-destructing photo',
         video: 'Self-destructing video',
+        seconds: (seconds) => '${seconds}s',
       ),
       spent: const SpentMediaStrings(
         photo: 'Photo has expired',
@@ -1381,9 +1383,10 @@ abstract final class ChromeStringsPresets {
       photos: (count) =>
           '$count ${_ru(count, 'фотография', 'фотографии', 'фотографий')}',
       media: (count) => '$count медиа',
-      veiled: const VeiledMediaStrings(
+      veiled: VeiledMediaStrings(
         photo: 'Исчезающая фотография',
         video: 'Исчезающее видео',
+        seconds: (seconds) => '$seconds с',
       ),
       spent: const SpentMediaStrings(
         photo: 'Истёкшая фотография',
@@ -1755,9 +1758,10 @@ abstract final class ChromeStringsPresets {
           'Исчезающая фотография. Отправитель: $name. Откройте её на телефоне.',
       videoElsewhere: (name) =>
           'Исчезающее видео. Отправитель: $name. Откройте его на телефоне.',
-      veiled: const VeiledMediaStrings(
+      veiled: VeiledMediaStrings(
         photo: 'Исчезающая фотография',
         video: 'Исчезающее видео',
+        seconds: (seconds) => '$seconds с',
       ),
       spent: const SpentMediaStrings(
         photo: 'Истёкшая фотография',

@@ -4585,6 +4585,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get veiledVideo => 'Исчезающее видео';
 
   @override
+  String veiledSeconds(int seconds) {
+    return '$seconds с';
+  }
+
+  @override
   String get viewOncePhotoHint =>
       'Эту фотографию можно посмотреть только один раз.';
 

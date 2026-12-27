@@ -108,6 +108,7 @@ final class MediaHoverLook {
 /// | Tap on its seek line | moves the position | the same | the same | the same |
 /// | Tap on its speed button | the next speed, or the menu (`MediaRowSpeed.tap`) | the same | the same | the same |
 /// | Tap that would play an item seen or heard once ([actionOf]'s `once`) | opens its own surface, as the viewer | the same | the same | refused: it plays elsewhere |
+/// | Tap on a photo or video that goes after it is opened, not here yet | downloads; while it loads, as [loadingTap] | the same | the same | refused: it opens elsewhere |
 /// | Click cursor over a part ([clickCursor]) | no | no | yes, plain in selection | with a mouse ([hoverNeedsMouse]) |
 /// | Hover ([hover]) | none | none | cell-local highlight, 200 ms | the same, with a mouse |
 /// | Repeated activation ([activationGuard]) | dropped for 400 ms | the same | the same | the same |
@@ -252,6 +253,9 @@ final class MediaGesturePolicy {
     MediaPart.content
         when control != null && control.icon != MediaStatusIcon.cancel =>
       _controlActionOf(control, once),
+    MediaPart.status || MediaPart.content
+        when once == MediaViewOncePlay.elsewhere && !state.status().upload =>
+      MediaPartAction.refuse,
     MediaPart.status => switch (state.status().icon) {
       MediaStatusIcon.download => MediaPartAction.download,
       MediaStatusIcon.cancel => MediaPartAction.cancel,
@@ -266,13 +270,15 @@ final class MediaGesturePolicy {
           ? MediaPartAction.cancel
           : MediaPartAction.none,
     MediaPart.content
-        when fileRow && state.status().icon == MediaStatusIcon.download =>
+        when (fileRow || once != null) &&
+            state.status().icon == MediaStatusIcon.download =>
       MediaPartAction.download,
     MediaPart.content
         when loadingTap == MediaLoadingTap.anywhere &&
             state.transfer.isActive =>
       MediaPartAction.cancel,
-    MediaPart.content when fileRow && state.transfer.isActive =>
+    MediaPart.content
+        when (fileRow || once != null) && state.transfer.isActive =>
       MediaPartAction.none,
     MediaPart.content => MediaPartAction.openViewer,
   };

@@ -5,6 +5,9 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/src/chrome/media_cell_chrome.dart';
 import 'package:message_media/src/chrome/media_chrome_slots.dart';
+import 'package:message_media/src/chrome/media_spoiler_cover.dart';
+import 'package:message_media/src/chrome/media_spoiler_reveal.dart';
+import 'package:message_media/src/chrome/media_veil.dart';
 import 'package:message_media/src/diagnostics/media_build_guard.dart';
 import 'package:message_media/src/diagnostics/media_op.dart';
 import 'package:message_media/src/layout/media_corner_radii.dart';
@@ -52,6 +55,13 @@ import 'package:mpx_core/mpx_core.dart';
 /// control fades with the cell's `MediaControlsScope` (a spoiler's reveal)
 /// and takes no pointer: its taps are the view's body part hits.
 ///
+/// ## Veiled
+///
+/// An item that goes after it is opened (`MediaItem.isVeiled`) draws the
+/// spoiler slot's cover between its picture and its controls, for good: a
+/// flame in the status control's place once it is here, and its corner
+/// (`MediaChromeSlots.veil`). It never plays inline.
+///
 /// ## Uploads
 ///
 /// The status control attaches as a surface that tracks its transfer, so
@@ -84,6 +94,7 @@ class MediaBoxCell extends StatelessWidget {
     this.barsBlurSigma = 24,
     this.skin,
     this.stands = false,
+    this.veil,
     super.key,
   });
 
@@ -103,6 +114,9 @@ class MediaBoxCell extends StatelessWidget {
           downloadContext: data.downloadContext,
           skin: skinOf(data),
           stands: stands,
+          veil: data.item.isVeiled && data.sendState != MediaSendState.failed
+              ? data.chrome?.veil ?? const MediaVeilLook()
+              : null,
         ),
       );
 
@@ -140,7 +154,33 @@ class MediaBoxCell extends StatelessWidget {
       null => stock,
     };
 
+    final veiled = data.item.isVeiled;
     return AssetViewSkin(
+      // Under the badge and the control, over the picture: what it covers is
+      // never seen in the row. A cover that fails is opaque.
+      reveal: veiled
+          ? (context, state, picture) => Stack(
+              fit: StackFit.expand,
+              children: [
+                picture,
+                MediaBuildGuard.run(
+                  MediaBuilder.spoiler,
+                  item: data.item,
+                  correlation: data.correlation,
+                  build: () => (slots?.spoiler ?? MediaSpoilerCover.builder)(
+                    context,
+                    MediaSpoilerData(
+                      chrome: chrome,
+                      reveal: kAlwaysDismissedAnimation,
+                      origin: data.cell.rect.size.center(Offset.zero),
+                      form: slots?.reveal ?? const MediaSpoilerReveal.circle(),
+                    ),
+                  ),
+                  fallback: const ColoredBox(color: Color(0xFF000000)),
+                ),
+              ],
+            )
+          : null,
       badge: (context, state, stock) => guarded(
         MediaBuilder.infoBadge,
         slots?.infoBadge,
@@ -153,6 +193,15 @@ class MediaBoxCell extends StatelessWidget {
         state.transfer,
       )) {
         (MediaSendState.failed, _) when !keepsFailed => const SizedBox.shrink(),
+        _ when veiled && state.status().icon == MediaStatusIcon.none =>
+          _ControlsFade(
+            child: Center(
+              child: MediaVeilDisc(
+                lifetime: data.item.lifetime,
+                look: slots?.veil ?? const MediaVeilLook(),
+              ),
+            ),
+          ),
         (_, AssetTransfer$Sent()) when MediaSentCheck.shownIn(data.block) =>
           _ControlsFade(
             child: guarded(
@@ -228,6 +277,10 @@ class MediaBoxCell extends StatelessWidget {
   /// Whether a video that plays by itself stands on its frame for now.
   final bool stands;
 
+  /// The look of the corner of an item that goes after it is opened, or null
+  /// for no corner.
+  final MediaVeilLook? veil;
+
   /// The picture's own size, when its descriptor knows it.
   Size? get pictureSize => switch (item.descriptor.size) {
     ContentSize(:final width, :final height) => Size(
@@ -283,9 +336,10 @@ class MediaBoxCell extends StatelessWidget {
           devicePixelRatio: devicePixelRatio,
         ),
         status: MediaStatusMode.control(
-          playAction: item.kind == MediaItemKind.video && !autoplay,
+          playAction:
+              item.kind == MediaItemKind.video && !autoplay && !item.isVeiled,
         ),
-        badge: _plays,
+        badge: _plays && !item.isVeiled,
         downloadContext: downloadContext,
         holdsWhileTickersOff: stands,
         skin: skin,
@@ -326,6 +380,23 @@ class MediaBoxCell extends StatelessWidget {
                 ),
               ),
             KeyedSubtree(key: const ValueKey('picture'), child: picture),
+            if (veil case final look?)
+              Align(
+                alignment: Alignment.topLeft,
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    left: MediaLoadingStyleScope.resolve(
+                      context,
+                    ).badge.offset.dx,
+                    top: MediaLoadingStyleScope.resolve(
+                      context,
+                    ).badge.offset.dy,
+                  ),
+                  child: _ControlsFade(
+                    child: MediaVeilCorner(lifetime: item.lifetime, look: look),
+                  ),
+                ),
+              ),
           ],
         ),
       ),

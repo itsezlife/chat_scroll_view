@@ -5,11 +5,18 @@
 /// translation.
 final class VeiledMediaStrings {
   /// Strings with every member given.
-  const VeiledMediaStrings({required this.photo, required this.video});
+  const VeiledMediaStrings({
+    required this.photo,
+    required this.video,
+    required this.seconds,
+  });
 
   /// A photo ("Self-destructing photo").
   final String photo;
 
   /// A video.
   final String video;
+
+  /// How many seconds it stays, over its picture ("10s").
+  final String Function(int seconds) seconds;
 }

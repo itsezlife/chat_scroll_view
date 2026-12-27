@@ -2683,6 +2683,15 @@
   },
   "veiledPhoto": "Исчезающая фотография",
   "veiledVideo": "Исчезающее видео",
+  "veiledSeconds": "{seconds} с",
+  "@veiledSeconds": {
+    "description": "How many seconds a photo or a video stays once opened, over its picture.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "viewOncePhotoHint": "Эту фотографию можно посмотреть только один раз.",
   "viewOnceVideoHint": "Это видео можно посмотреть только один раз.",
   "viewOnceSentPhotoHint": "Фотография исчезнет, как только {name} её посмотрит.",

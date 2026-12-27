@@ -255,6 +255,40 @@ void main() {
       }
     });
 
+    test('a picture opened once: opens where it may, fetched first; where it '
+        'may not, refused', () {
+      const own = MediaViewOncePlay.ownSurface;
+      const elsewhere = MediaViewOncePlay.elsewhere;
+      const none = MediaPartAction.none;
+      const open = MediaPartAction.openViewer;
+      const fetch = MediaPartAction.download;
+      const cancel = MediaPartAction.cancel;
+      const refuse = MediaPartAction.refuse;
+      const android = MediaGesturePolicy.android();
+      const ios = MediaGesturePolicy.ios();
+      const web = MediaGesturePolicy.web();
+      for (final (policy, once, part, state, action) in [
+        (android, own, MediaPart.content, _shown, open),
+        (android, own, MediaPart.status, _shown, open),
+        (android, own, MediaPart.content, _waiting, fetch),
+        (android, own, MediaPart.content, _failed, fetch),
+        (android, own, MediaPart.content, _loading, none),
+        (android, own, MediaPart.status, _loading, cancel),
+        (android, own, MediaPart.content, _sending, none),
+        (ios, own, MediaPart.content, _loading, cancel),
+        (ios, own, MediaPart.content, _waiting, fetch),
+        (web, elsewhere, MediaPart.content, _shown, refuse),
+        (web, elsewhere, MediaPart.status, _shown, refuse),
+        (web, elsewhere, MediaPart.content, _waiting, refuse),
+      ]) {
+        expect(
+          policy.actionOf(part, state, once: once),
+          action,
+          reason: '$policy $part $state',
+        );
+      }
+    });
+
     test('the presets per family, and the guard window', () {
       expect(
         MessageMediaPolicy.forPlatform(TargetPlatform.android).gestures,

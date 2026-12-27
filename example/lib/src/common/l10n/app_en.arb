@@ -1142,6 +1142,7 @@
   "nowPlayingRepeat": "Repeat",
   "veiledPhoto": "Self-destructing photo",
   "veiledVideo": "Self-destructing video",
+  "veiledSeconds": "{seconds}s",
   "viewOncePhotoHint": "This photo can only be viewed once.",
   "viewOnceVideoHint": "This video can only be viewed once.",
   "viewOnceSentPhotoHint": "This photo will disappear after {name} views it once.",

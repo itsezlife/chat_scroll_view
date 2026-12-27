@@ -6950,6 +6950,12 @@ abstract class AppLocalizations {
   /// **'Исчезающее видео'**
   String get veiledVideo;
 
+  /// How many seconds a photo or a video stays once opened, over its picture.
+  ///
+  /// In ru, this message translates to:
+  /// **'{seconds} с'**
+  String veiledSeconds(int seconds);
+
   /// No description provided for @viewOncePhotoHint.
   ///
   /// In ru, this message translates to:

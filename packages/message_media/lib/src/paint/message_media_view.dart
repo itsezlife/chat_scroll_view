@@ -394,7 +394,7 @@ class MessageMediaView extends StatelessWidget {
     final plays = policy.autoplay.plays(cell, block);
     return item.kind == MediaItemKind.round
         ? policy.rows.round.loops(autoplay: plays, lifetime: item.lifetime)
-        : plays;
+        : plays && !item.isVeiled;
   }
 
   MediaCellData? _dataOf(MediaBlock block, MediaCell cell) {

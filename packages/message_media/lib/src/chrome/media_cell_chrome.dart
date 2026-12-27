@@ -254,7 +254,7 @@ class _MediaCellChromeState extends State<MediaCellChrome>
       widget.cell,
       widget.block,
       context: widget.context,
-      spoilerHidden: _hidden,
+      spoilerHidden: _hidden || widget.item.isVeiled,
       smallImage: switch (widget.block) {
         final MediaBlock$LinkPreview card => card.smallMedia,
         _ => false,
@@ -266,6 +266,7 @@ class _MediaCellChromeState extends State<MediaCellChrome>
     final watched = switch (watchBar) {
       final style?
           when widget.item.kind == MediaItemKind.video &&
+              !widget.item.isVeiled &&
               (style.inAlbums || widget.block.cells.length == 1) =>
         style.fractionOf(_watched),
       _ => null,

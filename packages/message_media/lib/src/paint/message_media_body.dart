@@ -1193,7 +1193,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
         cell,
         block,
         context: widget.chromeContext,
-        spoilerHidden: _spoilerHidden(item, cell),
+        spoilerHidden: _spoilerHidden(item, cell) || item.isVeiled,
         smallImage: switch (block) {
           final MediaBlock$LinkPreview card => card.smallMedia,
           _ => false,
@@ -1690,6 +1690,12 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     final audio = widget.policy.rows.audio;
     final kindLabel = strings.label(
       kind: item.kind,
+      name: item.isVeiled
+          ? switch (ChromeStringsScope.chatListOf(context).veiled) {
+              final words when item.kind == MediaItemKind.photo => words.photo,
+              final words => words.video,
+            }
+          : null,
       duration: item.kind.plays ? descriptor.duration : null,
       size: !box || !load.shown
           ? descriptor.byteSize ?? _bindings[item.id]?.descriptor?.byteSize
@@ -1728,7 +1734,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       cell,
       block,
       context: widget.chromeContext,
-      spoilerHidden: hidden,
+      spoilerHidden: hidden || item.isVeiled,
     );
     final onItemMenu = widget.onItemMenu;
     final playback = _playbackOf(item.id);

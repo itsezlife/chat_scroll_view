@@ -557,6 +557,7 @@ abstract final class ChromeStringsSnapshot {
         'viewOnce.videoElsewhere[Ada]': once.videoElsewhere('Ada'),
         'viewOnce.veiled[photo]': once.veiled.photo,
         'viewOnce.veiled[video]': once.veiled.video,
+        'viewOnce.veiled[seconds,10]': once.veiled.seconds(10),
         'viewOnce.sentVoiceHint[Ada]': once.sentVoiceHint('Ada'),
         'viewOnce.sentRoundHint[Ada]': once.sentRoundHint('Ada'),
         'viewOnce.close': once.close,
