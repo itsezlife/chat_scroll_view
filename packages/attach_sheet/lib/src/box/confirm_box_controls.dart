@@ -17,6 +17,7 @@ class ConfirmBoxScope extends InheritedWidget {
   const ConfirmBoxScope({
     required this.box,
     required this.colors,
+    required this.clock,
     required super.child,
     super.key,
   });
@@ -26,6 +27,10 @@ class ConfirmBoxScope extends InheritedWidget {
 
   /// Its colours.
   final ConfirmBoxColors colors;
+
+  /// Moves the particles over its hidden pictures: its own, since a host holds
+  /// the chat's still under it.
+  final MediaSpoilerClock clock;
 
   /// The scope over [context].
   static ConfirmBoxScope of(BuildContext context) =>

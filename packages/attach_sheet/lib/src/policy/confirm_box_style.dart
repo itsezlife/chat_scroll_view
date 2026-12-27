@@ -392,7 +392,7 @@ final class ConfirmBoxStyle {
     footer: ConfirmBoxFooter.line,
     group: ConfirmBoxGroupStyle.$Desktop,
     badges: ConfirmBoxBadgeStyle.$Desktop,
-    spoiler: ConfirmBoxSpoilerStyle.$Desktop,
+    spoiler: MediaSpoilerLook.desktop(),
     single: ConfirmBoxSingleStyle.$Desktop,
     row: ConfirmBoxRowStyle.$Desktop,
     pill: ConfirmBoxPillStyle.$Desktop,
@@ -444,7 +444,7 @@ final class ConfirmBoxStyle {
     footer: ConfirmBoxFooter.island,
     group: ConfirmBoxGroupStyle.$Web,
     badges: null,
-    spoiler: null,
+    spoiler: MediaSpoilerLook.desktop(),
     single: ConfirmBoxSingleStyle.$Web,
     row: ConfirmBoxRowStyle.$Web,
     pill: ConfirmBoxPillStyle.$Desktop,
@@ -542,8 +542,8 @@ final class ConfirmBoxStyle {
   /// What a picture says of itself; null for the mark of an edit alone.
   final ConfirmBoxBadgeStyle? badges;
 
-  /// The cover of a picture under a spoiler; null to show it as it is.
-  final ConfirmBoxSpoilerStyle? spoiler;
+  /// The veil over a picture under a spoiler; null to show it as it is.
+  final MediaSpoilerLook? spoiler;
 
   /// A photo or a video on its own.
   final ConfirmBoxSingleStyle single;
@@ -633,7 +633,7 @@ final class ConfirmBoxStyle {
     ConfirmBoxFooter? footer,
     ConfirmBoxGroupStyle? group,
     ValueGetter<ConfirmBoxBadgeStyle?>? badges,
-    ValueGetter<ConfirmBoxSpoilerStyle?>? spoiler,
+    ValueGetter<MediaSpoilerLook?>? spoiler,
     ConfirmBoxSingleStyle? single,
     ConfirmBoxRowStyle? row,
     ConfirmBoxPillStyle? pill,

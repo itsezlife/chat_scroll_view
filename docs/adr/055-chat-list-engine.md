@@ -145,7 +145,7 @@ style, so the dust of all hidden spoilers is one tile per dust frame and
 the engine keeps each row's laid-out paragraph across rebuilds. A spoiler
 is never revealed by a tap here (the reference opens the chat; the line
 takes no pointer). A hidden thumb is blurred under the media spoiler's
-particles (`MediaSpoilerParticles`, `message_media`) in white at 0.325
+particles (`MediaSpoilerParticles`, `chrome_foundation`) in white at 0.325
 strength, without the play glyph, as in the reference; the thumbs' dust
 follows the same clock through one subscription.
 

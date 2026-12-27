@@ -1,6 +1,6 @@
 import 'dart:ui' show Color;
 
-import 'package:message_media/message_media.dart' show MediaSpoilerLook;
+import 'package:chrome_foundation/chrome_foundation.dart' show MediaSpoilerLook;
 
 /// How the small picture of an edited message is drawn on the composer's bar.
 abstract final class EditPictureTokens {

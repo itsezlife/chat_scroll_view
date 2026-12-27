@@ -1,8 +1,7 @@
 import 'package:flutter/widgets.dart';
-import 'package:message_media/src/policy/message_media_policy.dart';
 
-/// How a spoiler's cover looks: the blur of its copy and the particles
-/// drifting over it.
+/// How a hidden picture looks: the blur of its copy and the particles drifting
+/// over it.
 @immutable
 final class MediaSpoilerLook {
   /// A look of the given blur and particles.
@@ -46,13 +45,6 @@ final class MediaSpoilerLook {
         speed: 5,
         dim: const Color(0x26000000),
       );
-
-  /// The look of [family].
-  factory MediaSpoilerLook.of(MessageMediaPlatform family) => switch (family) {
-    MessageMediaPlatform.android => const MediaSpoilerLook.android(),
-    MessageMediaPlatform.ios => const MediaSpoilerLook.ios(),
-    MessageMediaPlatform.desktop => const MediaSpoilerLook.desktop(),
-  };
 
   /// The blur of the picture's copy, in logical pixels.
   final double blurSigma;

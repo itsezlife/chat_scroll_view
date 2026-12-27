@@ -117,7 +117,6 @@ await ConfirmBox.show(
       ],
       height: sizes.length * 104 - 4,
     ),
-    spoiler: (context, item) => const MyParticles(), // over the blur
   ),
 );
 ```
@@ -218,6 +217,7 @@ derived from a chat's value) is compiled in with
 | Over the limit | shake, key-tap haptic, `captionTooLong`, nothing sent | shake, error haptic, `captionTooLong`, nothing sent |
 | Count bounce | from 0.9 over 180 ms (overshoot) | none: the floating header has the count, its digits rolling |
 | Send menu (long press) | without sound, schedule, caption above; an icon on each | without sound, schedule, when online, caption above; an icon on each |
+| A hidden pick (`AttachGalleryStyle.hidden`) | blurred under particles; the veil fades over 250 ms, and before the viewer opens from a tap on it; back 150 ms after the viewer closed | the same look; fades over 200 ms, a tap opens at once |
 | Overflow | show preview (from two); open in external app (nothing selected), send as file(s), without grouping; spoiler, high / standard quality, caption above: an icon on each, a gap between the groups | send as file(s) (no spoiler), send in HD, without grouping; caption up / down, spoiler: the same |
 | Hidden | schedule with any timer or without the right; caption above without a caption or with a file | same |
 | Confirm box | desktop: 364 wide, previews 308, blocks 10 apart, at most 1280 tall, click outside inert, 200 ms; web: 420 wide, radius 40, previews 384, 30 % overlay, a 48 rise over 0.15 s | |

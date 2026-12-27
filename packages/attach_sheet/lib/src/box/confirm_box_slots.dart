@@ -7,9 +7,9 @@ import 'package:flutter/widgets.dart';
 typedef ItemThumbnailBuilder =
     Widget Function(BuildContext context, AttachItem item);
 
-/// What a host lays over the blurred picture of an item under a spoiler.
+/// What a host hides [picture], that of [item], under.
 typedef ConfirmBoxSpoilerBuilder =
-    Widget Function(BuildContext context, AttachItem item);
+    Widget Function(BuildContext context, AttachItem item, Widget picture);
 
 /// The entries a host adds to the menu of [item], before Delete.
 typedef ConfirmBoxItemEntries =
@@ -42,7 +42,7 @@ final class ConfirmBoxSlots {
   /// More entries for the menu of an item.
   final ConfirmBoxItemEntries? itemEntries;
 
-  /// The particles over the blur of a picture under a spoiler
-  /// (`ConfirmBoxStyle.spoiler`), as large as it is; null for the blur alone.
+  /// Draws a hidden picture, as large as it is, where the box veils them
+  /// (`ConfirmBoxStyle.spoiler`); null for the stock veil in that look.
   final ConfirmBoxSpoilerBuilder? spoiler;
 }

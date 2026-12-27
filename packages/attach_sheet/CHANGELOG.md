@@ -6,6 +6,21 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a hidden picture in the gallery)
+
+- A photo or a video hidden under a spoiler is hidden in the Gallery's grid too:
+  blurred, under drifting particles. It fades in and out as the menu says; a tap
+  uncovers it on its way into the viewer. `AttachGalleryStyle.hidden`
+  (`GalleryHiddenStyle`) has the look, the budget and the times per platform;
+  null draws nothing.
+- The confirm box draws the same without a host's help, on the web too, and no
+  longer blurs its pictures in every frame. **Breaking**: `ConfirmBoxStyle.spoiler`
+  is a `MediaSpoilerLook`, `ConfirmBoxSpoilerStyle` is gone, and
+  `ConfirmBoxSlots.spoiler` gets the picture and takes the place of the whole
+  cover.
+- **Breaking**: `AttachGalleryStyle` takes `hidden`; `ConfirmBoxScope` takes
+  `clock`.
+
 ### Added (a time of the user's own)
 
 - `AttachTimerBox` and `AttachTimerRange`: the timer's menu ends with a time to
@@ -308,7 +323,7 @@ package is pre-1.0.
   caught again on its way. A finger holds it first.
 - Pictures and the box's height settle as a ratio gets known.
 - Pictures show play, their length, GIF, HD, the chosen quality, the timer and a
-  spoiler's blur; `ConfirmBoxSlots.spoiler` lays particles over it.
+  spoiler's cover.
 - The words of the footer are cut only where they do not fit in the row.
 - `ConfirmBoxStyle.group`, `badges` and `spoiler` hold the values.
 - Breaking: `ConfirmBoxStyle.reorders`, `AttachSheetPolicy.boxReorder` and

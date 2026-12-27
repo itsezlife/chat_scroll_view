@@ -6,7 +6,6 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_md/flutter_md.dart' show MarkdownWidget;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:message_media/message_media.dart' show MediaBakedBlur;
 
 import 'chat_list_support.dart';
 

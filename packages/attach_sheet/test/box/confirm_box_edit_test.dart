@@ -36,6 +36,9 @@ Future<ConfirmBoxRig> _open(
   isReplacing: true,
   intake: intake,
   saveDenial: saveDenial,
+  // Without the particles of a hidden picture, which never settle.
+  wrap: (app) =>
+      ChromeMotionScope(speed: ChromeMotionSpeed.instant, child: app),
   files: [
     if (isFile) ConfirmBoxRig.doc('d.pdf') else ConfirmBoxRig.photo('a.jpg'),
   ],

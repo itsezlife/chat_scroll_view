@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_box_album.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -134,37 +133,5 @@ void main() {
       family: const AttachSheetPolicy.web(),
     );
     expect(slots.groupLayout, isNull);
-    expect(slots.spoiler, isNull);
-  });
-
-  testWidgets('particles move over a hidden picture, and stand still with '
-      'less motion', (tester) async {
-    final context = await pump(tester);
-    final slots = ChatBoxAlbum.slotsOf(
-      context,
-      MessageMediaPolicy.forPlatform(TargetPlatform.macOS),
-      family: const AttachSheetPolicy.desktop(),
-    );
-    const item = AttachItem(
-      id: AttachItemId('a'),
-      source: AttachSource.captured('a'),
-      kind: AttachKind.photo,
-    );
-    for (final (speed, moves) in [
-      (ChromeMotionSpeed.normal, true),
-      (ChromeMotionSpeed.instant, false),
-    ]) {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ChromeMotionScope(
-            speed: speed,
-            child: Builder(builder: (context) => slots.spoiler!(context, item)),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(tester.binding.hasScheduledFrame, moves);
-      expect(find.byType(MediaSpoilerParticles), findsOneWidget);
-    }
   });
 }

@@ -8,8 +8,6 @@ import 'package:content_model/content_model.dart' as model;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_md/flutter_md.dart';
-import 'package:message_media/message_media.dart'
-    show MediaBakedBlur, MediaSpoilerLook, MediaSpoilerParticles;
 import 'package:mpx_core/mpx_core.dart'
     show AssetPreset, PlaybackClock, PlaybackSubscription;
 

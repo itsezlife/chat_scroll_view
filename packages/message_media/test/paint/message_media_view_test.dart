@@ -5,6 +5,7 @@
 /// producer is a `FakeAssetProducer`.
 library;
 
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';

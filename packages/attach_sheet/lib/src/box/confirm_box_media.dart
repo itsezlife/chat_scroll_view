@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/box/confirm_box_album.dart';
 import 'package:attach_sheet/src/box/confirm_box_controls.dart';
@@ -50,21 +48,22 @@ class ConfirmBoxMedia extends StatelessWidget {
             child: ExcludeSemantics(
               child: ClipRect(
                 key: ValueKey('confirm-box-cover-${item.id}'),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ImageFiltered(
-                      imageFilter: ui.ImageFilter.blur(
-                        sigmaX: spoiler.blur,
-                        sigmaY: spoiler.blur,
-                        tileMode: TileMode.clamp,
+                child: switch (slots.spoiler) {
+                  final build? => build(context, item, thumb),
+                  // As large as at rest while a drag shrinks it: blurred once.
+                  null => FittedBox(
+                    fit: BoxFit.cover,
+                    child: SizedBox.fromSize(
+                      size: size,
+                      child: MediaSpoilerVeil(
+                        clock: ConfirmBoxScope.of(context).clock,
+                        seed: item.id.hashCode,
+                        look: spoiler,
+                        child: thumb,
                       ),
-                      child: thumb,
                     ),
-                    ColoredBox(color: spoiler.dim),
-                    ?slots.spoiler?.call(context, item),
-                  ],
-                ),
+                  ),
+                },
               ),
             ),
           ),

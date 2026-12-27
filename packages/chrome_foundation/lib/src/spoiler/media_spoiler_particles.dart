@@ -1,19 +1,19 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:chrome_foundation/src/spoiler/media_spoiler_look.dart';
+import 'package:chrome_foundation/src/spoiler/media_spoiler_quality.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
-import 'package:message_media/src/chrome/media_spoiler_look.dart';
-import 'package:message_media/src/chrome/media_spoiler_quality.dart';
 
 /// The particles of a spoiler cover, alone: [look]'s particles at places
 /// and drifts seeded by [seed], moved to [elapsed], filling the box they are
 /// given.
 ///
-/// `MediaSpoilerCover` lays them over its blurred copy; a surface that
-/// draws its own blurred picture (a small thumb of a hidden item) lays them
-/// over that, so every hidden picture moves alike. The time is the caller's:
+/// `MediaSpoilerVeil` lays them over its blurred picture; a surface that draws
+/// one of its own (a small thumb of a hidden item) lays them over that, so
+/// every hidden picture moves alike. The time is the caller's:
 /// one clock feeds any number of them. They repaint on [elapsed], never
 /// rebuild; a time that stands still keeps them still.
 ///

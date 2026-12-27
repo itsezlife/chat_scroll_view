@@ -1,13 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:attach_sheet/attach_sheet.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_spoiler_dust.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/message_media.dart';
 
 /// An album in the send box as the chat draws it once it is sent: the mosaic
-/// of the message, and the particles over what is hidden.
+/// of the message.
 abstract final class ChatBoxAlbum {
   /// The parts of the box of [family] for a chat whose messages are laid out by
   /// [media]. The web's box keeps its strip.
@@ -18,7 +17,6 @@ abstract final class ChatBoxAlbum {
   }) {
     if (family is AttachSheetPolicy$Web) return const ConfirmBoxSlots();
     final text = MediaLayoutText.of(context);
-    final look = MediaSpoilerLook.of(media.family);
     return ConfirmBoxSlots(
       groupLayout: switch (media.layoutStep) {
         MediaLayoutPolicy(:final mosaicAlgorithm) => (sizes, width) => _arrange(
@@ -29,8 +27,6 @@ abstract final class ChatBoxAlbum {
         ),
         _ => null,
       },
-      spoiler: (context, item) =>
-          ChatSpoilerDust(look: look, seed: item.id.hashCode),
     );
   }
 

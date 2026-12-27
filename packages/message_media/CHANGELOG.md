@@ -16,6 +16,11 @@ this package is pre-1.0.
   stand still while a host pauses it and while a viewer has their picture.
 - `MediaSpoilerQuality`: a budget for the particles, with a preset for a fast,
   a middling and a slow device (`MediaSpoilerCover.builderOf`).
+- **Breaking**: `MediaSpoilerLook` and `MediaSpoilerParticles` come from
+  `chrome_foundation`, with the veil itself (`MediaSpoilerVeil`); the attach
+  sheet draws the same one. `MediaSpoilerLook.of(platform)` is
+  `platform.spoilerLook`. `ContentSpoilerClock` moves a veil of the host's own
+  with the covers of the chat.
 - `MediaCoverFade` and `MediaCoverFadeScope`: a surface that flies a cover lets
   it draw itself faded.
 

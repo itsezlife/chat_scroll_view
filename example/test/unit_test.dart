@@ -531,6 +531,8 @@ import 'feature/media_editor/model/editor_typefaces_test.dart'
     as editor_typefaces_test;
 import 'feature/media_editor/widget/app_editor_skin_test.dart'
     as app_editor_skin_test;
+import 'feature/media_editor/widget/chat_edit_picture_test.dart'
+    as chat_edit_picture_test;
 import 'feature/media_editor/widget/chat_media_edit_screen_test.dart'
     as chat_media_edit_screen_test;
 import 'feature/media_editor/widget/editor_emoji_panel_test.dart'
@@ -2128,6 +2130,10 @@ void main() {
   group(
     'feature/media_editor/widget/app_editor_skin_test.dart',
     app_editor_skin_test.main,
+  );
+  group(
+    'feature/media_editor/widget/chat_edit_picture_test.dart',
+    chat_edit_picture_test.main,
   );
   group(
     'feature/media_editor/widget/chat_media_edit_screen_test.dart',

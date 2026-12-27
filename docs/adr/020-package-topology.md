@@ -354,3 +354,14 @@ permission with the cues.
 the record control and the full player read the rights themselves. It has no
 edge to `chat_outbox`: a recorded take reaches the outbox through a callback
 the host feeds.
+
+## Amendment (2026-12-28, veil-performance): the veil of a hidden picture
+
+`chrome_foundation` gains the veil drawn over a hidden picture (the baked blur,
+the particles, their looks and budget). No edge changes: `message_media` and
+`attach_sheet` both depend on it already, and it stays a leaf, so the clock is a
+seam (`MediaSpoilerClock`) that each binds to its asset scope's clock.
+
+`attach_sheet` does not take the veil from `message_media`: the picker would
+then depend on the chat viewport. A second implementation in `attach_sheet`, or
+a re-export, is not allowed (rules above).

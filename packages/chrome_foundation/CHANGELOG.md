@@ -6,6 +6,14 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a hidden picture)
+
+- `MediaSpoilerVeil`: any picture blurred once under drifting particles, with a
+  look per platform (`MediaSpoilerLook`) and a budget (`MediaSpoilerQuality`).
+  All veils of a surface move by one clock the host gives (`MediaSpoilerClock`),
+  and one that is not seen asks for no frames. Its parts, `MediaBakedBlur` and
+  `MediaSpoilerParticles`, are there for a surface that lays them itself.
+
 ### Added (the cards at the top of a list)
 
 - `GlassMaterial.topTabs` and `topPanel`, in the colours of

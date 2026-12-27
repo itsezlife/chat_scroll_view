@@ -37,6 +37,7 @@ import 'files/intake_items_test.dart' as intake_items_test;
 import 'gallery/gallery_access_state_test.dart' as gallery_access_state_test;
 import 'gallery/gallery_banner_test.dart' as gallery_banner_test;
 import 'gallery/gallery_captures_test.dart' as gallery_captures_test;
+import 'gallery/gallery_hidden_cell_test.dart' as gallery_hidden_cell_test;
 import 'gallery/gallery_page_test.dart' as gallery_page_test;
 import 'gallery/gallery_waiting_test.dart' as gallery_waiting_test;
 import 'header/attach_floating_header_test.dart' as attach_floating_header_test;
@@ -111,6 +112,7 @@ void main() {
   );
   group('gallery/gallery_banner_test.dart', gallery_banner_test.main);
   group('gallery/gallery_captures_test.dart', gallery_captures_test.main);
+  group('gallery/gallery_hidden_cell_test.dart', gallery_hidden_cell_test.main);
   group('gallery/gallery_page_test.dart', gallery_page_test.main);
   group('gallery/gallery_waiting_test.dart', gallery_waiting_test.main);
   group(

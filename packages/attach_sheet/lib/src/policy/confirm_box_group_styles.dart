@@ -294,34 +294,3 @@ final class ConfirmBoxBadgeStyle {
   @override
   int get hashCode => Object.hash(play, playIcon, kind, info, room);
 }
-
-/// The cover of a picture that goes under a spoiler: a blur of it, under the
-/// host's particles (`ConfirmBoxSlots.spoiler`).
-@immutable
-final class ConfirmBoxSpoilerStyle {
-  /// Every value given.
-  const ConfirmBoxSpoilerStyle({required this.blur, required this.dim});
-
-  /// A blur of 20 under a light shade.
-  static const ConfirmBoxSpoilerStyle $Desktop = ConfirmBoxSpoilerStyle(
-    blur: 20,
-    dim: Color(0x26000000),
-  );
-
-  /// The blur, in logical pixels.
-  final double blur;
-
-  /// The shade over it.
-  final Color dim;
-
-  /// This with some values changed.
-  ConfirmBoxSpoilerStyle copyWith({double? blur, Color? dim}) =>
-      ConfirmBoxSpoilerStyle(blur: blur ?? this.blur, dim: dim ?? this.dim);
-
-  @override
-  bool operator ==(Object other) =>
-      other is ConfirmBoxSpoilerStyle && other.blur == blur && other.dim == dim;
-
-  @override
-  int get hashCode => Object.hash(blur, dim);
-}

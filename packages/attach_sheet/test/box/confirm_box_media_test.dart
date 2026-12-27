@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
@@ -75,6 +76,10 @@ void main() {
       spoiler: spoiler,
     ),
   );
+
+  // Without the particles, which never settle.
+  Widget unmoving(Widget app) =>
+      ChromeMotionScope(speed: ChromeMotionSpeed.instant, child: app);
 
   String orderOf(ConfirmBoxRig rig) =>
       rig.box.selection.items.map((item) => item.facts.name![0]).join();
@@ -347,6 +352,7 @@ void main() {
       final rig = await open(
         tester,
         caption: const content.RichText.plain('all'),
+        wrap: unmoving,
       );
       final selection = rig.box.selection;
       final [a, b, c] = selection.items.toList();
@@ -394,7 +400,7 @@ void main() {
       files: files,
       chatKey: 'c1',
     );
-    final rig = await open(tester);
+    final rig = await open(tester, wrap: unmoving);
     final selection = rig.box.selection;
     session().follow(selection);
     final [a, b, c] = selection.items.toList();
@@ -614,7 +620,7 @@ void main() {
     for (final (name, change, isHigh, marks, seen) in cases) {
       for (final names in ['a', 'ab']) {
         testWidgets('$name, of ${names.length}', (tester) async {
-          final rig = await open(tester, names: names);
+          final rig = await open(tester, names: names, wrap: unmoving);
           rig.box.panel.options.value = SendOptions(highQuality: isHigh);
           final id = rig.box.selection.items.first.id;
           rig.box.selection.update(id, change);
@@ -663,11 +669,39 @@ void main() {
       expect(_key('confirm-box-length-$id'), findsNothing);
     });
 
-    testWidgets('the cover has the particles of the host, and goes as the '
+    testWidgets('a hidden picture is blurred once, moves by the clock of the '
+        'box, and is not blurred again as a drag shrinks it', (tester) async {
+      final rig = await open(tester);
+      for (final item in rig.box.selection.items.toList()) {
+        rig.box.selection.update(item.id, (i) => i.copyWith(spoiler: true));
+      }
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      final veils = find.byType(MediaSpoilerVeil);
+      expect(veils, findsNWidgets(3));
+      expect(
+        tester.widget<MediaSpoilerVeil>(veils.first).look,
+        rig.box.style.spoiler,
+      );
+      var made = 0;
+      ui.Image.onCreate = (_) => made++;
+      addTearDown(() => ui.Image.onCreate = null);
+      final mouse = await grab(tester, 'a');
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(made, 0);
+      await mouse.up();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpWidget(const SizedBox());
+      expect(tester.binding.transientCallbackCount, 0);
+    });
+
+    testWidgets('a cover of the host stands in for it, and goes as the '
         'picture is lifted', (tester) async {
       final rig = await open(
         tester,
-        spoiler: (_, item) => SizedBox(key: ValueKey('dust-${item.id}')),
+        spoiler: (_, item, _) => SizedBox(key: ValueKey('dust-${item.id}')),
       );
       final id = rig.box.selection.items.first.id;
       rig.box.selection.update(id, (item) => item.copyWith(spoiler: true));
@@ -691,13 +725,13 @@ void main() {
     });
   });
 
-  testWidgets('the web keeps its strip: nothing moves, nothing is said', (
-    tester,
-  ) async {
+  testWidgets('the web keeps its strip: nothing moves, nothing is said but '
+      'that a picture is hidden', (tester) async {
     final rig = await open(
       tester,
       policy: const AttachSheetPolicy.web(),
       layout: null,
+      wrap: unmoving,
     );
     final id = rig.box.selection.items.first.id;
     rig.box.selection.update(
@@ -716,7 +750,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(orderOf(rig), 'abc');
     expect(_key('confirm-box-play-$id'), findsNothing);
-    expect(_key('confirm-box-cover-$id'), findsNothing);
+    expect(_key('confirm-box-cover-$id'), findsOneWidget);
   });
 
   group('the words of the footer', () {

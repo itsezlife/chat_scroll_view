@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:message_media/src/bubble/media_bubble_composition.dart';
@@ -30,7 +31,14 @@ enum MessageMediaPlatform {
   ios,
 
   /// macOS, Windows and Linux.
-  desktop,
+  desktop;
+
+  /// How its hidden pictures look.
+  MediaSpoilerLook get spoilerLook => switch (this) {
+    android => const MediaSpoilerLook.android(),
+    ios => const MediaSpoilerLook.ios(),
+    desktop => const MediaSpoilerLook.desktop(),
+  };
 }
 
 /// How a chat lays out and draws message media, with each platform's

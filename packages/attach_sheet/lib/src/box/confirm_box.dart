@@ -8,6 +8,7 @@ import 'package:attach_sheet/src/box/confirm_box_previews.dart';
 import 'package:attach_sheet/src/box/confirm_box_slots.dart';
 import 'package:attach_sheet/src/drop/attach_drop_overlay.dart';
 import 'package:attach_sheet/src/panel/attach_panel.dart';
+import 'package:attach_sheet/src/panel/attach_spoiler_clock.dart';
 import 'package:attach_sheet/src/policy/attach_panel_style.dart';
 import 'package:attach_sheet/src/policy/confirm_box_shortcut.dart';
 import 'package:attach_sheet/src/policy/confirm_box_style.dart';
@@ -16,6 +17,7 @@ import 'package:attach_sheet/src/sheet/attach_outcome.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mpx_core/mpx_core.dart' show PlaybackClock;
 import 'package:mpx_editor/mpx_editor.dart' show EditShortcut;
 
 /// The **confirm box**: the desktop and web modal every intake route leads
@@ -131,6 +133,7 @@ class ConfirmBoxView extends StatefulWidget {
 class _ConfirmBoxViewState extends State<ConfirmBoxView> {
   final FocusNode _$keys = FocusNode(debugLabel: 'ConfirmBox');
   final GlobalKey _$scope = GlobalKey();
+  final PlaybackClock _$clock = PlaybackClock();
 
   ConfirmBoxController get _box => widget.controller;
   ConfirmBoxStyle get _style => _box.style;
@@ -154,6 +157,7 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
     _box.panel.options.removeListener(_rebuild);
     _box.remember.removeListener(_rebuild);
     _$keys.dispose();
+    _$clock.dispose();
     super.dispose();
   }
 
@@ -364,6 +368,7 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
     return ConfirmBoxScope(
       box: _box,
       colors: colors,
+      clock: AttachSpoilerClock(_$clock),
       child: _box.popup?.wrapPage(context, page) ?? page,
     );
   }

@@ -147,8 +147,9 @@ give the `spoiler` and `options` hit parts' rects.
 
 ### What a cover costs
 
-The copy is blurred once, into a small image (`MediaBakedBlur`, for any picture
-that stands still), and all particles are one draw. Every cover moves by the
+The cover is `chrome_foundation`'s `MediaSpoilerVeil`: the copy is blurred once,
+into a small image, and all particles are one draw. A host's own hidden picture
+takes the same veil with `ContentSpoilerClock.of(context)`. Every cover moves by the
 content scope's clock, so they share one ticker and stand still while the host
 pauses it: hold the clock (`PlaybackActivity.holdOverlay`) under what covers the
 chat. A cover fades itself, on a reveal and on the way to a viewer

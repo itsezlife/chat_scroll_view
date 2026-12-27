@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// How much a spoiler's cover may cost: a budget over what its look asks for.
+/// How much hiding a picture may cost: a budget over what its look asks for.
 ///
 /// The cover looks the same standing still at any of them, but for the number
 /// of its particles. A host that knows the device gives its class:
@@ -10,14 +10,6 @@ import 'package:flutter/foundation.dart';
 /// | [MediaSpoilerQuality.high] | 900 | all | 60 times a second |
 /// | [MediaSpoilerQuality.average] | 600 | all | 30 times a second |
 /// | [MediaSpoilerQuality.low] | 300 | half | 30 times a second |
-///
-/// ```dart
-/// policy.copyWith(
-///   chrome: policy.chrome.copyWith(
-///     spoiler: MediaSpoilerCover.builderOf(const MediaSpoilerQuality.low()),
-///   ),
-/// );
-/// ```
 @immutable
 final class MediaSpoilerQuality {
   /// A budget of the given limits.

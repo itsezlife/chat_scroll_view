@@ -1,12 +1,10 @@
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
-import 'package:message_media/src/chrome/media_baked_blur.dart';
+import 'package:message_media/src/chrome/content_spoiler_clock.dart';
 import 'package:message_media/src/chrome/media_chrome_slots.dart';
 import 'package:message_media/src/chrome/media_cover_fade.dart';
-import 'package:message_media/src/chrome/media_spoiler_look.dart';
-import 'package:message_media/src/chrome/media_spoiler_particles.dart';
-import 'package:message_media/src/chrome/media_spoiler_quality.dart';
 import 'package:message_media/src/chrome/media_spoiler_reveal.dart';
 import 'package:message_media/src/chrome/media_viewer_fade.dart';
 import 'package:message_media/src/layout/media_corner_radii.dart';
@@ -18,13 +16,13 @@ import 'package:mpx_core/mpx_core.dart';
 /// reveal says (a hole grown from the touch point, or a fade).
 ///
 /// The copy is the same cache entry as the picture under it, at the same
-/// decode, so it costs no second download or decode; it is blurred once, into a
-/// small image ([MediaBakedBlur]).
+/// decode, so it costs no second download or decode; it is blurred once
+/// ([MediaSpoilerVeil]).
 ///
 /// The particles of every cover move by the one clock of the content scope, as
 /// often as [quality] says. They stand still while that is paused (a host
 /// pauses it under whatever covers the chat), under reduce motion, while
-/// tickers are off, and while a viewer has the picture. Two covers of one item
+/// tickers are off, off the screen, and while a viewer has the picture. Two covers of one item
 /// have them in the same places.
 ///
 /// A fade costs it no layer: neither a reveal's nor one a surface offers
@@ -68,7 +66,7 @@ class MediaSpoilerCover extends StatefulWidget {
       reveal = data.reveal,
       origin = data.origin,
       form = data.form,
-      look = MediaSpoilerLook.of(data.chrome.family),
+      look = data.chrome.family.spoilerLook,
       downloadContext = data.chrome.downloadContext,
       takesFade = false;
 
@@ -117,50 +115,23 @@ class MediaSpoilerCover extends StatefulWidget {
 }
 
 class _MediaSpoilerCoverState extends State<MediaSpoilerCover> {
-  final ValueNotifier<Duration> _elapsed = ValueNotifier(Duration.zero);
-  PlaybackClock? _clock;
-  PlaybackSubscription? _ticks;
   MediaCoverFade? _offered;
   late Animation<double> _opacity;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _follow(anew: false);
     _fade();
   }
 
   @override
   void didUpdateWidget(MediaSpoilerCover oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.quality != widget.quality) _follow(anew: true);
     if (oldWidget.reveal != widget.reveal ||
         oldWidget.form != widget.form ||
         oldWidget.takesFade != widget.takesFade) {
       _fade();
     }
-  }
-
-  void _follow({required bool anew}) {
-    final clock = ContentAssetProvider.of(context).clock;
-    final moves =
-        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false) &&
-        TickerMode.valuesOf(context).enabled &&
-        !MediaViewerSourceScope.awayOf(context);
-    if (anew || !moves || clock != _clock) {
-      _ticks?.cancel();
-      _ticks = null;
-    }
-    _clock = clock;
-    if (!moves || _ticks != null) return;
-    // The clock's time, not the cover's own: another cover of the item, on a
-    // surface that takes over from its row, has its particles where this one
-    // has them.
-    _elapsed.value = clock.now;
-    _ticks = clock.follow(
-      (now) => _elapsed.value = now,
-      frameInterval: widget.quality.frameInterval,
-    );
   }
 
   void _fade() {
@@ -187,15 +158,7 @@ class _MediaSpoilerCoverState extends State<MediaSpoilerCover> {
   }
 
   @override
-  void dispose() {
-    _ticks?.cancel();
-    _elapsed.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final look = widget.look;
     final copy = MediaBoxCell(item: widget.item, size: widget.size);
     final away = MediaViewerSourceScope.awayOf(context);
     return AnimatedBuilder(
@@ -212,39 +175,28 @@ class _MediaSpoilerCoverState extends State<MediaSpoilerCover> {
         ),
         child: child,
       ),
-      // The particles repaint often: the rest of the row does not with them.
-      child: RepaintBoundary(
-        child: SizedBox.fromSize(
-          size: widget.size,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              MediaBakedBlur(
-                sigma: look.blurSigma,
-                dim: look.dim,
-                opacity: _opacity,
-                child: TickerMode(
-                  enabled: !away,
-                  child: ContentAssetView(
-                    content: widget.item.descriptor.key,
-                    preset: copy.presetOf(
-                      AssetFit.cover,
-                      animate: false,
-                      devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-                    ),
-                    downloadContext: widget.downloadContext,
-                    holdsWhileTickersOff: away,
-                  ),
-                ),
+      child: SizedBox.fromSize(
+        size: widget.size,
+        child: MediaSpoilerVeil(
+          clock: ContentSpoilerClock.of(context),
+          seed: widget.item.id.hashCode,
+          look: widget.look,
+          quality: widget.quality,
+          opacity: _opacity,
+          moves:
+              !away && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false),
+          child: TickerMode(
+            enabled: !away,
+            child: ContentAssetView(
+              content: widget.item.descriptor.key,
+              preset: copy.presetOf(
+                AssetFit.cover,
+                animate: false,
+                devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
               ),
-              MediaSpoilerParticles(
-                look: look,
-                seed: widget.item.id.hashCode,
-                elapsed: _elapsed,
-                quality: widget.quality,
-                opacity: _opacity,
-              ),
-            ],
+              downloadContext: widget.downloadContext,
+              holdsWhileTickersOff: away,
+            ),
           ),
         ),
       ),

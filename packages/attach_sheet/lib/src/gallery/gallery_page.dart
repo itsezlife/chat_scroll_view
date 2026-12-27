@@ -14,6 +14,7 @@ import 'package:attach_sheet/src/gallery/gallery_access_state.dart';
 import 'package:attach_sheet/src/gallery/gallery_banner.dart';
 import 'package:attach_sheet/src/gallery/gallery_captures.dart';
 import 'package:attach_sheet/src/gallery/gallery_fast_scroll.dart';
+import 'package:attach_sheet/src/gallery/gallery_hidden_cell.dart';
 import 'package:attach_sheet/src/gallery/gallery_shot_save.dart';
 import 'package:attach_sheet/src/gallery/gallery_strip_album.dart';
 import 'package:attach_sheet/src/header/attach_floating_header.dart';
@@ -302,6 +303,8 @@ class _GalleryViewState extends State<GalleryView>
     skipTraversal: true,
   );
   final LibraryGridLookup _$lookup = LibraryGridLookup();
+  // The hidden item the viewer was opened on, bare until it closes.
+  final ValueNotifier<AttachItemId?> _$opened = ValueNotifier(null);
   ScrollController? _$ownController;
 
   AttachSelection get _selection => widget.panel.selection;
@@ -330,7 +333,21 @@ class _GalleryViewState extends State<GalleryView>
       // A picked cell draws its picture smaller, centred in the cell.
       scale: policy.selectedImageScale,
       scaled: () => widget.panel.selection.contains(item.id),
-      child: _deniedTap(item, _deniedMark(context, asset)),
+      child: switch (_look.hidden) {
+        final hidden? => Stack(
+          fit: StackFit.expand,
+          children: [
+            GalleryHiddenCell(
+              id: item.id,
+              selection: _selection,
+              opened: _$opened,
+              style: hidden,
+            ),
+            _deniedTap(item, _deniedMark(context, asset)),
+          ],
+        ),
+        null => _deniedTap(item, _deniedMark(context, asset)),
+      },
     );
   }
 
@@ -666,6 +683,7 @@ class _GalleryViewState extends State<GalleryView>
   // A viewer closed: the camera's may take its lone shot back, unless it
   // closed with a send (the sheet closes it), which carries the shot.
   void _viewerClosed() {
+    if (mounted) _$opened.value = null;
     if (_surfaceOpen && widget.panel.sent == null) _$shots?.viewerClosed();
   }
 

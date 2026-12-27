@@ -1,4 +1,5 @@
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
@@ -18,6 +19,7 @@ final class AttachGalleryStyle {
     required this.cameraDeniedRow,
     required this.state,
     required this.cameraIcon,
+    required this.hidden,
   });
 
   /// A cell without its picture and an idle check are a light dimming of the
@@ -76,6 +78,14 @@ final class AttachGalleryStyle {
       scale: _button,
     ),
     cameraIcon: AttachCameraIconStyle(size: 24, top: 7, end: 7),
+    hidden: GalleryHiddenStyle(
+      look: MediaSpoilerLook.android(),
+      toggle: Duration(milliseconds: 250),
+      curve: Curves.ease,
+      openDelay: Duration(milliseconds: 250),
+      returnDelay: Duration(milliseconds: 150),
+      returnFade: Duration(milliseconds: 250),
+    ),
   );
 
   /// A cell without its picture keeps the theme's placeholder and an idle
@@ -124,6 +134,14 @@ final class AttachGalleryStyle {
       scale: null,
     ),
     cameraIcon: AttachCameraIconStyle(size: 24, top: 2, end: 3),
+    hidden: GalleryHiddenStyle(
+      look: MediaSpoilerLook.ios(),
+      toggle: Duration(milliseconds: 200),
+      curve: Curves.easeInOut,
+      openDelay: Duration.zero,
+      returnDelay: Duration.zero,
+      returnFade: Duration(milliseconds: 300),
+    ),
   );
 
   // 0.98 in 80 ms, back in 350 ms with an overshoot of 1.2.
@@ -152,6 +170,47 @@ final class AttachGalleryStyle {
 
   /// The icon over the camera cell's live picture.
   final AttachCameraIconStyle cameraIcon;
+
+  /// A cell whose item goes hidden; null to show its picture as it is.
+  final GalleryHiddenStyle? hidden;
+}
+
+/// The veil over a cell whose item goes hidden: its look, and how it fades as
+/// the item is hidden, shown again and opened in the viewer.
+@immutable
+final class GalleryHiddenStyle {
+  /// Every value given, on the budget of a fast device by default.
+  const GalleryHiddenStyle({
+    required this.look,
+    required this.toggle,
+    required this.curve,
+    required this.openDelay,
+    required this.returnDelay,
+    required this.returnFade,
+    this.quality = const MediaSpoilerQuality.high(),
+  });
+
+  /// The blur and the particles.
+  final MediaSpoilerLook look;
+
+  /// What the particles may cost.
+  final MediaSpoilerQuality quality;
+
+  /// How long it fades in or out.
+  final Duration toggle;
+
+  /// The curve of its fades.
+  final Curve curve;
+
+  /// How long a tap waits for it to fade before the viewer opens; zero opens at
+  /// once, from the bare picture.
+  final Duration openDelay;
+
+  /// How long it waits before it comes back, once the viewer has left the item.
+  final Duration returnDelay;
+
+  /// How long it takes to come back.
+  final Duration returnFade;
 }
 
 /// The measures of a banner over the grid: words, then one button.

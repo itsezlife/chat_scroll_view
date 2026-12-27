@@ -1,10 +1,10 @@
 import 'package:chat_composer/chat_composer.dart';
-import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_spoiler_dust.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/model/edit_picture_tokens.dart';
+import 'package:chrome_foundation/chrome_foundation.dart' show MediaSpoilerVeil;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
-import 'package:message_media/message_media.dart' show MediaBakedBlur;
+import 'package:message_media/message_media.dart' show ContentSpoilerClock;
 
 /// The picture of an edited message on the composer's bar, drawn from the
 /// app's asset cache; a hidden one under a small spoiler.
@@ -32,18 +32,11 @@ abstract final class ChatEditPicture {
       onEdit: onEdit,
       builder: picture,
       veil: item.spoiler
-          ? (context) => Stack(
-              fit: StackFit.expand,
-              children: [
-                MediaBakedBlur(
-                  sigma: EditPictureTokens.spoiler.blurSigma,
-                  child: picture(context),
-                ),
-                ChatSpoilerDust(
-                  look: EditPictureTokens.spoiler,
-                  seed: item.id.hashCode,
-                ),
-              ],
+          ? (context) => MediaSpoilerVeil(
+              clock: ContentSpoilerClock.of(context),
+              seed: item.id.hashCode,
+              look: EditPictureTokens.spoiler,
+              child: picture(context),
             )
           : null,
     );
