@@ -176,7 +176,10 @@ void main() {
     );
 
     made.environment = environment();
-    expect(made.viewport.selection.selectionAllowed, isNull);
+    expect(
+      made.viewport.selection.selectionAllowed?.call(1),
+      ChatSelectionAllowed.full,
+    );
   });
 
   test('a chat whose changes were missed while it opened looks for its first '
