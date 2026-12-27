@@ -108,6 +108,33 @@ void main() {
     });
   }
 
+  test('a row brings the file of a voice to the device, and says so', () async {
+    final dependencies = await start(
+      SoundPlatform.android,
+      FakePlayerBackend(),
+    );
+    for (final sound in BundledSounds.all) {
+      // A round video is drawn, by a decoder no test has.
+      if (sound.kind == MediaItemKind.round) continue;
+      final row = dependencies.assets.media.attach(
+        sound.key.mediaKey,
+        const AssetSpec(pixelWidth: 132, pixelHeight: 132),
+        const AssetProfile(),
+      );
+      addTearDown(row.detach);
+      expect(row.transfer, isNot(AssetTransfer.none), reason: sound.name);
+      for (var i = 0; i < 100 && row.transfer != AssetTransfer.none; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(
+        row.transfer,
+        AssetTransfer.none,
+        reason: '${sound.name}: ${row.lastError}',
+      );
+      expect(row.lastError, isNull, reason: sound.name);
+    }
+  });
+
   test('the user\'s own voice plays from its file, which no server has '
       'yet', () async {
     final dependencies = await start(

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A row that plays is told of its position every frame, not twenty times a second (`ChatItemPlayback(interval:)`).
+- `RecordPreviewSlot` tells no level of its sound.
 - The record control dictates where the host's session offers it (`RecordSession.dictationFor`): `ChatRecordState.dictation` is the offer, a dictation has the panel of a recording, and the button dictates in place of a voice message the chat forbids. The words so far are in the phase, for a host to draw.
 - `ViewOnceController.open` gives a `ViewOnceOpening`: opened, refused for a `ViewOnceRefusal`, or ignored while another one is open or on its way. **Breaking**: it gave the refusal or null.
 - `ChatPlaybackStore` and `FloatingMediaPlacesStore` are made with their namespace and limit and read by `load(storage)`, before which they answer with what was kept since. What cannot be read or written is told to the diagnostics. **Breaking**: `load` was static.
