@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_sounds.dart';
+import 'package:chat_ui/chat_ui.dart' show ViewOncePictureRow;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/message_media.dart';
@@ -9,12 +10,14 @@ import 'package:mpx_core/mpx_core.dart' show AutoDownloadContext;
 abstract interface class MessageMediaTaps {
   /// Opens the viewer on [request]'s item, over [items], which are the
   /// message's and hold what the request names by id. [cell] is the tapped
-  /// media.
+  /// media. [cellOf] tells what the cell of an item seen once draws over its
+  /// picture now.
   void openViewer(
     BuildContext cell,
     MediaViewerRequest request,
-    List<MediaItem> items,
-  );
+    List<MediaItem> items, {
+    ValueGetter<ViewOncePictureRow?>? cellOf,
+  });
 
   /// Opens the options of the item [part] names in the message [messageId],
   /// over the item's global [rect]: the options' semantics action.

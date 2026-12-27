@@ -1,12 +1,14 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:chat_scroll_view_example/src/feature/message/model/message_sounds.dart';
 import 'package:chat_ui/chat_ui.dart';
-import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/message_media.dart';
+
+/// A round video as its row draws it: its still picture, and what lies over
+/// that.
+typedef OnceRound = ({Widget still, ViewOnceRoundRow row});
 
 /// Opens what is played once from its row.
 abstract final class OnceOpening {
@@ -17,7 +19,8 @@ abstract final class OnceOpening {
 
   /// Opens [item] of the row at [context], which gives it to [anchor]'s place
   /// back. A voice's bubble is built by [bubble], by the surface's policy over
-  /// [policy]. Why it did not open is said by [sounds].
+  /// [policy]; a round video is drawn by its [round]. Why it did not open is
+  /// said by [sounds].
   static void open(
     BuildContext context, {
     required MessageSounds sounds,
@@ -26,6 +29,7 @@ abstract final class OnceOpening {
     required ValueGetter<ViewOnceAnchor?> anchor,
     required Widget Function(BuildContext context, MessageMediaPolicy policy)
     bubble,
+    OnceRound? round,
   }) {
     final request = sounds.onceOf(item.id);
     if (request == null) return;
@@ -41,29 +45,12 @@ abstract final class OnceOpening {
         style: ViewOnceStyle.of(sounds.platform),
         anchor: anchor,
         onRefused: (refusal) => sounds.onceRefused(request, refusal),
-        message: (context, surface) => request.isRound
-            ? _RoundStill(item)
-            : bubble(context, ViewOnceMedia.over(policy, surface.style)),
+        round: round?.row,
+        message: (context, surface) => switch (round) {
+          final round? => round.still,
+          null => bubble(context, ViewOnceMedia.over(policy, surface.style)),
+        },
       ),
     );
   }
-}
-
-/// The still picture of a round video.
-class _RoundStill extends StatelessWidget {
-  const _RoundStill(this.item);
-
-  final MediaItem item;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => ContentAssetView(
-      content: item.descriptor.key,
-      preset: ContentAssetPresets.roundVideo(
-        diameter: math.max(1, constraints.maxWidth),
-        devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-        autoplay: false,
-      ),
-    ),
-  );
 }

@@ -14,7 +14,13 @@ import 'package:chat_scroll_view_example/src/feature/message/widget/message_meta
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_reactions.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_tokens_scope.dart';
 import 'package:chat_ui/chat_ui.dart'
-    show ReactionChips, ReactionChipsGeometry, ViewOnceAnchor, ViewOnceRow;
+    show
+        ReactionChips,
+        ReactionChipsGeometry,
+        ViewOnceAnchor,
+        ViewOncePictureRow,
+        ViewOnceRoundRow,
+        ViewOnceRow;
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeWidthClass;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/markdown.dart' show RichTextMarkdown;
@@ -408,6 +414,7 @@ class _MediaBubbleState extends State<MediaBubble> {
         policy: widget.host.policy,
         anchor: _onceAnchor,
         bubble: _onceBubble,
+        round: _onceRound(context),
       );
 
   // What of the bubble goes to the surface: the round video's circle, or the
@@ -446,6 +453,80 @@ class _MediaBubbleState extends State<MediaBubble> {
     return ViewOnceAnchor.between(context.findRenderObject(), chat, part: part);
   }
 
+  MessageMediaView _mediaBy(MessageMediaPolicy policy, MediaLayout layout) =>
+      MessageMediaView(
+        layout: layout,
+        items: _items,
+        policy: policy,
+        isOutgoing: widget.isOutgoing,
+        contentOpened: _isOpened,
+        fileRowColors: _fileRowColors,
+        countdown: _countdown,
+      );
+
+  // What the row of a round video draws, as it stands now; null for a voice.
+  OnceRound? _onceRound(BuildContext context) {
+    final policy = widget.host.policy;
+    final layout = _layout;
+    final circle = _onceCircle;
+    if (layout == null || circle == null) return null;
+    final rest = MediaRoundRest.of(
+      _mediaBy(policy, layout).dataOf(_items.first.id),
+    );
+    if (rest == null) return null;
+    final pill = layout.timePill;
+    return (
+      still: rest.still,
+      row: ViewOnceRoundRow(
+        diameter: rest.diameter,
+        veil: rest.veil,
+        control: rest.control,
+        time: pill == null ? null : _onceTime(context),
+        timePlace: pill?.shift(-circle.topLeft),
+      ),
+    );
+  }
+
+  // What the cell of a photo or a video seen once draws over it now.
+  ViewOncePictureRow? _oncePicture() {
+    final layout = _layout;
+    final item = _items.firstOrNull;
+    if (!mounted || layout == null || item == null) return null;
+    final rest = MediaPictureRest.of(
+      _mediaBy(widget.host.policy, layout).dataOf(item.id),
+    );
+    if (rest == null) return null;
+    final cell = layout.cells.firstWhere((cell) => cell.itemId == item.id).rect;
+    final pill = layout.timePill;
+    return ViewOncePictureRow(
+      size: rest.size,
+      veil: rest.veil,
+      control: rest.control,
+      corner: rest.corner,
+      time: pill == null
+          ? null
+          : Stack(
+              children: [
+                Positioned.fromRect(
+                  rect: pill.shift(-cell.topLeft),
+                  child: _onceTime(context),
+                ),
+              ],
+            ),
+    );
+  }
+
+  // The time in its pill, as over the media.
+  Widget _onceTime(BuildContext context) => _TimePill(
+    createdAt: widget.createdAt,
+    delivery: widget.delivery,
+    edited: widget.edited,
+    tokens: MessageTokensScope.of(context).media,
+    family: widget.host.policy.family,
+    padding: widget.host.policy.chrome.timePill.paddingFor(_input!.chrome),
+    badgeSize: widget.errorBadge.size,
+  );
+
   Widget _onceBubble(BuildContext context, MessageMediaPolicy policy) {
     final input = _input!;
     final layout = policy.layout(input);
@@ -458,14 +539,7 @@ class _MediaBubbleState extends State<MediaBubble> {
         children: [
           Padding(
             padding: EdgeInsets.all(policy.corners.bubbleInset),
-            child: MessageMediaView(
-              layout: layout,
-              items: _items,
-              policy: policy,
-              isOutgoing: widget.isOutgoing,
-              contentOpened: _isOpened,
-              fileRowColors: _fileRowColors,
-            ),
+            child: _mediaBy(policy, layout),
           ),
           // Under a caption the time is the caption's, and stays with it.
           if (MediaBubbleTime.of(layout, input) ==
@@ -758,7 +832,12 @@ class _MediaBubbleState extends State<MediaBubble> {
           )) {
             (final sounds?, final item?) when OnceOpening.takes(item) =>
               _openOnce(context, sounds, item),
-            _ => taps.openViewer(context, request, _items),
+            _ => taps.openViewer(
+              context,
+              request,
+              _items,
+              cellOf: _oncePicture,
+            ),
           },
           null => null,
         },

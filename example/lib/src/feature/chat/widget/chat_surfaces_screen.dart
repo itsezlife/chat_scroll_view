@@ -308,6 +308,7 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
     ViewOnceRequest item, {
     required ViewOnceController once,
     required ViewOnceStyle style,
+    required ValueGetter<ViewOncePictureRow?>? row,
     required ValueChanged<ViewOnceRefusal> onRefused,
     required ChatMediaViewerContext Function(ChatViewerStage? stage) chat,
   }) => AppNavigator.open<void>(
@@ -319,6 +320,7 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
       tap: request,
       chat: chat(ChatViewerStageScope.maybeOf(cell)),
       style: style,
+      row: row,
       onRefused: onRefused,
     ),
   );
