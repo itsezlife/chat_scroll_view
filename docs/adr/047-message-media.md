@@ -372,3 +372,25 @@ V-43, V-51 to V-53).
   growth and its curve, the ring playing and paused, the time's pill, the scan
   marks. Its ring plays after a seek and its time pads the minutes, which the
   table had otherwise. The other platforms' values are from source alone.
+
+## Amendment (2026-12-27): one width for a text and its link preview
+
+- **The rule.** The bubble of a message with a link preview and no items is as
+  wide as the widest of its text, its card, its reactions and a time on a line
+  of its own, up to the row's bubble cap (desktop: and 430). The text wraps
+  there, and the card, the reactions and the time go to its end. A name widens
+  it on a phone; beside a desktop card it truncates.
+- **Where it is.** The host measures what is beside the card
+  (`MediaLayoutInput.captionWidth`); the card's policy widens the card to it and
+  `MediaCaptionWidthPolicy` says where the text wraps. The bubble takes no width
+  from its constraints: since media may grow over the avatar's gutter they are
+  the whole row's, and a text without width metrics wrapped at that.
+- **Reference.** Android `ChatMessageCell` (`maxChildWidth`,
+  `calcBackgroundWidth`; the preview is drawn to the background's right), iOS
+  `ChatMessageBubbleItemNode` (every content node finalised at
+  `maxContentWidth`), desktop `Message::performCountOptimalSize` (`msgMaxWidth`;
+  names do not count beside displayed media) and `WebPage::countCurrentSize`
+  (takes the width given), web `.webpage` (a block in the bubble).
+- **Reactions outside a bubble** (a round video, media without a bubble) are the
+  same always mounted, resizing row as inside one: the first chip opens it and
+  the last one closes it.

@@ -222,11 +222,7 @@ final class MediaLayoutPolicy implements MediaLayoutStep {
   }) {
     final card = linkPreview;
     final runs = _runsOf(input, rounds: fileStack.round != null);
-    final showsCard = switch (input.linkPreview) {
-      MediaLinkPreviewInput(:final page, :final options) =>
-        !(options?.removed ?? false) && !LinkPreviewCardPolicy.isEmpty(page),
-      null => false,
-    };
+    final showsCard = LinkPreviewCardPolicy.shows(input.linkPreview);
     final blockCount = runs.length + (showsCard ? 1 : 0);
     final blocks = <MediaBlock>[];
     var top = 0.0;

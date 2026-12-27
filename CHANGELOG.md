@@ -1,5 +1,7 @@
 ## Unreleased
 
+- **ADDED**: `ChatMarkdownBody.widthOf`: the width a body's text takes, for what
+  is laid out beside it.
 - **FIXED**: a message's change on its way (a reaction taking its place) keeps
   its pace when the message is told again: it started over with its whole
   duration, and slowed down at the end.

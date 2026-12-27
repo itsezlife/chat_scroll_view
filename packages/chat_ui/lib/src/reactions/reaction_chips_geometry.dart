@@ -22,6 +22,8 @@ final class ReactionChipsGeometry {
   /// The row of [reactions] under a [message] in a chat of [kind], at most
   /// [maxWidth] wide.
   ///
+  /// [time] is the size of a time that follows the chips.
+  ///
   /// [lastDrawn] is the order the row last had ([drawn] of the geometry
   /// before), which breaks the ties of a new one.
   factory ReactionChipsGeometry.of(
@@ -31,6 +33,7 @@ final class ReactionChipsGeometry {
     required ReactionMessageKind message,
     required double maxWidth,
     List<Reaction> lastDrawn = const [],
+    Size time = Size.zero,
   }) {
     final policy = policyOf(context);
     final forms = ReactionChipForm.of(
@@ -45,6 +48,7 @@ final class ReactionChipsGeometry {
         forms,
         policy: policy,
         maxWidth: maxWidth,
+        time: time,
         countWidth: countMeasureOf(countStyleOf(context, policy.metrics)),
         textDirection: Directionality.of(context),
         inBubble: policy.inBubble(message),

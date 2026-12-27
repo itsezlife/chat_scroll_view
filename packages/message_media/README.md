@@ -78,7 +78,7 @@ A layout with a caption carries `MediaWidthMetrics` from the step's
 `MediaCaptionWidthPolicy`: `widenMedia` on Android (the caption wraps at
 the bubble's max content width) and desktop (up to 430), `wrapAtMedia` on
 iOS (at the media's max width). A host that passes the caption's measured
-width (`captionWidth`) gets media widened to it, up to the policy's limit.
+width (`captionWidth`) gets media widened to it, up to the policy's limit; a link preview's card goes to the end of a wider text the same way.
 
 ## File stack
 

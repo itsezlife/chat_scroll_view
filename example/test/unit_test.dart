@@ -604,6 +604,8 @@ import 'feature/message/widget/failed_meta_row_test.dart'
     as failed_meta_row_test;
 import 'feature/message/widget/link_preview_card_containment_test.dart'
     as link_preview_card_containment_test;
+import 'feature/message/widget/link_preview_row_width_test.dart'
+    as link_preview_row_width_test;
 import 'feature/message/widget/lottie_sticker_message_test.dart'
     as lottie_sticker_message_test;
 import 'feature/message/widget/media_bubble_test.dart' as media_bubble_test;
@@ -1835,6 +1837,10 @@ void main() {
   group(
     'feature/message/widget/link_preview_card_containment_test.dart',
     link_preview_card_containment_test.main,
+  );
+  group(
+    'feature/message/widget/link_preview_row_width_test.dart',
+    link_preview_row_width_test.main,
   );
   group(
     'feature/message/widget/media_containment_test.dart',

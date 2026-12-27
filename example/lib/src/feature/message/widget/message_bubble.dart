@@ -379,6 +379,15 @@ class MessageBubble extends StatelessWidget {
 }
 
 extension on MessageBubble {
+  // The sender's name in the bubble of a media message.
+  static TextStyle _senderStyle(BuildContext context, {Color? color}) =>
+      ChromeTypography.of(context).copyWith(
+        color: color,
+        fontWeight: FontWeight.w600,
+        fontSize: 13,
+        height: 1.15,
+      );
+
   // A message with media or a link preview: its items, card, caption,
   // header and time in one media bubble.
   Widget _mediaBubble(
@@ -449,6 +458,22 @@ extension on MessageBubble {
         ),
         _ => null,
       },
+      captionWidth: switch (markdown) {
+        final md? => (context, maxWidth) => ChatMarkdownBody.widthOf(
+          context,
+          controller: selection,
+          messageId: message.id,
+          markdown: md,
+          maxWidth: maxWidth,
+          theme: MessageMarkdownTheme.bubbleOf(
+            context,
+            outgoing: outgoing,
+            textStyle: textStyle,
+          ),
+          embedResolver: this.host?.embedResolvers.value,
+        ),
+        null => null,
+      },
       gutter: MessageRowFrame.gutterOf(layout, outgoing: outgoing),
       capIn: (room) => MessageRowFrame.capIn(room, layout, outgoing: outgoing),
       header: switch (sender) {
@@ -456,15 +481,27 @@ extension on MessageBubble {
           name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: ChromeTypography.of(context).copyWith(
+          style: _senderStyle(
+            context,
             color: place == MediaHeaderPlace.beside
                 ? tokens.media.foreground
                 : tokens.senderColor(name),
-            fontWeight: FontWeight.w600,
-            fontSize: 13,
-            height: 1.15,
           ),
         ),
+        _ => null,
+      },
+      headerWidth: switch (sender) {
+        final name? when name.isNotEmpty => (context) {
+          final painter = TextPainter(
+            text: TextSpan(text: name, style: _senderStyle(context)),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 1,
+          )..layout();
+          final width = painter.width.ceilToDouble();
+          painter.dispose();
+          return width;
+        },
         _ => null,
       },
     );

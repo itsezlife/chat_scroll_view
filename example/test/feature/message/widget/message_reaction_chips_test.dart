@@ -16,11 +16,13 @@ import 'package:chat_scroll_view_example/src/backend/fake/chat_server_seed.dart'
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_documents.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
 import 'package:chat_scroll_view_example/src/common/model/available_reactions.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
+import 'package:chat_scroll_view_example/src/common/model/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/feature/message/controller/message_quick_reaction.dart';
 import 'package:chat_scroll_view_example/src/feature/message/controller/message_reaction_choice.dart';
 import 'package:chat_scroll_view_example/src/feature/message/data/quick_reaction_setting.dart';
@@ -137,8 +139,29 @@ void main() {
     ChatMessage$User message, {
     TextDirection direction = TextDirection.ltr,
     double width = 420,
+    String? heard,
   }) async {
     source.upsertMessages([message]);
+    // An item whose words are [heard] has its transcript open.
+    final transcription = FakeTranscription();
+    final transcripts = MediaTranscripts(
+      chat: const CachedChatId(_chat),
+      transcription: transcription,
+      state: state,
+      rows: const MediaRowPolicy.android(),
+    );
+    addTearDown(transcription.dispose);
+    addTearDown(transcripts.dispose);
+    if (heard != null) {
+      for (final item in message.media) {
+        transcription.restore((
+          chat: transcripts.chat,
+          message: message.id,
+          item: item.id,
+        ), heard);
+        state.setTranscriptOpen(item.id, open: true);
+      }
+    }
     bound = demo.chat(_chat);
     bound.bind(source);
     await tester.runAsync(bound.restore);
@@ -202,38 +225,41 @@ void main() {
             scope: scope,
             child: MessageMediaStateScope(
               state: state,
-              child: Scaffold(
-                body: ReactionFlightOverlay(
-                  flight: flight,
-                  child: QuickReactionLayer(
-                    controller: control,
-                    set: TestReactions.bundled,
-                    child: ChatScrollView(
-                      hasDoublePress: quick.isPossibleAt,
-                      onDoublePress: (press) =>
-                          quick.pressTwice(press.messageId),
-                      dataSource: source,
-                      controller: controller,
-                      selectionController: selection,
-                      onIdleMessageTap: (request) =>
-                          tapped.add(request.messageId),
-                      onSecondaryMessageTap: (request) =>
-                          clicked.add(request.messageId),
-                      messageBuilder:
-                          (context, id, message, status, runLayout) =>
-                              switch (message) {
-                                final message? => MessageBubble(
-                                  message: message,
-                                  selection: selection,
-                                  host: host,
-                                  isOutgoing: switch (message) {
-                                    ChatMessage$User(:final sender) =>
-                                      sender == 'You',
-                                    _ => false,
-                                  },
-                                ),
-                                null => const SizedBox(height: 40),
-                              },
+              child: MediaTranscriptsScope(
+                transcripts: transcripts,
+                child: Scaffold(
+                  body: ReactionFlightOverlay(
+                    flight: flight,
+                    child: QuickReactionLayer(
+                      controller: control,
+                      set: TestReactions.bundled,
+                      child: ChatScrollView(
+                        hasDoublePress: quick.isPossibleAt,
+                        onDoublePress: (press) =>
+                            quick.pressTwice(press.messageId),
+                        dataSource: source,
+                        controller: controller,
+                        selectionController: selection,
+                        onIdleMessageTap: (request) =>
+                            tapped.add(request.messageId),
+                        onSecondaryMessageTap: (request) =>
+                            clicked.add(request.messageId),
+                        messageBuilder:
+                            (context, id, message, status, runLayout) =>
+                                switch (message) {
+                                  final message? => MessageBubble(
+                                    message: message,
+                                    selection: selection,
+                                    host: host,
+                                    isOutgoing: switch (message) {
+                                      ChatMessage$User(:final sender) =>
+                                        sender == 'You',
+                                      _ => false,
+                                    },
+                                  ),
+                                  null => const SizedBox(height: 40),
+                                },
+                      ),
                     ),
                   ),
                 ),
@@ -411,20 +437,45 @@ void main() {
     ];
     final reactions = MessageReactions(const [ReactionCount(_heart, count: 1)]);
 
-    for (final (name, content, media, body) in [
-      ('a text', 'hello there', const <MediaItem>[], ChatMarkdownBody),
-      ('a photo', '', photo, MessageMediaBubbleLayout),
-      ('a caption', 'a caption', photo, MessageMediaBubbleLayout),
-      ('an emoji', '😀😀', const <MediaItem>[], ChatEmojiBody),
+    final round = [MediaItemFixtures.round()];
+    for (final (name, content, media, body, heard) in [
+      ('a text', 'hello there', const <MediaItem>[], ChatMarkdownBody, null),
+      ('a photo', '', photo, MessageMediaBubbleLayout, null),
+      ('a caption', 'a caption', photo, MessageMediaBubbleLayout, null),
+      ('an emoji', '😀😀', const <MediaItem>[], ChatEmojiBody, null),
+      (
+        'a sticker',
+        StickerMessageBody.of(LottieStickerPack.stickers[2]),
+        const <MediaItem>[],
+        ChatEmojiBody,
+        null,
+      ),
+      ('a round video', '', round, MessageMediaBubbleLayout, null),
+      (
+        'a round video with its words open',
+        '',
+        round,
+        MessageMediaBubbleLayout,
+        'what was said in it',
+      ),
     ])
       for (final sender in ['Ann', 'You'])
         testWidgets('$name of $sender', (tester) async {
-          await show(tester, message(content, media: media, sender: sender));
+          await show(
+            tester,
+            message(content, media: media, sender: sender),
+            heard: heard,
+          );
           await tester.pumpAndSettle();
+          if (heard != null) {
+            expect(find.byType(ChatPlainTextBody), findsOneWidget);
+          }
           final bubble = find.byType(MessageBubble);
           double height() => tester.getSize(bubble).height;
           final plain = height();
           final mounted = tester.state(find.byType(body));
+          // There before the first chip: what moves it in and out.
+          final row = tester.state(find.byType(ReactionChips));
 
           Future<double> change(MessageReactions? to) async {
             final before = height();
@@ -451,6 +502,7 @@ void main() {
           expect(await change(null), plain);
           expect(chip(_heart), findsNothing);
           expect(tester.state(find.byType(body)), same(mounted));
+          expect(tester.state(find.byType(ReactionChips)), same(row));
           expect(tester.takeException(), isNull);
         });
 
