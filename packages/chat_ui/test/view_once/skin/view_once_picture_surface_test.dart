@@ -8,6 +8,8 @@ library;
 import 'dart:async';
 
 import 'package:chat_ui/chat_ui.dart';
+import 'package:chat_ui/src/view_once/skin/view_once_picture_row.dart'
+    show ViewOncePictureCover;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
@@ -40,22 +42,26 @@ final class _Rig {
     MediaLifetime lifetime = MediaLifetime.once,
     MediaCountdown? countdown,
     DateTime Function() now = DateTime.now,
+    ViewOncePictureRow? row,
   }) async {
     tester.view
       ..physicalSize = const Size(400, 800)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final rig = _Rig(
-      tester,
-      platform,
-      ViewOnceRig.request(
-        kind: kind,
-        isIncoming: isIncoming,
-        lifetime: lifetime,
-        countdown: countdown,
-      ),
-      now: now,
-    )..players = players;
+    final rig =
+        _Rig(
+            tester,
+            platform,
+            ViewOnceRig.request(
+              kind: kind,
+              isIncoming: isIncoming,
+              lifetime: lifetime,
+              countdown: countdown,
+            ),
+            now: now,
+          )
+          ..players = players
+          ..row = row;
     addTearDown(rig.once.once.dispose);
     addTearDown(rig._cache.dispose);
     addTearDown(rig.field.dispose);
@@ -88,11 +94,17 @@ final class _Rig {
   final ViewOnceRequest request;
   final GlobalKey<NavigatorState> navigator = GlobalKey();
   PlayerPool? players;
+
+  /// What its cell draws; without it, it has no cell.
+  ViewOncePictureRow? row;
+
+  /// Where the cell is.
+  static const Rect cell = Rect.fromLTWH(10, 300, 100, 100);
   final FocusNode field = FocusNode();
   final AssetCacheScope _cache = AssetCacheScope(producer: FakeAssetProducer());
   final List<ViewOnceRefusal> refused = [];
 
-  Future<void> open() async {
+  Future<void> open({Duration time = const Duration(seconds: 1)}) async {
     final item = request.entry.item;
     unawaited(
       ViewOncePictureSurface.open(
@@ -104,8 +116,8 @@ final class _Rig {
           messageId: request.entry.messageId,
           items: [item.id],
           index: 0,
-          originRect: const Rect.fromLTWH(10, 300, 100, 100),
-          rectOf: (_) => null,
+          originRect: cell,
+          rectOf: (_) => row == null ? null : cell,
         ),
         chat: ChatMediaViewerContext(
           chatId: 'chat-1',
@@ -120,10 +132,11 @@ final class _Rig {
             ),
           ],
         ),
+        row: () => row,
         onRefused: refused.add,
       ),
     );
-    await run(const Duration(seconds: 1));
+    await run(time);
   }
 
   /// What each step of [run] does besides.
@@ -510,6 +523,143 @@ void main() {
       players.dispose();
       await tester.pump(const Duration(seconds: 10));
     }
+  });
+
+  group('out of its cell and back', () {
+    const parts = {
+      'veil': Size(100, 100),
+      'control': Size(50, 50),
+      'corner': Size(20, 20),
+      'time': Size(30, 10),
+    };
+    Widget part(String name, [Alignment alignment = Alignment.center]) => Align(
+      alignment: alignment,
+      child: SizedBox.fromSize(key: ValueKey(name), size: parts[name]),
+    );
+    ViewOncePictureRow row() => ViewOncePictureRow(
+      size: _Rig.cell.size,
+      veil: part('veil'),
+      control: part('control'),
+      corner: part('corner', Alignment.topLeft),
+      time: part('time', Alignment.bottomRight),
+    );
+
+    Rect at(WidgetTester tester, String name) =>
+        tester.getRect(find.byKey(ValueKey(name)));
+
+    // How far from its cell the picture is, by the place of what covers it.
+    double away(WidgetTester tester) =>
+        (at(tester, 'veil').width - _Rig.cell.width) / (400 - _Rig.cell.width);
+
+    double cover(WidgetTester tester) =>
+        1 -
+        tester
+            .widget<ViewOncePictureCover>(find.byType(ViewOncePictureCover))
+            .away
+            .value;
+
+    testWidgets('Android: the place and the cover keep one time, 250 ms there '
+        'and back, slowing down', (tester) async {
+      final rig = await _Rig.pump(
+        tester,
+        isIncoming: false,
+        row: row(),
+        opens: false,
+      );
+      await rig.open(time: const Duration(milliseconds: 20));
+      Future<List<(double, double)>> follow() async {
+        final track = <(double, double)>[];
+        for (var i = 0; i < 40; i++) {
+          if (find.byType(ViewOncePictureCover).evaluate().isEmpty) break;
+          track.add((away(tester), cover(tester)));
+          await tester.pump(const Duration(milliseconds: 10));
+        }
+        return track;
+      }
+
+      // The most a frame of 10 ms goes: 1 - (1 - 10/250)^2.
+      const most = 0.0785;
+      void smooth(List<(double, double)> track) {
+        for (final (index, (place, veil)) in track.indexed) {
+          expect(veil, closeTo(1 - place, 0.01), reason: 'frame $index');
+          if (index == 0) continue;
+          expect((place - track[index - 1].$1).abs(), lessThan(most));
+        }
+      }
+
+      for (var i = 0; i < 5; i++) {
+        if (find.byType(ViewOncePictureCover).evaluate().isNotEmpty) break;
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      final there = await follow();
+      smooth(there);
+      expect(there.first.$1, lessThan(most));
+      expect(there.last.$1, closeTo(1, 1e-6));
+      await rig.run(const Duration(seconds: 1));
+
+      await tester.tap(find.byKey(const ValueKey('mpx-viewer-back')));
+      await tester.pump();
+      final back = await follow();
+      smooth(back);
+      expect(back.first.$1, closeTo(1, 1e-6));
+      expect(back.last.$1, lessThan(0.01));
+      expect(back, hasLength(inInclusiveRange(25, 27)));
+      expect(rig.once.spent, isEmpty);
+    });
+
+    testWidgets('its marks keep their corners and their shape', (tester) async {
+      final rig = await _Rig.pump(
+        tester,
+        isIncoming: false,
+        row: row(),
+        opens: false,
+      );
+      await rig.open(time: const Duration(milliseconds: 100));
+      final veil = at(tester, 'veil');
+      expect(veil.width, inExclusiveRange(100, 400));
+      expect(
+        at(tester, 'corner').topLeft,
+        offsetMoreOrLessEquals(veil.topLeft),
+      );
+      expect(
+        at(tester, 'time').bottomRight,
+        offsetMoreOrLessEquals(veil.bottomRight),
+      );
+      expect(at(tester, 'control').center, offsetMoreOrLessEquals(veil.center));
+      for (final MapEntry(key: name, value: size) in parts.entries) {
+        if (name == 'veil') continue;
+        final it = at(tester, name).size;
+        expect(it.aspectRatio, closeTo(size.aspectRatio, 1e-6), reason: name);
+      }
+      await rig.run(const Duration(seconds: 1));
+    });
+
+    testWidgets('it lands in the cell as that is by then', (tester) async {
+      final rig = await _Rig.pump(tester, isIncoming: false, row: row());
+      rig.row = ViewOncePictureRow(
+        size: _Rig.cell.size,
+        control: const SizedBox.expand(key: ValueKey('later')),
+      );
+      await tester.tap(find.byKey(const ValueKey('mpx-viewer-back')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('later')), findsOneWidget);
+      expect(find.byKey(const ValueKey('veil')), findsNothing);
+      await rig.run(const Duration(seconds: 1));
+    });
+
+    test('a host has its own times, and one for each kind', () {
+      const slow = Duration(seconds: 1);
+      final style = ViewOnceStyle.android.copyWith(
+        roundMotion: const ViewOnceMotion(open: slow),
+        pictureMotion: const ViewOncePictureMotion(back: slow),
+      );
+      expect(style.motionOf(isRound: true).open, slow);
+      expect(style.motionOf(isRound: false).open, isNot(slow));
+      final viewer = style.pictureMotion!.over(ViewerPolicy.$Android);
+      expect(viewer.closeDuration, slow);
+      expect(viewer.openDuration, const Duration(milliseconds: 250));
+      expect(ViewOnceStyle.ios.pictureMotion, isNull);
+    });
   });
 
   testWidgets('it closes the keyboard and does not bring it back', (

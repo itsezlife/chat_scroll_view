@@ -119,6 +119,26 @@ void main() {
     });
   });
 
+  group('what of a round\'s row is left', () {
+    // still, hole, veil, control
+    for (final (open, ring, opens, expected) in const [
+      (0.0, 0.0, true, (1.0, 0.0, 1.0, 1.0)),
+      (0.25, 0.1, true, (0.75, 0.1, 1.0, 0.75)),
+      (0.5, 0.3, true, (0.5, 0.3, 1.0, 0.5)),
+      (0.75, 0.6, true, (0.25, 0.6, 1.0, 0.25)),
+      (1.0, 1.0, true, (0.0, 1.0, 1.0, 0.0)),
+      (0.0, 0.0, false, (1.0, 0.0, 1.0, 1.0)),
+      (0.5, 0.3, false, (1.0, 0.0, 0.5, 0.5)),
+      (1.0, 1.0, false, (1.0, 0.0, 0.0, 0.0)),
+    ]) {
+      test('at $open, the ring at $ring, ${opens ? 'opening' : 'fading'}', () {
+        final it = ViewOnceRoundFrame.at(open, ring, opens: opens);
+        expect((it.still, it.hole, it.veil, it.control), expected);
+        expect(it.isVeiled, open < 1);
+      });
+    }
+  });
+
   test('android\'s sparks go as fast as the pixels of a dense screen say', () {
     // 100 to 120, and 150 to 250 pixels a second, at 2.8125 of them to one.
     final voice = ViewOnceStyle.android.voice.control!.ring.sparks!;

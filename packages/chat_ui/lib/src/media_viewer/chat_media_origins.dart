@@ -28,20 +28,24 @@ import 'package:mpx_ui/mpx_ui.dart';
 final class ChatMediaOrigins implements OriginBridge {
   /// The origins of [gallery]'s entries in the chat whose media state is
   /// [state], with [request] (the cell's) as the fallback, each cut to
-  /// [visibleBand] when the host gives one.
+  /// [visibleBand] when the host gives one. With [landsOverlays] the viewer
+  /// brings a cell's overlays back with its picture.
   ChatMediaOrigins({
     required ChatMediaGallery gallery,
     MessageMediaState? state,
     MediaViewerRequest? request,
     Rect? Function()? visibleBand,
+    bool Function()? landsOverlays,
   }) : _gallery = gallery,
        _state = state,
        _request = request,
-       _visibleBand = visibleBand;
+       _visibleBand = visibleBand,
+       _landsOverlays = landsOverlays;
 
   final ChatMediaGallery _gallery;
   final MessageMediaState? _state;
   final MediaViewerRequest? _request;
+  final bool Function()? _landsOverlays;
 
   /// Where the chat shows its messages now, in global coordinates as drawn
   /// (under its header, above its composer, zoomed with the chat), read on
@@ -108,7 +112,11 @@ final class ChatMediaOrigins implements OriginBridge {
     final id = _idAt(index);
     if (id == null) return;
     if (covered ? _$covered.add(id) : _$covered.remove(id)) {
-      _state?.setViewerCovered(id, covered: covered);
+      _state?.setViewerCovered(
+        id,
+        covered: covered,
+        landed: _landsOverlays?.call() ?? false,
+      );
     }
   }
 

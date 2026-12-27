@@ -47,8 +47,11 @@ final class ViewOncePlayback implements MediaItemPlayback {
       ViewOncePhase.playing => MediaPlaybackPhase.playing,
       ViewOncePhase.held => MediaPlaybackPhase.paused,
     },
-    // It goes as it looked: the row does not turn back to its play control.
-    ViewOnceState$Leaving() => MediaPlaybackPhase.playing,
+    // Spent, it goes as it looked. One that keeps its content is its row's
+    // again from the first frame of the way back, so that what moves with the
+    // sound has settled as it lands.
+    ViewOnceState$Leaving(isSpent: true) => MediaPlaybackPhase.playing,
+    ViewOnceState$Leaving() => null,
     ViewOnceState$Closed() => null,
   };
 

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- What is seen once and goes back to its row lands in it unseen, and leaves it so: a voice message, a round video, a photo and a video. The surface and the viewer take along what the row draws (`ViewOnceSurface.open(round:)`, `ViewOnceRoundRow`; `ViewOncePictureSurface.open(row:)`, `ViewOncePictureRow`), and a row that got its picture back shows its marks at once.
+- Each kind has its own motion for a host to change: `ViewOnceStyle.motion`, `roundMotion` and `pictureMotion` (`ViewOncePictureMotion`: on Android 250 ms, slowing down). **Breaking**: `ViewOnceVoiceLook.reversed` is gone; the row's policy says which way the waveform runs (`MediaVoiceRowPolicy.once`).
 - What shows the position of an item that plays moves with every frame of the screen, whatever its rate: a row (`ChatItemPlayback(interval:)`, zero by default), the player bar's and the full player's line, and the view-once surface. A timer of 16 ms was out of step with the screen.
 - What is seen once leaves the row from where it is drawn there and comes back to it, under a sender's name or over a caption: `ViewOnceAnchor.between(part:)` is what travels, `ViewOnceRow.part` its shape. The rest of the bubble goes along and fades (`ViewOnceController.away`).
 - A chat opened with unread messages reads the ones on screen, however many are below them and however tall they are; so are the rows that come into view with no scroll. **Breaking**: `PageDownReadPolicy.readUpTo` takes the place of `candidate` and `reads`.
