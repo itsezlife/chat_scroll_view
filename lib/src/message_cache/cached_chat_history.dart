@@ -444,7 +444,11 @@ mixin CachedChatHistory on ChatDataSource {
       return;
     }
     _applyChanged(
-      upserted: {...changes.upserted, ...changes.reacted, ...changes.opened.keys},
+      upserted: {
+        ...changes.upserted,
+        ...changes.reacted,
+        ...changes.opened.keys,
+      },
       deleted: changes.deleted,
       newest: changes.newestId,
     );
