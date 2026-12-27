@@ -32,6 +32,7 @@ final class MediaLayoutChrome {
   /// Chrome widths; each defaults to not shown.
   const MediaLayoutChrome({
     this.timeWidth = 0,
+    Size? timeLine,
     this.timeHeight = 0,
     this.infoBadgeWidth = 0,
     this.progressLabelWidth = 0,
@@ -44,13 +45,21 @@ final class MediaLayoutChrome {
              infoBadgeWidth >= 0 &&
              progressLabelWidth >= 0,
          'Chrome widths are not negative.',
-       );
+       ),
+       _timeLine = timeLine;
 
   /// No chrome measured, the default bubble radius.
   static const none = MediaLayoutChrome();
 
   /// The time text's width (the time pill's content).
   final double timeWidth;
+
+  /// The size of the message's time as it stands on a line of text, with all
+  /// that is after it there: the status and a failed message's badge, which a
+  /// pill may have a slot of its own for (and [timeWidth] does not count).
+  /// [timeWidth] by [timeHeight] unless given.
+  Size get timeLine => _timeLine ?? Size(timeWidth, timeHeight);
+  final Size? _timeLine;
 
   /// The time text's height, which sets the time pill's; 0 is the
   /// platform's default (`MediaTimePillPlacement.defaultTextHeight`).
@@ -90,6 +99,7 @@ final class MediaLayoutChrome {
   bool operator ==(Object other) =>
       other is MediaLayoutChrome &&
       other.timeWidth == timeWidth &&
+      other.timeLine == timeLine &&
       other.timeHeight == timeHeight &&
       other.infoBadgeWidth == infoBadgeWidth &&
       other.progressLabelWidth == progressLabelWidth &&
@@ -100,6 +110,7 @@ final class MediaLayoutChrome {
   @override
   int get hashCode => Object.hash(
     timeWidth,
+    timeLine,
     timeHeight,
     infoBadgeWidth,
     progressLabelWidth,

@@ -335,3 +335,22 @@ selection's start). The host marks the history as inside the field's tap
 region on a desktop; a selection the press starts moves the keys as the
 router says (the router's node holds them while a selection is live). On
 touch a tap on the history still lets the field go, with its keyboard.
+
+Amended 2026-12-27: what a row does as message selection opens is one rule for
+every kind of message (text, media, a round video, a sticker, large emoji):
+
+| The message | Mobile | Desktop / web, text only |
+|---|---|---|
+| Another's, at the start of its line | moves by the check's slot | stays |
+| The user's own, at the end (`ChatSelectionAllowed.stays`) | stays | stays |
+| Any, where a wide view has one column for all | moves | stays |
+| A row out of the selection (`ChatSelectionAllowed.none`: a service line, a spent view-once) | stays, no check | stays, no check |
+
+The row is laid out once, for its whole width, and is the same element in the
+mode and out of it; the motion only moves what is painted (and hit). Before, the
+chrome was put around the row at the first frame and took the slot off its width
+on each one, so every row in view was built anew twice and a wide one was
+squeezed. Android moves the cell by 35 dp, another's only, with no measure
+(`ChatMessageCell.java` 18252-18290, 23941-23950); iOS moves the item by 42,
+another's only (a round also while it plays). Ours keeps 44 for all. A round of
+the user's own that plays stays, as on Android.

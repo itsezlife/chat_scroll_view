@@ -239,6 +239,8 @@ import 'feature/audio/widget/chat_once_menu_test.dart' as chat_once_menu_test;
 import 'feature/audio/widget/chat_once_own_test.dart' as chat_once_own_test;
 import 'feature/audio/widget/chat_once_picture_test.dart'
     as chat_once_picture_test;
+import 'feature/audio/widget/chat_once_return_test.dart'
+    as chat_once_return_test;
 import 'feature/audio/widget/chat_once_round_test.dart' as chat_once_round_test;
 import 'feature/audio/widget/chat_once_test.dart' as chat_once_test;
 import 'feature/audio/widget/chat_once_video_test.dart' as chat_once_video_test;
@@ -253,6 +255,8 @@ import 'feature/audio/widget/chat_recording_test.dart' as chat_recording_test;
 import 'feature/audio/widget/chat_send_flight_test.dart'
     as chat_send_flight_test;
 import 'feature/audio/widget/chat_sounds_test.dart' as chat_sounds_test;
+import 'feature/audio/widget/chat_transcript_time_test.dart'
+    as chat_transcript_time_test;
 import 'feature/audio/widget/chat_transcripts_test.dart'
     as chat_transcripts_test;
 import 'feature/audio/widget/cue_settings_section_test.dart'
@@ -651,6 +655,8 @@ import 'feature/message/widget/outgoing_row_appearance_test.dart'
 import 'feature/message/widget/round_row_test.dart' as round_row_test;
 import 'feature/message/widget/seek_page_swipe_test.dart'
     as seek_page_swipe_test;
+import 'feature/message/widget/selection_shift_test.dart'
+    as selection_shift_test;
 import 'feature/message/widget/static_sticker_message_test.dart'
     as static_sticker_message_test;
 import 'feature/message/widget/status_click_test.dart' as status_click_test;
@@ -1915,6 +1921,10 @@ void main() {
   );
   group('feature/message/widget/round_row_test.dart', round_row_test.main);
   group(
+    'feature/message/widget/selection_shift_test.dart',
+    selection_shift_test.main,
+  );
+  group(
     'feature/message/widget/seek_page_swipe_test.dart',
     seek_page_swipe_test.main,
   );
@@ -2248,6 +2258,10 @@ void main() {
     chat_once_picture_test.main,
   );
   group(
+    'feature/audio/widget/chat_once_return_test.dart',
+    chat_once_return_test.main,
+  );
+  group(
     'feature/audio/widget/chat_once_round_test.dart',
     chat_once_round_test.main,
   );
@@ -2415,5 +2429,9 @@ void main() {
   group(
     'feature/audio/widget/chat_transcripts_test.dart',
     chat_transcripts_test.main,
+  );
+  group(
+    'feature/audio/widget/chat_transcript_time_test.dart',
+    chat_transcript_time_test.main,
   );
 }

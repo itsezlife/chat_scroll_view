@@ -175,9 +175,10 @@ final class ChatSession {
         ),
       );
       // The calls that go up the order, each from a callback of the running
-      // chat: what the user does in the viewport, an item's options, and what
-      // a command run below came to.
+      // chat: what the user does in the viewport, whose a message in it is, an
+      // item's options, and what a command run below came to.
       late final ChatSession$Commands commands;
+      late final ChatSession$Messages messages;
       late final ChatSession$Composer composer;
       final viewport = group(
         ChatSessionGroup.viewport,
@@ -187,6 +188,10 @@ final class ChatSession {
           clipboard: clipboard,
           scrolling: panel.emoji.scrolling,
           clock: assets.clock,
+          isOwn: (messageId) => switch (chat.source.getMessage(messageId)) {
+            final message? => messages.isSelf(message),
+            null => false,
+          },
           onInteraction: (interaction) => commands.onInteraction(interaction),
         ),
       );
@@ -201,7 +206,7 @@ final class ChatSession {
           selection: viewport.selection,
         ),
       );
-      final messages = group(
+      messages = group(
         ChatSessionGroup.messages,
         (teardowns) => ChatSession$Messages(
           teardowns,

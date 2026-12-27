@@ -386,7 +386,10 @@ void main() {
 
         // Mid-body tap lands on the monospace span in this short line.
         final md = find.byType(MarkdownWidget);
-        final center = tester.getCenter(md);
+        // The row is as wide as before and moved by the check's slot.
+        final center =
+            tester.getCenter(md) -
+            const Offset(ChatSelectionMetrics.slotWidth / 2, 0);
         final hit = selection.resolveInlineHit(1, center);
         expect(hit, isA<ChatInlineHit$Code>());
         await tester.tapAt(center);

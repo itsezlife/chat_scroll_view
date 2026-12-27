@@ -1,4 +1,5 @@
-import 'dart:ui' show Rect;
+import 'dart:math' as math;
+import 'dart:ui' show Path, Rect, Size, TextDirection;
 
 import 'package:chrome_foundation/chrome_foundation.dart' show MediaStrings;
 import 'package:content_model/content_model.dart';
@@ -165,25 +166,83 @@ final class MediaTranscript {
 /// Where an open transcript's text was laid out.
 @immutable
 final class MediaTranscriptBox {
-  /// Text at [rect], which [keepsTop] or not.
-  const MediaTranscriptBox({required this.rect, this.keepsTop = false});
+  /// Text at [rect] in a stack [across] wide that ends [below] it, which
+  /// [keepsTop] or not.
+  const MediaTranscriptBox({
+    required this.rect,
+    required this.across,
+    required this.below,
+    this.time,
+    this.keepsTop = false,
+  });
 
   /// The text's box, in layout coordinates: as wide as the row lets it be,
   /// as high as its lines.
   final Rect rect;
 
+  /// The width of the stack the text is in.
+  final double across;
+
+  /// What the stack has under the text: its padding, and the line of the
+  /// message's time when the last line has no room for it.
+  final double below;
+
+  /// The room at the end of the last line that is the message's time's, or
+  /// null while the time is not on that line.
+  final Size? time;
+
   /// Whether the row's top stays where it is as the text opens
   /// (`MediaTranscriptLook.keepsTop`).
   final bool keepsTop;
+
+  /// How far the text is from [rect] while the stack is as wide as [stack], on
+  /// its way to [across]: it keeps to the side the lines start on.
+  double shiftIn(Rect stack, TextDirection direction) => switch (direction) {
+    TextDirection.ltr => 0,
+    TextDirection.rtl => stack.width - across,
+  };
+
+  /// What is seen of the text, in its own box, while the stack is at [stack],
+  /// on its way to the size it is laid out for: the lines there is a bubble
+  /// under, without the corner the message's time has, which moves with the
+  /// bubble's. Null when all of it is seen.
+  Path? shownIn(Rect stack, TextDirection direction) {
+    final bottom = stack.bottom - below - rect.top;
+    final width = rect.width - (across - stack.width);
+    if (bottom >= rect.height && width >= rect.width) return null;
+    // The end of the lines is the side the time is on.
+    Rect lines(double top, double bottom, double width) {
+      final end = math.max<double>(0, width);
+      final low = math.max(top, bottom);
+      return switch (direction) {
+        TextDirection.ltr => Rect.fromLTRB(0, top, end, low),
+        TextDirection.rtl => Rect.fromLTRB(
+          rect.width - end,
+          top,
+          rect.width,
+          low,
+        ),
+      };
+    }
+
+    final corner = time ?? Size.zero;
+    final line = math.max<double>(0, bottom - corner.height);
+    return Path()
+      ..addRect(lines(0, line, width))
+      ..addRect(lines(line, bottom, width - corner.width));
+  }
 
   @override
   bool operator ==(Object other) =>
       other is MediaTranscriptBox &&
       other.rect == rect &&
+      other.across == across &&
+      other.below == below &&
+      other.time == time &&
       other.keepsTop == keepsTop;
 
   @override
-  int get hashCode => Object.hash(rect, keepsTop);
+  int get hashCode => Object.hash(rect, across, below, time, keepsTop);
 
   @override
   String toString() => 'MediaTranscriptBox($rect, keepsTop: $keepsTop)';

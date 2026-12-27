@@ -250,6 +250,7 @@ class _SelectableMessageState extends State<SelectableMessage>
         isSelectionMode: widget.controller.isSelectionMode,
         isSelected: widget.controller.isSelected(widget.id),
         showsCheck: widget.allowed.showsCheck,
+        staysInPlace: widget.allowed.staysInPlace,
         onTap: _handleTap,
         onLongPress: _handleLongPress,
         policy: policy,

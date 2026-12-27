@@ -1,5 +1,6 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:meta/meta.dart';
 
 /// The place of a message's media in its row, with the [gutter] beside it
 /// that media may grow into: a round video that plays goes over the avatar's.
@@ -123,6 +124,13 @@ class MediaBubbleBox extends SingleChildRenderObjectWidget {
     ..configuration = createLocalImageConfiguration(context);
 }
 
+/// What lays a message's media out in a [MediaBubbleBox].
+@internal
+abstract interface class MediaBubbleContent {
+  /// Where the media is in [bubble], or null before it is laid out.
+  Rect? mediaRectIn(RenderBox bubble);
+}
+
 /// The render object of [MediaBubbleBox].
 class RenderMediaBubbleBox extends RenderDecoratedBox {
   /// A bubble of [decoration].
@@ -150,6 +158,17 @@ class RenderMediaBubbleBox extends RenderDecoratedBox {
     final child = this.child;
     if (child != null) context.paintChild(child, offset);
   }
+
+  /// The media's layout in this bubble, while there is one.
+  @internal
+  MediaBubbleContent? content;
+
+  /// Where the media's layout is in the bubble now: under the name, beside the
+  /// caption, inside the bubble's inset; null without a
+  /// `MessageMediaBubbleLayout` inside.
+  ///
+  /// It is what an item leaves from as it is opened, and comes back to.
+  Rect? get mediaRect => content?.mediaRectIn(this);
 
   Decoration? _painted;
   BoxPainter? _painter;

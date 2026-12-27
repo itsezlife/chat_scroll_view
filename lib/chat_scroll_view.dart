@@ -94,7 +94,7 @@ export 'src/chat_widgets/chat_markdown_body.dart';
 export 'src/chat_widgets/chat_media_sizes.dart';
 export 'src/chat_widgets/chat_message_body.dart';
 export 'src/chat_widgets/chat_message_body_layout.dart'
-    show ChatMessageLastLine;
+    show ChatMessageLastLine, ChatMetaPacking;
 export 'src/chat_widgets/chat_message_change_transition.dart';
 export 'src/chat_widgets/chat_message_double_press.dart';
 export 'src/chat_widgets/chat_message_surface_bounds.dart';

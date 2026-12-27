@@ -696,8 +696,9 @@ final once = ViewOnceController(
   device: device, // volume, screenshots, screen recording: the host's
 );
 
-// The row leaves its place while its item is away.
-ViewOnceRow(once: once, itemId: item.id, child: bubble);
+// The row leaves its place while its item is away. The name and the caption
+// around the part that travels go along with it and fade.
+ViewOnceRow(once: once, itemId: item.id, part: voiceShape, child: bubble);
 
 // The media view's onOpenViewer, for such an item:
 ViewOnceSurface.open(
@@ -705,7 +706,9 @@ ViewOnceSurface.open(
   once: once,
   request: ViewOnceRequest(entry: entry, peerName: firstName),
   style: ViewOnceStyle.of(platform),
-  anchor: () => ViewOnceAnchor.between(rowBox(), chatBox()),
+  // Exactly what `message` draws: `RenderMediaBubbleBox.mediaRect`, with the
+  // bubble's inset around it.
+  anchor: () => ViewOnceAnchor.between(rowBox(), chatBox(), part: voiceRect()),
   message: (context, surface) => VoiceBubble(
     message,
     policy: ViewOnceMedia.over(chatPolicy, surface.style),

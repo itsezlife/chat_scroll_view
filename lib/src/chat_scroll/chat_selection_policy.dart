@@ -79,6 +79,18 @@ sealed class ChatSelectionPolicy {
   /// to reveal the start-side checkbox).
   /// `false` under [$Desktop] (Behavior: bubbles remain stationary and the
   /// checkbox appears on the trailing edge).
+  ///
+  /// One rule for whatever the message holds (a text, media in a bubble or
+  /// without one, a sticker, large emoji):
+  ///
+  /// | The message | [$Mobile] | [$Desktop], [$TextOnly] |
+  /// |-------------|-----------|-------------------------|
+  /// | at the start of its line (another's) | moves | stays |
+  /// | at its end (the user's own, `ChatSelectionAllowed.stays`) | stays | stays |
+  ///
+  /// In a view so wide that every message stands in one column, all of them
+  /// move together. A message is only moved: neither its size nor what is in it is laid
+  /// out again.
   bool get shiftsBubbleForSelectionGutter;
 
   /// Whether the selection check control is positioned at the trailing edge of

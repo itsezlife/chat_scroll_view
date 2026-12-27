@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatMetaPacking;
 import 'package:chrome_foundation/chrome_foundation.dart' show MediaStrings;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/painting.dart';
@@ -543,6 +544,15 @@ typedef _PreparedRow = ({
   TextStyle timeStyle,
   MediaAudioRowPolicy? audio,
   double clock,
+});
+
+/// An open transcript put under its row: its text, the line of the message's
+/// time after it (0 for none), and the time's room on the last line.
+typedef _PutTranscript = ({
+  Rect rect,
+  double timeLine,
+  Size? time,
+  bool keepsTop,
 });
 
 // --- Policy ---
@@ -1233,7 +1243,8 @@ final class MediaFileStackPolicy {
     };
 
     final cells = <MediaCell>[];
-    final rows = <MediaFileRow>[];
+    // Each of a stack that ends at a bottom known after the last of them.
+    final rows = <MediaFileRow Function(double bottom)>[];
     var y = top;
     for (final (index, row) in prepared.indexed) {
       final voice = _voiceOf(row.item);
@@ -1377,21 +1388,19 @@ final class MediaFileStackPolicy {
         ),
       );
       y = rect.bottom;
-      MediaTranscriptBox? transcriptBox;
+      _PutTranscript? put;
       void putTranscript() {
         if (opened case (final look, final shown)?) {
-          transcriptBox = _transcriptBoxOf(
+          final text = _putTranscriptOf(
             look,
             shown,
             input,
             top: y,
             width: stackWidth,
+            endsBubble: endsStack && input.mediaIsBottom,
           );
-          final box = transcriptBox!.rect;
-          y = box.bottom + look.type.insets.bottom;
-          if (endsStack && _timeWraps(look, shown, input, width: box.width)) {
-            y += input.text.measureOf(shown).height;
-          }
+          put = text;
+          y = text.rect.bottom + look.type.insets.bottom + text.timeLine;
         }
       }
 
@@ -1404,7 +1413,7 @@ final class MediaFileStackPolicy {
       }
       if (afterCaption) putTranscript();
       rows.add(
-        MediaFileRow(
+        (bottom) => MediaFileRow(
           itemId: row.item.id,
           hasThumbnail: row.thumbnail,
           leading: voice?.look.metrics.control ?? metrics.leading,
@@ -1443,7 +1452,16 @@ final class MediaFileStackPolicy {
           transcript: parts?.transcriptButton == null
               ? null
               : input.transcripts[row.item.id],
-          transcriptBox: transcriptBox,
+          transcriptBox: switch (put) {
+            final text? => MediaTranscriptBox(
+              rect: text.rect,
+              across: stackWidth,
+              below: bottom - text.rect.bottom,
+              time: text.time,
+              keepsTop: text.keepsTop,
+            ),
+            null => null,
+          },
           carriesTime: carriesTime,
           mirrorsInRtl: mirrorsInRtl,
         ),
@@ -1464,7 +1482,7 @@ final class MediaFileStackPolicy {
     return MediaBlock$FileStack(
       rect: Rect.fromLTWH(0, top, stackWidth, y - top),
       cells: cells,
-      rows: rows,
+      rows: [for (final row in rows) row(y)],
       footer: footer,
     );
   }
@@ -1506,40 +1524,46 @@ final class MediaFileStackPolicy {
     );
   }
 
-  static MediaTranscriptBox _transcriptBoxOf(
+  // The text of [shown] at [top], and the room it keeps for the message's time
+  // when it [endsBubble].
+  static _PutTranscript _putTranscriptOf(
     MediaTranscriptLook look,
     TextSpan shown,
     MediaLayoutInput input, {
     required double top,
     required double width,
+    required bool endsBubble,
   }) {
     final insets = look.type.insets;
     final room = math.max<double>(0, width - insets.horizontal);
-    final height = input.text
-        .measureOf(shown, maxWidth: room, maxLines: _anyLines)
-        .height;
-    return MediaTranscriptBox(
-      rect: Rect.fromLTWH(insets.left, top + insets.top, room, height),
+    final text = input.text.measureOf(
+      shown,
+      maxWidth: room,
+      maxLines: _anyLines,
+    );
+    final Size(width: time, height: timeHeight) = endsBubble
+        ? input.chrome.timeLine
+        : Size.zero;
+    final line = time > 0
+        ? math.max(timeHeight, input.text.measureOf(shown).height)
+        : 0.0;
+    final besideLast = ChatMetaPacking.fitsLastLine(
+      lineEnd: text.lastWidth ?? room,
+      spacing: look.type.timeGap,
+      meta: time,
+      available: room,
+    );
+    return (
+      rect: Rect.fromLTWH(insets.left, top + insets.top, room, text.height),
+      timeLine: besideLast ? 0.0 : line,
+      time: time > 0 && besideLast
+          ? Size(time + look.type.timeGap, line)
+          : null,
       keepsTop: look.keepsTop(
-        height,
+        text.height,
         listHeight: input.listHeight ?? input.displayHeight,
       ),
     );
-  }
-
-  // Whether the message's time has no room after the last line.
-  static bool _timeWraps(
-    MediaTranscriptLook look,
-    TextSpan shown,
-    MediaLayoutInput input, {
-    required double width,
-  }) {
-    final time = input.chrome.timeWidth;
-    if (time <= 0) return false;
-    final last = input.text
-        .measureOf(shown, maxWidth: width, maxLines: _anyLines)
-        .lastWidth;
-    return (last ?? width) + look.type.timeGap + time > width;
   }
 
   static bool _showsSpeed(MediaVoiceRowPolicy voice, MediaItem item) =>

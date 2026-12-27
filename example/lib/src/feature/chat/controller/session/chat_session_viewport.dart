@@ -13,7 +13,8 @@ import 'package:mpx_core/mpx_core.dart' show PlaybackClock;
 /// out.
 final class ChatSession$Viewport {
   /// The viewport of [chatId]. [onInteraction] hears what the user does in
-  /// it; a copy goes to [clipboard]; [scrolling] is told when it moves (the
+  /// it; what [isOwn] says is the user's stays in place as messages are
+  /// selected; a copy goes to [clipboard]; [scrolling] is told when it moves (the
   /// texture pool creates nothing while the list does), and the dust of a
   /// spoiler moves on [clock], the asset cache's frames and pause layers.
   ChatSession$Viewport(
@@ -22,8 +23,9 @@ final class ChatSession$Viewport {
     required RichClipboard clipboard,
     required ScrollingSurfaces scrolling,
     required PlaybackClock clock,
+    required bool Function(int messageId) isOwn,
     required void Function(ChatSelectionInteraction interaction) onInteraction,
-  }) {
+  }) : _isOwn = isOwn {
     spoilers = teardowns.own(
       MarkdownSpoilerController(),
       (spoilers) => spoilers.dispose(),
@@ -101,11 +103,14 @@ final class ChatSession$Viewport {
     });
   }
 
+  final bool Function(int messageId) _isOwn;
   bool _isSelectable = true;
   bool Function(int messageId)? _isLine;
 
   ChatSelectionAllowed _allowed(int messageId) =>
       _isSelectable && !(_isLine?.call(messageId) ?? false)
-      ? ChatSelectionAllowed.full
+      ? _isOwn(messageId)
+            ? ChatSelectionAllowed.full.add(ChatSelectionAllowed.stays)
+            : ChatSelectionAllowed.full
       : ChatSelectionAllowed.none;
 }
