@@ -57,6 +57,7 @@ final class DeviceRecorder {
     required SoundArbiter arbiter,
     required ChatRecordDesk desk,
     required RecordTakeStore takes,
+    required RoundCameraMemory camera,
     required RecordPreviewEngine? previewPlayer,
     required PlaybackLifecycleSource lifecycle,
     required String Function(RecordKind kind) createPath,
@@ -78,6 +79,7 @@ final class DeviceRecorder {
               recorder: const PlatformRoundVideoRecorder(),
               arbiter: arbiter,
               transcoder: const PlatformTranscoder(),
+              camera: camera,
             )
           : null,
       preview: switch (previewPlayer) {

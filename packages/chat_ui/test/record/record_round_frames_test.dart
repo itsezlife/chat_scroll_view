@@ -312,6 +312,70 @@ void main() {
     });
   });
 
+  group('the screen as a light', () {
+    const screen = Size(384, 832);
+
+    // How bright the screen is at a place, of all its layers.
+    double bright(RecordRoundSpec look, double light, Offset place) {
+      final layer = RecordLightFrame.at(
+        light,
+        look.light,
+        screen: screen,
+        circle: RecordRoundPlace.of(look, screen, covered: 101).picture,
+      ).brightnessAt(place);
+      final layers = (look.light.isUnder ? 1 : 0) + (look.light.isOver ? 1 : 0);
+      return layers == 2 ? 1 - (1 - layer) * (1 - layer) : layer;
+    }
+
+    for (final (platform, light, middle, edge, corner) in [
+      // Around the circle nearly white, in its middle nothing.
+      (SoundPlatform.android, 1.0, 0.0, 0.89, 1.0),
+      (SoundPlatform.android, 0.5, 0.0, 0.0, 0.75),
+      (SoundPlatform.android, 0.0, 0.0, 0.0, 0.0),
+      // One layer, over the picture too.
+      (SoundPlatform.ios, 1.0, 0.25, 0.8, 1.0),
+      (SoundPlatform.ios, 0.5, 0.125, 0.4, 0.5),
+      (SoundPlatform.ios, 0.0, 0.0, 0.0, 0.0),
+    ]) {
+      test('${platform.name}, $light on', () {
+        final look = ChatRecordStyle.of(platform).round;
+        final layer = RecordLightFrame.at(
+          light,
+          look.light,
+          screen: screen,
+          circle: RecordRoundPlace.of(look, screen, covered: 101).picture,
+        );
+        expect(bright(look, light, layer.centre), closeTo(middle, 0.001));
+        expect(
+          bright(look, light, layer.centre + const Offset(0, 192)),
+          closeTo(edge, 0.02),
+        );
+        expect(bright(look, light, const Offset(0, 831)), corner);
+      });
+    }
+
+    test(
+      'has its middle a little over that of the screen, or in the circle',
+      () {
+        Offset centre(RecordRoundSpec look, Rect circle) => RecordLightFrame.at(
+          1,
+          look.light,
+          screen: screen,
+          circle: circle,
+        ).centre;
+        const circle = Rect.fromLTWH(10, 100, 200, 200);
+        expect(
+          centre(ChatRecordStyle.android.round, circle),
+          const Offset(192, 332.8),
+        );
+        expect(
+          centre(ChatRecordStyle.ios.round, circle),
+          const Offset(110, 190),
+        );
+      },
+    );
+  });
+
   test('the light of the screen follows its own time', () {
     expect(at(RecordRoundMoment(age: there, light: 0.5)).light, 0.5);
     expect(

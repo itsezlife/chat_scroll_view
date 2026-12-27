@@ -149,6 +149,7 @@ final class SoundScreenRig {
                 required arbiter,
                 required desk,
                 required takes,
+                required camera,
                 required previewPlayer,
                 required lifecycle,
                 required createPath,

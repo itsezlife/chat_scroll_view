@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:chat_ui/src/record/skin/chat_record_round_skin.dart';
+import 'package:chat_ui/src/record/skin/record_light.dart';
+import 'package:chat_ui/src/record/skin/record_pinch.dart';
 import 'package:chat_ui/src/record/skin/record_round_frames.dart';
 import 'package:chat_ui/src/record/skin/record_round_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -99,6 +101,10 @@ class ChatRecordRound extends StatefulWidget {
 
 class _ChatRecordRoundState extends State<ChatRecordRound> {
   final GlobalKey _camera = GlobalKey();
+  late final RecordPinch _pinch = RecordPinch(
+    onScale: (scale) => _skin.zoom(scale),
+    onEnd: () => _skin.endZoom(),
+  );
 
   ChatRecordRoundSkin get _skin => widget.skin;
 
@@ -112,12 +118,14 @@ class _ChatRecordRoundState extends State<ChatRecordRound> {
   void didUpdateWidget(ChatRecordRound oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (identical(oldWidget.skin, widget.skin)) return;
+    _pinch.clear();
     _detach(oldWidget.skin);
     _attach(_skin);
   }
 
   @override
   void dispose() {
+    _pinch.clear();
     _detach(_skin);
     super.dispose();
   }
@@ -146,6 +154,20 @@ class _ChatRecordRoundState extends State<ChatRecordRound> {
       ),
       _ => false,
     };
+  }
+
+  void _onFinger(PointerDownEvent event) {
+    final circle = _skin.frame.picture;
+    final isInside = switch (_skin.spec.zoomArea) {
+      RecordZoomArea.circle =>
+        (event.localPosition - circle.center).distance <= circle.width / 2,
+      RecordZoomArea.stage => true,
+      null => false,
+    };
+    // Fingers that were there before it could come nearer do not count.
+    if (isInside && _skin.canZoom) {
+      _pinch.down(event.pointer, event.localPosition);
+    }
   }
 
   Offset? _origin() => switch (context.findRenderObject()) {
@@ -199,16 +221,7 @@ class _ChatRecordRoundState extends State<ChatRecordRound> {
               ),
             },
           ),
-        if (frame.light > 0)
-          IgnorePointer(
-            child: CustomPaint(
-              painter: _LightPainter(
-                light: frame.light,
-                color: tokens.light,
-                circle: frame.picture,
-              ),
-            ),
-          ),
+        if (spec.light.isUnder && frame.light > 0) _light(frame, tokens),
         if (!rest.isEmpty && frame.alpha > 0 && frame.scale > 0)
           Positioned.fromRect(
             rect: rest,
@@ -231,6 +244,16 @@ class _ChatRecordRoundState extends State<ChatRecordRound> {
               ),
             ),
           ),
+        if (spec.light.isOver && frame.light > 0) _light(frame, tokens),
+        if (spec.zoomArea != null && _skin.moment.leaving == null)
+          Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: _onFinger,
+            onPointerMove: (event) =>
+                _pinch.move(event.pointer, event.localPosition),
+            onPointerUp: (event) => _pinch.up(event.pointer),
+            onPointerCancel: (event) => _pinch.up(event.pointer),
+          ),
         if (_skin.hasCamera && frame.buttons > 0)
           Opacity(
             key: _camera,
@@ -242,6 +265,18 @@ class _ChatRecordRoundState extends State<ChatRecordRound> {
       ],
     );
   }
+
+  Widget _light(RecordRoundFrame frame, RecordRoundTokens tokens) =>
+      IgnorePointer(
+        child: CustomPaint(
+          painter: RecordLightPainter(
+            light: frame.light,
+            color: tokens.light,
+            circle: _skin.place.picture,
+            spec: _skin.spec.light,
+          ),
+        ),
+      );
 
   Widget _circle(
     BuildContext context,
@@ -484,50 +519,6 @@ final class _CoverPainter extends CustomPainter {
       oldDelegate.sheen != sheen ||
       oldDelegate.spec != spec ||
       oldDelegate.tokens != tokens;
-}
-
-/// The screen as a light: brighter away from the circle.
-final class _LightPainter extends CustomPainter {
-  const _LightPainter({
-    required this.light,
-    required this.color,
-    required this.circle,
-  });
-
-  final double light;
-  final Color color;
-  final Rect circle;
-
-  static const double _reach = 1.35;
-  static const double _inner = 0.22;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final screen = Offset.zero & size;
-    canvas.drawRect(
-      screen,
-      Paint()
-        ..shader = RadialGradient(
-          center: Alignment(
-            size.width <= 0 ? 0 : circle.center.dx / size.width * 2 - 1,
-            size.height <= 0 ? 0 : circle.center.dy / size.height * 2 - 1,
-          ),
-          radius: _reach / 2 * (2 - light),
-          colors: [
-            color.withValues(alpha: 0),
-            color.withValues(alpha: 0),
-            color.withValues(alpha: color.a * light),
-          ],
-          stops: [0, 0.9 + (_inner - 0.9) * light, 1],
-        ).createShader(screen),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_LightPainter oldDelegate) =>
-      oldDelegate.light != light ||
-      oldDelegate.color != color ||
-      oldDelegate.circle != circle;
 }
 
 class _CameraButtons extends StatelessWidget {

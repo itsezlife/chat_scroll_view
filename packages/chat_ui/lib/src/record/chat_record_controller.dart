@@ -973,6 +973,18 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
     if (_ownsSession) _session.setFlash(on: on);
   }
 
+  /// Two fingers on a round video that records are [scale] times as far apart
+  /// as they came down: its camera comes nearer, where it does that. One that
+  /// only starts takes no change.
+  void zoom(double scale) {
+    if (_ownsSession) _session.zoom(scale);
+  }
+
+  /// The fingers of [zoom] let go: the camera goes back.
+  void endZoom() {
+    if (_ownsSession) _session.endZoom();
+  }
+
   /// Lets the recording be opened only once, or freely.
   void setViewOnce({required bool viewOnce}) {
     if (_ownsSession) _session.setViewOnce(viewOnce: viewOnce);

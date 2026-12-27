@@ -553,6 +553,177 @@ void main() {
     });
   });
 
+  group('two fingers bring the camera nearer', () {
+    const near = RecordCamera(canSwitch: true, hasFlash: true, canZoom: true);
+
+    Future<(TestGesture, TestGesture)> pinch(
+      WidgetTester tester,
+      Offset first,
+      Offset last,
+    ) async {
+      final one = await tester.startGesture(first);
+      final two = await tester.startGesture(last);
+      return (one, two);
+    }
+
+    // Where they come down, and whether each look takes it: TB-19, TB-20.
+    for (final (style, name, onCircle, beside) in [
+      (ChatRecordStyle.android, 'android', true, false),
+      (ChatRecordStyle.ios, 'ios', true, true),
+      (ChatRecordStyle.desktop, 'desktop', false, false),
+      (ChatRecordStyle.web, 'web', false, false),
+    ]) {
+      testWidgets('TB-19 TB-20 by the look of $name', (tester) async {
+        final rig = await RoundRig.pump(tester, style: style, camera: near);
+        await rig.lock();
+        final circle = rig.round.place.picture;
+        for (final (first, zooms) in [
+          (circle.center - const Offset(50, 0), onCircle),
+          // In the corner of its square, and so not on it.
+          (circle.topLeft + const Offset(4, 4), beside),
+        ]) {
+          rig.session.zooms.clear();
+          final last = circle.center + const Offset(50, 0);
+          final (one, two) = await pinch(tester, first, last);
+          await two.moveTo(first + (last - first) * 2);
+          expect(
+            rig.session.zooms,
+            zooms ? [closeTo(2, 1e-6)] : isEmpty,
+            reason: '$first',
+          );
+          await one.up();
+          await two.up();
+          expect(rig.session.zooms, zooms ? [closeTo(2, 1e-6), null] : isEmpty);
+        }
+      });
+    }
+
+    testWidgets('TB-21 the first two alone, until one of them is gone', (
+      tester,
+    ) async {
+      final rig = await RoundRig.pump(tester, camera: near);
+      await rig.lock();
+      final middle = rig.frame.picture.center;
+      final (one, two) = await pinch(
+        tester,
+        middle - const Offset(40, 0),
+        middle + const Offset(40, 0),
+      );
+      final more = await tester.startGesture(middle + const Offset(0, 60));
+      await more.moveBy(const Offset(0, 40));
+      expect(rig.session.zooms, isEmpty);
+      await two.moveBy(const Offset(40, 0));
+      expect(rig.session.zooms, [closeTo(1.5, 1e-6)]);
+      await one.up();
+      expect(rig.session.zooms, [closeTo(1.5, 1e-6), null]);
+      await two.moveBy(const Offset(10, 0));
+      await more.moveBy(const Offset(10, 0));
+      expect(rig.session.zooms, hasLength(2));
+      // Another one begins from where they are now.
+      final next = await tester.startGesture(middle);
+      await next.moveBy(const Offset(-1, 0));
+      await next.up();
+      await two.up();
+      await more.up();
+      expect(rig.session.zooms.last, isNull);
+      expect(rig.taps, isEmpty);
+    });
+
+    testWidgets('TB-22 while a third one holds the button, which stays held', (
+      tester,
+    ) async {
+      final rig = await RoundRig.pump(tester, camera: near);
+      final press = await rig.hold();
+      rig.session.show(RoundRig.front);
+      await rig.run(1500);
+      final middle = rig.frame.picture.center;
+      final (one, two) = await pinch(
+        tester,
+        middle - const Offset(40, 0),
+        middle + const Offset(40, 0),
+      );
+      for (var i = 0; i < 10; i++) {
+        await two.moveBy(const Offset(8, -12));
+        await rig.run(10);
+      }
+      expect(rig.session.zooms, hasLength(10));
+      expect(rig.session.phase.value, isA<RecordPhase$RecordingHeld>());
+      await one.up();
+      await two.up();
+      expect(rig.session.phase.value, isA<RecordPhase$RecordingHeld>());
+      // And the held one still does what it does.
+      await press.up();
+      await tester.pump();
+      expect(rig.round.moment.leaving, RecordLeaving.sent);
+      await rig.run(4000);
+    });
+
+    testWidgets('TB-23 only while it records, and not while it changes', (
+      tester,
+    ) async {
+      final rig = await RoundRig.pump(tester, camera: near);
+      Future<List<double?>> tried() async {
+        rig.session.zooms.clear();
+        final middle = rig.round.place.picture.center;
+        final (one, two) = await pinch(
+          tester,
+          middle - const Offset(40, 0),
+          middle + const Offset(40, 0),
+        );
+        await two.moveBy(const Offset(40, 0));
+        await one.up();
+        await two.up();
+        return [...rig.session.zooms];
+      }
+
+      rig.session.holdsStart = true;
+      rig.record.activate();
+      await tester.pump();
+      await rig.run(300);
+      expect(await tried(), isEmpty, reason: 'starting');
+      rig.session.open();
+      await tester.pump();
+      await tester.pump();
+      rig.session.show(RoundRig.front);
+      await rig.run(300);
+      expect(await tried(), hasLength(2), reason: 'recording');
+      rig.session.holdsSwitch = true;
+      rig.round.switchCamera();
+      await rig.run(50);
+      expect(await tried(), isEmpty, reason: 'changing');
+      rig.session.endSwitch(near);
+      await rig.run(700);
+      expect(await tried(), hasLength(2), reason: 'changed');
+      rig.session.pause();
+      await rig.run(300);
+      expect(await tried(), isEmpty, reason: 'paused');
+    });
+
+    testWidgets('TB-24 and lets go as the chat closes', (tester) async {
+      final rig = await RoundRig.pump(tester, camera: near);
+      await rig.lock();
+      final middle = rig.frame.picture.center;
+      final (_, two) = await pinch(
+        tester,
+        middle - const Offset(40, 0),
+        middle + const Offset(40, 0),
+      );
+      await two.moveBy(const Offset(40, 0));
+      await tester.pumpWidget(const SizedBox());
+      expect(rig.session.zooms.last, isNull);
+    });
+
+    testWidgets('of a camera that does not come nearer does nothing', (
+      tester,
+    ) async {
+      final rig = await RoundRig.pump(tester);
+      await rig.lock();
+      expect(rig.round.canZoom, isFalse);
+      rig.round.zoom(2);
+      expect(rig.session.zooms, isEmpty);
+    });
+  });
+
   group('the camera', () {
     testWidgets('changes once in a burst of taps', (tester) async {
       final semantics = tester.ensureSemantics();
@@ -731,6 +902,52 @@ void main() {
       expect(rig.frame.light, 1);
       rig.record.setFlash(on: false);
       await rig.run(250);
+      expect(rig.frame.light, 0);
+    });
+
+    for (final (how, end) in <(String, void Function(RoundRig))>[
+      ('the button', (rig) => rig.round.toggleFlash()),
+      ('a pause', (rig) => rig.session.pause()),
+      ('the end', (rig) => rig.session.stopToPreview()),
+      ('sending', (rig) => rig.session.send()),
+      ('cancelling', (rig) => rig.session.cancel()),
+      ('the chat that closes', (rig) => rig.round.dispose()),
+      (
+        'the other camera',
+        (rig) {
+          rig.session.holdsSwitch = true;
+          rig.round.switchCamera();
+        },
+      ),
+    ]) {
+      testWidgets('makes the screen bright until $how', (tester) async {
+        final rig = await RoundRig.pump(
+          tester,
+          camera: const RecordCamera(
+            canSwitch: true,
+            hasFlash: true,
+            lightsScreen: true,
+          ),
+        );
+        await rig.lock();
+        expect(rig.lights, isEmpty);
+        rig.round.toggleFlash();
+        await rig.run(400);
+        expect(rig.lights, [true]);
+        end(rig);
+        expect(rig.lights, [true, false]);
+        await tester.pumpWidget(const SizedBox());
+        expect(rig.lights, [true, false]);
+      });
+    }
+
+    testWidgets('of its own does not touch the screen', (tester) async {
+      final rig = await RoundRig.pump(tester);
+      await rig.lock();
+      rig.round.toggleFlash();
+      await rig.run(400);
+      expect(rig.camera!.isFlashOn, isTrue);
+      expect(rig.lights, isEmpty);
       expect(rig.frame.light, 0);
     });
 

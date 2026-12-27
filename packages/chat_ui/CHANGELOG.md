@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- A sent round video has its picture in the air and in its row: the row's own comes over the flying one and stays over it until that is gone (`ChatRecordRoundSkin.arriving`, `ChatRecordLanding`). The skin draws `RecordedTake.cover` behind the preview's player (`cover`).
+- The screen as the light of a front camera is as bright as on the platform: `RecordLightSpec` in `RecordRoundSpec.light`, over and under the circle on Android, over it on iOS. `ChatRecordRoundSkin(onScreenLight:)` tells the host when to raise the screen's brightness and when to put it back.
+- Two fingers bring the camera of a round video nearer: `RecordRoundSpec.zoomArea`, `ChatRecordController.zoom` and `endZoom`, `ChatRecordRoundSkin.canZoom`.
 - What shows the position of an item that plays moves with every frame of the screen, whatever its rate: a row (`ChatItemPlayback(interval:)`, zero by default), the player bar's and the full player's line, and the view-once surface. A timer of 16 ms was out of step with the screen.
 - What is seen once leaves the row from where it is drawn there and comes back to it, under a sender's name or over a caption: `ViewOnceAnchor.between(part:)` is what travels, `ViewOnceRow.part` its shape. The rest of the bubble goes along and fades (`ViewOnceController.away`).
 - A chat opened with unread messages reads the ones on screen, however many are below them and however tall they are; so are the rows that come into view with no scroll. **Breaking**: `PageDownReadPolicy.readUpTo` takes the place of `candidate` and `reads`.

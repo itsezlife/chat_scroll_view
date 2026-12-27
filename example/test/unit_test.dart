@@ -133,6 +133,7 @@ import 'common/model/outgoing_payload_test.dart' as outgoing_payload_test;
 import 'common/model/sticker_message_body_test.dart'
     as sticker_message_body_test;
 import 'common/platform/cache_directory_test.dart' as cache_directory_test;
+import 'common/platform/screen_light_test.dart' as screen_light_test;
 import 'common/platform/secure_window_test.dart' as secure_window_test;
 import 'common/router/app_navigator_test.dart' as app_navigator_test;
 import 'common/router/app_page_route_test.dart' as app_page_route_test;
@@ -201,6 +202,8 @@ import 'feature/audio/data/chrome_cue_sink_samples_test.dart'
 import 'feature/audio/data/cue_settings_test.dart' as cue_settings_test;
 import 'feature/audio/data/hint_counts_test.dart' as hint_counts_test;
 import 'feature/audio/data/kept_transcripts_test.dart' as kept_transcripts_test;
+import 'feature/audio/data/last_round_camera_test.dart'
+    as last_round_camera_test;
 import 'feature/audio/data/message_sound_bytes_test.dart'
     as message_sound_bytes_test;
 import 'feature/audio/data/message_sound_files_test.dart'
@@ -2367,6 +2370,7 @@ void main() {
     'feature/audio/widget/chat_record_veil_test.dart',
     chat_record_veil_test.main,
   );
+  group('common/platform/screen_light_test.dart', screen_light_test.main);
   group('common/platform/secure_window_test.dart', secure_window_test.main);
   group(
     'feature/audio/data/view_once_device_platform_test.dart',
@@ -2409,6 +2413,10 @@ void main() {
   group(
     'feature/chat/widget/chat_save_tone_test.dart',
     chat_save_tone_test.main,
+  );
+  group(
+    'feature/audio/data/last_round_camera_test.dart',
+    last_round_camera_test.main,
   );
   group(
     'feature/audio/data/message_sound_bytes_test.dart',

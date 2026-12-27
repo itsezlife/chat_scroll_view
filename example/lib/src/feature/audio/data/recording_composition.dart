@@ -5,6 +5,7 @@ import 'package:chat_scroll_view_example/src/common/util/start_work.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_recording.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/hint_counts.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/last_round_camera.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/page_recordings.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/record_takes.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
@@ -63,6 +64,7 @@ abstract final class RecordingComposition {
           arbiter: arbiter,
           desk: desk,
           takes: takes,
+          camera: LastRoundCamera(storage),
           previewPlayer: TakePlayer.over(backends, kinds),
           lifecycle: lifecycle,
           createPath: (kind) => $recordingPath(

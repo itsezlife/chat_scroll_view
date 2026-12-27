@@ -135,6 +135,20 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        // The screen as a light: this window's brightness, and what it was.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            LIGHT_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "bright" -> {
+                    setBright(call.arguments == true)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         // The device's own notification tones, for the picker of a chat's
         // sound.
         MethodChannel(
@@ -246,6 +260,24 @@ class MainActivity : FlutterActivity() {
         surface.setFrameRate(rate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
     }
 
+    /// The window's own brightness before it was a light; null while it is none.
+    private var brightnessBefore: Float? = null
+
+    private fun setBright(isBright: Boolean) {
+        val before = brightnessBefore
+        if (isBright == (before != null)) return
+        val attributes = window.attributes
+        if (before == null) {
+            brightnessBefore = attributes.screenBrightness
+            attributes.screenBrightness =
+                WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL
+        } else {
+            brightnessBefore = null
+            attributes.screenBrightness = before
+        }
+        window.attributes = attributes
+    }
+
     private fun findSurfaceView(view: View): SurfaceView? = when (view) {
         is SurfaceView -> view
         is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull {
@@ -282,6 +314,7 @@ class MainActivity : FlutterActivity() {
         private const val PATHS_CHANNEL = "chat_scroll_view_example/paths"
         private const val PRE_IME_BACK_CHANNEL = "chat_scroll_view_example/pre_ime_back"
         private const val SYSTEM_CHANNEL = "chat_scroll_view_example/system"
+        private const val LIGHT_CHANNEL = "chat_scroll_view_example/light"
         private const val TONES_CHANNEL = "chat_scroll_view_example/tones"
     }
 }

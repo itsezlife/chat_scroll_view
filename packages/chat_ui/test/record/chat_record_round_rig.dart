@@ -23,6 +23,7 @@ final class RoundRig {
     this.skin,
     this.round,
     this.taps,
+    this.lights,
   );
 
   /// Pumps the page: 384 wide, the composer 58 high at its bottom.
@@ -90,7 +91,12 @@ final class RoundRig {
       vsync: const TestVSync(),
       style: style,
     );
-    final round = ChatRecordRoundSkin(skin: skin, vsync: const TestVSync());
+    final lights = <bool>[];
+    final round = ChatRecordRoundSkin(
+      skin: skin,
+      vsync: const TestVSync(),
+      onScreenLight: lights.add,
+    );
     addTearDown(record.dispose);
     final taps = <String>[];
     final data = theme ?? ChromeThemeData.fromPalette(palette);
@@ -184,7 +190,7 @@ final class RoundRig {
         ),
       ),
     );
-    return RoundRig._(tester, session, record, skin, round, taps)
+    return RoundRig._(tester, session, record, skin, round, taps, lights)
       .._followCamera();
   }
 
@@ -229,6 +235,9 @@ final class RoundRig {
     RecordPhase$Paused(:final recording) => recording.camera,
     _ => null,
   };
+
+  /// When the screen became a light, and when it was none again.
+  final List<bool> lights;
 
   /// What was tapped behind the control.
   final List<String> taps;

@@ -16,6 +16,7 @@ import 'package:content_model/content_model.dart' show QuietModes;
 import 'package:flutter/foundation.dart'
     show ValueChanged, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart' show TargetPlatform;
+import 'package:mpx_capture/mpx_capture.dart' show RoundCameraMemory;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_cues/mpx_cues.dart';
 import 'package:mpx_library/mpx_library.dart' show FileIntake, PlatformIntake;
@@ -40,6 +41,7 @@ typedef RecordSessionOf =
       required SoundArbiter arbiter,
       required ChatRecordDesk desk,
       required RecordTakeStore takes,
+      required RoundCameraMemory camera,
       required RecordPreviewEngine? previewPlayer,
       required PlaybackLifecycleSource lifecycle,
       required String Function(RecordKind kind) createPath,

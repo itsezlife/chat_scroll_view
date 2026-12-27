@@ -947,6 +947,11 @@ The buttons that change the camera and turn the light on follow what the
 session says of its camera (`LiveRecording.camera`); one that can do neither
 has none. The ring fills by the session's `longestOf`.
 
+Two fingers on the circle bring the camera nearer where it does that. The light
+of a front camera is the screen: the skin draws the glow, and
+`ChatRecordRoundSkin(onScreenLight:)` is told when to raise the screen's
+brightness and when to put it back.
+
 A sent recording flies into its message's row: the circle of a voice message
 onto the row's control, the picture of a round video onto the row's. Both skins
 are a `RecordFlyer`. Give the outbox its origin as the take is handed on, and
@@ -966,6 +971,9 @@ control: (context, data, stock) => ChatRecordLanding(
 ),
 ```
 
+The row's own picture comes over the flying one. Have `RecordedTake.cover`
+decoded before the row goes in, or that picture is empty at first.
+
 The chat's `MessageMediaState` needs `sendOrigin: outbox.takeSendOrigin`. Put
 `message_media`'s `SendFlightScope` around the chat's list: its
 `SendFlightPolicy` says from how far a recording flies, and where to while the
@@ -979,6 +987,7 @@ after a few seconds.
 | a colour | `RecordTokens.round` |
 | the hint's and the buttons' words | `RecordStrings` |
 | a size, the ring, the time of a motion, no turn, no flight, no buttons | `RecordRoundSpec`, `RecordCameraSpec`, `RecordTrimSpec`, `RecordRoundMotion` in `ChatRecordStyle.round` |
+| the screen's glow; where two fingers count, or nowhere | `RecordRoundSpec.light` (`RecordLightSpec`), `zoomArea` |
 | the voice message's flight, or none | `ChatRecordStyle.flight` (`RecordFlightSpec`), `copyWith(withoutFlight: true)`; its picture is `ChatRecordButton.flightBuilder` |
 | the hint's box and how long it stays | `ChatRecordStyle.hint` |
 | how often a hint is shown | the session's `RecordSkinPolicy`; keep the counts with `hintsShown` and `onHintShown` of `ChatRecordController` |

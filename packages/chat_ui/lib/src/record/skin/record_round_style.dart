@@ -1,3 +1,4 @@
+import 'package:chat_ui/src/record/skin/record_light.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/widgets.dart';
@@ -567,6 +568,15 @@ final class RecordHintSpec extends Equatable {
   List<Object?> get props => [box, arrow, side, gap, shows, enter, enterScale];
 }
 
+/// Where two fingers have to come down to bring the camera nearer.
+enum RecordZoomArea {
+  /// Both on the circle.
+  circle,
+
+  /// Anywhere over the composer.
+  stage,
+}
+
 /// The picture a round video is recorded in: the circle, the ring around it
 /// that fills with the time, what covers it until the camera is there, and the
 /// buttons of the camera.
@@ -592,6 +602,8 @@ final class RecordRoundSpec extends Equatable {
     this.isVeiled = true,
     this.isModal = true,
     this.comesAtStart = true,
+    this.zoomArea = RecordZoomArea.circle,
+    this.light = const RecordLightSpec(),
     this.camera = const RecordCameraSpec(),
     this.trim = const RecordTrimSpec(),
     this.motion = const RecordRoundMotion(),
@@ -654,6 +666,13 @@ final class RecordRoundSpec extends Equatable {
   /// `ChatRecordState.showsStart` on, or with the first picture.
   final bool comesAtStart;
 
+  /// Where a pinch brings the camera nearer, where the recorder does that;
+  /// null for nowhere.
+  final RecordZoomArea? zoomArea;
+
+  /// The screen as the light of a front camera.
+  final RecordLightSpec light;
+
   /// The buttons of the camera; null for none.
   final RecordCameraSpec? camera;
 
@@ -664,7 +683,7 @@ final class RecordRoundSpec extends Equatable {
   final RecordRoundMotion motion;
 
   /// A copy with the given values replaced. [withoutCamera] takes
-  /// the camera away.
+  /// the camera away, [withoutZoom] the pinch.
   RecordRoundSpec copyWith({
     double? margin,
     double? largest,
@@ -684,6 +703,9 @@ final class RecordRoundSpec extends Equatable {
     bool? isVeiled,
     bool? isModal,
     bool? comesAtStart,
+    RecordZoomArea? zoomArea,
+    bool withoutZoom = false,
+    RecordLightSpec? light,
     RecordCameraSpec? camera,
     bool withoutCamera = false,
     RecordTrimSpec? trim,
@@ -707,6 +729,8 @@ final class RecordRoundSpec extends Equatable {
     isVeiled: isVeiled ?? this.isVeiled,
     isModal: isModal ?? this.isModal,
     comesAtStart: comesAtStart ?? this.comesAtStart,
+    zoomArea: withoutZoom ? null : zoomArea ?? this.zoomArea,
+    light: light ?? this.light,
     camera: withoutCamera ? null : camera ?? this.camera,
     trim: trim ?? this.trim,
     motion: motion ?? this.motion,
@@ -732,6 +756,8 @@ final class RecordRoundSpec extends Equatable {
     isVeiled,
     isModal,
     comesAtStart,
+    zoomArea,
+    light,
     camera,
     trim,
     motion,

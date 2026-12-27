@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:chat_composer/chat_composer.dart' show ComposerMetrics;
+import 'package:chat_scroll_view_example/src/common/platform/screen_light.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/chat_recording.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/model/sound_platform_target.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/composer_record_slot.dart';
@@ -82,7 +83,11 @@ class _ChatRecordLayerState extends State<ChatRecordLayer>
       vsync: this,
       forms: ChatRecordForms.of(recording.platform),
     );
-    final round = ChatRecordRoundSkin(skin: skin, vsync: this);
+    final round = ChatRecordRoundSkin(
+      skin: skin,
+      vsync: this,
+      onScreenLight: const ScreenLight().set,
+    );
     _$slot = ComposerRecordSlot(skin: skin, round: round);
     _$focus = ChatRecordFocus(
       record: recording.control,

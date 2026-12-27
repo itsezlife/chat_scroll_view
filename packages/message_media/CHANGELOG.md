@@ -6,6 +6,12 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Fixed (a round video's transcribe button)
+
+- The round video stands still as its transcribe button comes or goes: the
+  button fades with the row's change, and its room is kept beside the circle
+  from the start (`MediaRoundGeometry.buttonShown`).
+
 ### Fixed (the level in silence)
 
 - The spectrum's blobs move while an item plays in silence: their corners start

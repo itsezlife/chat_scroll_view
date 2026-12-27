@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:chat_ui/src/record/skin/record_flight.dart';
+import 'package:chat_ui/src/record/skin/record_light.dart';
 import 'package:chat_ui/src/record/skin/record_live_wave.dart';
 import 'package:chat_ui/src/record/skin/record_preview_style.dart';
 import 'package:chat_ui/src/record/skin/record_round_style.dart';
@@ -1434,6 +1435,8 @@ final class ChatRecordStyle extends Equatable {
       trackAlpha: 0,
       sheenWidth: 200,
       sheenEdge: 3,
+      zoomArea: RecordZoomArea.stage,
+      light: RecordLightSpec.ios,
       camera: RecordCameraSpec(
         size: 40,
         iconSize: 30,
@@ -1457,6 +1460,8 @@ final class ChatRecordStyle extends Equatable {
         sheen: Duration(milliseconds: 1000),
         sheenRest: Duration.zero,
         flip: null,
+        lightOn: MotionSpec(Duration(milliseconds: 200), Curves.easeInOut),
+        lightOff: MotionSpec(Duration(milliseconds: 200), Curves.easeInOut),
         flight: MediaSendFlightPolicy(
           duration: Duration(milliseconds: 300),
           horizontalCurve: Cubic(0.199, 0.011, 0.279, 0.91),
@@ -1596,6 +1601,7 @@ final class ChatRecordStyle extends Equatable {
       sheenEdge: 1,
       isVeiled: false,
       isModal: false,
+      zoomArea: null,
       camera: null,
       motion: RecordRoundMotion(
         enter: MotionSpec(Duration(milliseconds: 150), Curves.linear),
@@ -1679,6 +1685,7 @@ final class ChatRecordStyle extends Equatable {
       isVeiled: false,
       isModal: false,
       comesAtStart: false,
+      zoomArea: null,
       camera: null,
       motion: RecordRoundMotion(
         enter: MotionSpec(Duration(milliseconds: 200), Curves.ease),

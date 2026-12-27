@@ -28,9 +28,17 @@ import 'package:mpx_core/mpx_core.dart';
 /// ```
 final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
   /// The picture beside [skin].
-  ChatRecordRoundSkin({required this.skin, required TickerProvider vsync})
-    : _style = skin.style,
-      _speed = skin.speed {
+  ///
+  /// [onScreenLight] is told when the screen becomes the light of the front
+  /// camera and when it is none any more: the host raises the screen's
+  /// brightness for that time and puts it back.
+  ChatRecordRoundSkin({
+    required this.skin,
+    required TickerProvider vsync,
+    ValueChanged<bool>? onScreenLight,
+  }) : _onScreenLight = onScreenLight,
+       _style = skin.style,
+       _speed = skin.speed {
     _ticker = vsync.createTicker(_onTick);
     skin.addListener(_onSkin);
     record.addListener(_onState);
@@ -43,6 +51,7 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
   /// The control's states.
   ChatRecordController get record => skin.record;
 
+  final ValueChanged<bool>? _onScreenLight;
   late final Ticker _ticker;
   ChatRecordStyle _style;
   ChromeMotionSpeed _speed;
@@ -213,6 +222,26 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
     if (canSwitchCamera) record.switchCamera();
   }
 
+  /// Whether two fingers bring the camera nearer now: not while it changes,
+  /// and only while it records.
+  bool get canZoom =>
+      !_$disposed &&
+      camera.canZoom &&
+      !camera.isSwitching &&
+      _isLive &&
+      record.value.isRecording;
+
+  /// Two fingers are [scale] times as far apart as they came down.
+  void zoom(double scale) {
+    if (canZoom) record.zoom(scale);
+  }
+
+  /// They let go; also told where the camera changed or paused under them, so
+  /// that the next two count.
+  void endZoom() {
+    if (!_$disposed) record.endZoom();
+  }
+
   /// The button of the light was tapped. A burst of taps turns it once: another
   /// counts when the light had its time to come or go.
   void toggleFlash() {
@@ -251,6 +280,17 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
       _lightAt = _now;
       _lights = lights;
     }
+  }
+
+  /// Whether the screen is the light of the camera now.
+  bool get isScreenLight => _toldLight;
+  bool _toldLight = false;
+
+  void _tellLight() {
+    final lights = !_$disposed && _lights && _isLive;
+    if (lights == _toldLight) return;
+    _toldLight = lights;
+    _onScreenLight?.call(lights);
   }
 
   bool _lights = false;
@@ -332,6 +372,7 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
     };
     if (_leaving != null && (_speed.isInstant || frame.isOver)) _end();
     _tellFlight();
+    _tellLight();
     _run();
     notifyListeners();
   }
@@ -517,6 +558,7 @@ final class ChatRecordRoundSkin extends ChangeNotifier implements RecordFlyer {
   void dispose() {
     if (_$disposed) return;
     _$disposed = true;
+    _tellLight();
     skin.removeListener(_onSkin);
     record.removeListener(_onState);
     _ticker.dispose();
