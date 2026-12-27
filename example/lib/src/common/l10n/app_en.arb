@@ -585,6 +585,7 @@
   "messagesFailed": "Failed to load messages {first}–{last}",
   "messagesFailedAgain": "Failed to load messages {first}–{last} (attempt {attempt})",
   "backendUnavailable": "Backend unavailable",
+  "chatOpening": "Loading messages",
   "chatOpenFailed": "Couldn't open the chat",
   "chatOpenFailedHint": "Check the connection and try again.",
   "appStartFailed": "The app could not start",

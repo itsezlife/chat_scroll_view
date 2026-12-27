@@ -2616,6 +2616,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get backendUnavailable => 'Сервер недоступен';
 
   @override
+  String get chatOpening => 'Сообщения загружаются';
+
+  @override
   String get chatOpenFailed => 'Не удалось открыть чат';
 
   @override

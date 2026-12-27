@@ -15,6 +15,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_opening_page.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/scroll_to_bottom_button.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/unread_separator.dart';
@@ -293,6 +294,54 @@ void main() {
     await rig.idle();
     expect(rig.listed, 0);
     await rig.close();
+  });
+
+  testWidgets('a chat whose rows come after its page reads them as they land, '
+      'not under a page over it', (tester) async {
+    for (final covered in [false, true]) {
+      final rig = _Rig(tester);
+      await rig.start(latency: const Duration(milliseconds: 1500));
+      await rig.post(2);
+
+      await tester.tap(find.byKey(const ValueKey<Object>(chat)));
+      await rig.until(
+        'the page',
+        () => find.byType(ChatOpeningPage).evaluate().isNotEmpty,
+      );
+      await rig._settle();
+      expect(find.byType(ChatOpeningPage), findsOneWidget);
+      expect(rig.listed, 2);
+      final navigator = Navigator.of(
+        tester.element(find.byType(ChatOpeningPage)),
+      );
+      if (covered) {
+        unawaited(
+          navigator.push(
+            MaterialPageRoute<void>(builder: (_) => const SizedBox.expand()),
+          ),
+        );
+      }
+      await rig.until(
+        'the rows',
+        () => find
+            .byType(ChatScrollView, skipOffstage: false)
+            .evaluate()
+            .isNotEmpty,
+      );
+      await rig.idle();
+      await rig.idle();
+      if (covered) {
+        expect(rig.listed, 2);
+        navigator.pop();
+        await rig.idle();
+        await rig.idle();
+      }
+      expect(rig.listed, 0, reason: 'covered: $covered');
+
+      await rig.back();
+      await rig.until('the read', () => rig.server.unreadCount == 0);
+      await rig.close();
+    }
   });
 
   testWidgets('opened from its notification, it reads the same', (

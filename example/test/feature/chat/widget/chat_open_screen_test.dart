@@ -18,11 +18,12 @@ import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart
 import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/data/chat_repository.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/model/opened_chat.dart';
-import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_page.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_open_failed_card.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_viewer_stage_scope.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/lab_backend.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatOpeningArea;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -180,7 +181,7 @@ void main() {
     chats.failure = const ChatHistoryUnreachable('socket closed');
     await show(tester);
     await settle(tester);
-    expect(find.byType(ChatOpenFailedPage), findsOneWidget);
+    expect(find.byType(ChatOpenFailedCard), findsOneWidget);
     expect(find.text(TestL10n.en.backendUnavailable), findsOneWidget);
     // A build without the lab: the error as it is stays out.
     expect(find.textContaining('socket closed'), findsNothing);
@@ -193,7 +194,7 @@ void main() {
       await tester.tap(retry);
     }
     await tester.pump();
-    expect(find.byType(ChatOpenFailedPage), findsNothing);
+    expect(find.byType(ChatOpenFailedCard), findsNothing);
     expect(chats.asked, 2);
 
     chats.gate.complete();
@@ -233,7 +234,7 @@ void main() {
     final left = chats.gate = Completer<void>();
     await show(tester);
     await tester.pump(const Duration(milliseconds: 700));
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byKey(ChatOpeningArea.spinnerKey), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     left.complete();
     await settle(tester);
@@ -256,7 +257,7 @@ void main() {
     );
     await settle(tester);
     expect(tester.takeException(), isStateError);
-    expect(find.byType(ChatOpenFailedPage), findsOneWidget);
+    expect(find.byType(ChatOpenFailedCard), findsOneWidget);
     expect(chats.asked, 1);
 
     failing.isBroken = false;

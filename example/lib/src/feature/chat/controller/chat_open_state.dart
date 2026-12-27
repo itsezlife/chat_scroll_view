@@ -30,10 +30,8 @@ final class ChatOpenMissed {
 sealed class ChatOpenState extends _$ChatOpenStateBase {
   const ChatOpenState({required super.message});
 
-  /// The chat is being read. [isLong] is whether that has outlasted the
-  /// grace a spinner waits for.
-  const factory ChatOpenState.opening({bool isLong, String message}) =
-      ChatOpenState$Opening;
+  /// The chat is being read.
+  const factory ChatOpenState.opening({String message}) = ChatOpenState$Opening;
 
   /// The chat can be shown.
   const factory ChatOpenState.opened({
@@ -50,10 +48,7 @@ sealed class ChatOpenState extends _$ChatOpenStateBase {
 /// See [ChatOpenState.opening].
 final class ChatOpenState$Opening extends ChatOpenState {
   /// See [ChatOpenState.opening].
-  const ChatOpenState$Opening({this.isLong = false, super.message = 'opening'});
-
-  /// Whether the open has taken long enough to say so.
-  final bool isLong;
+  const ChatOpenState$Opening({super.message = 'opening'});
 
   @override
   String get type => 'opening';

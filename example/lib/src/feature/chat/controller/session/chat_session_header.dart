@@ -8,17 +8,21 @@ import 'package:chat_ui/chat_ui.dart' show ChatHeaderController;
 /// chat stand.
 final class ChatSession$Header {
   /// The header over the search of [search] and the selection's actions of
-  /// [commands].
+  /// [commands]: [shown], the header already on the page, or one of its own.
   ChatSession$Header(
     TeardownStack teardowns, {
     required ChatSession$Commands commands,
     required ChatSession$Search search,
+    ChatHeaderController<ChatHeaderAction>? shown,
   }) : _commands = commands,
        _search = search {
-    controller = teardowns.own(
-      ChatHeaderController(searchOpen: search.controller.isOpen),
-      (controller) => controller.dispose(),
-    );
+    controller =
+        shown ??
+        teardowns.own(
+          ChatHeaderController(),
+          (controller) => controller.dispose(),
+        );
+    _onSearch();
     _onSelection();
     commands.selectionActions.addListener(_onSelection);
     teardowns.add(() => commands.selectionActions.removeListener(_onSelection));
