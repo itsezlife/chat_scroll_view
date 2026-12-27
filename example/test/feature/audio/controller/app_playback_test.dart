@@ -42,6 +42,7 @@ void main() {
   late _Messages source;
   late AppPlayback playback;
   late HintCounts hints;
+  late DateTime now;
   late ChatPlayback opened;
 
   MediaItemId idOf(int message) => MediaItemId('$message.0');
@@ -72,6 +73,7 @@ void main() {
       self: () => me,
       mark: (chat, ids, at) async => marked.add((chat, ids)),
       report: FakeContentOpenedReport(),
+      now: () => now,
       surface: () => system,
       words: () => ChromeStringsL10n.of(
         lookupAppLocalizations(const Locale('en')),
@@ -81,6 +83,8 @@ void main() {
       ..seedBoundaries(oldestKnownId: 1, newestKnownId: messages.length);
     opened = playback.open(chat, source);
   }
+
+  setUp(() => now = sentAt);
 
   setUp(
     () => open(SoundPlatform.android, [
@@ -324,6 +328,93 @@ void main() {
     expect([isGone(once(1)), isGone(once(2))], [false, true]);
   });
 
+  group('a photo that stays 10 seconds', () {
+    const lifetime = MediaLifetime.seconds(10);
+    late DateTime openedAt;
+    setUp(() => openedAt = sentAt);
+
+    ChatMessage$User photo({DateTime? openedAt, bool opened = false}) =>
+        _message(
+              1,
+              MediaItemKind.photo,
+              sentAt,
+              lifetime: lifetime,
+              opened: opened,
+              openedAt: openedAt,
+            )
+            as ChatMessage$User;
+
+    for (final (what, message, after, isGone, isCounting) in [
+      ('not opened', photo, 60, false, false),
+      ('opened somewhere', () => photo(openedAt: openedAt), 9, false, true),
+      ('its time is over', () => photo(openedAt: openedAt), 10, true, false),
+      ('nobody knows when', () => photo(opened: true), 0, true, false),
+    ]) {
+      test('$what: ${isGone ? 'gone' : 'there'}', () {
+        now = sentAt.add(Duration(seconds: after));
+        expect(playback.isGone(chat, message()), isGone);
+        expect(
+          playback.countdownOf(chat, message()),
+          isCounting ? isNotNull : isNull,
+        );
+      });
+    }
+
+    testWidgets('its end is told whether or not anything is open', (
+      tester,
+    ) async {
+      var told = 0;
+      playback.goneChanges.addListener(() => told++);
+      final message = photo(openedAt: openedAt);
+      expect(playback.isGone(chat, message), isFalse);
+      now = sentAt.add(const Duration(seconds: 10));
+      await tester.pump(const Duration(seconds: 1));
+      expect(told, 1);
+      expect(playback.isGone(chat, message), isTrue);
+    });
+
+    test('opened here it counts by the device, which knows the length of a '
+        'video too', () {
+      final here = MediaCountdown(
+        endsAt: sentAt.add(const Duration(seconds: 30)),
+        total: const Duration(seconds: 30),
+      );
+      playback.spent.count(chat, 1, here);
+      final message = photo(openedAt: openedAt);
+      now = sentAt.add(const Duration(seconds: 20));
+      expect(playback.countdownOf(chat, message), here);
+      expect(playback.isGone(chat, message), isFalse);
+      now = sentAt.add(const Duration(seconds: 30));
+      expect(playback.isGone(chat, message), isTrue);
+    });
+
+    test('being looked at starts its time, which is kept; the viewer gets what '
+        'is left', () async {
+      close();
+      open(SoundPlatform.android, [photo()]);
+      await read();
+      final request = opened.onceOf(idOf(1))!;
+      expect(request.countdown, isNull);
+      await playback.once!.open(request);
+      playback.once!.arrived();
+      await pumpEventQueue();
+      expect(marked.single.$2, {1});
+      playback.once!
+        ..close()
+        ..left();
+      now = sentAt.add(const Duration(seconds: 4));
+      expect(playback.isGone(chat, photo()), isFalse);
+      expect(
+        opened.onceOf(idOf(1))!.countdown?.leftAt(now),
+        const Duration(seconds: 6),
+      );
+      expect(opened.countdownOf(1)?.countdown.secondsAt(now), 6);
+      now = sentAt.add(const Duration(seconds: 10));
+      expect(opened.onceOf(idOf(1)), isNull);
+      expect(opened.isSpent(1), isTrue);
+    });
+  });
+
   test('an open chat may refuse to let what plays be closed', () async {
     await read();
     opened
@@ -349,6 +440,7 @@ ChatMessage _message(
   UserId? sender,
   String? sound,
   bool opened = false,
+  DateTime? openedAt,
   MediaLifetime lifetime = MediaLifetime.none,
 }) {
   final message = ChatMessage$User(
@@ -372,7 +464,9 @@ ChatMessage _message(
       ),
     ],
   );
-  return opened ? message.withContentOpened() : message;
+  return opened || openedAt != null
+      ? message.withContentOpened(at: openedAt)
+      : message;
 }
 
 final class _Messages extends ChatDataSource {

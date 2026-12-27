@@ -100,7 +100,7 @@ void main() {
     await rig.press(59);
     await rig.elsewhere((_) {});
 
-    expect(rig.server.openedIn(SoundScreenRig.chat), {59});
+    expect(rig.server.openedIn(SoundScreenRig.chat).keys, {59});
     expect(find.byKey(ViewOnceSurface.closeKey), findsOneWidget);
     expect(find.text(gone), findsNothing);
     await tester.tap(find.byKey(ViewOnceSurface.closeKey));

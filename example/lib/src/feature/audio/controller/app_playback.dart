@@ -170,6 +170,8 @@ final class AppPlayback {
           policy: _oncePolicy,
           opened: opened,
           onSpent: _spend,
+          onCounting: _count,
+          now: _now,
           device: _device,
           hints: _hints,
         )..addListener(_onOnce),
@@ -288,17 +290,43 @@ final class AppPlayback {
       message.contentOpened || openedContent.has(chat, message.id);
 
   /// Whether what [message] of [chat] had is over: it was to go once it was
-  /// opened, and it was closed here, or opened elsewhere. One still open here
-  /// is not over, whatever the account says.
+  /// opened, and it was closed here, or opened elsewhere; or its seconds are
+  /// over. One still open here is not over, whatever the account says.
+  ///
+  /// [goneChanges] tells the end of the seconds of whatever this was asked of.
   bool isGone(ChatId chat, ChatMessage$User message) {
     if (_$onSurface.value == (chat: chat, id: message.id)) return false;
     if (!message.media.any((item) => item.lifetime.isLimited)) return false;
-    return switch (_serverIdOf(chat, message.id)) {
-          final id? => spent.has(chat, id),
-          null => false,
-        } ||
-        message.contentOpened && !openedContent.has(chat, message.id);
+    if (_serverIdOf(chat, message.id) case final id? when spent.has(chat, id)) {
+      return true;
+    }
+    if (_endOf(chat, message) case final end?) {
+      return _$deadlines.isPast(end.endsAt);
+    }
+    return message.contentOpened && !openedContent.has(chat, message.id);
   }
+
+  /// The time the content of [message] of [chat] still has; null while it does
+  /// not run.
+  MediaCountdown? countdownOf(ChatId chat, ChatMessage$User message) =>
+      switch (_endOf(chat, message)) {
+        final countdown? when !countdown.isOverAt(_now()) => countdown,
+        _ => null,
+      };
+
+  // Counted here, it goes by this device, which knew the moment first and how
+  // long a video is; otherwise by the server's word of when it was opened.
+  MediaCountdown? _endOf(ChatId chat, ChatMessage$User message) =>
+      switch (_serverIdOf(chat, message.id)) {
+        final id? => spent.countdownOf(chat, id),
+        null => null,
+      } ??
+      message.countdown;
+
+  late final MediaDeadlines _$deadlines = MediaDeadlines(now: _now);
+
+  /// The time now, by the server's clock.
+  DateTime now() => _now();
 
   // The message whose item is on the surface of what is played once, which it
   // still has there, whoever opened it meanwhile.
@@ -309,6 +337,7 @@ final class AppPlayback {
     openedContent,
     spent,
     _$onSurface,
+    _$deadlines,
   ]);
 
   void _onOnce() => _$onSurface.value = switch (_$players?.once?.value) {
@@ -328,6 +357,13 @@ final class AppPlayback {
     if (_serverIdOf(chat, messageId) case final id?) spent.add(chat, id);
   }
 
+  void _count(ViewOnceRequest request, MediaCountdown countdown) {
+    final ChatPlaybackEntry(:chat, :messageId) = request.entry;
+    if (_serverIdOf(chat, messageId) case final id?) {
+      spent.count(chat, id, countdown);
+    }
+  }
+
   ViewOncePolicy get _oncePolicy {
     final preset = ViewOncePolicy.of(platform);
     return onceSettings.countsOwn
@@ -342,7 +378,10 @@ final class AppPlayback {
     if (message is! ChatMessage$User) return const [];
     if (message.contentOpened &&
         (_isReported?.call(chat, message.id) ?? true)) {
-      if (_serverIdOf(chat, message.id) case final id?) spent.settle(chat, id);
+      if (_serverIdOf(chat, message.id) case final id?
+          when spent.countdownOf(chat, id) == null) {
+        spent.settle(chat, id);
+      }
     }
     if (isGone(chat, message)) return const [];
     final isOwn = message.isFrom(_self());
@@ -547,6 +586,7 @@ final class AppPlayback {
     openedContent.dispose();
     _$trackActions.dispose();
     _$onSurface.dispose();
+    _$deadlines.dispose();
     onceSettings.dispose();
     spent.dispose();
   }

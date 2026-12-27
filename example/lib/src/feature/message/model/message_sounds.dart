@@ -2,7 +2,8 @@ import 'package:chat_ui/chat_ui.dart'
     show ViewOnceController, ViewOnceRefusal, ViewOnceRequest;
 import 'package:content_model/content_model.dart' show MediaItem, MediaItemId;
 import 'package:flutter/foundation.dart';
-import 'package:message_media/message_media.dart' show MediaPlaybackRefusal;
+import 'package:message_media/message_media.dart'
+    show MediaPlaybackRefusal, MediaRunningCountdown;
 import 'package:mpx_core/mpx_core.dart' show SoundPlatform;
 
 /// What the rows of a chat take from what plays its voices, round videos and
@@ -23,6 +24,10 @@ abstract interface class MessageSounds {
   /// gone.
   bool isSpent(int messageId);
 
+  /// The time the content of the message [messageId] still has, once what stays
+  /// for some seconds was opened; null while it does not run.
+  MediaRunningCountdown? countdownOf(int messageId);
+
   /// Plays what is played once; null where nothing here plays it.
   ViewOnceController? get once;
 
@@ -32,7 +37,7 @@ abstract interface class MessageSounds {
   /// [once] did not open [request], or could not go on; the chat says why.
   void onceRefused(ViewOnceRequest request, ViewOnceRefusal refusal);
 
-  /// Tells that [isOpened] or [isSpent] may answer otherwise.
+  /// Tells that [isOpened], [isSpent] or [countdownOf] may answer otherwise.
   Listenable get openedChanges;
 
   /// A press did not play; the chat says why.

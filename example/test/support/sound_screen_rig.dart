@@ -317,6 +317,13 @@ final class SoundScreenRig {
     await settle();
   }
 
+  /// [time] passes on the server's clock, as the device reckons it.
+  Future<void> passes(Duration time) async {
+    final clock = dependencies.account.outbox.clock;
+    clock.observeServerTime(clock.now().add(time));
+    await settle();
+  }
+
   /// What was sent last reaches the server.
   Future<void> publish() async {
     _transfers.setState(
@@ -345,9 +352,11 @@ final class SoundScreenRig {
     await publish();
   }
 
-  /// Sends a photo picked to be viewed once.
-  Future<void> sendPhotoOnce() async {
-    final item = AttachItems.photo('once', timer: const AttachTimer.once());
+  /// Sends a photo picked to be viewed once, or as [timer] says.
+  Future<void> sendPhotoOnce({
+    AttachTimer timer = const AttachTimer.once(),
+  }) async {
+    final item = AttachItems.photo('once', timer: timer);
     await tester.runAsync(() async {
       final path = File('assets/media_photos/harbour.jpg').absolute.path;
       dependencies.account.outbox

@@ -297,6 +297,9 @@ class _MediaBubbleState extends State<MediaBubble> {
   // being given another message.
   late bool _isOpened = _readOpened();
 
+  // The time what stays for some seconds still has.
+  MediaRunningCountdown? _countdown;
+
   // The message's items. Once they are gone the message has another row, and
   // the surface they were on still leaves with them.
   List<MediaItem> get _items => widget.items;
@@ -385,7 +388,12 @@ class _MediaBubbleState extends State<MediaBubble> {
   void _onOpened() {
     if (!mounted) return;
     final opened = _readOpened();
-    if (opened != _isOpened) setState(() => _isOpened = opened);
+    final countdown = widget.host.sounds?.countdownOf(widget.messageId);
+    if (opened == _isOpened && countdown == _countdown) return;
+    setState(() {
+      _isOpened = opened;
+      _countdown = countdown;
+    });
   }
 
   void _followSounds() {
@@ -393,6 +401,7 @@ class _MediaBubbleState extends State<MediaBubble> {
       ?..shows(widget.messageId, _items)
       ..openedChanges.addListener(_onOpened);
     _isOpened = _readOpened();
+    _countdown = widget.host.sounds?.countdownOf(widget.messageId);
   }
 
   @override
@@ -653,6 +662,7 @@ class _MediaBubbleState extends State<MediaBubble> {
         },
         isOutgoing: widget.isOutgoing,
         contentOpened: _isOpened,
+        countdown: _countdown,
         onPlaybackRefused: widget.host.sounds?.refused,
         linkPreviewColors: LinkPreviewCardColors(
           accent: tokens.bubble(outgoing: widget.isOutgoing).accent,

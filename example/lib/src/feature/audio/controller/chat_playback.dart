@@ -11,7 +11,8 @@ import 'package:chat_ui/chat_ui.dart';
 import 'package:collection/collection.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:message_media/message_media.dart' show MediaPlaybackRefusal;
+import 'package:message_media/message_media.dart'
+    show MediaPlaybackRefusal, MediaRunningCountdown;
 import 'package:mpx_core/mpx_core.dart' show SoundPlatform;
 import 'package:mpx_player/mpx_player.dart';
 
@@ -108,6 +109,16 @@ final class ChatPlayback implements MessageSounds {
     _ => false,
   };
 
+  @override
+  MediaRunningCountdown? countdownOf(int messageId) => switch (_source
+      .getMessage(messageId)) {
+    final ChatMessage$User message => switch (_app.countdownOf(chat, message)) {
+      final countdown? => (countdown: countdown, now: _app.now),
+      null => null,
+    },
+    _ => null,
+  };
+
   /// Whether [message] is a line that its content is gone, which stands alone.
   bool isLine(IChatMessage message) => isSpent(message.id);
 
@@ -162,6 +173,7 @@ final class ChatPlayback implements MessageSounds {
             ChatMessage$User(:final createdAt) => MessageTime.clock(createdAt),
             _ => '',
           },
+          countdown: countdownOf(entry.messageId)?.countdown,
         ),
         null => null,
       };

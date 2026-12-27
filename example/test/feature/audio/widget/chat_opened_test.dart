@@ -40,7 +40,7 @@ void main() {
     await rig.elsewhere((_) {});
 
     expect((isOpened(rig, 58), isOpened(rig, 59)), (true, false));
-    expect(rig.server.openedIn(SoundScreenRig.chat), {58});
+    expect(rig.server.openedIn(SoundScreenRig.chat).keys, {58});
     rig.dependencies.playback.bar.close();
     await rig.leave();
   });
@@ -81,7 +81,7 @@ void main() {
     await rig.press(row);
     await rig.elsewhere((_) {});
 
-    expect(rig.server.openedIn(SoundScreenRig.chat), {stored});
+    expect(rig.server.openedIn(SoundScreenRig.chat).keys, {stored});
     expect(isOpened(rig, row), isTrue);
     rig.dependencies.playback.bar.close();
     await rig.leave();

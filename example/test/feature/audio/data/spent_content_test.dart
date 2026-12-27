@@ -108,6 +108,37 @@ void main() {
     );
   });
 
+  test('one opened for some seconds keeps its end over a restart, until it is '
+      'gone', () async {
+    final countdown = MediaCountdown(
+      endsAt: DateTime.utc(2026, 5, 4, 12, 0, 10),
+      total: const Duration(seconds: 10),
+    );
+    final first = await launch();
+    var told = 0;
+    first
+      ..addListener(() => told++)
+      ..count(chat, 7, countdown)
+      ..count(chat, 7, countdown)
+      ..count(chat, 8, countdown);
+    expect(told, 2);
+    expect(first.has(chat, 7), isFalse);
+    expect(first.countdownOf(chat, 7), countdown);
+    await pumpEventQueue();
+
+    final next = await launch();
+    expect(next.countdownOf(chat, 7), countdown);
+    expect(next.has(chat, 7), isFalse);
+    next.add(chat, 7);
+    expect(next.has(chat, 7), isTrue);
+    expect(next.countdownOf(chat, 7), isNull);
+    await pumpEventQueue();
+
+    final third = await launch();
+    expect(third.has(chat, 7), isTrue);
+    expect(third.countdownOf(chat, 8), countdown);
+  });
+
   test('a storage that cannot be read leaves what this run spent, and is '
       'told', () async {
     final diagnostics = RecordingDiagnostics.install();

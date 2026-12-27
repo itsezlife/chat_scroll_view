@@ -7,6 +7,7 @@ import 'package:content_model/content_model.dart'
         CachedChatId,
         KeyValueStore,
         LatestMap,
+        MediaCountdown,
         OpenedMessage,
         WriteBehindRecord;
 import 'package:flutter/foundation.dart';
@@ -19,6 +20,7 @@ import 'package:flutter/foundation.dart';
 ///
 /// | What happens | In this run | At the next launch |
 /// | --- | --- | --- |
+/// | [count] | there until its time is over | the same |
 /// | [add] | gone | gone |
 /// | [settle], the account says it itself | gone | the account's to say |
 /// | more than `limit` of them | all gone | the newest are gone |
@@ -38,8 +40,11 @@ final class SpentContent extends ChangeNotifier {
   // Gone in this run.
   final Set<OpenedMessage> _$spent = {};
 
+  // Opened here, and still there for some time.
+  final Map<OpenedMessage, MediaCountdown> _$counting = {};
+
   // Those the account did not say yet.
-  final LatestMap<OpenedMessage, Object> _kept;
+  final LatestMap<OpenedMessage, SpentAt> _kept;
 
   late final WriteBehindRecord<SpentContentRecord> _record = WriteBehindRecord(
     namespace: 'spent_content',
@@ -48,7 +53,9 @@ final class SpentContent extends ChangeNotifier {
     codec: const SpentContentCodec(),
     current: () => (
       owner: _account.withUserOf(_$owner),
-      messages: [for (final MapEntry(:key) in _kept.entries) key],
+      messages: [
+        for (final MapEntry(:key, :value) in _kept.entries) (key, value),
+      ],
     ),
     isOurs: (kept) => kept.owner.sameLogAs(_account),
     merge: _merge,
@@ -62,20 +69,48 @@ final class SpentContent extends ChangeNotifier {
   void _merge(SpentContentRecord kept) {
     _$owner = kept.owner;
     _kept.addOlder([
-      for (final message in kept.messages) MapEntry(message, true),
+      for (final (message, at) in kept.messages) MapEntry(message, at),
     ]);
-    _$spent.addAll(kept.messages);
+    for (final (message, at) in kept.messages) {
+      switch (at) {
+        case SpentAt$Gone():
+          _$counting.remove(message);
+          _$spent.add(message);
+        case SpentAt$End(:final countdown) when !_$spent.contains(message):
+          _$counting[message] ??= countdown;
+        case SpentAt$End():
+          break;
+      }
+    }
     if (!_$disposed) notifyListeners();
   }
 
   /// Whether the content of the message [id] of [chat] is gone.
   bool has(CachedChatId chat, int id) => _$spent.contains((chat: chat, id: id));
 
+  /// The time the content of the message [id] of [chat] still has, counted
+  /// here since it was opened; null for one not opened here, and for one that
+  /// is gone.
+  MediaCountdown? countdownOf(CachedChatId chat, int id) =>
+      _$counting[(chat: chat, id: id)];
+
+  /// The content of the message [id] of [chat] was opened here and goes at the
+  /// end of [countdown].
+  void count(CachedChatId chat, int id, MediaCountdown countdown) {
+    final message = (chat: chat, id: id);
+    if (_$spent.contains(message) || _$counting[message] == countdown) return;
+    _$counting[message] = countdown;
+    _kept.keep(message, SpentAt.end(countdown));
+    unawaited(_record.changed());
+    notifyListeners();
+  }
+
   /// The content of the message [id] of [chat] is gone.
   void add(CachedChatId chat, int id) {
     final message = (chat: chat, id: id);
     if (!_$spent.add(message)) return;
-    _kept.keep(message, true);
+    _$counting.remove(message);
+    _kept.keep(message, const SpentAt.gone());
     unawaited(_record.changed());
     notifyListeners();
   }
@@ -98,13 +133,41 @@ final class SpentContent extends ChangeNotifier {
 /// oldest first.
 typedef SpentContentRecord = ({
   AccountCacheOwner owner,
-  List<OpenedMessage> messages,
+  List<(OpenedMessage, SpentAt)> messages,
 });
+
+/// When the content of a message opened here goes.
+@immutable
+sealed class SpentAt {
+  const SpentAt();
+
+  /// It is gone.
+  const factory SpentAt.gone() = SpentAt$Gone;
+
+  /// It goes at the end of a countdown.
+  const factory SpentAt.end(MediaCountdown countdown) = SpentAt$End;
+}
+
+/// See [SpentAt.gone].
+final class SpentAt$Gone extends SpentAt {
+  /// Gone.
+  const SpentAt$Gone();
+}
+
+/// See [SpentAt.end].
+final class SpentAt$End extends SpentAt {
+  /// Goes at the end of [countdown].
+  const SpentAt$End(this.countdown);
+
+  /// The time it has.
+  final MediaCountdown countdown;
+}
 
 /// [SpentContentRecord] ↔ its stored text.
 ///
 /// A JSON object: `owner` is [AccountCacheOwner.text], `messages` a list of
-/// two each, the chat's id and the message's. Decoding throws a
+/// two each, the chat's id and the message's, and of two more for one that is
+/// still there: the microsecond it goes at and how many it had. Decoding throws a
 /// [FormatException] for anything else.
 final class SpentContentCodec extends Codec<SpentContentRecord, String> {
   /// Creates the codec.
@@ -132,7 +195,15 @@ final class _SpentContentEncoder
   Map<String, Object?> convert(SpentContentRecord input) => {
     _Key.owner: input.owner.text,
     _Key.messages: [
-      for (final (:chat, :id) in input.messages) ['$chat', id],
+      for (final ((:chat, :id), at) in input.messages)
+        [
+          '$chat',
+          id,
+          if (at case SpentAt$End(:final countdown)) ...[
+            countdown.endsAt.microsecondsSinceEpoch,
+            countdown.total.inMicroseconds,
+          ],
+        ],
     ],
   };
 }
@@ -155,9 +226,28 @@ final class _SpentContentDecoder
           for (final message in messages)
             switch (message) {
               [final String chat, final int id] => (
-                chat: CachedChatId(chat),
-                id: id,
+                (chat: CachedChatId(chat), id: id),
+                const SpentAt.gone(),
               ),
+              [
+                final String chat,
+                final int id,
+                final int endsAt,
+                final int total,
+              ]
+                  when total > 0 =>
+                (
+                  (chat: CachedChatId(chat), id: id),
+                  SpentAt.end(
+                    MediaCountdown(
+                      endsAt: DateTime.fromMicrosecondsSinceEpoch(
+                        endsAt,
+                        isUtc: true,
+                      ),
+                      total: Duration(microseconds: total),
+                    ),
+                  ),
+                ),
               _ => throw const FormatException(
                 '"${_Key.messages}" holds no message',
               ),
