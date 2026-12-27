@@ -7,6 +7,7 @@ import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -63,6 +64,7 @@ void main() {
     ChatFilters? filters,
     ChatSwipeAction? action = ChatSwipeAction.changeFolder,
     bool shortcuts = false,
+    ChatListFilterTabsStyle? style,
   }) async {
     final commands = FakeChatListCommands(
       chats(),
@@ -91,6 +93,7 @@ void main() {
               pager: pager,
               dataSource: commands.data,
               editing: editing,
+              style: style,
               actions: ChatListFilterTabActions(
                 onEdit: rig.edits.add,
                 onDelete: rig.deletes.add,
@@ -363,15 +366,97 @@ void main() {
     });
   });
 
-  testWidgets('a tab shows its press', (tester) async {
-    await pump(tester);
-    expect(
-      find.descendant(
-        of: tab(ChatListScope.main),
-        matching: find.byType(ChromeInk),
-      ),
-      findsOneWidget,
+  group('a tab\'s press', () {
+    Finder ink() => find.descendant(
+      of: tab(ChatListScope.main),
+      matching: find.byType(ChromeInk),
     );
+
+    // Whether the main tab's ink draws a colour that can be seen.
+    bool drawn(WidgetTester tester) {
+      if (ink().evaluate().isEmpty) return false;
+      final paint = find.descendant(
+        of: ink(),
+        matching: find.byType(CustomPaint),
+      );
+      final visible = paints
+        ..something(
+          (_, arguments) =>
+              arguments.whereType<Paint>().any((paint) => paint.color.a > 0),
+        );
+      return (visible as Matcher).matches(
+        tester.renderObject(paint.first),
+        <Object?, Object?>{},
+      );
+    }
+
+    Future<bool> drawnHeld(WidgetTester tester) async {
+      final touch = await tester.startGesture(
+        tester.getCenter(tab(ChatListScope.main)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      final result = drawn(tester);
+      await touch.up();
+      await tester.pumpAndSettle();
+      return result;
+    }
+
+    Future<bool> drawnHovered(WidgetTester tester) async {
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(tab(ChatListScope.main)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final result = drawn(tester);
+      await mouse.removePointer();
+      await tester.pumpAndSettle();
+      return result;
+    }
+
+    for (final (name, platform, style, held, hovered) in [
+      (
+        'Android',
+        TargetPlatform.android,
+        ChatListFilterTabsStyle.android,
+        false,
+        false,
+      ),
+      ('iOS', TargetPlatform.iOS, ChatListFilterTabsStyle.iOS, false, false),
+      (
+        'desktop',
+        TargetPlatform.macOS,
+        ChatListFilterTabsStyle.desktop,
+        true,
+        false,
+      ),
+      (
+        'web',
+        TargetPlatform.macOS,
+        ChatListFilterTabsStyle.webApp,
+        false,
+        true,
+      ),
+    ]) {
+      testWidgets('$name: ${held ? 'ink' : 'no ink'} under a press, '
+          '${hovered ? 'a fill' : 'nothing'} under the mouse', (tester) async {
+        await pump(tester, style: style);
+        expect(await drawnHeld(tester), held);
+        expect(await drawnHovered(tester), hovered);
+      }, variant: TargetPlatformVariant.only(platform));
+    }
+
+    testWidgets('a host turns the ink on', (tester) async {
+      await pump(tester, style: _look.copyWith(press: ChatListTabsPress.ink));
+      expect(await drawnHeld(tester), isTrue);
+    });
+
+    testWidgets('a tab without ink still takes its tap', (tester) async {
+      final rig = await pump(tester);
+      await tester.tap(tab(const ChatListScope.filter(_groups)));
+      await tester.pumpAndSettle();
+      expect(rig.pages.current, const ChatListScope.filter(_groups));
+    });
   });
 
   testWidgets('many tabs: one shown within 21 of the strip\'s edge scrolls '

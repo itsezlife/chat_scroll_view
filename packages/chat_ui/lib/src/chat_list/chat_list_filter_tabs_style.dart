@@ -39,6 +39,19 @@ enum ChatListTabsInk {
   plain,
 }
 
+/// What a folder tab draws under a pointer.
+enum ChatListTabsPress {
+  /// Nothing: the slide to the tab is its answer.
+  none,
+
+  /// A fill while a mouse is over the tab, pressed or not; nothing under a
+  /// finger.
+  hover,
+
+  /// The platform's press ink ([ChromeInk]).
+  ink,
+}
+
 /// The look of the folder tabs apart from their colours: the strip and its
 /// glass, a tab's sizes, the indicator, the counters, and the slide between
 /// two tabs.
@@ -74,6 +87,7 @@ final class ChatListFilterTabsStyle {
     required this.counterPadding,
     required this.counterMinText,
     required this.counterTextSize,
+    required this.press,
     required this.slide,
   });
 
@@ -119,6 +133,7 @@ final class ChatListFilterTabsStyle {
     counterPadding: 5,
     counterMinText: 7.333,
     counterTextSize: 11,
+    press: ChatListTabsPress.none,
     slide: ChromeFilterTabsTiming.tap,
   );
 
@@ -150,6 +165,7 @@ final class ChatListFilterTabsStyle {
     counterPadding: 5,
     counterMinText: 7.333,
     counterTextSize: 12,
+    press: ChatListTabsPress.none,
     slide: MotionSpec(Duration(milliseconds: 400), Cubic(0.38, 0.7, 0.125, 1)),
   );
 
@@ -180,6 +196,7 @@ final class ChatListFilterTabsStyle {
     counterPadding: 5,
     counterMinText: 6,
     counterTextSize: 11,
+    press: ChatListTabsPress.ink,
     slide: MotionSpec(Duration(milliseconds: 150), Curves.linear),
   );
 
@@ -210,6 +227,7 @@ final class ChatListFilterTabsStyle {
     counterPadding: 6,
     counterMinText: 8,
     counterTextSize: 12,
+    press: ChatListTabsPress.hover,
     slide: MotionSpec(Duration(milliseconds: 200), Curves.easeInOut),
   );
 
@@ -289,6 +307,11 @@ final class ChatListFilterTabsStyle {
   /// The digits' size.
   final double counterTextSize;
 
+  /// What a tab draws under a press or the mouse, in
+  /// `ChatListTokens.tabPressed` and the indicator's shape (the whole tab
+  /// over a line).
+  final ChatListTabsPress press;
+
   /// The slide to a tapped tab, the pages' and the indicator's.
   final MotionSpec slide;
 
@@ -319,6 +342,7 @@ final class ChatListFilterTabsStyle {
     double? counterPadding,
     double? counterMinText,
     double? counterTextSize,
+    ChatListTabsPress? press,
     MotionSpec? slide,
   }) => ChatListFilterTabsStyle(
     height: height ?? this.height,
@@ -346,6 +370,7 @@ final class ChatListFilterTabsStyle {
     counterPadding: counterPadding ?? this.counterPadding,
     counterMinText: counterMinText ?? this.counterMinText,
     counterTextSize: counterTextSize ?? this.counterTextSize,
+    press: press ?? this.press,
     slide: slide ?? this.slide,
   );
 
@@ -375,6 +400,7 @@ final class ChatListFilterTabsStyle {
     counterPadding,
     counterMinText,
     counterTextSize,
+    press,
     slide,
   ];
 

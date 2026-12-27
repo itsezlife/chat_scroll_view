@@ -511,9 +511,14 @@ L10 / L11 notes (choices and deviations):
   finger freely as the reference's item touch helper draws it.
 - **The menu** has no "Share" (no folder links), and "Mute all" only on a
   user folder (the main list is every chat).
-- **The tab's press** is drawn, in the indicator's shape. The reference sets
-  a selector colour (`0x121A1D21`) but its selector type draws none; here
-  every tappable answers a press.
+- **The tab's press** follows the reference per platform
+  (`ChatListFilterTabsStyle.press`), an exception to the rule that every
+  tappable answers a press. Android and iOS draw none (Android sets a selector
+  colour, `0x121A1D21`, but its selector type draws nothing; iOS has a plain
+  tap recognizer). Desktop ripples over the section, with no hover
+  (chat_filters_tabs_slider.cpp:273-282). The web fills under a mouse and has
+  no ripple (_slider.scss, _hover.scss:14-15). A host turns the ink on with
+  `ChatListTabsPress.ink`.
 - **Per platform** the strip's look is `ChatListFilterTabsStyle`: Android's
   above; iOS's tabs of one width, 34 tall in a 40 row, titles 15 medium in one
   colour, a neutral indicator, a row of the panels' card
