@@ -379,6 +379,7 @@ void main() {
                     rect: row,
                     child: ChatRecordLanding(
                       flyer: round,
+                      kind: SendFlightKind.round,
                       itemId: id,
                       child: const SizedBox.expand(),
                     ),
@@ -442,6 +443,30 @@ void main() {
       row = null;
       await rig.run(600);
       expect(rig.round.moment.isShown, isFalse);
+    });
+
+    testWidgets('away at once where its row is too far to fly to', (
+      tester,
+    ) async {
+      final rig = await RoundRig.pump(tester);
+      await rig.lock();
+      rig.session.send();
+      await tester.pump();
+      rig.round.land(() => Rect.zero, flies: false);
+      expect(rig.round.flight.value, RecordFlight.none);
+      final rest = rig.frame.picture.center;
+      await rig.run(50);
+      expect(rig.frame.flight, 0);
+      expect(rig.frame.picture.center.dx, rest.dx);
+      await rig.run(600);
+      expect(rig.round.moment.isShown, isFalse);
+      // The next one flies again.
+      await rig.lock();
+      rig.session.send();
+      await tester.pump();
+      rig.round.land(() => const Rect.fromLTWH(156, 380, 220, 220));
+      expect(rig.round.flight.value, RecordFlight.flying);
+      await rig.run(600);
     });
 
     testWidgets('by itself where no row comes', (tester) async {

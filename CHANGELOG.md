@@ -7,6 +7,15 @@
   (the user's own, at the end of its line); any other moves by the check's slot,
   whatever it holds. `ChatSelectionChromeState.staysInPlace` has it for a chrome
   of the host's.
+- **ADDED**: `ChatScrollView.selfInsertFollow` (`ChatSelfInsertFollow`): how a
+  list that is scrolled up goes to the user's own new message, by default the
+  farther the longer.
+- **ADDED**: `ChatScrollController.travelLeft`: how far the rows still have to
+  come. `animateTo(keepsTiming: true)` takes the time it is given.
+- **FIXED**: a second own message sent while the list was on its way to the
+  first one stayed below the edge.
+- **FIXED**: a row tells its place as it is drawn while the list goes to one far
+  away.
 - **FIXED**: a message's change on its way (a reaction taking its place) keeps
   its pace when the message is told again: it started over with its whole
   duration, and slowed down at the end.

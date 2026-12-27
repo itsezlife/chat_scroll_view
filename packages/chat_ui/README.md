@@ -957,6 +957,7 @@ outbox.sendTake(chatId, take, payload: ..., origin: flyer.startFlight());
 
 // MediaVoiceRowSlots.control; MediaRoundRowSlots.picture is the same with round:
 control: (context, data, stock) => ChatRecordLanding(
+  kind: SendFlightKind.voice,
   flyer: skin,
   itemId: data.item.id,
   color: data.fileRowColors.disc,
@@ -964,9 +965,11 @@ control: (context, data, stock) => ChatRecordLanding(
 ),
 ```
 
-The chat's `MessageMediaState` needs `sendOrigin: outbox.takeSendOrigin`. A row
-that is off the screen, or still `away` by more than `RecordFlightSpec.reach`
-of its heights, shows itself, and the control goes on its own. Without
+The chat's `MessageMediaState` needs `sendOrigin: outbox.takeSendOrigin`. Put
+`message_media`'s `SendFlightScope` around the chat's list: its
+`SendFlightPolicy` says from how far a recording flies, and where to while the
+list moves. A row that is too far shows itself, and the control goes at once.
+Without
 `startFlight` a circle grows and fades where it is, and a round picture fades
 after a few seconds.
 

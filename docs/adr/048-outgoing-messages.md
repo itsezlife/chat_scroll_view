@@ -699,3 +699,13 @@ no job has a growing file until a writer exists:
 - Restart: a job whose growing file never finished. The record session's
   take store decides what survives (a policy value, mpx ADR 0017); how the
   outbox's restart query meets it is not stated.
+
+## Amendment (2026-12-27): a send from above the list's end
+
+| Area | Decision |
+| ---- | -------- |
+| The list | A send goes to the end in a time of its own, not one that grows with the way: `OutgoingAppearancePolicy.follow` (Android 250 ms on the list-item curve, iOS 180 ms, desktop at once, web travel-scaled), given to `ChatScrollView.selfInsertFollow`. On Android the row has no fade of its own there: it comes up with the list, as the reference moves every row new on screen by their summed height. The fade it had belongs to a reference path where the end of the history is not loaded. |
+| What flies | One policy for every kind, `SendFlightPolicy` in `message_media` (next to the flights, below `chat_ui`), read through a `SendFlightScope` the host puts around the list. Android: a voice message while its row has under three of its heights to come, a text under one list height, a round video and media always. iOS: at the end only, media always. Desktop: text and media always, recordings never. Web: at the end only, a voice message never. |
+| Where to | A voice message on Android follows the row as it is drawn; everything else goes to where the row comes to rest, which is its place now less what the list still has to go. |
+| Not flown | The row shows itself and the control goes at once. |
+| Deviations | Rows that leave the screen go with the list (Android's reference fades them in place). A flown media send on iOS keeps the 180 ms list. Text has a rule but no stock flight. |
