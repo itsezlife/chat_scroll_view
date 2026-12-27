@@ -644,6 +644,24 @@ void main() {
       expect(find.text('Join to write'), findsNothing);
     });
 
+    testWidgets('a panel is as wide as the island up to the actions beside '
+        'it', (tester) async {
+      await show(
+        tester,
+        ComposerSpec(panel: _restricted),
+        resolver: (context, panel) => const SizedBox(
+          key: Key('panel'),
+          height: 44,
+          width: double.infinity,
+        ),
+      );
+      await tester.pump();
+
+      final island = tester.getRect(find.byType(GlassSurface));
+      final panel = tester.getRect(find.byKey(const Key('panel')));
+      expect((panel.left, panel.right), (island.left, island.right));
+    });
+
     testWidgets('a short panel centres in the island height', (tester) async {
       await show(
         tester,

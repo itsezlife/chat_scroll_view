@@ -8,6 +8,7 @@ library;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/animation.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 
@@ -31,6 +32,7 @@ MediaLayoutInput _input({
   MediaTranscript? transcript,
   double timeWidth = 0,
   double gutter = 0,
+  TextDirection textDirection = TextDirection.ltr,
   double? growthWidth,
 }) => MediaLayoutInput(
   items: [MediaItemFixtures.round()],
@@ -43,6 +45,7 @@ MediaLayoutInput _input({
   transcripts: {_id: ?transcript},
   chrome: MediaLayoutChrome(timeWidth: timeWidth),
   gutter: gutter,
+  textDirection: textDirection,
   growthWidth: growthWidth,
 );
 
@@ -137,6 +140,58 @@ void main() {
       final grown = at(playing: true, policy: own);
       expect(grown.size.width, 300);
       expect(grown.leading, 0);
+    });
+  });
+
+  group('from right to left', () {
+    MediaLayout at({
+      required bool playing,
+      bool isOutgoing = false,
+      MediaTranscript? transcript,
+    }) => android.layout(
+      _input(
+        playing: playing,
+        gutter: isOutgoing ? 0 : 40,
+        timeWidth: 30,
+        isOutgoing: isOutgoing,
+        transcript: transcript,
+        textDirection: TextDirection.rtl,
+      ),
+    );
+    // How far something is from where the row stands, the gutter past it.
+    double fromRight(MediaLayout layout, double x) =>
+        layout.size.width - layout.leading - x;
+
+    test('the gutter is at the right: the time stays with the row, and the '
+        'duration is behind the far side', () {
+      final rest = at(playing: false);
+      final grown = at(playing: true);
+      expect(grown.leading, 40);
+      expect(
+        fromRight(grown, grown.timePill!.right),
+        fromRight(rest, rest.timePill!.right),
+      );
+      expect(
+        fromRight(grown, _round(grown).geometry.clockLeft) -
+            fromRight(rest, _round(rest).geometry.clockLeft),
+        closeTo(126 * .3, 1e-9),
+      );
+    });
+
+    test('one\'s own stands at the left, and its duration with it', () {
+      final rest = _round(at(playing: false, isOutgoing: true));
+      final grown = _round(at(playing: true, isOutgoing: true));
+      expect(grown.geometry.clockLeft, rest.geometry.clockLeft);
+    });
+
+    test('its button is on the side of the list', () {
+      const button = MediaTranscript();
+      final incoming = _round(at(playing: false, transcript: button));
+      expect(incoming.button!.left, 0);
+      final own = _round(
+        at(playing: false, isOutgoing: true, transcript: button),
+      );
+      expect(own.button!.left, greaterThan(own.geometry.circle.right));
     });
   });
 

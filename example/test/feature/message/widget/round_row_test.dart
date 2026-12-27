@@ -256,6 +256,29 @@ void main() {
     });
   }
 
+  testWidgets('from right to left it grows over the avatar\'s gutter at the '
+      'right, its duration behind the left side', (tester) async {
+    final row = await _Row.pump(
+      tester,
+      own: false,
+      direction: TextDirection.rtl,
+    );
+    final rest = row.circle;
+    row.play();
+    await row.settle();
+    final now = row.circle;
+    expect(now.left, greaterThanOrEqualTo(8));
+    expect(now.right, lessThanOrEqualTo(_screen.width - 8));
+    final clock = tester.getRect(find.byType(MediaRoundClock));
+    expect(
+      clock.left - now.left,
+      closeTo(
+        const MediaRoundClockLook().left + .7 * (now.width - rest.width) - 40,
+        .01,
+      ),
+    );
+  });
+
   testWidgets('a policy with a plate shows the name beside another\'s, not '
       'beside one\'s own', (tester) async {
     final policy = MessageMediaPolicy.web();
