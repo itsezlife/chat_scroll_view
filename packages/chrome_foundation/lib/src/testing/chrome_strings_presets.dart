@@ -719,6 +719,9 @@ abstract final class ChromeStringsPresets {
       trimText:
           'Audio outside that range will be discarded, and recording will start immediately.',
       trimConfirm: 'OK',
+      listening: 'Listening…',
+      noWords: 'No text recognized',
+      sendAsText: 'Send as text',
     ),
     player: PlayerStrings(
       you: 'You',
@@ -1562,6 +1565,9 @@ abstract final class ChromeStringsPresets {
       trimText:
           'Звук за пределами фрагмента будет удалён, и запись сразу продолжится.',
       trimConfirm: 'ОК',
+      listening: 'Слушаю…',
+      noWords: 'Текст не распознан',
+      sendAsText: 'Отправить текстом',
     ),
     player: PlayerStrings(
       you: 'Вы',

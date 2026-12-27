@@ -167,7 +167,6 @@ void main() {
       (policy) => policy.voice.level,
       android: const MediaRowLevel(
         MediaLevelSource.spectrum,
-        interval: Duration(milliseconds: 64),
         delay: Duration(milliseconds: 130),
       ),
       ios: const MediaRowLevel(MediaLevelSource.peak),

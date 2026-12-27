@@ -23,7 +23,7 @@ import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart' show SoundPlatform;
-import 'package:mpx_core/testing.dart' show FakeSoundHands;
+import 'package:mpx_core/testing.dart' show FakeRaiseDetector, FakeSoundHands;
 import 'package:mpx_cues/mpx_cues.dart';
 import 'package:mpx_cues/testing.dart';
 
@@ -36,7 +36,12 @@ void main() {
   late FakeHapticPlayer haptics;
   late FakeSampleHands samples;
 
-  Future<AppAudio> pump(WidgetTester tester, {bool vibrates = true}) async {
+  Future<AppAudio> pump(
+    WidgetTester tester, {
+    bool vibrates = true,
+    bool hasEar = true,
+    SoundPlatform platform = SoundPlatform.android,
+  }) async {
     storage = FakeKeyValueStore();
     haptics = FakeHapticPlayer();
     samples = FakeSampleHands();
@@ -48,7 +53,8 @@ void main() {
           work(),
       storage: storage,
       ports: SoundPorts(
-        platform: SoundPlatform.android,
+        platform: platform,
+        openEar: () => hasEar ? FakeRaiseDetector() : null,
         hands: FakeSoundHands(),
         samples: samples,
         hapticsOf: (_) => vibrates ? haptics : const NoHapticPlayer(),
@@ -114,7 +120,7 @@ void main() {
         matching: find.byType(Switch),
       ),
     );
-    expect(shown.map((row) => row.value), [false, false]);
+    expect(shown.map((row) => row.value).take(2), [false, false]);
     expect((await storage.read('cue_settings', 'sounds'))?.value, 'off');
     expect((await storage.read('cue_settings', 'haptics'))?.value, 'off');
   });
@@ -164,6 +170,45 @@ void main() {
     samples.ringer = RingerMode.vibrate;
     await choose(NoticeVibrationChoice.whenRingerSilent);
     expect(haptics.played, hasLength(1));
+  });
+
+  testWidgets('raising the phone: speaking is offered only while it listens, '
+      'and starts off', (tester) async {
+    final audio = await pump(tester);
+    final listen = find.byKey(CueSettingsSection.raiseToListenKey);
+    final speak = find.byKey(CueSettingsSection.raiseToSpeakKey);
+    bool isOn(Finder row) => tester
+        .widget<SettingsSwitchRow>(
+          find.descendant(
+            of: row,
+            matching: find.byType(SettingsSwitchRow),
+            matchRoot: true,
+          ),
+        )
+        .value;
+    expect((isOn(listen), isOn(speak)), (true, false));
+    expectChromeText(tester, within: find.byType(CueSettingsSection));
+
+    await tester.tap(speak);
+    await tester.pumpAndSettle();
+    expect(audio.settings.raise.value, (toListen: true, toSpeak: true));
+
+    await tester.tap(listen);
+    await tester.pumpAndSettle();
+    expect(speak, findsNothing);
+    expect(audio.settings.raise.value, (toListen: false, toSpeak: false));
+  });
+
+  testWidgets('iOS has one row for both, and a device without an earpiece '
+      'none', (tester) async {
+    await pump(tester, platform: SoundPlatform.ios);
+    expect(find.byKey(CueSettingsSection.raiseToListenKey), findsOneWidget);
+    expect(find.byKey(CueSettingsSection.raiseToSpeakKey), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, hasEar: false);
+    expect(find.byKey(CueSettingsSection.raiseToListenKey), findsNothing);
+    expect(find.byKey(CueSettingsSection.raiseToSpeakKey), findsNothing);
   });
 
   testWidgets('a device without haptics has no switch for them', (

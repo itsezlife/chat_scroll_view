@@ -75,6 +75,12 @@ void main() {
     expect(rig.bar.bar.position, const Duration(seconds: 3));
   });
 
+  check('nothing tells how loud it is, playing or not', (rig) {
+    expect(rig.slot.level.value, isNull);
+    rig.session.playPreview();
+    expect(rig.slot.level.value, isNull);
+  });
+
   check('it is paused and played from the bar, nobody asked', (rig) {
     rig.session.playPreview();
     rig.bar.bar.toggle();

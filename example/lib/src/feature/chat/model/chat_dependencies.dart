@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view_example/src/common/content/app_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/controller/app_audio.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_recording.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_transcription.dart';
@@ -23,6 +24,7 @@ final class ChatDependencies {
   const ChatDependencies({
     required this.account,
     required this.notifications,
+    required this.audio,
     required this.playback,
     required this.transcription,
     required this.recording,
@@ -45,6 +47,9 @@ final class ChatDependencies {
 
   /// Where a chat being read takes its notices off.
   final NotificationsGroup notifications;
+
+  /// The app's sound: the phone at the ear and its volume keys.
+  final AppAudio audio;
 
   /// What plays the chats' voices, round videos and music.
   final AppPlayback playback;

@@ -263,6 +263,19 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
   /// Whether [dispose] ran.
   bool get isDisposed => _$disposed;
 
+  /// Whether the recording or the take there is was begun by the phone raised
+  /// to the ear. A take brought back after the chat was left counts as one
+  /// begun by hand.
+  bool get isRaised => _$raised;
+  bool _$raised = false;
+
+  /// Whether a voice message may be recorded here: it is offered and the chat
+  /// allows it. A slow mode that holds the send is no matter.
+  bool get mayRecordVoice =>
+      !_$disposed &&
+      kinds.contains(RecordKind.voice) &&
+      _rightDenial(RecordKind.voice) == null;
+
   @override
   void addListener(VoidCallback listener) => _$state.addListener(listener);
 
@@ -382,6 +395,7 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
         _$ending = null;
       case RecordPhase$Idle():
         _$locksAtStart = false;
+        _$raised = false;
       case RecordPhase():
         _$locksAtStart = false;
         _$ending = null;
@@ -815,6 +829,18 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
     }
   }
 
+  /// The words of the take that waits were chosen in place of its voice: they
+  /// go to the host's `RecordTextSink`, and the take is over once they are
+  /// taken. Without words nothing happens, and a burst of taps sends once.
+  void sendText() {
+    if (_$disposed || _$asking) return;
+    if (value.phase case RecordPhase$Preview(
+      :final take,
+    ) when !(take.keptTranscript?.isEmpty ?? true)) {
+      _carryOut(const [RecordIntent.sendText()]);
+    }
+  }
+
   /// Another button of the control was tapped: cancel, or pause, which goes
   /// on from the preview.
   void tap(RecordButton button) =>
@@ -953,16 +979,44 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
   }
 
   /// Starts a recording with no press on the button, [raised] when the phone
-  /// at the ear did. False when it is denied or the session is busy.
+  /// at the ear did: that is a voice message whatever the button shows. False
+  /// when it is denied, not offered or the session is busy.
   bool start({bool raised = false}) {
     if (_$disposed) return false;
-    final kind = value.kind;
+    if (raised && !kinds.contains(RecordKind.voice)) return false;
+    final kind = raised ? RecordKind.voice : value.kind;
     if (_session.phase.value is! RecordPhase$Idle || _deniesStart(kind)) {
       return false;
     }
     // The session may stand on a kind that is not offered here.
     if (_session.phase.value.kind != kind) _session.switchKind(ownerKey, kind);
+    _$raised = raised;
     return _session.start(ownerKey, raised: raised);
+  }
+
+  /// Goes on with a take a raise began, the phone being at the ear again.
+  /// False when there is none.
+  bool resumeRaised() {
+    if (!_ownsSession || !_$raised) return false;
+    if (_session.phase.value is! RecordPhase$Preview) return false;
+    unawaited(_resume());
+    return true;
+  }
+
+  /// The phone left the ear: a recording a raise began waits in its preview,
+  /// and one that only starts is off. One begun by hand goes on.
+  void lowered() {
+    if (!_ownsSession || !_$raised) return;
+    switch (_session.phase.value) {
+      case RecordPhase$Starting():
+        _applyToMine(const RecordIntent.cancel());
+      case RecordPhase$RecordingHeld() || RecordPhase$RecordingLocked():
+        // Nothing was held, so there is no hint to hold it longer.
+        _$hints = true;
+        _applyToMine(const RecordIntent.stopToPreview());
+      case RecordPhase():
+        break;
+    }
   }
 
   /// Turns the held voice into a dictation, or begins one from idle. False when

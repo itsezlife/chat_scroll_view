@@ -39,6 +39,26 @@ void main() {
     expect((next.sounds, next.haptics), (false, true));
   });
 
+  test('raising the phone does nothing until it is read; then it listens, and '
+      'speaks once the user says so', () async {
+    final storage = FakeKeyValueStore();
+    final settings = CueSettings();
+    addTearDown(settings.dispose);
+    final told = <RaiseSwitches>[];
+    settings.raise.addListener(() => told.add(settings.raise.value));
+    expect(settings.raise.value, (toListen: false, toSpeak: false));
+
+    await settings.load(storage);
+    expect(settings.raise.value, (toListen: true, toSpeak: false));
+
+    await settings.switches.value!.raiseToSpeak.set(true);
+    expect(settings.raise.value, (toListen: true, toSpeak: true));
+    await settings.switches.value!.raiseToListen.set(false);
+    expect(settings.raise.value, (toListen: false, toSpeak: false));
+    expect(told, hasLength(3));
+    expect((await storage.read('cue_settings', 'raise_to_speak'))?.value, 'on');
+  });
+
   test('an app that closes while they are read ends quietly', () async {
     final storage = _SlowStore();
     final settings = CueSettings();

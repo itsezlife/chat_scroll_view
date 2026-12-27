@@ -45,6 +45,9 @@ final class RecordStrings {
     required this.trimTitle,
     required this.trimText,
     required this.trimConfirm,
+    required this.listening,
+    required this.noWords,
+    required this.sendAsText,
   });
 
   /// Tells that a slide along the row cancels. Where it contains [cancel], the
@@ -166,4 +169,14 @@ final class RecordStrings {
 
   /// Goes on.
   final String trimConfirm;
+
+  /// Stands for the words of a recording that is written down, until the first
+  /// is heard.
+  final String listening;
+
+  /// Tells that what is kept of a recording has no words.
+  final String noWords;
+
+  /// Spoken name of the button that sends the words in place of the voice.
+  final String sendAsText;
 }

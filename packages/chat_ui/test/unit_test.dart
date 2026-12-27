@@ -130,6 +130,8 @@ import 'playback/chat_playback_entry_test.dart'
 import 'playback/chat_playback_list_test.dart' as chat_playback_list_test;
 import 'playback/chat_playback_store_test.dart'
     as playback_chat_playback_store_test;
+import 'playback/chat_volume_key_start_test.dart'
+    as playback_chat_volume_key_start_test;
 import 'player/player_bar_notice_test.dart' as player_player_bar_notice_test;
 import 'player/player_bar_policy_test.dart' as player_player_bar_policy_test;
 import 'player/player_bar_speed_test.dart' as player_player_bar_speed_test;
@@ -164,6 +166,9 @@ import 'presence/presence_strings_wording_test.dart'
     as presence_presence_strings_wording_test;
 import 'presence/send_action_indicator_test.dart'
     as presence_send_action_indicator_test;
+import 'raise/chat_raise_coordinator_test.dart'
+    as raise_chat_raise_coordinator_test;
+import 'raise/chat_raise_policy_test.dart' as raise_chat_raise_policy_test;
 import 'reactions/chat_reactions_test.dart' as reactions_chat_reactions_test;
 import 'reactions/quick_reaction_controller_test.dart'
     as reactions_quick_reaction_controller_test;
@@ -239,6 +244,8 @@ import 'record/chat_record_round_test.dart' as record_chat_record_round_test;
 import 'record/chat_record_side_hint_test.dart'
     as record_chat_record_side_hint_test;
 import 'record/chat_record_skin_test.dart' as record_chat_record_skin_test;
+import 'record/chat_record_transcript_test.dart'
+    as record_chat_record_transcript_test;
 import 'record/record_flight_frame_test.dart'
     as record_record_flight_frame_test;
 import 'record/record_frames_test.dart' as record_record_frames_test;
@@ -250,6 +257,7 @@ import 'record/record_round_frames_test.dart'
     as record_record_round_frames_test;
 import 'record/record_strip_motion_test.dart'
     as record_record_strip_motion_test;
+import 'record/record_transcript_test.dart' as record_record_transcript_test;
 import 'record/record_trim_line_test.dart' as record_record_trim_line_test;
 import 'record/record_wave_test.dart' as record_record_wave_test;
 import 'sound_picker/skin/sound_picker_delete_test.dart'
@@ -287,6 +295,10 @@ import 'view_once/view_once_policy_test.dart' as view_once_policy_test;
 void main() {
   group('full_player/player_cast_test.dart', player_cast_test.main);
   group('listeners/derived_value_test.dart', derived_value_test.main);
+  group(
+    'playback/chat_volume_key_start_test.dart',
+    playback_chat_volume_key_start_test.main,
+  );
   group('playback/chat_playback_list_test.dart', chat_playback_list_test.main);
   group(
     'reactions/quick_reaction_controller_test.dart',
@@ -537,6 +549,11 @@ void main() {
     'reactions_reaction_landing_test',
     reactions_reaction_landing_test.main,
   );
+  group(
+    'raise/chat_raise_coordinator_test',
+    raise_chat_raise_coordinator_test.main,
+  );
+  group('raise/chat_raise_policy_test', raise_chat_raise_policy_test.main);
   group('reactions_chat_reactions_test', reactions_chat_reactions_test.main);
   group(
     'reactions_reaction_activated_picture_test',
@@ -781,4 +798,12 @@ void main() {
   group('view_once_device_test', view_once_device_test.main);
   group('view_once_playback_test', view_once_playback_test.main);
   group('view_once_policy_test', view_once_policy_test.main);
+  group(
+    'record/record_transcript_test.dart',
+    record_record_transcript_test.main,
+  );
+  group(
+    'record/chat_record_transcript_test.dart',
+    record_chat_record_transcript_test.main,
+  );
 }

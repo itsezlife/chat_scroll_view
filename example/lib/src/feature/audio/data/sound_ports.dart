@@ -2,6 +2,7 @@ import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizat
 import 'package:chat_scroll_view_example/src/feature/audio/data/device_recorder.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/tone_ports.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/view_once_device_platform.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/platform/ear_volume_android.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/platform/player_engines.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/platform/quiet_modes_system.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/platform/recorded_files.dart';
@@ -12,7 +13,8 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipe
 import 'package:chat_ui/chat_ui.dart'
     show ChatRecordDesk, ViewOnceDevice, ViewOnceDevice$None;
 import 'package:content_model/content_model.dart' show QuietModes;
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show ValueChanged, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart' show TargetPlatform;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_cues/mpx_cues.dart';
@@ -64,6 +66,9 @@ final class SoundPorts {
     this.toneFiles = ToneFiles.none,
     this.fileIntake = PlatformIntake.fileIntake,
     this.quietModes,
+    this.openEar = _noEar,
+    this.volumeKeysAtEar,
+    this.volumeKeys,
   });
 
   /// This device's. With [recordsSilence] it opens no microphone and a voice
@@ -120,6 +125,15 @@ final class SoundPorts {
       toneFiles: $toneFiles,
       quietModes: switch (defaultTargetPlatform) {
         TargetPlatform.macOS when !kIsWeb => QuietModes$System(),
+        _ => null,
+      },
+      openEar: PlatformEarSensors.detector,
+      volumeKeysAtEar: switch (defaultTargetPlatform) {
+        TargetPlatform.android when !kIsWeb => EarVolume$Android.set,
+        _ => null,
+      },
+      volumeKeys: switch (defaultTargetPlatform) {
+        TargetPlatform.android when !kIsWeb => KeyboardVolumeKeys(),
         _ => null,
       },
     );
@@ -203,4 +217,17 @@ final class SoundPorts {
   /// What the device asks apps to be quiet for; null where it does not
   /// tell.
   final QuietModes? quietModes;
+
+  /// Opens what tells that the phone is at the ear; null without an earpiece.
+  /// Asked once, by the arbiter's composition.
+  final RaiseDetector? Function() openEar;
+
+  static RaiseDetector? _noEar() => null;
+
+  /// Has the volume keys change how loud the earpiece is, or the loudspeaker
+  /// again; null where the system does it by itself.
+  final ValueChanged<bool>? volumeKeysAtEar;
+
+  /// The presses of the volume keys; null where an app gets none.
+  final PlaybackVolumeKeys? volumeKeys;
 }

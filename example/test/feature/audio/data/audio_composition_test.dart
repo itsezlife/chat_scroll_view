@@ -24,6 +24,8 @@ void main() {
   late FakeKeyValueStore storage;
   late FakeSampleHands samples;
   late FakeHapticPlayer haptics;
+  late FakeRaiseDetector ear;
+  late List<bool> volumeAtEar;
   late Map<String, ({bool afterFirstFrame, Future<void> Function() work})>
   started;
 
@@ -32,6 +34,8 @@ void main() {
     storage = FakeKeyValueStore();
     samples = FakeSampleHands();
     haptics = FakeHapticPlayer();
+    ear = FakeRaiseDetector();
+    volumeAtEar = [];
     started = {};
     // The rows of Android: both ticks sound there.
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -58,6 +62,8 @@ void main() {
       hands: FakeSoundHands(),
       samples: canPlay ? samples : null,
       hapticsOf: (_) => haptics,
+      openEar: () => ear,
+      volumeKeysAtEar: volumeAtEar.add,
     ),
     ownsProcess: ownsProcess,
   );
@@ -92,6 +98,39 @@ void main() {
 
     await started['the cue samples']!.work();
     expect(samples.open, hasLength(4));
+  });
+
+  test('the ear is the arbiter\'s, and is used as the switches say', () async {
+    final audio = compose();
+    expect(audio.ear, same(ear));
+    expect(ear.used, RaiseUse.none, reason: 'nothing is read yet');
+    await started['the cue switches']!.work();
+    expect(ear.used, RaiseUse.none, reason: 'a raise starts nothing here');
+
+    await audio.settings.switches.value!.raiseToSpeak.set(true);
+    expect(ear.used, RaiseUse.start);
+    await audio.settings.switches.value!.raiseToListen.set(false);
+    expect(ear.used, RaiseUse.none);
+
+    await teardowns.unwind();
+    expect(ear.isDisposed, isTrue);
+  });
+
+  test('on iOS one switch is both', () async {
+    final audio = await ready(SoundPlatform.ios);
+    expect(ear.used, RaiseUse.start);
+    await audio.settings.switches.value!.raiseToListen.set(false);
+    expect(ear.used, RaiseUse.none);
+  });
+
+  test('at the ear the volume keys are the earpiece\'s', () async {
+    final audio = await ready();
+    await audio.settings.switches.value!.raiseToSpeak.set(true);
+    ear
+      ..enter(RaiseSurface(mayStart: () => true, onRaised: (_) {}))
+      ..raise()
+      ..lower();
+    expect(volumeAtEar, [true, false]);
   });
 
   test('a notice is heard and felt', () async {

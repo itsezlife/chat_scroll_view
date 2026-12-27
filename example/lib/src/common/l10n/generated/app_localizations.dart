@@ -4040,6 +4040,36 @@ abstract class AppLocalizations {
   /// **'Долгие нажатия, свайпы, запись'**
   String get cuesHapticsDetail;
 
+  /// No description provided for @raiseToListen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Слушать у уха'**
+  String get raiseToListen;
+
+  /// No description provided for @raiseToListenDetail.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поднесите телефон к уху, и голосовое сообщение зазвучит в разговорном динамике'**
+  String get raiseToListenDetail;
+
+  /// No description provided for @raiseToListenBothDetail.
+  ///
+  /// In ru, this message translates to:
+  /// **'У уха голосовые сообщения звучат в разговорном динамике, а если слушать нечего, начинается запись'**
+  String get raiseToListenBothDetail;
+
+  /// No description provided for @raiseToSpeak.
+  ///
+  /// In ru, this message translates to:
+  /// **'Говорить у уха'**
+  String get raiseToSpeak;
+
+  /// No description provided for @raiseToSpeakDetail.
+  ///
+  /// In ru, this message translates to:
+  /// **'В чате телефон у уха включает первое непрослушанное голосовое сообщение или начинает запись'**
+  String get raiseToSpeakDetail;
+
   /// No description provided for @cuesNoticeVibration.
   ///
   /// In ru, this message translates to:
@@ -6109,6 +6139,24 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'ОК'**
   String get recordTrimConfirm;
+
+  /// No description provided for @recordListening.
+  ///
+  /// In ru, this message translates to:
+  /// **'Слушаю…'**
+  String get recordListening;
+
+  /// No description provided for @recordNoWords.
+  ///
+  /// In ru, this message translates to:
+  /// **'Текст не распознан'**
+  String get recordNoWords;
+
+  /// No description provided for @recordSendAsText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить текстом'**
+  String get recordSendAsText;
 
   /// No description provided for @playerYou.
   ///
