@@ -143,6 +143,19 @@ final Map<String, _Row> _table = {
     (it) => it.picture.closesWhenGone,
     List.filled(4, false),
   ),
+  'a video whose time is over': (
+    (it) => it.picture.timed.video,
+    [
+      ViewOnceVideoEnd.playsThrough,
+      ViewOnceVideoEnd.lasts,
+      ViewOnceVideoEnd.closes,
+      ViewOnceVideoEnd.closes,
+    ],
+  ),
+  'the mark of one for some seconds that waits to be opened': (
+    (it) => it.picture.timed.marksWaiting,
+    [false, true, false, false],
+  ),
 };
 
 void main() {
@@ -165,5 +178,12 @@ void main() {
     final changed = mine.copyWith(asksOnBack: ViewOnceSide.none);
     expect(changed, isNot(mine));
     expect(changed.copyWith(asksOnBack: ViewOnceSide.incoming), mine);
+    final cut = mine.copyWith(
+      picture: mine.picture.copyWith(
+        timed: mine.picture.timed.copyWith(video: ViewOnceVideoEnd.closes),
+      ),
+    );
+    expect(cut, isNot(mine));
+    expect(cut.picture.hint, mine.picture.hint);
   });
 }

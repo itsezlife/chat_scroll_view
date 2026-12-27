@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chat_ui/src/listeners/controller_listeners.dart';
+import 'package:chat_ui/src/view_once/media_deadlines.dart';
 import 'package:chat_ui/src/view_once/view_once_playback.dart';
 import 'package:chat_ui/src/view_once/view_once_policy.dart';
 import 'package:chat_ui/src/view_once/view_once_request.dart';
@@ -8,7 +9,7 @@ import 'package:chat_ui/src/view_once/view_once_seams.dart';
 import 'package:chat_ui/src/view_once/view_once_state.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart'
-    show ContentOpened, ContentOpenedMoment;
+    show ContentOpened, ContentOpenedMoment, MediaCountdown;
 import 'package:flutter/foundation.dart';
 import 'package:message_media/message_media.dart'
     show MediaItemPlayback, MediaPlaybackLevel;
@@ -59,6 +60,20 @@ import 'package:mpx_player/mpx_player.dart';
 /// goes as the viewer closes. Where its rules differ is
 /// [ViewOncePolicy.picture].
 ///
+/// ## For some seconds
+///
+/// A photo or a video of so many seconds starts its [countdown] as it is seen,
+/// and [onCounting] hears it; the one of a message the user sent, or opened
+/// before, comes with the request and runs already. Its viewer closes at the
+/// end of it, by [ViewOncePictureRules.timed]; closed before that, it keeps its
+/// content.
+///
+/// | | [close] before the end | the end |
+/// | --- | --- | --- |
+/// | Its content | stays, the time goes on | is spent |
+/// | A video that plays through | the same | plays on until [playedThrough] or [close] |
+/// | One the user sent, not opened yet | stays | – |
+///
 /// ## Opened and spent
 ///
 /// The play tells [ContentOpened] its moments, as the shared player's does.
@@ -87,12 +102,17 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
     ViewOnceDevice device = const ViewOnceDevice$None(),
     ViewOnceHintStore? hints,
     this.level,
+    this.onCounting,
+    DateTime Function() now = DateTime.now,
   }) : _backend = backend,
        _arbiter = arbiter,
        _opened = opened,
        _onSpent = onSpent,
        _device = device,
-       _hints = hints ?? ViewOnceHintStore$Memory();
+       _hints = hints ?? ViewOnceHintStore$Memory(),
+       _now = now {
+    _deadlines.addListener(_onDeadline);
+  }
 
   /// The rules; another one is for the next item.
   ViewOncePolicy policy;
@@ -100,6 +120,65 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
   /// How loud the open item is, for the row that shows it; null when nothing
   /// tells it.
   final ValueListenable<MediaPlaybackLevel?>? level;
+
+  /// Hears that the time of an item that stays for some seconds began here,
+  /// and when it ends: the host keeps it with the message, so it goes on
+  /// after the viewer closed and over a restart.
+  final void Function(ViewOnceRequest request, MediaCountdown countdown)?
+  onCounting;
+
+  final DateTime Function() _now;
+
+  /// The time the open item still has; null while none runs.
+  MediaCountdown? get countdown => _play?.countdown;
+
+  late final MediaDeadlines _deadlines = MediaDeadlines(now: _now);
+
+  /// Whether the open item has run out of time and only plays on to its end.
+  bool get isOverdue => countdown?.isOverAt(_now()) ?? false;
+
+  /// The open video was played through once: one whose time is over closes
+  /// now, by [ViewOnceVideoEnd.playsThrough].
+  void playedThrough() {
+    _play?.isPlayedThrough = true;
+    _onDeadline();
+  }
+
+  // The seconds of the open item may be over.
+  void _onDeadline() {
+    final play = _play;
+    final end = play?.countdown?.endsAt;
+    if (play == null || end == null || !_deadlines.isPast(end)) return;
+    final ViewOnceRequest(:kind) = play.request;
+    if (kind == ViewOnceKind.video &&
+        play.policy.picture.timed.video == ViewOnceVideoEnd.playsThrough &&
+        play.hasStarted &&
+        !play.isPlayedThrough) {
+      return;
+    }
+    _close(ViewOnceEnd.expired);
+  }
+
+  // The time of the item of [play] starts now, where being looked at here
+  // opens it.
+  void _startCountdown(_Play play) {
+    if (!play.counts || play.countdown != null) return;
+    final ViewOnceRequest(:entry, :kind) = play.request;
+    var countdown = MediaCountdown.of(entry.item.lifetime, openedAt: _now());
+    if (countdown == null) return;
+    if (duration case final length?
+        when kind == ViewOnceKind.video &&
+            play.policy.picture.timed.video == ViewOnceVideoEnd.lasts &&
+            length > countdown.total) {
+      countdown = MediaCountdown(
+        endsAt: countdown.endsAt.add(length - countdown.total),
+        total: length,
+      );
+    }
+    play.countdown = countdown;
+    onCounting?.call(play.request, countdown);
+    _onDeadline();
+  }
 
   final PlayerBackend _backend;
   final SoundArbiter _arbiter;
@@ -136,6 +215,7 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
   /// Whether closing it now takes the content of its message, or already has:
   /// the picture has no row to go back to.
   bool get spendsAtClose => switch (_play) {
+    _Play(request: ViewOnceRequest(isTimed: true)) => isOverdue,
     final play? => play.counts && play.hasStarted,
     null => false,
   };
@@ -155,8 +235,11 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
     null => null,
   };
 
-  /// The share of the item that was played, 0 to 1; read while painting.
+  /// The share of the item that was played, or of its seconds that are over,
+  /// 0 to 1; read while painting.
   double get progress => switch (duration) {
+    _ when countdown != null => 1 - countdown!.shareAt(_now()),
+    _ when _play?.request.isTimed ?? false => 0,
     final length? when length > Duration.zero =>
       (position.inMicroseconds / length.inMicroseconds).clamp(0.0, 1.0),
     _ => 0,
@@ -172,6 +255,9 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
     }
     if (policy.place == ViewOncePlace.elsewhere) {
       return const ViewOnceOpening.refused(ViewOnceRefusal.elsewhereOnly);
+    }
+    if (request.countdown?.isOverAt(_now()) ?? false) {
+      return const ViewOnceOpening.ignored();
     }
     if (policy.refusesRecorded && _device.isScreenRecorded) {
       return const ViewOnceOpening.refused(ViewOnceRefusal.screenRecorded);
@@ -230,6 +316,7 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
       _device.addScreenshotListener(_onScreenshot);
     }
     _$state.value = ViewOnceState.shown(request);
+    _onDeadline();
     if (play.engine case final engine?) {
       _tell(play, ContentOpenedMoment.asked);
       engine.state.addListener(_onEngine);
@@ -248,6 +335,7 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
     if (play == null || shown == null) return;
     if (play.engine != null || play.hasStarted) return;
     play.hasStarted = true;
+    _startCountdown(play);
     _$state.value = shown.copyWith(phase: ViewOncePhase.playing);
     for (final moment in ContentOpenedMoment.values) {
       _tell(play, moment);
@@ -331,7 +419,7 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
   /// viewer's mark.
   void toggleHint() {
     final shown = _shown;
-    if (shown == null) return;
+    if (shown == null || shown.request.isTimed) return;
     if (shown.isHintShown) return hideHint();
     _hintTimer?.cancel();
     _showHint(_hintRuleOf(shown.request));
@@ -499,10 +587,13 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
     if (_shown == null || play == null) return;
     _hintTimer?.cancel();
     _hintTimer = null;
+    final isTimed = play.request.isTimed;
     final spends = switch (end) {
+      _ when isTimed => play.countdown?.isOverAt(_now()) ?? false,
       ViewOnceEnd.gone => false,
       ViewOnceEnd.failed =>
         play.hasStarted && refusal == ViewOnceRefusal.unplayable,
+      ViewOnceEnd.expired ||
       ViewOnceEnd.finished ||
       ViewOnceEnd.closed ||
       ViewOnceEnd.screenshot ||
@@ -514,7 +605,7 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
     _$state.value = ViewOnceState.leaving(
       play.request,
       end: end,
-      isSpent: play.isSpent || spends && play.counts,
+      isSpent: play.isSpent || spends && (play.counts || isTimed),
       refusal: refusal,
     );
     play.engine?.state.removeListener(_onEngine);
@@ -543,6 +634,7 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
       request.kind.isPicture ? policy.picture.hint : policy.hint;
 
   void _scheduleHint(ViewOnceRequest request) {
+    if (request.isTimed) return;
     final rule = _hintRuleOf(request);
     final ViewOnceRequest(:kind, :isIncoming) = request;
     if (request.isOwnChat && !rule.inOwnChat) return;
@@ -579,6 +671,7 @@ final class ViewOnceController implements ValueListenable<ViewOnceState> {
     if (_isDisposed) return;
     _isDisposed = true;
     final play = _takePlay();
+    _deadlines.dispose();
     _playback.dispose();
     play?.release();
     _$state.dispose();
@@ -598,6 +691,9 @@ final class _Play {
   final PlayerEngine? engine;
   SoundHandle? sound;
 
+  /// The seconds it has once it was opened; null while they do not run.
+  late MediaCountdown? countdown = request.countdown;
+
   /// Whether being played here counts as being opened.
   late final bool counts = policy.counts.covers(isIncoming: request.isIncoming);
 
@@ -607,6 +703,9 @@ final class _Play {
   bool hasStarted = false;
   bool hasMoved = false;
   bool isSpent = false;
+
+  /// Whether the video came to its end once.
+  bool isPlayedThrough = false;
 
   void release() {
     engine?.dispose();

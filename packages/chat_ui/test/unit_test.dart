@@ -283,6 +283,7 @@ import 'sound_picker/sound_picker_controller_test.dart'
 import 'sound_picker/sound_picker_policy_test.dart' as sound_picker_policy_test;
 import 'sound_picker/sound_picker_scope_test.dart' as sound_picker_scope_test;
 import 'sound_picker/tone_saver_test.dart' as sound_picker_tone_saver_test;
+import 'view_once/media_deadlines_test.dart' as media_deadlines_test;
 import 'view_once/skin/spent_media_row_test.dart' as spent_media_row_test;
 import 'view_once/skin/view_once_motion_test.dart' as view_once_motion_test;
 import 'view_once/skin/view_once_parts_test.dart' as view_once_parts_test;
@@ -295,6 +296,7 @@ import 'view_once/view_once_hint_store_test.dart' as view_once_hint_store_test;
 import 'view_once/view_once_picture_test.dart' as view_once_picture_test;
 import 'view_once/view_once_playback_test.dart' as view_once_playback_test;
 import 'view_once/view_once_policy_test.dart' as view_once_policy_test;
+import 'view_once/view_once_timed_test.dart' as view_once_timed_test;
 
 void main() {
   group('full_player/player_cast_test.dart', player_cast_test.main);
@@ -800,6 +802,8 @@ void main() {
   group('view_once_parts_test', view_once_parts_test.main);
   group('view_once_picture_surface_test', view_once_picture_surface_test.main);
   group('view_once_surface_test', view_once_surface_test.main);
+  group('media_deadlines_test', media_deadlines_test.main);
+  group('view_once_timed_test', view_once_timed_test.main);
   group('view_once_controller_test', view_once_controller_test.main);
   group('view_once_device_test', view_once_device_test.main);
   group('view_once_picture_test', view_once_picture_test.main);

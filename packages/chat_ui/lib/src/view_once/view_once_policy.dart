@@ -97,6 +97,58 @@ final class ViewOnceHintRule {
   int get hashCode => Object.hash(delay, stays, times, inOwnChat);
 }
 
+/// What the end of its time does to a video that stays for some seconds once it
+/// is opened, while it is looked at.
+enum ViewOnceVideoEnd {
+  /// It closes, wherever it is.
+  closes,
+
+  /// It closes once it was played through.
+  playsThrough,
+
+  /// It has at least its own length: that is its time where it is opened, and
+  /// it closes at the end of it.
+  lasts,
+}
+
+/// Where a photo or a video that stays for some seconds once it is opened
+/// differs from one that is seen once.
+///
+/// Its time starts as its picture is there and is the message's: closing the
+/// viewer before the end takes nothing, and it opens again. The user is not
+/// told that it is seen once.
+@immutable
+final class ViewOnceTimedRules {
+  /// The rules.
+  const ViewOnceTimedRules({
+    this.video = ViewOnceVideoEnd.closes,
+    this.marksWaiting = false,
+  });
+
+  /// What the end does to a video.
+  final ViewOnceVideoEnd video;
+
+  /// Whether the viewer's mark is there before the time runs: over one the
+  /// user sent that nobody opened.
+  final bool marksWaiting;
+
+  /// These rules with some parts replaced.
+  ViewOnceTimedRules copyWith({ViewOnceVideoEnd? video, bool? marksWaiting}) =>
+      ViewOnceTimedRules(
+        video: video ?? this.video,
+        marksWaiting: marksWaiting ?? this.marksWaiting,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ViewOnceTimedRules &&
+      other.video == video &&
+      other.marksWaiting == marksWaiting;
+
+  @override
+  int get hashCode => Object.hash(video, marksWaiting);
+}
+
 /// Where the rules of a photo or a video differ from those of an item that
 /// sounds: it is looked at for as long as the user likes, in a viewer.
 @immutable
@@ -106,6 +158,7 @@ final class ViewOncePictureRules {
     this.closesAtScreenshot = ViewOnceChats.none,
     this.closesWhenGone = false,
     this.hint = const ViewOnceHintRule(),
+    this.timed = const ViewOnceTimedRules(),
   });
 
   /// In which chats a screenshot, or a recording of the screen that begins,
@@ -120,15 +173,20 @@ final class ViewOncePictureRules {
   /// tells it at any time.
   final ViewOnceHintRule hint;
 
+  /// What differs for one that stays for some seconds.
+  final ViewOnceTimedRules timed;
+
   /// These rules with some parts replaced.
   ViewOncePictureRules copyWith({
     ViewOnceChats? closesAtScreenshot,
     bool? closesWhenGone,
     ViewOnceHintRule? hint,
+    ViewOnceTimedRules? timed,
   }) => ViewOncePictureRules(
     closesAtScreenshot: closesAtScreenshot ?? this.closesAtScreenshot,
     closesWhenGone: closesWhenGone ?? this.closesWhenGone,
     hint: hint ?? this.hint,
+    timed: timed ?? this.timed,
   );
 
   @override
@@ -136,10 +194,12 @@ final class ViewOncePictureRules {
       other is ViewOncePictureRules &&
       other.closesAtScreenshot == closesAtScreenshot &&
       other.closesWhenGone == closesWhenGone &&
-      other.hint == hint;
+      other.hint == hint &&
+      other.timed == timed;
 
   @override
-  int get hashCode => Object.hash(closesAtScreenshot, closesWhenGone, hint);
+  int get hashCode =>
+      Object.hash(closesAtScreenshot, closesWhenGone, hint, timed);
 }
 
 /// What opens a view-once item, what closes it and when its content goes.
@@ -169,6 +229,15 @@ final class ViewOncePictureRules {
 /// | A screenshot closes it | – | – | – | – |
 /// | Closes as its message goes | no | no | no | – |
 /// | Hint, once it is there | 3.5 s, three times | 3 s, twice | stays | – |
+///
+/// One that stays for some seconds goes by [ViewOncePictureRules.timed]:
+///
+/// | For some seconds | [android] | [ios] | [desktop] | [web] |
+/// | --- | --- | --- | --- | --- |
+/// | The time of a video | the message's | its own length at least | the message's | – |
+/// | A video at the end | plays through once | closes | closes | – |
+/// | The mark before the time runs | – | yes | – | – |
+/// | Hint | – | – | – | – |
 ///
 /// Nothing pauses, moves, speeds up, saves or sends on the item on any
 /// platform. A message the user sent is not opened by being played here: nobody
@@ -221,6 +290,7 @@ final class ViewOncePolicy {
     ),
     picture: ViewOncePictureRules(
       hint: ViewOnceHintRule(stays: Duration(milliseconds: 3500), times: 3),
+      timed: ViewOnceTimedRules(video: ViewOnceVideoEnd.playsThrough),
     ),
   );
 
@@ -238,6 +308,10 @@ final class ViewOncePolicy {
     ),
     picture: ViewOncePictureRules(
       hint: ViewOnceHintRule(stays: Duration(seconds: 3), times: 2),
+      timed: ViewOnceTimedRules(
+        video: ViewOnceVideoEnd.lasts,
+        marksWaiting: true,
+      ),
     ),
   );
 

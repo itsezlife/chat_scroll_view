@@ -22,6 +22,7 @@ final class ViewOnceRig {
     ViewOnceHintStore? hints,
     ValueListenable<MediaPlaybackLevel?>? level,
     Duration length = const Duration(seconds: 10),
+    DateTime Function() now = DateTime.now,
   }) : backend = FakePlayerBackend(
          autoPrepare: autoPrepare,
          autoFirstFrame: autoFirstFrame,
@@ -41,6 +42,8 @@ final class ViewOnceRig {
       device: device,
       hints: hints,
       level: level,
+      now: now,
+      onCounting: (_, countdown) => counting.add(countdown),
     );
   }
 
@@ -51,6 +54,7 @@ final class ViewOnceRig {
   final FakeContentOpenedReport report = FakeContentOpenedReport();
   final List<int> marked = [];
   final List<ViewOnceRequest> spent = [];
+  final List<MediaCountdown> counting = [];
   late final ViewOnceController once;
 
   FakePlayerEngine get engine => backend.created.last;
@@ -67,7 +71,7 @@ final class ViewOnceRig {
   };
 
   /// An item that is seen once: a voice message, a round video by [isRound],
-  /// or what [kind] says.
+  /// or what [kind] says. One of [lifetime] has [countdown] left of it.
   static ViewOnceRequest request({
     bool isRound = false,
     ViewOnceKind? kind,
@@ -77,9 +81,10 @@ final class ViewOnceRig {
     int message = 1,
     Waveform? waveform,
     String timeLabel = '',
+    MediaLifetime lifetime = MediaLifetime.once,
+    MediaCountdown? countdown,
   }) {
     const duration = Duration(seconds: 10);
-    const lifetime = MediaLifetime.once;
     final id = 'once-$message';
     final item = switch (kind ??
         (isRound ? ViewOnceKind.round : ViewOnceKind.voice)) {
@@ -112,6 +117,7 @@ final class ViewOnceRig {
       timeLabel: timeLabel,
       isPersonal: isPersonal,
       isOwnChat: isOwnChat,
+      countdown: countdown,
     );
   }
 }

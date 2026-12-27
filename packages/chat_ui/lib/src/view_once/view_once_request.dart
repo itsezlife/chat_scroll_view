@@ -1,5 +1,6 @@
 import 'package:chat_ui/src/playback/chat_playback_entry.dart';
-import 'package:content_model/content_model.dart' show MediaItemKind;
+import 'package:content_model/content_model.dart'
+    show MediaCountdown, MediaItemKind, MediaLifetime$Seconds;
 import 'package:flutter/foundation.dart';
 
 /// What a view-once item is.
@@ -31,6 +32,7 @@ final class ViewOnceRequest {
     this.isPersonal = true,
     this.isOwnChat = false,
     this.timeLabel = '',
+    this.countdown,
   });
 
   /// The item, its message and its chat.
@@ -49,6 +51,13 @@ final class ViewOnceRequest {
   /// When the message was sent, as its row tells it: a round video has it
   /// beside it. Empty shows none.
   final String timeLabel;
+
+  /// The time the item still has, when it stays for some seconds and was
+  /// opened already; null for any other.
+  final MediaCountdown? countdown;
+
+  /// Whether the item stays for some seconds once it is opened.
+  bool get isTimed => entry.item.lifetime is MediaLifetime$Seconds;
 
   /// Whether someone else sent the message.
   bool get isIncoming => entry.isIncoming;
@@ -71,11 +80,12 @@ final class ViewOnceRequest {
       other.peerName == peerName &&
       other.isPersonal == isPersonal &&
       other.isOwnChat == isOwnChat &&
-      other.timeLabel == timeLabel;
+      other.timeLabel == timeLabel &&
+      other.countdown == countdown;
 
   @override
   int get hashCode =>
-      Object.hash(entry, peerName, isPersonal, isOwnChat, timeLabel);
+      Object.hash(entry, peerName, isPersonal, isOwnChat, timeLabel, countdown);
 
   @override
   String toString() => 'ViewOnceRequest($entry)';

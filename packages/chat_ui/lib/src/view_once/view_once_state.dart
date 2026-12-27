@@ -94,6 +94,9 @@ enum ViewOnceEnd {
   /// The user closed it.
   closed,
 
+  /// The seconds it had once it was opened are over.
+  expired,
+
   /// The user took a screenshot.
   screenshot,
 
