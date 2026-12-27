@@ -33,6 +33,10 @@ abstract final class ChromeFilterTabsTiming {
   /// How far past the shown tab the strip scrolls, so the next tab peeks.
   static const double keepVisibleOvershoot = 60;
 
+  /// How close to an end of the strip the shown tab may stand before the
+  /// strip scrolls it in.
+  static const double keepVisibleEdge = 21;
+
   /// The edit mode coming and going (the counters turning into remove
   /// marks): 180 ms.
   static const MotionSpec edit = MotionSpec(

@@ -149,4 +149,17 @@ void main() {
     );
     expect(seen, ChatListTokens.android);
   });
+
+  test('the folder tabs: the line is the shown title\'s colour unless given; '
+      'in the dark the digits are cut out in the list\'s colour', () {
+    expect(ChatListTokens.android.tabLine, ChatListTokens.android.tabActive);
+    const line = Color(0xFF123456);
+    final own = ChatListTokens.android.copyWith(tabLine: line);
+    expect(own.tabLine, line);
+    expect(own == ChatListTokens.android, isFalse);
+    const dark = ChromePalette.dark();
+    final night = ChatListTokens.fromPalette(dark);
+    expect(night.onTabCounter, dark.surface);
+    expect(ChatListTokens.lerp(own, night, 1), night);
+  });
 }

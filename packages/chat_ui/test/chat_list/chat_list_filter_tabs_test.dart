@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageByteFormat;
+import 'dart:ui' show ImageByteFormat, lerpDouble;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view/testing.dart';
@@ -7,6 +7,7 @@ import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -18,6 +19,8 @@ import 'chat_list_support.dart';
 // The test font draws each glyph a square of its size: the tabs fit in
 // this width with "All chats" whole.
 const double _width = 600;
+
+const _look = ChatListFilterTabsStyle.android;
 
 const _groups = ChatFilterId(2);
 const _unread = ChatFilterId(3);
@@ -61,6 +64,7 @@ void main() {
     ChatFilters? filters,
     ChatSwipeAction? action = ChatSwipeAction.changeFolder,
     bool shortcuts = false,
+    ChatListFilterTabsStyle? style,
   }) async {
     final commands = FakeChatListCommands(
       chats(),
@@ -89,6 +93,7 @@ void main() {
               pager: pager,
               dataSource: commands.data,
               editing: editing,
+              style: style,
               actions: ChatListFilterTabActions(
                 onEdit: rig.edits.add,
                 onDelete: rig.deletes.add,
@@ -154,10 +159,7 @@ void main() {
           );
           expect(text.size.width, closeTo(title.length * 14 * 1.3, 1));
           expect(text.didExceedMaxLines, isFalse);
-          expect(
-            text.size.height,
-            lessThan(ChatListFilterTabs.indicatorHeight),
-          );
+          expect(text.size.height, lessThan(_look.indicatorHeight));
         }
       },
     );
@@ -171,7 +173,7 @@ void main() {
       expect(find.text('Unread'), findsOneWidget);
       expect(
         tester.getSize(find.byType(ChatListFilterTabs)).height,
-        ChatListFilterTabs.height,
+        _look.height,
       );
       expectChromeText(tester, within: find.byType(ChatListFilterTabs));
     });
@@ -224,19 +226,14 @@ void main() {
       expect(
         total,
         moreOrLessEquals(
-          _width -
-              ChatListFilterTabs.sideMargin * 2 -
-              ChatListFilterTabs.listPadding * 2,
+          _width - _look.insets.horizontal - _look.listPadding * 2,
           epsilon: 0.5,
         ),
       );
       // The first tab starts 15.5 in from the screen's side.
       expect(
         tester.getTopLeft(tab(ChatListScope.main)).dx,
-        moreOrLessEquals(
-          ChatListFilterTabs.sideMargin + ChatListFilterTabs.listPadding,
-          epsilon: 0.5,
-        ),
+        moreOrLessEquals(_look.insets.left + _look.listPadding, epsilon: 0.5),
       );
     });
 
@@ -251,18 +248,245 @@ void main() {
         ),
       );
       final strip = tester.getRect(find.byType(ChatListFilterTabs));
-      const inset =
-          ChatListFilterTabs.sideMargin + ChatListFilterTabs.pillInset;
+      final inset = _look.insets.left;
       expect(pill.left - strip.left, moreOrLessEquals(inset, epsilon: 0.01));
       expect(strip.right - pill.right, moreOrLessEquals(inset, epsilon: 0.01));
       expect(
         pill.height,
+        moreOrLessEquals(_look.height - _look.insets.vertical, epsilon: 0.01),
+      );
+    });
+  });
+
+  group('the indicator', () {
+    RenderObject painted(WidgetTester tester) => tester.renderObject(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is CustomPaint &&
+            '${widget.painter.runtimeType}' == '_IndicatorPainter',
+      ),
+    );
+    // The pill's bounds on the screen.
+    Rect pill(WidgetTester tester) {
+      late Rect bounds;
+      expect(
+        painted(tester),
+        paints..something((method, arguments) {
+          if (method != #drawRRect) return false;
+          bounds = (arguments[0] as RRect).outerRect;
+          return true;
+        }),
+      );
+      final box = painted(tester) as RenderBox;
+      return box.localToGlobal(bounds.topLeft) & bounds.size;
+    }
+
+    Color titleColor(WidgetTester tester, String title) =>
+        tester.widget<Text>(find.text(title)).style!.color!;
+
+    testWidgets('fills the shown tab, the spare width it got included, '
+        'and stands as far from the glass at its end as over it', (
+      tester,
+    ) async {
+      await pump(tester);
+      final slot = tester.getRect(tab(ChatListScope.main));
+      final glass = tester.getRect(
+        find.descendant(
+          of: find.byType(ChatListFilterTabs),
+          matching: find.byType(GlassSurface),
+        ),
+      );
+      final at = pill(tester);
+      expect(at.left, moreOrLessEquals(slot.left - 0.5, epsilon: 0.01));
+      expect(at.right, moreOrLessEquals(slot.right + 0.5, epsilon: 0.01));
+      expect(at.height, 28);
+      expect(
+        at.left - glass.left,
+        moreOrLessEquals(at.top - glass.top, epsilon: 0.05),
+      );
+    });
+
+    testWidgets('a swipe moves and stretches it evenly between two tabs', (
+      tester,
+    ) async {
+      await pump(tester);
+      final from = pill(tester);
+      final gesture = await tester.startGesture(tester.getCenter(row(3)));
+      await gesture.moveBy(const Offset(-30, 0));
+      await gesture.moveBy(const Offset(-_width / 2, 0));
+      await tester.pump();
+      final to = tester.getRect(tab(const ChatListScope.filter(_groups)));
+      final position = tester
+          .widget<ChatListFilterTabs>(find.byType(ChatListFilterTabs))
+          .pager
+          .position;
+      expect(position, inExclusiveRange(0.3, 0.7));
+      expect(
+        pill(tester).left,
         moreOrLessEquals(
-          ChatListFilterTabs.height - ChatListFilterTabs.pillInset * 2,
+          lerpDouble(from.left, to.left - 0.5, position)!,
           epsilon: 0.01,
         ),
       );
+      expect(
+        pill(tester).width,
+        moreOrLessEquals(
+          lerpDouble(from.width, to.width + 1, position)!,
+          epsilon: 0.01,
+        ),
+      );
+      await gesture.up();
+      await tester.pumpAndSettle();
     });
+
+    testWidgets('a tap past a tab goes straight there: the tab between '
+        'never lights', (tester) async {
+      await pump(tester);
+      final idle = titleColor(tester, 'Groups');
+      final from = pill(tester);
+      await tester.tap(tab(const ChatListScope.filter(_unread)));
+      await tester.pump();
+      final to = tester.getRect(tab(const ChatListScope.filter(_unread)));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(titleColor(tester, 'Groups'), idle);
+        final at = pill(tester);
+        // Its left and its width are as far along as each other.
+        expect(
+          (at.left - from.left) / (to.left - 0.5 - from.left),
+          moreOrLessEquals(
+            (at.width - from.width) / (to.width + 1 - from.width),
+            epsilon: 0.01,
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(titleColor(tester, 'Groups'), idle);
+      expect(titleColor(tester, 'Unread'), isNot(idle));
+    });
+  });
+
+  group('a tab\'s press', () {
+    Finder ink() => find.descendant(
+      of: tab(ChatListScope.main),
+      matching: find.byType(ChromeInk),
+    );
+
+    // Whether the main tab's ink draws a colour that can be seen.
+    bool drawn(WidgetTester tester) {
+      if (ink().evaluate().isEmpty) return false;
+      final paint = find.descendant(
+        of: ink(),
+        matching: find.byType(CustomPaint),
+      );
+      final visible = paints
+        ..something(
+          (_, arguments) =>
+              arguments.whereType<Paint>().any((paint) => paint.color.a > 0),
+        );
+      return (visible as Matcher).matches(
+        tester.renderObject(paint.first),
+        <Object?, Object?>{},
+      );
+    }
+
+    Future<bool> drawnHeld(WidgetTester tester) async {
+      final touch = await tester.startGesture(
+        tester.getCenter(tab(ChatListScope.main)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      final result = drawn(tester);
+      await touch.up();
+      await tester.pumpAndSettle();
+      return result;
+    }
+
+    Future<bool> drawnHovered(WidgetTester tester) async {
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(tab(ChatListScope.main)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final result = drawn(tester);
+      await mouse.removePointer();
+      await tester.pumpAndSettle();
+      return result;
+    }
+
+    for (final (name, platform, style, held, hovered) in [
+      (
+        'Android',
+        TargetPlatform.android,
+        ChatListFilterTabsStyle.android,
+        false,
+        false,
+      ),
+      ('iOS', TargetPlatform.iOS, ChatListFilterTabsStyle.iOS, false, false),
+      (
+        'desktop',
+        TargetPlatform.macOS,
+        ChatListFilterTabsStyle.desktop,
+        true,
+        false,
+      ),
+      (
+        'web',
+        TargetPlatform.macOS,
+        ChatListFilterTabsStyle.webApp,
+        false,
+        true,
+      ),
+    ]) {
+      testWidgets('$name: ${held ? 'ink' : 'no ink'} under a press, '
+          '${hovered ? 'a fill' : 'nothing'} under the mouse', (tester) async {
+        await pump(tester, style: style);
+        expect(await drawnHeld(tester), held);
+        expect(await drawnHovered(tester), hovered);
+      }, variant: TargetPlatformVariant.only(platform));
+    }
+
+    testWidgets('a host turns the ink on', (tester) async {
+      await pump(tester, style: _look.copyWith(press: ChatListTabsPress.ink));
+      expect(await drawnHeld(tester), isTrue);
+    });
+
+    testWidgets('a tab without ink still takes its tap', (tester) async {
+      final rig = await pump(tester);
+      await tester.tap(tab(const ChatListScope.filter(_groups)));
+      await tester.pumpAndSettle();
+      expect(rig.pages.current, const ChatListScope.filter(_groups));
+    });
+  });
+
+  testWidgets('many tabs: one shown within 21 of the strip\'s edge scrolls '
+      '60 past it', (tester) async {
+    final rig = await pump(
+      tester,
+      filters: ChatFilters([
+        for (var i = 0; i < 9; i++)
+          ChatFilter(
+            id: ChatFilterId(20 + i),
+            title: 'Folder $i',
+            kinds: ChatFilterKinds.groups,
+          ),
+      ]),
+    );
+    expect(find.text('All'), findsOneWidget, reason: 'the short name');
+    final view = tester.getRect(
+      find.descendant(
+        of: find.byType(ChatListFilterTabs),
+        matching: find.byType(SingleChildScrollView),
+      ),
+    );
+    for (var i = 0; i < 9; i++) {
+      final scope = ChatListScope.filter(ChatFilterId(20 + i));
+      rig.pages.select(scope);
+      await tester.pumpAndSettle();
+      final at = tester.getRect(tab(scope));
+      expect(at.right, lessThanOrEqualTo(view.right));
+      if (i < 8) expect(view.right - at.right, greaterThanOrEqualTo(21));
+    }
   });
 
   group('over the rows', () {
@@ -300,9 +524,7 @@ void main() {
                     dataSource: commands.data,
                     controller: pages.controller,
                     now: () => chatListNow,
-                    padding: const EdgeInsets.only(
-                      top: ChatListFilterTabs.height,
-                    ),
+                    padding: EdgeInsets.only(top: _look.height),
                   ),
                 ),
                 Positioned(
@@ -323,7 +545,7 @@ void main() {
       await commands.data.load();
       await tester.pumpAndSettle();
       // The rows scrolled up: the first one's top past the strip's top.
-      pages.controller.jumpTo(ChatListFilterTabs.height + 10);
+      pages.controller.jumpTo(_look.height + 10);
       await tester.pumpAndSettle();
       final first = archive
           ? find.byType(ChatListArchiveCell)
@@ -371,22 +593,18 @@ void main() {
         final (_, _, _, row) = painted;
         // The row is there, behind the whole strip.
         expect(row.top, lessThan(0));
-        expect(row.bottom, greaterThan(ChatListFilterTabs.height));
-        expect(find.byKey(ChatListFilterTabs.fadeKey), findsOneWidget);
-        const inset =
-            ChatListFilterTabs.sideMargin + ChatListFilterTabs.pillInset;
+        expect(row.bottom, greaterThan(_look.height));
+        expect(find.byKey(ChatListFilterTabs.backdropKey), findsOneWidget);
+        final inset = _look.insets.left;
         // Above the pill: the list's background, all but whole.
         expect(
-          farthest(
-            painted,
-            const Rect.fromLTWH(0, 0, _width, ChatListFilterTabs.pillInset),
-          ),
+          farthest(painted, Rect.fromLTWH(0, 0, _width, _look.insets.top)),
           lessThanOrEqualTo(26),
         );
         // Beside the pill's upper half: mostly the background.
         for (final side in [
-          const Rect.fromLTWH(0, 0, inset - 1, 20),
-          const Rect.fromLTWH(_width - inset + 1, 0, inset - 1, 20),
+          Rect.fromLTWH(0, 0, inset - 1, 20),
+          Rect.fromLTWH(_width - inset + 1, 0, inset - 1, 20),
         ]) {
           expect(farthest(painted, side), lessThanOrEqualTo(70));
         }

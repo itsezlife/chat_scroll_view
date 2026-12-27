@@ -29,11 +29,15 @@ final class HeaderPanelStyle {
 
   /// The card over a chat list on [platform].
   factory HeaderPanelStyle.list(TargetPlatform platform, {bool web = kIsWeb}) =>
-      !web &&
-          (platform == TargetPlatform.android ||
-              platform == TargetPlatform.fuchsia)
-      ? androidList
-      : HeaderPanelStyle.chat(platform, web: web);
+      web
+      ? webApp
+      : switch (platform) {
+          TargetPlatform.android || TargetPlatform.fuchsia => androidList,
+          TargetPlatform.iOS => iOSList,
+          TargetPlatform.macOS ||
+          TargetPlatform.windows ||
+          TargetPlatform.linux => desktop,
+        };
 
   /// Glass with 18 corners; a new row's line grows in from 16 at each end.
   static const HeaderPanelStyle androidChat = HeaderPanelStyle(
@@ -42,9 +46,9 @@ final class HeaderPanelStyle {
     separatorInset: 16,
   );
 
-  /// Glass with 24 corners.
+  /// Glass of a list's top cards, with 24 corners.
   static const HeaderPanelStyle androidList = HeaderPanelStyle(
-    material: GlassMaterial.header,
+    material: GlassMaterial.topPanel,
     cornerRadius: 24,
     separatorInset: 16,
   );
@@ -52,6 +56,12 @@ final class HeaderPanelStyle {
   /// Glass with 20 corners.
   static const HeaderPanelStyle iOS = HeaderPanelStyle(
     material: GlassMaterial.header,
+    cornerRadius: 20,
+  );
+
+  /// Glass of a list's top cards, with 20 corners.
+  static const HeaderPanelStyle iOSList = HeaderPanelStyle(
+    material: GlassMaterial.topPanel,
     cornerRadius: 20,
   );
 

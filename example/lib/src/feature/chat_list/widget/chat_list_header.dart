@@ -69,10 +69,6 @@ abstract final class ChatListHeaderMetrics {
   /// shown.
   static const double tabsOverlap = 4;
 
-  /// The rows' room for the tabs under the band: the strip's 50 less the
-  /// 5 the rows start up under its frame.
-  static const double tabsRoom = 45;
-
   /// How far the rows scroll past the band's collapse before the bar casts
   /// its shadow.
   static const double shadowSlop = 5;
@@ -123,6 +119,10 @@ final class ChatListHeaderMotion extends ChangeNotifier {
       _cells = AnimationController(
         vsync: vsync,
         duration: ChromeHeaderTiming.selectionCells.duration,
+      ),
+      _tabs = AnimationController(
+        vsync: vsync,
+        duration: ChromeFilterTabsTiming.visibility.duration,
       ) {
     for (final controller in [
       _selection,
@@ -131,6 +131,7 @@ final class ChatListHeaderMotion extends ChangeNotifier {
       _shadow,
       _searchCell,
       _cells,
+      _tabs,
     ]) {
       controller.addListener(notifyListeners);
     }
@@ -142,9 +143,11 @@ final class ChatListHeaderMotion extends ChangeNotifier {
   final AnimationController _shadow;
   final AnimationController _searchCell;
   final AnimationController _cells;
+  final AnimationController _tabs;
   double _scrolled = 0;
   bool _selecting = false;
   bool _editing = false;
+  bool _tabbed = false;
 
   /// Hears how far the shown list's rows are scrolled past its top.
   void scrolled(double pixels) {
@@ -184,6 +187,19 @@ final class ChatListHeaderMotion extends ChangeNotifier {
       _done.reverse();
     }
     _follow();
+  }
+
+  /// Whether there are folder tabs under the band; with [animate] false they
+  /// are there, or gone, at once.
+  void showTabs({required bool shown, bool animate = true}) {
+    if (shown == _tabbed) return;
+    _tabbed = shown;
+    final to = shown ? 1.0 : 0.0;
+    if (!animate) {
+      _tabs.value = to;
+    } else {
+      _tabs.animateTo(to, curve: ChromeFilterTabsTiming.visibility.curve);
+    }
   }
 
   // The factors with a target of their own: the shadow and the search cell.
@@ -259,9 +275,8 @@ final class ChatListHeaderMotion extends ChangeNotifier {
   /// How far the search field has moved up under the bar.
   double get fieldShift => ChatListHeaderMetrics.band - bandShown;
 
-  /// The tabs' strip's top under the bar.
-  double get tabsTop =>
-      bandShown - ChatListHeaderMetrics.tabsOverlap * fieldOpacity;
+  /// How much of the folder tabs is there, 0 to 1.
+  Animation<double> get tabs => _tabs;
 
   /// How far the rows have risen with the band as the selection took the
   /// bar over.
@@ -275,6 +290,7 @@ final class ChatListHeaderMotion extends ChangeNotifier {
     _shadow.dispose();
     _searchCell.dispose();
     _cells.dispose();
+    _tabs.dispose();
     super.dispose();
   }
 }

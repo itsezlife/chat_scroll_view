@@ -38,19 +38,19 @@ class ChatSoundBars extends StatelessWidget {
       playback.platform.target,
       web: playback.platform.isWeb,
     ),
-    builder: (context, stack, height) => _InsetPanels(
+    builder: (context, panels, stack) => _InsetPanels(
       insets: insets,
-      height: height,
+      height: panels.height,
       shown: shown,
       child: builder(
         context,
         // One widget whether it shows or not: the layers after it keep their
         // state as a preview becomes the chat.
         ListenableBuilder(
-          listenable: Listenable.merge([insets.topPadding, height]),
+          listenable: Listenable.merge([insets.topPadding, panels.height]),
           builder: (context, child) => Positioned(
             // The list's padding has the bar's height in it.
-            top: insets.topPadding.value - (shown ? height.value : 0),
+            top: insets.topPadding.value - (shown ? panels.height.value : 0),
             left: 0,
             right: 0,
             child: child!,

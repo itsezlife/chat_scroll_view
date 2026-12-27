@@ -10,6 +10,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListSwipePolicy,
         ChatSwipeActionOf,
         ChatSwipePlace;
+import 'package:chat_ui/src/chat_list/chat_list_filter_tabs_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
@@ -34,7 +35,7 @@ typedef ChatListPageBuilder =
 ///
 /// A swipe that settles on a page shows it ([ChatListPages.selectAt]); a
 /// page shown another way (a tab's tap, a back, a key) slides in over
-/// [ChromeFilterTabsTiming.tap]. A page kept off screen is the two most
+/// [slide]. A page kept off screen is the two most
 /// recent ([SwipePagerKeepAlive.recent]).
 ///
 /// ## Who takes the horizontal drag
@@ -63,6 +64,7 @@ class ChatListFilterPager extends StatefulWidget {
     this.swipePolicy,
     this.editing,
     this.shortcuts,
+    this.slide,
     super.key,
   });
 
@@ -87,15 +89,23 @@ class ChatListFilterPager extends StatefulWidget {
   /// the web with a mouse).
   final bool? shortcuts;
 
+  /// The slide to a page shown another way than by a swipe; null for the
+  /// platform's tabs' ([ChatListFilterTabsStyle.slide]).
+  final MotionSpec? slide;
+
   @override
   State<ChatListFilterPager> createState() => _ChatListFilterPagerState();
 }
 
 class _ChatListFilterPagerState extends State<ChatListFilterPager> {
-  MotionSpec _slide = ChromeFilterTabsTiming.tap;
   bool _keys = false;
 
   ChatListPages get _pages => widget.pages;
+
+  MotionSpec get _slide =>
+      (widget.slide ??
+              ChatListFilterTabsStyle.forPlatform(defaultTargetPlatform).slide)
+          .withSpeed(ChromeMotionScope.of(context).speed);
 
   @override
   void initState() {
@@ -133,9 +143,6 @@ class _ChatListFilterPagerState extends State<ChatListFilterPager> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _slide = ChromeFilterTabsTiming.tap.withSpeed(
-      ChromeMotionScope.of(context).speed,
-    );
     final keys =
         widget.shortcuts ??
         switch (defaultTargetPlatform) {
@@ -167,14 +174,15 @@ class _ChatListFilterPagerState extends State<ChatListFilterPager> {
     if (mounted) setState(() {});
     final controller = widget.controller;
     if (controller.page == _pages.index || controller.isDisposed) return;
-    if (_slide.duration == Duration.zero) {
+    final slide = _slide;
+    if (slide.duration == Duration.zero) {
       controller.jumpTo(_pages.index);
     } else {
       unawaited(
         controller.animateTo(
           _pages.index,
-          duration: _slide.duration,
-          curve: _slide.curve,
+          duration: slide.duration,
+          curve: slide.curve,
         ),
       );
     }

@@ -58,7 +58,10 @@ final class ChatListTokens {
     this.tabActive = defaultTabActive,
     this.tabInactive = defaultTabInactive,
     this.onTabCounter = const Color(0xFFFFFFFF),
-  }) : onlineRing = onlineRing ?? background,
+    Color? tabLine,
+    this.tabPressed = defaultTabPressed,
+  }) : tabLine = tabLine ?? tabActive,
+       onlineRing = onlineRing ?? background,
        dropTarget = dropTarget ?? pressed,
        reactionMuted = reactionMuted ?? badgeMuted,
        avatarTops = List.unmodifiable(avatarTops),
@@ -114,7 +117,9 @@ final class ChatListTokens {
           swipeDelete: palette.destructive,
           tabActive: palette.accent,
           tabInactive: palette.onSurfaceMuted,
-          onTabCounter: palette.onAccent,
+          // The digits are cut out of the counter: the list's colour.
+          onTabCounter: palette.surface,
+          tabPressed: palette.onSurface.withValues(alpha: 0.08),
         );
 
   /// The day colours of the Android chat list.
@@ -318,10 +323,9 @@ final class ChatListTokens {
   /// [swipeDelete].
   final Color onSwipe;
 
-  /// The folder tabs over the list: the shown tab's title, the
-  /// indicator's tint (at about 12 %), and its counter's fill. The tabs
-  /// between two blend [tabActive] and [tabInactive] by the pager's
-  /// position.
+  /// The folder tabs over the list: the shown tab's title and its
+  /// counter's fill. The tabs between two blend [tabActive] and
+  /// [tabInactive] by the pager's position.
   final Color tabActive;
 
   /// The folder tabs over the list: the other tabs' titles and their
@@ -330,6 +334,17 @@ final class ChatListTokens {
 
   /// The digits of a tab's counter, and the remove mark of the edit mode.
   final Color onTabCounter;
+
+  /// The folder tabs over the list: the shown tab's indicator, which the
+  /// strip draws at its style's opacity; [tabActive] unless given.
+  final Color tabLine;
+
+  /// The folder tabs over the list: a tab's press or its hover,
+  /// where the strip's style draws one.
+  final Color tabPressed;
+
+  /// A tab's press by default: the text's colour at 7 %.
+  static const Color defaultTabPressed = Color(0x121A1D21);
 
   /// The shown tab's title by default: the day blue of the tabs.
   static const Color defaultTabActive = Color(0xFF298ACF);
@@ -405,6 +420,8 @@ final class ChatListTokens {
     Color? tabActive,
     Color? tabInactive,
     Color? onTabCounter,
+    Color? tabLine,
+    Color? tabPressed,
   }) => ChatListTokens(
     background: background ?? this.background,
     title: title ?? this.title,
@@ -449,6 +466,8 @@ final class ChatListTokens {
     tabActive: tabActive ?? this.tabActive,
     tabInactive: tabInactive ?? this.tabInactive,
     onTabCounter: onTabCounter ?? this.onTabCounter,
+    tabLine: tabLine ?? this.tabLine,
+    tabPressed: tabPressed ?? this.tabPressed,
   );
 
   /// Interpolates every field between [a] and [b]; the avatar gradients
@@ -504,6 +523,8 @@ final class ChatListTokens {
       tabActive: c(a.tabActive, b.tabActive),
       tabInactive: c(a.tabInactive, b.tabInactive),
       onTabCounter: c(a.onTabCounter, b.onTabCounter),
+      tabLine: c(a.tabLine, b.tabLine),
+      tabPressed: c(a.tabPressed, b.tabPressed),
     );
   }
 
@@ -551,6 +572,8 @@ final class ChatListTokens {
     tabActive,
     tabInactive,
     onTabCounter,
+    tabLine,
+    tabPressed,
   ];
 
   @override

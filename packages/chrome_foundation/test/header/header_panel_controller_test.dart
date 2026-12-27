@@ -65,6 +65,26 @@ void main() {
     stack.dispose();
   });
 
+  testWidgets('the rows\' room holds from a row\'s coming to the end of its '
+      'going, never under the height', (tester) async {
+    open(tester, []);
+    expect(stack.rowsRoom, 0);
+    for (final (rows, rest) in [
+      ([_playing], 36.0),
+      (const <HeaderPanelRow>[], 0.0),
+    ]) {
+      stack.update(rows);
+      await tester.pump();
+      while (stack.rowsHeight != rest) {
+        expect(stack.rowsRoom, 36);
+        expect(stack.rowsHeight, lessThanOrEqualTo(stack.rowsRoom));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(stack.rowsRoom, rest);
+    }
+    stack.dispose();
+  });
+
   testWidgets('after dispose every call does nothing', (tester) async {
     open(tester, [_pinned]);
     var heard = 0;

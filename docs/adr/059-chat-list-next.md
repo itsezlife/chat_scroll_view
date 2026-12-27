@@ -477,16 +477,16 @@ the indicator):
 
 | Flutter | Reference | Role |
 | --- | --- | --- |
-| strip 50, sides 4, glass pill inset 6.666, radius 18, `GlassMaterial.tabs` | DA:5065-5071 | layout box, painted pill |
+| strip 50, sides 4, glass pill inset 6.666, radius 18, `GlassMaterial.topTabs`: the tint is solved so that the pill over the list reads `glass_targetMainTopPanel` (about 5 % of the text over a dark list, white in light); shadow 1.75 blur, 0.6 down | DA:5065-5071; BBP:54-68 | layout box, painted pill |
 | list padding 11.5 from the strip's ends | FTV:1555 | layout |
 | tab = content + 24, content ≥ 16; spare width split when all fit, else scroll and "All" | FTV:161, 297, 1102-1104, 1549-1551 | layout |
 | title 14 medium (`w500`, the reference's `bold()`), active `0xFF298ACF`, inactive `0xFF777C7F`, blended by `1 − |position − page|` | FTV:321-358, 824-828; TC:211-212 | paint |
-| indicator: content ± 12.5, 28 tall, radius 14, active at alpha 31, x and width lerped linearly between the two tabs by the pager's position | FTV:298, 1449-1516 | paint, one factor |
+| indicator: content ± 12.5 ± half the spare width the tab got (so the whole tab), 28 tall, radius 14, `actionBarTabLine` at alpha 31, drawn over the titles; x and width lerped linearly between the tab left and the tab gone to, never through the ones between | FTV:298, 1449-1516 | paint, one factor |
 | counter: 17.333 tall, digits 11 medium white, slot `max(7.333, digits) + 10`, at title + 5; content = title + slot − 2 | FTV:136-160, 298, 377-494 | paint |
 | edit: the counter's slot lerps to a 17.333 circle, the "×" ±3 at stroke 1.5 fades in, digits fade out | FTV:385-387, 546-552 | paint |
 | wiggle: rotate 1.4° · sin((p + parity) · 2.5π), p ping-pong over 840 ms per half × the edit factor, alternate tabs opposite; drift 0.33 on a circle at time/400 ms · π | FTV:296-312, 1396-1446 | motion |
 | tap: 320 ms ease out quint (`SwipePagerController.animateTo`), the strip refusing taps while the pager slides or settles | FTV:838, 856-882, 1166-1196 | motion, input guard |
-| keep in view: 60 past the tab, 180 ms decelerate | FTV:1069-1090 | motion |
+| keep in view: a tab past an end, or within 21 of it, comes in with 60 more, 180 ms decelerate | FTV:1069-1090 | motion |
 | show / hide: 350 ms ease out quint, alpha and scale 0.98 → 1; gone, no room | DA:324-325, 13668-13691 | motion |
 | empty folder: title 20 medium, line 14 | `A:ui/Cells/DialogsEmptyCell.java:101-113` | text |
 
@@ -511,8 +511,21 @@ L10 / L11 notes (choices and deviations):
   finger freely as the reference's item touch helper draws it.
 - **The menu** has no "Share" (no folder links), and "Mute all" only on a
   user folder (the main list is every chat).
-- **The tab's press ripple** (`0x121A1D21`, radius 6) is not drawn; the
-  strip keeps no press ink.
+- **The tab's press** follows the reference per platform
+  (`ChatListFilterTabsStyle.press`), an exception to the rule that every
+  tappable answers a press. Android and iOS draw none (Android sets a selector
+  colour, `0x121A1D21`, but its selector type draws nothing; iOS has a plain
+  tap recognizer). Desktop ripples over the section, with no hover
+  (chat_filters_tabs_slider.cpp:273-282). The web fills under a mouse and has
+  no ripple (_slider.scss, _hover.scss:14-15). A host turns the ink on with
+  `ChatListTabsPress.ink`.
+- **Per platform** the strip's look is `ChatListFilterTabsStyle`: Android's
+  above; iOS's tabs of one width, 34 tall in a 40 row, titles 15 medium in one
+  colour, a neutral indicator, a row of the panels' card
+  (HorizontalTabsComponent.swift:650-905, 1078-1186;
+  HeaderPanelContainerComponent.swift:117-330); the desktop client's words
+  over a 3 line (dialogs.style:760-782); the web client's 48 plate, 8 clear,
+  with 40 tabs (_slider.scss:5-130, _leftSidebar.scss:371-383).
 - **The edit mode's "Done"** is the reference's "DONE" on the bar (L12).
 - **Empty folder**: the words without the reference's 100 dp animation.
 - **Keys**: the desktop client's Ctrl/Cmd + 1..8 and Shift + ↑ / ↓ (D:
@@ -632,6 +645,25 @@ above) and `ChromeHeaderShadow`, and `ChatListStrings.header`; `chat_ui`'s
 (under a hidden archive row, the first chat's); the example's
 `ChatListHeaderMotion` turns it, the selection and the edit mode into the
 band, the tabs' top, the rows' lift, the shadow and the cells' factors.
+
+**One layout (2026-12-27).** What plays joined the header (ADR 064) and was
+laid out apart from the tabs, over them. `ChatListHeaderLayout` is now the one
+place that says where the band, the tabs and the panels stand and where the
+rows start, from how much of each is there. `ChatListHeaderForm` holds how
+they stand to one another, a preset per platform:
+
+| | What plays stands | Rows start (from the bar, the band open) | Source |
+| --- | --- | --- | --- |
+| Android | on a card under the tabs, 6.7 below their pill; under the band with none | 48; tabs 93; bar 93; both 136 | DA:2055-2080, 6505-6568 |
+| iOS | a row of the tabs' card | the card's bottom + 3 | ChatListControllerNode.swift:1414-1690; ChatListNavigationBar.swift:743-805 |
+| Desktop, web | from edge to edge under the title bar, over the band; it does not collapse | the tabs' bottom | mainwidget.cpp:2731-2739 |
+
+The cards ride with the band and stay under the bar once it is collapsed. The
+fade behind them holds down to the lowest card (`lerp(7, 50, min(tabs,
+panels))`). While a part comes or goes the list keeps the larger room and is
+moved by the rest, so its rows are laid out twice, not on every frame. The
+strip's own show and hide moved to `ChatListHeaderMotion`, so the rows follow
+it.
 
 L12 notes (choices and deviations):
 
