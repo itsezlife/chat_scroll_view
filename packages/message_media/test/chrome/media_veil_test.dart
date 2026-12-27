@@ -108,10 +108,8 @@ void main() {
         expect((mark.center - flame.center).distance, lessThan(30));
       } else {
         expect(
-          cell.topLeft & const Size(40, 30),
-          predicate<Rect>((it) {
-            return it.contains(mark.center);
-          }),
+          (cell.topLeft & const Size(40, 30)).contains(mark.center),
+          isTrue,
         );
       }
     });

@@ -245,8 +245,8 @@ final class OutgoingMediaItem {
   /// where it is not known.
   final AudioDetails? audio;
 
-  /// How long the item is there once it was opened: a voice or round video
-  /// that plays once.
+  /// How long the item is there once it was opened: a voice, a round video, a
+  /// photo or a video opened once, or a picture that stays some seconds.
   final MediaLifetime lifetime;
 
   /// This item with [preview] as its small preview (none for null).

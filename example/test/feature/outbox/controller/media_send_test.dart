@@ -6,6 +6,7 @@ import 'package:attach_sheet/attach_sheet.dart';
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/chat_server_requests.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/chat_server_rows.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/upload_transport.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -34,6 +35,7 @@ void main() {
   late FakeMediaLibrary library;
   late Transfers transfers;
   late AppOutbox demo;
+  late ChatServer$Fake server;
 
   setUp(() async {
     directory = Directory.systemTemp.createTempSync('media_send_');
@@ -53,9 +55,10 @@ void main() {
       ],
       online: true,
     );
+    server = ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero);
     demo = TestOutbox.over(
       OutboxTransfers.of(transfers),
-      server: ChatServer$Fake(seed: TestAccount.seed, peerDelay: Duration.zero),
+      server: server,
       latency: TestOutbox.editLatency,
     );
   });
@@ -171,5 +174,61 @@ void main() {
       containsAll([4, 8]),
       reason: '$seen',
     );
+  });
+
+  test('a photo to be seen once and a video that stays 10 seconds go out so, '
+      'each in a message of its own, and the server keeps it', () async {
+    final bound = demo.chat(chat);
+    await bound.bind(GeneratedChatDataSource(messageCount: 5)).restore();
+    final items = [
+      AttachItems.photo('p').copyWith(timer: const AttachTimer.once()),
+      AttachItems.video(
+        'v',
+      ).copyWith(timer: const AttachTimer.after(Duration(seconds: 10))),
+      AttachItems.photo('stays'),
+    ];
+    final plan =
+        planSend(
+              SendRequest(items: items, caption: RichText.empty),
+              const AttachPolicy$Android(),
+              const AttachLimits(),
+            )
+            as SendPlan$Ready;
+    expect(plan.sends, hasLength(3));
+    final files = {
+      for (final (index, item) in items.indexed)
+        item.id: PreparedMedia(
+          kind: PreparedKind.photo,
+          path: (File(
+            '${directory.path}/$index.jpg',
+          )..writeAsStringSync('0123')).path,
+          isOriginal: false,
+          byteSize: 4,
+        ),
+    };
+
+    final messages = bound.sendPlanned(
+      plan.sends,
+      bodies: ['', '', ''],
+      prepared: files,
+    );
+
+    const lifetimes = [
+      MediaLifetime.once,
+      MediaLifetime.seconds(10),
+      MediaLifetime.none,
+    ];
+    for (final message in messages) {
+      expect(
+        await settled(message!.clientMessageId),
+        const OutgoingStatus.sent(),
+      );
+    }
+    final stored = [
+      for (final message in server.history(chat))
+        for (final item in message.media.values)
+          ChatServerRows.storedItem(item)!.lifetime,
+    ];
+    expect(stored, lifetimes);
   });
 }

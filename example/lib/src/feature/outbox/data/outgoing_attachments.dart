@@ -203,8 +203,17 @@ final class OutgoingAttachments {
       source: _sourceOf(item),
       isMade: AttachEditResults.isPreparedWithEdits(item),
       spoiler: item.spoiler && form == SendForm.media,
+      lifetime: switch (item.timer) {
+        final timer? when form == SendForm.media => _lifetimeOf(timer),
+        _ => MediaLifetime.none,
+      },
     );
   }
+
+  static MediaLifetime _lifetimeOf(AttachTimer timer) => switch (timer.after) {
+    final after? => MediaLifetime.seconds(after.inSeconds),
+    null => MediaLifetime.once,
+  };
 
   // Where the item's picture is: an edited one's rendered file, never the
   // original it was made from; an edited video's cover, and its files. One
