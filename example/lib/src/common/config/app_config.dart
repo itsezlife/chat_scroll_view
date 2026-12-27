@@ -262,7 +262,8 @@ enum BundledMessages {
   /// Generated rows of the inline layer and the emoji-only bodies.
   showcase,
 
-  /// The comments, then one round of the showcase bodies as the newest.
+  /// The comments, one round of the showcase bodies, then each chat's own
+  /// closing messages as the newest.
   commentsWithShowcase,
 
   /// Runs of one-line, medium and long messages in every mix.
