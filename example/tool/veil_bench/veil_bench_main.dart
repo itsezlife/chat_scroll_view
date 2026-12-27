@@ -77,6 +77,9 @@ enum VeilScenario {
   /// A grid with nothing hidden scrolls by: what a cell pays for the veil it
   /// may get.
   gridBare,
+
+  /// The preview of ten picks, all hidden; every frame is drawn.
+  preview,
 }
 
 /// Which scenarios run with which arms, how often.
@@ -218,7 +221,8 @@ class _VeilBenchState extends State<VeilBench>
           VeilScenario.scroll ||
           VeilScenario.grid ||
           VeilScenario.gridScroll ||
-          VeilScenario.gridBare:
+          VeilScenario.gridBare ||
+          VeilScenario.preview:
         _scrolls = switch (scenario) {
           VeilScenario.scroll ||
           VeilScenario.gridScroll ||
@@ -435,6 +439,11 @@ class _VeilBenchState extends State<VeilBench>
       ),
       VeilScenario.grid ||
       VeilScenario.gridIdle => GalleryScene(arm: _arm, hidden: 10),
+      VeilScenario.preview => GalleryScene(
+        arm: _arm,
+        hidden: 10,
+        isPreview: true,
+      ),
       VeilScenario.gridScroll => GalleryScene(
         arm: _arm,
         hidden: 99,
