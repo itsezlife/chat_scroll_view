@@ -59,6 +59,8 @@ class MediaBubble extends StatefulWidget {
     this.edited = false,
     this.caption,
     this.header,
+    this.gutter = 0,
+    this.capIn,
     this.selection,
     this.delivery,
     this.onRetry,
@@ -123,8 +125,17 @@ class MediaBubble extends StatefulWidget {
   /// The caption: the message's registered text body; null without text.
   final Widget? caption;
 
-  /// The sender's name above the media; null without one.
-  final Widget? header;
+  /// The sender's name, for where the media's policy puts it; null without
+  /// one.
+  final Widget Function(MediaHeaderPlace place)? header;
+
+  /// The room beside the bubble in its row, the avatar's, which is a part of
+  /// this one's width: media that grows takes it.
+  final double gutter;
+
+  /// The bubble's cap in the width given; null caps it by that width less the
+  /// [gutter].
+  final double Function(double room)? capIn;
 
   /// The chat's selection facade: the media registers as the message's
   /// non-text body with it.
@@ -409,25 +420,14 @@ class _MediaBubbleState extends State<MediaBubble> {
       final shownCaption = widget.caption;
       final direction = Directionality.of(context);
       final screen = MediaQuery.sizeOf(context);
-      final rowWidth = constraints.hasBoundedWidth
+      // All of the row, which growing media may take, and the bubble's part.
+      final room = constraints.hasBoundedWidth
           ? constraints.maxWidth
           : screen.width;
+      final rowWidth =
+          widget.capIn?.call(room) ?? math.max(0, room - widget.gutter);
       final invertMedia = LinkPreviewWire.readInvertMedia(widget.payload);
       final chipPolicy = ReactionChipsGeometry.policyOf(context);
-      // A link preview's card is under a text; media without words is alone.
-      final kind = switch ((_items.isEmpty, shownCaption)) {
-        (true, _) => ReactionMessageKind.text,
-        (false, _?) => ReactionMessageKind.caption,
-        (false, null) => ReactionMessageKind.media,
-      };
-      final inBubble = chipPolicy.inBubble(kind);
-      final reactionsInside = inBubble && widget._hasReactions;
-      final composition = MediaBubbleComposition(
-        invertMedia: invertMedia,
-        hasCaption: shownCaption != null,
-        hasHeader: widget.header != null,
-        reactionsBelow: reactionsInside,
-      );
       final correlation = ChatCorrelation(
         chatId: widget.host.chatId,
         scrollId: '${widget.messageId}',
@@ -454,55 +454,81 @@ class _MediaBubbleState extends State<MediaBubble> {
         FailedBadgePlacement.time => failedBadge,
         FailedBadgePlacement.besideBubble => null,
       };
-      final maxWidth = switch ((failedBadge, errorBadge.placement)) {
+      final besideWidth = switch ((failedBadge, errorBadge.placement)) {
         (_?, FailedBadgePlacement.besideBubble) =>
-          rowWidth - errorBadge.gap - errorBadge.hitSize,
-        _ => rowWidth,
+          errorBadge.gap + errorBadge.hitSize,
+        _ => 0.0,
       };
+      final maxWidth = rowWidth - besideWidth;
       final card = _cardOf(direction);
-      final input = composition.inputFor(
-        MediaLayoutInput(
-          text: MediaLayoutText.of(context),
-          items: _items,
-          availableWidth: screen.width,
-          displaySize: screen,
-          widthClass: ChromeWidthClass.of(context),
-          maxContentWidth: maxWidth,
-          captionWidth: _captionWidthOf(maxWidth),
-          linkPreview: card,
-          isOutgoing: widget.isOutgoing,
-          playing: playing,
-          transcripts: transcripts,
-          // Read only where it matters: a row that plays nothing is not built
-          // again as the keyboard moves.
-          keyboardUp:
-              playing.isNotEmpty && MediaQuery.viewInsetsOf(context).bottom > 0,
-          showsAvatar: !widget.isOutgoing,
-          chrome: MediaLayoutChrome(
-            timeWidth: _timeWidthOf(
-              context,
-              badge: switch (badge) {
-                _? => errorBadge,
-                null => null,
-              },
-            ),
-            // Under a card the time is the meta's own line; over media its
-            // pill is as tall as the platform's (the placement's default
-            // text height), not the meta's.
-            timeHeight: card == null ? 0 : 13,
-            bubbleRadius: widget.borderRadius.topLeft.x,
-            // Each corner as the bubble draws it: its group pins the
-            // corners on the sender's side, and the media there follows.
-            bubbleCorners: MediaCornerRadii(
-              topLeft: widget.borderRadius.topLeft.x,
-              topRight: widget.borderRadius.topRight.x,
-              bottomLeft: widget.borderRadius.bottomLeft.x,
-              bottomRight: widget.borderRadius.bottomRight.x,
-            ),
-          ),
-          correlation: correlation,
+      final base = MediaLayoutInput(
+        text: MediaLayoutText.of(context),
+        items: _items,
+        availableWidth: screen.width,
+        gutter: widget.gutter,
+        growthWidth: math.max(
+          0,
+          room - besideWidth - 2 * widget.host.policy.corners.bubbleInset,
         ),
+        displaySize: screen,
+        widthClass: ChromeWidthClass.of(context),
+        maxContentWidth: maxWidth,
+        captionWidth: _captionWidthOf(maxWidth),
+        linkPreview: card,
+        isOutgoing: widget.isOutgoing,
+        playing: playing,
+        transcripts: transcripts,
+        // Read only where it matters: a row that plays nothing is not built
+        // again as the keyboard moves.
+        keyboardUp:
+            playing.isNotEmpty && MediaQuery.viewInsetsOf(context).bottom > 0,
+        showsAvatar: !widget.isOutgoing,
+        chrome: MediaLayoutChrome(
+          timeWidth: _timeWidthOf(
+            context,
+            badge: switch (badge) {
+              _? => errorBadge,
+              null => null,
+            },
+          ),
+          // Under a card the time is the meta's own line; over media its
+          // pill is as tall as the platform's (the placement's default
+          // text height), not the meta's.
+          timeHeight: card == null ? 0 : 13,
+          bubbleRadius: widget.borderRadius.topLeft.x,
+          // Each corner as the bubble draws it: its group pins the
+          // corners on the sender's side, and the media there follows.
+          bubbleCorners: MediaCornerRadii(
+            topLeft: widget.borderRadius.topLeft.x,
+            topRight: widget.borderRadius.topRight.x,
+            bottomLeft: widget.borderRadius.bottomLeft.x,
+            bottomRight: widget.borderRadius.bottomRight.x,
+          ),
+        ),
+        correlation: correlation,
       );
+      final around = widget.host.policy.bubbleOf(
+        base,
+        hasCaption: shownCaption != null,
+      );
+      // A link preview's card is under a text; media without words is alone,
+      // and without a bubble it is as a sticker.
+      final kind = switch ((_items.isEmpty, shownCaption)) {
+        (true, _) => ReactionMessageKind.text,
+        (false, _?) => ReactionMessageKind.caption,
+        (false, null) when around.hasBubble => ReactionMessageKind.media,
+        (false, null) => ReactionMessageKind.sticker,
+      };
+      final inBubble = chipPolicy.inBubble(kind);
+      final reactionsInside = inBubble && widget._hasReactions;
+      final composition = MediaBubbleComposition(
+        invertMedia: invertMedia,
+        hasCaption: shownCaption != null,
+        hasHeader:
+            widget.header != null && around.header == MediaHeaderPlace.inBubble,
+        reactionsBelow: reactionsInside,
+      );
+      final input = composition.inputFor(base);
       final layout = _layoutOf(input);
       final time = DeliveryMeta(
         createdAt: widget.createdAt,
@@ -560,7 +586,10 @@ class _MediaBubbleState extends State<MediaBubble> {
         composition: composition,
         caption: caption,
         captionRevision: widget.body,
-        header: widget.header,
+        header: around.header == MediaHeaderPlace.hidden
+            ? null
+            : widget.header?.call(around.header),
+        headerPlace: around.header,
         time: switch (placement) {
           // The pill is over the media: it goes with the cells' overlays
           // while the viewer shows one of the items.
@@ -631,7 +660,7 @@ class _MediaBubbleState extends State<MediaBubble> {
         ),
         fileRowColors: _fileRowColors,
       );
-      final bubble = DecoratedBox(
+      final bubble = MediaBubbleBox(
         key: _bubbleKey,
         decoration: BoxDecoration(
           color: widget.color,
@@ -696,7 +725,11 @@ class _MediaBubbleState extends State<MediaBubble> {
         final controller? => ChatMessageSurfaceBounds(
           controller: controller,
           messageId: widget.messageId,
-          shape: RoundedRectangleBorder(borderRadius: widget.borderRadius),
+          shape: MediaBubbleOutline.of(
+            layout,
+            bubble: RoundedRectangleBorder(borderRadius: widget.borderRadius),
+            inset: widget.host.policy.corners.bubbleInset,
+          ),
           child: placed,
         ),
         null => placed,
@@ -718,13 +751,14 @@ class _MediaBubbleState extends State<MediaBubble> {
       };
       // Beside the bubble the badge still answers through the media's hit
       // order: the message's row is where a press is looked up.
-      return switch ((failedBadge, errorBadge.placement)) {
-        (final badge?, FailedBadgePlacement.besideBubble) => FailedBadgeBeside(
-          bubble: below,
-          badge: badge,
-        ),
-        _ => below,
-      };
+      return MediaRowRoom(
+        gutter: widget.gutter,
+        child: switch ((failedBadge, errorBadge.placement)) {
+          (final badge?, FailedBadgePlacement.besideBubble) =>
+            FailedBadgeBeside(bubble: below, badge: badge),
+          _ => below,
+        },
+      );
     },
   );
 }

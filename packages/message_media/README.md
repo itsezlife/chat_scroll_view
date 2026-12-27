@@ -435,6 +435,13 @@ cross-fades the old caption into the new, both on the media's clock, with
 the `invertMedia` and `caption` triggers. The host keeps the bubble's fill
 and tail around it.
 
+`MessageMediaPolicy.bubbleOf` says before the layout whether the media has a
+bubble and where the header goes: a round video alone has none, and its header
+is hidden or on a plate beside it (`MediaRoundRowPolicy.header`). Draw the
+bubble with `MediaBubbleBox`, which fades as a transcript opens. Media that
+grows may take the avatar's gutter: wrap the row's content in `MediaRowRoom`
+and give the input its `gutter` and `growthWidth`.
+
 ## Link preview card
 
 The `linkPreview` block is laid out by `LinkPreviewCardPolicy`

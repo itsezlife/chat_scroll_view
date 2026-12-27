@@ -5,6 +5,7 @@
 library;
 
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/media_bubble.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -53,6 +54,31 @@ void main() {
     expect(
       rig.dependencies.playback.spent.has(SoundScreenRig.chat, 59),
       isTrue,
+    );
+    await rig.leave();
+  });
+
+  testWidgets('a round video leaves the same line, with no circle and no '
+      'bubble around it', (tester) async {
+    final rig = await SoundScreenRig.pump(
+      tester,
+      playsOnce: true,
+      endsInRound: true,
+    );
+    expect(rig.row(59), findsOneWidget);
+    await rig.elsewhere(
+      (server) => server.openContent(SoundScreenRig.chat, [59]),
+    );
+
+    expect(rig.row(59), findsNothing);
+    final line = find.byType(SpentMediaLine);
+    expect(
+      find.descendant(of: line, matching: find.text('Expired video message')),
+      findsOneWidget,
+    );
+    expect(
+      find.ancestor(of: line, matching: find.byType(MediaBubble)),
+      findsNothing,
     );
     await rig.leave();
   });

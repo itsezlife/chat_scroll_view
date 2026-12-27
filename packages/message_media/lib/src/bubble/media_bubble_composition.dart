@@ -98,6 +98,56 @@ final class MediaBubbleComposition {
       'reactionsBelow: $reactionsBelow)';
 }
 
+/// Where a message's header (the sender's name) goes.
+enum MediaHeaderPlace {
+  /// At the top of the bubble.
+  inBubble,
+
+  /// On a plate of its own beside media without a bubble.
+  beside,
+
+  /// Nowhere.
+  hidden,
+}
+
+/// What is around a message's media in its row: a bubble or none, and where
+/// the header goes (`MessageMediaPolicy.bubbleOf`).
+///
+/// Without a bubble there is nothing to hold reactions: they go under the
+/// media, as under a sticker.
+@immutable
+final class MediaBubbleChrome {
+  /// Media with a bubble or without, its header at [header].
+  const MediaBubbleChrome({required this.hasBubble, required this.header});
+
+  /// A bubble with everything in it.
+  static const MediaBubbleChrome bubble = MediaBubbleChrome(
+    hasBubble: true,
+    header: MediaHeaderPlace.inBubble,
+  );
+
+  /// Whether a bubble is behind the media at rest. Between the two a frame
+  /// has some of it (`MediaLayout.bubbleOpacity`), which
+  /// `MediaBubbleBox` follows.
+  final bool hasBubble;
+
+  /// Where the header goes.
+  final MediaHeaderPlace header;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MediaBubbleChrome &&
+      other.hasBubble == hasBubble &&
+      other.header == header;
+
+  @override
+  int get hashCode => Object.hash(hasBubble, header);
+
+  @override
+  String toString() =>
+      'MediaBubbleChrome(hasBubble: $hasBubble, header: ${header.name})';
+}
+
 /// The bubble a message's media sits in.
 enum MediaBubbleShape {
   /// A media bubble: media items with no caption under them (a caption

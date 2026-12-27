@@ -36,6 +36,7 @@ import 'package:content_model/content_model.dart'
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_md/flutter_md.dart';
+import 'package:message_media/message_media.dart' show MediaHeaderPlace;
 
 ChatMessageThemeData _layoutOf(BuildContext context) =>
     ChatScrollTheme.messageOf(context);
@@ -361,6 +362,7 @@ class MessageBubble extends StatelessWidget {
       outgoing: outgoing,
       runLayout: runLayout,
       bubble: RowEntrance.bubble(context, placed),
+      bubbleTakesGutter: bubble is MediaBubble,
       avatar: !outgoing && isLastInRun
           ? MessageAvatar(
               sender: message.sender,
@@ -447,13 +449,17 @@ extension on MessageBubble {
         ),
         _ => null,
       },
+      gutter: MessageRowFrame.gutterOf(layout, outgoing: outgoing),
+      capIn: (room) => MessageRowFrame.capIn(room, layout, outgoing: outgoing),
       header: switch (sender) {
-        final name? when name.isNotEmpty => Text(
+        final name? when name.isNotEmpty => (place) => Text(
           name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: ChromeTypography.of(context).copyWith(
-            color: tokens.senderColor(name),
+            color: place == MediaHeaderPlace.beside
+                ? tokens.media.foreground
+                : tokens.senderColor(name),
             fontWeight: FontWeight.w600,
             fontSize: 13,
             height: 1.15,

@@ -775,50 +775,6 @@ class _ChatLayoutState extends State<_ChatLayout> {
                   );
                 },
               ),
-            // Bottom chrome. Insets math:
-            //   bottomPadding = composer extent + presentation occupancy.bottom
-            // The occupancy holds the live soft keyboard or the panel, whichever
-            // is taller, bottom safe area included; the composer's own pad is
-            // the part of the band the occupancy has not covered.
-            // In a preview the composer is laid out offstage (not painted, no
-            // input, no focus, no tickers) and the viewport keeps no room for
-            // it (only the preview's gap): its extent is known, so the expand
-            // reserves its true room in
-            // the frame the card snaps, and no row moves a frame later.
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Offstage(
-                offstage: previewing,
-                child: TickerMode(
-                  enabled: !previewing,
-                  child: ExcludeFocus(
-                    excluding: previewing,
-                    child: ChatRecordBox(
-                      child: ChatBottomChrome(
-                        input: input,
-                        selection: _selection,
-                        islandKey: _composerGlassKey,
-                        anchorSpace: _presentationSpace,
-                        bulletins: _session.feedback.bulletins,
-                        onAttachPressed: () =>
-                            unawaited(_session.composer.attach.open(context)),
-                        onVoicePressed: () =>
-                            _session.feedback.showNotBuilt(NotBuilt.voice),
-                        mediaEdit: _session.composer.mediaEdit,
-                        onOpenMessage: _session.commands.showMessage,
-                        onEditLast: AppPlatformPolicy.current().arrowUpEditsLast
-                            ? _session.commands.editLast
-                            : null,
-                        searching: search.select((s) => !s.isClosed),
-                        searchPanel: const ChatSearchPanel(),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
             // Soft fade over the chat under the header, in a preview too: the
             // header's band and one more, ramping out over its last 48.
             ValueListenableBuilder<double>(
@@ -874,7 +830,53 @@ class _ChatLayoutState extends State<_ChatLayout> {
                       ),
               ),
             ),
+            // Over the chat and its header, under the composer: what records is
+            // over what goes dark.
             ChatRecordPicture(covered: insets.bottomPadding),
+            // Bottom chrome. Insets math:
+            //   bottomPadding = composer extent + presentation occupancy.bottom
+            // The occupancy holds the live soft keyboard or the panel, whichever
+            // is taller, bottom safe area included; the composer's own pad is
+            // the part of the band the occupancy has not covered.
+            // In a preview the composer is laid out offstage (not painted, no
+            // input, no focus, no tickers) and the viewport keeps no room for
+            // it (only the preview's gap): its extent is known, so the expand
+            // reserves its true room in
+            // the frame the card snaps, and no row moves a frame later.
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Offstage(
+                offstage: previewing,
+                child: TickerMode(
+                  enabled: !previewing,
+                  child: ExcludeFocus(
+                    excluding: previewing,
+                    child: ChatRecordBox(
+                      child: ChatBottomChrome(
+                        input: input,
+                        selection: _selection,
+                        islandKey: _composerGlassKey,
+                        anchorSpace: _presentationSpace,
+                        bulletins: _session.feedback.bulletins,
+                        onAttachPressed: () =>
+                            unawaited(_session.composer.attach.open(context)),
+                        onVoicePressed: () =>
+                            _session.feedback.showNotBuilt(NotBuilt.voice),
+                        mediaEdit: _session.composer.mediaEdit,
+                        onOpenMessage: _session.commands.showMessage,
+                        onEditLast: AppPlatformPolicy.current().arrowUpEditsLast
+                            ? _session.commands.editLast
+                            : null,
+                        searching: search.select((s) => !s.isClosed),
+                        searchPanel: const ChatSearchPanel(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),

@@ -440,7 +440,7 @@ void main() {
           find
               .descendant(
                 of: find.byType(MediaBubble),
-                matching: find.byType(DecoratedBox),
+                matching: find.byType(MediaBubbleBox),
               )
               .first,
         );

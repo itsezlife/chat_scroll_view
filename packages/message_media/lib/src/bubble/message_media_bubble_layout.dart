@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/src/bubble/media_bubble_composition.dart';
 import 'package:message_media/src/bubble/media_bubble_geometry.dart';
+import 'package:message_media/src/bubble/media_row_room.dart';
 import 'package:message_media/src/chrome/media_options_affordance.dart';
 import 'package:message_media/src/gesture/media_viewer_request.dart';
 import 'package:message_media/src/layout/link_preview_card.dart';
@@ -18,6 +19,7 @@ import 'package:message_media/src/paint/media_row_cell.dart';
 import 'package:message_media/src/paint/message_media_body.dart'
     show LinkPreviewActivated, MediaChromeHitTest, MediaPlaybackRefused;
 import 'package:message_media/src/policy/message_media_policy.dart';
+import 'package:message_media/src/policy/row/media_round_row_policy.dart';
 import 'package:message_media/src/transition/media_layout_transition.dart';
 import 'package:message_media/src/transition/media_transition_policy.dart';
 import 'package:message_media/src/transition/message_media_transition.dart';
@@ -27,8 +29,8 @@ import 'package:mpx_core/mpx_core.dart';
 /// header and the time over the media, placed by the message's
 /// `invertMedia` and moved on the media's transition clock.
 ///
-/// The host keeps the bubble itself (its fill, its tail by
-/// [MediaBubbleShape.of], its reactions) and the text: the [caption] is the
+/// The host keeps the bubble itself (its fill in a [MediaBubbleBox], its tail
+/// by [MediaBubbleShape.of], its reactions) and the text: the [caption] is the
 /// message's own text body (the viewport's, which owns its selection), the
 /// [header] the host's name, forward or reply header, the [time] the host's
 /// pill. This widget is as large as the bubble's content and positions them.
@@ -92,6 +94,7 @@ class MessageMediaBubbleLayout extends StatefulWidget {
     this.caption,
     this.captionRevision,
     this.header,
+    this.headerPlace = MediaHeaderPlace.inBubble,
     this.time,
     this.fileCaptions = const {},
     this.textPadding = const EdgeInsets.fromLTRB(10, 6, 10, 6),
@@ -139,6 +142,10 @@ class MessageMediaBubbleLayout extends StatefulWidget {
 
   /// The header (name, forward, reply), laid out to the media's width.
   final Widget? header;
+
+  /// Where the [header] goes, as `MessageMediaPolicy.bubbleOf` says: in the
+  /// bubble, or on a plate beside media without one.
+  final MediaHeaderPlace headerPlace;
 
   /// The host's time pill, laid out at `MediaLayout.timePill`.
   final Widget? time;
@@ -297,6 +304,7 @@ class _MessageMediaBubbleLayoutState extends State<MessageMediaBubbleLayout> {
     final layout = frame.layout;
     final fading = _captionFades && frame.progress < 1;
     final progress = frame.progress;
+    final plate = widget.policy.rows.round.header;
     final fileSlots = <MediaItemId, Rect>{
       for (final block in layout.blocks)
         if (block case MediaBlock(:final rows))
@@ -304,7 +312,22 @@ class _MessageMediaBubbleLayoutState extends State<MessageMediaBubbleLayout> {
     };
     return _MediaBubble(
       media: media,
-      header: widget.header,
+      header: switch ((widget.header, widget.headerPlace)) {
+        (final header?, MediaHeaderPlace.inBubble) => header,
+        (final header?, MediaHeaderPlace.beside) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: plate.background,
+            borderRadius: BorderRadius.circular(plate.radius),
+          ),
+          child: Padding(padding: plate.padding, child: header),
+        ),
+        _ => null,
+      },
+      beside: widget.headerPlace == MediaHeaderPlace.beside ? plate : null,
+      leading: layout.leading,
+      bubbleOpacity: widget.caption == null && _outgoingCaption == null
+          ? layout.bubbleOpacity
+          : 1,
       caption: switch (widget.caption) {
         final caption? => Opacity(
           opacity: fading ? progress : 1,
@@ -379,6 +402,9 @@ class _MediaBubble
     required this.above,
     required this.leg,
     required this.progress,
+    required this.beside,
+    required this.leading,
+    required this.bubbleOpacity,
   });
 
   final Widget media;
@@ -396,6 +422,9 @@ class _MediaBubble
   final bool above;
   final int leg;
   final double progress;
+  final MediaRoundHeader? beside;
+  final double leading;
+  final double bubbleOpacity;
 
   @override
   Iterable<_Part> get slots => _Part.values;
@@ -432,6 +461,43 @@ class _RenderMediaBubble extends RenderBox
   bool _above = false;
   int _leg = 0;
   double _progress = 1;
+  MediaRoundHeader? _beside;
+  double _leading = 0;
+  double _bubbleOpacity = 1;
+
+  /// What holds this one, once it has something to tell them.
+  RenderMediaRowRoom? _room;
+  RenderMediaBubbleBox? _box;
+
+  void _tell() {
+    if (_room == null && _box == null && (_leading > 0 || _bubbleOpacity < 1)) {
+      for (
+        var above = parent;
+        above != null && _room == null;
+        above = above.parent
+      ) {
+        if (above is RenderMediaBubbleBox) _box ??= above;
+        if (above is RenderMediaRowRoom) _room = above;
+      }
+    }
+    _room?.taken = _leading;
+    _box?.opacity = _bubbleOpacity;
+  }
+
+  @override
+  void detach() {
+    _room?.taken = 0;
+    _box?.opacity = 1;
+    _room = null;
+    _box = null;
+    super.detach();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    if (_leading > 0 || _bubbleOpacity < 1) markNeedsLayout();
+  }
 
   /// The leg the text state [_from] belongs to.
   int? _fromLeg;
@@ -456,6 +522,9 @@ class _RenderMediaBubble extends RenderBox
     _above = widget.above;
     _leg = widget.leg;
     _progress = widget.progress;
+    _beside = widget.beside;
+    _leading = widget.leading;
+    _bubbleOpacity = widget.bubbleOpacity;
     // Every input moves with the clock: lay out again each frame.
     markNeedsLayout();
   }
@@ -464,6 +533,7 @@ class _RenderMediaBubble extends RenderBox
 
   @override
   void performLayout() {
+    _tell();
     final padding = _textPadding;
     final media = _child(_Part.media);
     media?.layout(const BoxConstraints(), parentUsesSize: true);
@@ -507,8 +577,23 @@ class _RenderMediaBubble extends RenderBox
 
     final headerWidth = mediaSize.isEmpty ? captionRow : mediaRow;
     final header = _child(_Part.header);
+    final beside = _beside;
     header?.layout(
-      BoxConstraints(maxWidth: math.max(0, headerWidth - padding.horizontal)),
+      BoxConstraints(
+        maxWidth: switch (beside) {
+          final plate? => math.max(
+            0,
+            math.min(
+              plate.maxWidth,
+              constraints.maxWidth -
+                  math.max(0, (_room?.gutter ?? 0) - _leading) -
+                  mediaRow -
+                  plate.gap,
+            ),
+          ),
+          null => math.max(0, headerWidth - padding.horizontal),
+        },
+      ),
       parentUsesSize: true,
     );
 
@@ -517,7 +602,7 @@ class _RenderMediaBubble extends RenderBox
       mediaInset: _mediaInset,
       textPadding: padding,
       text: shown,
-      header: header?.size,
+      header: beside == null ? header?.size : null,
       mediaHoldsTextGap: _mediaHoldsTextGap,
     );
     _place(media, geometry.media.topLeft);
@@ -544,7 +629,18 @@ class _RenderMediaBubble extends RenderBox
           time.layout(BoxConstraints.tight(Size.zero));
       }
     }
-    size = constraints.constrain(geometry.size);
+    if (beside == null || header == null) {
+      size = constraints.constrain(geometry.size);
+      return;
+    }
+    final at = Offset(geometry.size.width + beside.gap, 0);
+    _place(header, at);
+    size = constraints.constrain(
+      Size(
+        at.dx + header.size.width,
+        math.max(geometry.size.height, header.size.height),
+      ),
+    );
   }
 
   static void _place(RenderBox? child, Offset offset) {

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
+import 'package:message_media/src/bubble/media_bubble_composition.dart';
 import 'package:message_media/src/chrome/media_chrome_slots.dart';
 import 'package:message_media/src/diagnostics/media_op.dart';
 import 'package:message_media/src/diagnostics/media_trace.dart';
@@ -238,6 +239,32 @@ final class MessageMediaPolicy {
   /// The link preview card: the layout step lays the card out by it and
   /// the card draws by it, whichever step the policy holds.
   final LinkPreviewCardPolicy linkPreview;
+
+  /// What is around the media of [input] in its row, with a caption
+  /// ([hasCaption]) or not. Asked before the layout: a header or reactions
+  /// that are not in the bubble do not touch the media either.
+  MediaBubbleChrome bubbleOf(
+    MediaLayoutInput input, {
+    required bool hasCaption,
+  }) {
+    if (hasCaption ||
+        input.linkPreview != null ||
+        input.items.isEmpty ||
+        fileRows.round == null ||
+        input.items.any((item) => item.kind != MediaItemKind.round)) {
+      return MediaBubbleChrome.bubble;
+    }
+    final isBare = input.items.every((item) => fileRows.isBare(item, input));
+    final header = rows.round.header;
+    return MediaBubbleChrome(
+      hasBubble: !isBare,
+      header: !header.isShown || input.isOutgoing
+          ? MediaHeaderPlace.hidden
+          : isBare
+          ? MediaHeaderPlace.beside
+          : MediaHeaderPlace.inBubble,
+    );
+  }
 
   /// Lays [input] out with [layoutStep], resolves each cell's corner radii
   /// with [corners] and reports the time pill's rect ([chrome]'s

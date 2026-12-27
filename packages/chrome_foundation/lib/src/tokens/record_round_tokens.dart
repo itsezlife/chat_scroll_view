@@ -33,7 +33,7 @@ final class RecordRoundTokens {
   factory RecordRoundTokens.fromPalette(ChromePalette palette) {
     final isDark = palette.brightness == Brightness.dark;
     return RecordRoundTokens(
-      veil: palette.surface.withValues(alpha: 232 / 255),
+      veil: palette.contentFade.withValues(alpha: 232 / 255),
       ring: const Color(0xFFFFFFFF),
       stand: const Color(0xFF26292E),
       cover: const Color(0x28000000),
@@ -52,7 +52,8 @@ final class RecordRoundTokens {
     );
   }
 
-  /// Over the chat while a round video is recorded.
+  /// Over the chat while a round video is recorded: the colour the chat fades
+  /// into at its edges, a little seen through.
   final Color veil;
 
   /// The line around the picture that fills with the time.

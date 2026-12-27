@@ -11,6 +11,10 @@ package is pre-1.0.
 - `SpentMediaStrings`: the line in place of media that went once it was opened.
   **Breaking**: `ViewOnceStrings` and `ChatListStrings` require it as `spent`.
 
+### Changed (the chat behind a round video)
+
+- `RecordRoundTokens.veil` is the palette's `contentFade`, not its `surface`.
+
 ### Added (the words of a recording)
 
 - `RecordStrings.listening`, `noWords` and `sendAsText`. **Breaking** for a host

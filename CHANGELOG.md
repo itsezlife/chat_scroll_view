@@ -15,6 +15,8 @@
 - **ADDED**: `ChatBodyPartOutcome.hold`. **Breaking** for an exhaustive switch.
 
 ### Body parts: a horizontal drag
+- **FIXED**: a part whose slop is longer than the device's lost its drag to a
+  page that closes by one. The pointer is the part's from the device's slop on.
 - **ADDED**: `ChatBodyPartDrag`, a body part's claim on the horizontal drag
   that starts on it, carried by its hit (`ChatInlineHit.bodyPart(drag:)`).
   Past the slop the drag is the body's: no scroll, span, drag selection, tap
