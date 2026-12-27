@@ -25,12 +25,15 @@ MediaLayout _laid({
   List<MediaItem>? items,
   bool playing = false,
   bool outgoing = false,
+  double width = 300,
+  Size? window,
   MediaTranscript? transcript,
 }) => _policy.layout(
   MediaLayoutInput(
     text: MediaScopes.text,
     items: items ?? [MediaItemFixtures.round()],
-    availableWidth: 300,
+    availableWidth: width,
+    displaySize: window,
     isOutgoing: outgoing,
     playing: {if (playing) _id},
     transcripts: {_id: ?transcript},
@@ -115,6 +118,72 @@ void main() {
     }
     expect(find.byType(MediaVoiceRowCell), findsNothing);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final outgoing in [true, false]) {
+    testWidgets('the circle and its time stand still as the transcribe button '
+        'comes and goes, which fades (outgoing: $outgoing)', (tester) async {
+      Widget row(MediaTranscript? transcript) => host(
+        Align(
+          alignment: outgoing ? Alignment.topRight : Alignment.topLeft,
+          child: MessageMediaTransition(
+            layout: _laid(outgoing: outgoing, transcript: transcript),
+            items: [MediaItemFixtures.round()],
+            policy: _policy,
+            isOutgoing: outgoing,
+          ),
+        ),
+      );
+      double shown() => tester
+          .widgetList<Opacity>(
+            find.ancestor(
+              of: find.byType(MediaTranscriptGlyph),
+              matching: find.byType(Opacity),
+            ),
+          )
+          .fold(1, (all, it) => all * it.opacity);
+
+      await tester.pumpWidget(row(null));
+      final circle = loop(tester);
+      final time = tester.getRect(find.byType(MediaRoundClock));
+      for (final (to, end) in [(const MediaTranscript(), 1.0), (null, 0.0)]) {
+        await tester.pumpWidget(row(to));
+        final seen = <double>[];
+        for (var at = 0; at < 30; at++) {
+          expect(
+            loop(tester),
+            rectMoreOrLessEquals(circle, epsilon: .01),
+            reason: 'frame $at',
+          );
+          expect(
+            tester.getRect(find.byType(MediaRoundClock)),
+            rectMoreOrLessEquals(time, epsilon: .01),
+            reason: 'frame $at',
+          );
+          seen.add(
+            find.byType(MediaTranscriptGlyph).evaluate().isEmpty ? 0 : shown(),
+          );
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(seen.last, end);
+        expect(seen.where((it) => it > 0 && it < 1).length, greaterThan(5));
+      }
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  test('a transcribe button takes nothing off the circle in a narrow row', () {
+    MediaBlock$Round round(MediaTranscript? transcript) =>
+        _laid(
+              width: 190,
+              window: const Size(400, 800),
+              transcript: transcript,
+            ).blocks.single
+            as MediaBlock$Round;
+    expect(
+      round(const MediaTranscript()).circle.width,
+      round(null).circle.width,
+    );
   });
 
   testWidgets('one that leaves its message goes as the circle it was', (

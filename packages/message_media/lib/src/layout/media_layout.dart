@@ -948,7 +948,7 @@ final class MediaLayout {
       disc: keepsRow ? to.disc ?? from.disc : null,
       isOpen: to.isOpen,
       openness: openness,
-      transcript: to.transcript,
+      transcript: to.transcript ?? from.transcript,
     );
   }
 

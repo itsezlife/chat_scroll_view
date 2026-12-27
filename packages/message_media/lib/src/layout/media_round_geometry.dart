@@ -24,9 +24,10 @@ final class MediaRoundGeometry {
     required this.growth,
     required this.standsRight,
     required this.hasButton,
+    double? buttonShown,
     this.gutter = 0,
     this.timeShift = 0,
-  });
+  }) : buttonShown = buttonShown ?? (hasButton ? 1 : 0);
 
   /// The frame [t] of the way from [a] to [b].
   factory MediaRoundGeometry.lerp(
@@ -39,7 +40,9 @@ final class MediaRoundGeometry {
     grown: lerpDouble(a.grown, b.grown, t)!,
     growth: lerpDouble(a.growth, b.growth, t)!,
     standsRight: b.standsRight,
-    hasButton: b.hasButton,
+    // One that goes is there until it is gone.
+    hasButton: b.hasButton || (a.hasButton && t < 1),
+    buttonShown: lerpDouble(a.buttonShown, b.buttonShown, t),
     gutter: lerpDouble(a.gutter, b.gutter, t)!,
     timeShift: b.timeShift,
   );
@@ -63,6 +66,10 @@ final class MediaRoundGeometry {
   /// Whether a transcribe button stands beside it.
   final bool hasButton;
 
+  /// How much of that button is there, 0 to 1: one that comes or goes fades,
+  /// and its room comes and goes with it, so that the circle stands still.
+  final double buttonShown;
+
   /// The room beside the row's content that the circle has when grown.
   final double gutter;
 
@@ -85,7 +92,7 @@ final class MediaRoundGeometry {
   double get diameter => lerpDouble(idle, grown, growth)!;
 
   // The circle takes the button's room as it grows, and more.
-  double get _room => hasButton ? look.button.room * _away : 0;
+  double get _room => look.button.room * _away * buttonShown;
 
   double get _away => grown > idle ? 1 - growth : 1;
 
@@ -109,7 +116,7 @@ final class MediaRoundGeometry {
   }
 
   /// That button's opacity: none beside a circle that has grown.
-  double get buttonOpacity => hasButton ? _away : 0;
+  double get buttonOpacity => _away * buttonShown;
 
   /// The left of the time's pill.
   double get clockLeft =>
@@ -132,6 +139,7 @@ final class MediaRoundGeometry {
     growth: growth,
     standsRight: standsRight,
     hasButton: hasButton,
+    buttonShown: buttonShown,
     gutter: gutter,
     timeShift: timeShift,
   );
@@ -145,6 +153,7 @@ final class MediaRoundGeometry {
       other.growth == growth &&
       other.standsRight == standsRight &&
       other.hasButton == hasButton &&
+      other.buttonShown == buttonShown &&
       other.gutter == gutter &&
       other.timeShift == timeShift;
 
@@ -156,6 +165,7 @@ final class MediaRoundGeometry {
     growth,
     standsRight,
     hasButton,
+    buttonShown,
     gutter,
     timeShift,
   );

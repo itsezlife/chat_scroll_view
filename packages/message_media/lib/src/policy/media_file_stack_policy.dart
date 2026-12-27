@@ -1089,8 +1089,8 @@ final class MediaFileStackPolicy {
     final idle = round.look.size.sizeOf(
       windowSide: side,
       widthClass: input.windowWidthClass,
-      available:
-          input.availableWidth - (hasButton ? round.look.button.room : 0),
+      // The button may come later, and the circle stays as large.
+      available: input.availableWidth - round.look.button.room,
     );
     final playing = input.playing.contains(item.id);
     final grown = switch (round.growth) {
