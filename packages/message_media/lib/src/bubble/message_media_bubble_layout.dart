@@ -60,7 +60,9 @@ import 'package:mpx_core/mpx_core.dart';
 /// less [textPadding] (`widenMedia`: the bubble's max content width;
 /// `wrapAtMedia`: the media's max width). The media widens to a wider
 /// caption when the host passes the caption's measured width to the layout
-/// (`MediaLayoutInput.captionWidth`); this widget never stretches media.
+/// (`MediaLayoutInput.captionWidth`); this widget never stretches media. The
+/// constraints never widen the bubble: they may be a whole row's
+/// (`MediaRowRoom`).
 /// The header is laid out to the media's width and truncates there (its
 /// own overflow); it never widens the bubble.
 ///

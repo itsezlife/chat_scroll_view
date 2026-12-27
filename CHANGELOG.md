@@ -1,5 +1,7 @@
 ## Unreleased
 
+- **ADDED**: `ChatMarkdownBody.widthOf`: the width a body's text takes, for what
+  is laid out beside it.
 - **ADDED**: `ChatScrollView.selfInsertFollow` (`ChatSelfInsertFollow`): how a
   list that is scrolled up goes to the user's own new message, by default the
   farther the longer.

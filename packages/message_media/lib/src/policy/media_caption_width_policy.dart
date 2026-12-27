@@ -14,6 +14,10 @@ import 'package:meta/meta.dart';
 /// | iOS | `wrapAtMedia` | the media's max width (the block width) |
 /// | Desktop | `widenMedia` | the bubble's max content width, up to [widenLimit] 430 |
 ///
+/// The text of a message without items wraps at the bubble's max content
+/// width under either rule: up to [widenLimit] around a link preview's card,
+/// which goes to the bubble's end, and without the limit when no card shows.
+///
 /// Never narrower than the media itself, and never wider than a caption the
 /// host measured (`MediaLayoutInput.captionWidth`): the bubble is as wide as
 /// its media unless the caption is wider. Under either rule the media widens
@@ -45,20 +49,19 @@ final class MediaCaptionWidthPolicy {
   final double? widenLimit;
 
   /// The metrics of a layout [mediaWidth] wide laid out from [input], whose
-  /// media may take [blockWidth]; null when the media has no caption (no
-  /// items, or no text next to them).
+  /// media may take [blockWidth]; null when the message has no text.
   MediaWidthMetrics? metricsOf(
     MediaLayoutInput input, {
     required double mediaWidth,
     required double blockWidth,
   }) {
-    if (!input.hasText || input.items.isEmpty) return null;
+    if (!input.hasText) return null;
     final limit = switch (rule) {
-      MediaCaptionWidthRule.widenMedia => math.min(
-        input.contentWidth,
-        widenLimit ?? double.infinity,
-      ),
-      MediaCaptionWidthRule.wrapAtMedia => blockWidth,
+      _ when mediaWidth == 0 => input.contentWidth,
+      MediaCaptionWidthRule.wrapAtMedia when input.items.isNotEmpty =>
+        blockWidth,
+      MediaCaptionWidthRule.widenMedia || MediaCaptionWidthRule.wrapAtMedia =>
+        math.min(input.contentWidth, widenLimit ?? double.infinity),
     };
     // A caption the host measured needs no more than its width: one
     // narrower than the media wraps at the media, so the bubble wraps the
