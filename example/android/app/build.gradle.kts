@@ -24,7 +24,10 @@ android {
     defaultConfig {
         // The id registered with Apple and Firebase for push; a device
         // keeps an install of an older id as a separate app.
-        applicationId = "dev.itsezlife.chat"
+        // A bench installs beside the app under an id of its own
+        // (tool/veil_bench).
+        applicationId =
+            (project.findProperty("benchApplicationId") as String?) ?: "dev.itsezlife.chat"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
