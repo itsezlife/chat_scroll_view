@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:panel_shell/src/controller/panel_shell_controller.dart';
 import 'package:panel_shell/src/widgets/panel_arrangement.dart';
+import 'package:panel_shell/src/widgets/panel_search_field_metrics.dart';
 
 /// How the user leaves search mode, chosen per platform family.
 ///
@@ -81,6 +82,8 @@ enum PanelSearchExit {
 /// What the page shows while search is open with an emptied query is the
 /// page's: the whole catalogue, so clearing is enough to see the grid again.
 ///
+/// Its measures are the [PanelSearchFieldMetrics] of the scope above it.
+///
 /// Built on `EditableText`, so no Material ancestor is required. Hosts that
 /// want a selection toolbar (paste on touch) pass [contextMenuBuilder], or
 /// give the shell one.
@@ -118,29 +121,8 @@ class PanelSearchField extends StatefulWidget {
   /// Space between the pill and the Cancel text.
   static const double cancelSpacing = 8;
 
-  /// Layout height of the field row.
-  static const double height = 50;
-
-  /// Height of the painted pill.
-  static const double pillHeight = 36;
-
-  /// Space left and right of the pill.
-  static const double pillMargin = 10;
-
-  /// Space above the pill.
-  static const double pillMarginTop = 6;
-
-  /// Hit box of the leading and trailing controls.
-  static const double iconBox = 36;
-
-  /// Size of the leading icon.
-  static const double iconSize = 24;
-
   /// The leading icon: the magnifier, the back chevron and the busy arc.
   static const ChromeSearchGlyph searchGlyph = ChromeSearchGlyph();
-
-  /// Size of the clear glyph.
-  static const double clearSize = 24;
 
   /// The clear glyph: a search field's X, its strokes 1.25 on 24. It stays
   /// an X while a search runs; the leading icon shows that.
@@ -326,7 +308,10 @@ class _PanelSearchFieldState extends State<PanelSearchField>
     final placeholder = ChromeThemeScope.placeholderOf(context);
     final palette = ChromeThemeScope.paletteOf(context);
     final strings = ChromeStringsScope.of(context);
-    final textStyle = TextStyle(color: panel.searchText, fontSize: 16);
+    final metrics = PanelSearchFieldScope.metricsOf(context);
+    final textStyle = ChromeTypography.of(
+      context,
+    ).copyWith(color: panel.searchText, fontSize: metrics.fontSize);
     final leading = _leading;
     final pointer =
         PanelArrangementScope.of(context) == PanelArrangement.pointer;
@@ -337,20 +322,20 @@ class _PanelSearchFieldState extends State<PanelSearchField>
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: PanelSearchField.maxTextScale,
       child: SizedBox(
-        height: PanelSearchField.height,
+        height: metrics.height,
         width: double.infinity,
         child: Stack(
           children: [
             Positioned.fill(
               child: Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: PanelSearchField.pillMargin,
-                  end: PanelSearchField.pillMargin,
-                  top: PanelSearchField.pillMarginTop,
+                padding: EdgeInsetsDirectional.only(
+                  start: metrics.pillMargin,
+                  end: metrics.pillMargin,
+                  top: metrics.pillMarginTop,
                   bottom:
-                      PanelSearchField.height -
-                      PanelSearchField.pillMarginTop -
-                      PanelSearchField.pillHeight,
+                      metrics.height -
+                      metrics.pillMarginTop -
+                      metrics.pillHeight,
                 ),
                 child: Row(
                   children: [
@@ -359,7 +344,7 @@ class _PanelSearchFieldState extends State<PanelSearchField>
                         decoration: BoxDecoration(
                           color: panel.searchFill,
                           borderRadius: BorderRadius.circular(
-                            PanelSearchField.pillHeight / 2,
+                            metrics.pillHeight / 2,
                           ),
                         ),
                         child: Row(
@@ -373,7 +358,7 @@ class _PanelSearchFieldState extends State<PanelSearchField>
                                 glyph: PanelSearchField.searchGlyph,
                                 state: leading,
                                 color: panel.searchIcon,
-                                size: PanelSearchField.iconSize,
+                                size: metrics.iconSize,
                               ),
                             ),
                             Expanded(
@@ -423,7 +408,7 @@ class _PanelSearchFieldState extends State<PanelSearchField>
                                 child: AnimatedChromeGlyph(
                                   glyph: PanelSearchField.clearGlyph,
                                   state: ChromeCloseGlyphState.close,
-                                  size: PanelSearchField.clearSize,
+                                  size: metrics.clearSize,
                                   color: panel.searchIcon,
                                 ),
                               ),
@@ -492,7 +477,12 @@ class _PanelSearchFieldState extends State<PanelSearchField>
           ),
         );
       },
-      child: _CancelButton(label: label, color: color, onPressed: _cancel),
+      child: _CancelButton(
+        label: label,
+        color: color,
+        height: PanelSearchFieldScope.metricsOf(context).pillHeight,
+        onPressed: _cancel,
+      ),
     );
   }
 }
@@ -509,6 +499,7 @@ class PanelSearchFieldScope extends InheritedWidget {
     required this.contextMenuBuilder,
     required super.child,
     this.exit,
+    this.metrics = const PanelSearchFieldMetrics(),
     super.key,
   });
 
@@ -521,6 +512,13 @@ class PanelSearchFieldScope extends InheritedWidget {
   /// How search is left from the fields below, or null for the platform's.
   final PanelSearchExit? exit;
 
+  /// The measures of the fields below.
+  final PanelSearchFieldMetrics metrics;
+
+  /// The measures of the field at [context]: the panel's without a scope.
+  static PanelSearchFieldMetrics metricsOf(BuildContext context) =>
+      maybeOf(context)?.metrics ?? const PanelSearchFieldMetrics();
+
   /// The scope above [context], or null when the field is not under a shell.
   static PanelSearchFieldScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PanelSearchFieldScope>();
@@ -529,7 +527,8 @@ class PanelSearchFieldScope extends InheritedWidget {
   bool updateShouldNotify(PanelSearchFieldScope oldWidget) =>
       oldWidget.controller != controller ||
       oldWidget.contextMenuBuilder != contextMenuBuilder ||
-      oldWidget.exit != exit;
+      oldWidget.exit != exit ||
+      oldWidget.metrics != metrics;
 }
 
 // A square hit box that is a button when it has an action and inert when it
@@ -551,8 +550,9 @@ class _Control extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final metrics = PanelSearchFieldScope.metricsOf(context);
     final box = SizedBox.square(
-      dimension: PanelSearchField.iconBox,
+      dimension: metrics.iconBox,
       child: Center(child: child),
     );
     final action = onPressed;
@@ -573,10 +573,11 @@ class _Control extends StatelessWidget {
             },
           ),
         },
-        child: GestureDetector(
-          behavior: enabled
-              ? HitTestBehavior.opaque
-              : HitTestBehavior.deferToChild,
+        child: ChromeInk(
+          color: ChromeThemeScope.panelOf(
+            context,
+          ).searchIcon.withValues(alpha: 0.12),
+          circleRadius: metrics.pressRadius,
           onTap: action,
           child: box,
         ),
@@ -591,11 +592,13 @@ class _CancelButton extends StatefulWidget {
   const _CancelButton({
     required this.label,
     required this.color,
+    required this.height,
     required this.onPressed,
   });
 
   final String label;
   final Color color;
+  final double height;
   final VoidCallback onPressed;
 
   @override
@@ -638,7 +641,7 @@ class _CancelButtonState extends State<_CancelButton> {
               start: PanelSearchField.cancelSpacing,
             ),
             child: SizedBox(
-              height: PanelSearchField.pillHeight,
+              height: widget.height,
               child: Center(
                 widthFactor: 1,
                 child: AnimatedOpacity(

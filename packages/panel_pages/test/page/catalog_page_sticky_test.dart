@@ -46,6 +46,14 @@ FakeCollectionSource _source() => FakeCollectionSource([
 
 class _Policy extends CatalogPagePolicy {
   CatalogStripHandle? handle;
+  CatalogSearchTakeover takeover = CatalogSearchTakeover.atOnce;
+  Widget? nothingFound;
+
+  @override
+  CatalogSearchTakeover get searchTakeover => takeover;
+
+  @override
+  Widget? buildNothingFound(BuildContext context) => nothingFound;
 
   @override
   PageCapabilities get capabilities => const PageCapabilities(
@@ -84,7 +92,11 @@ void main() {
 
   setUp(() {
     source = _source();
-    search = FakeSearchSource({});
+    search = FakeSearchSource({
+      'a': FakePages([
+        [_item(1), _item(2)],
+      ]),
+    });
     host = FakePanelPageHost();
     assets = ContentAssetScope.withMedia();
     policy = _Policy();
@@ -298,6 +310,151 @@ void main() {
       expect(stripTop(tester), 0);
       expect(fieldTop(tester), -50);
     });
+  });
+
+  group('a page that waits for the results', () {
+    const typed = PanelSearchState(isOpen: true, query: 'a');
+    List<String> sections(WidgetTester tester) => [
+      for (final section
+          in tester
+              .widget<PanelCatalogViewport>(find.byType(PanelCatalogViewport))
+              .snapshots
+              .value
+              .sections)
+        '${section.id} ${section.leaves.length}',
+    ];
+    const browsed = [
+      'CollectionId.set(faces) 120',
+      'CollectionId.set(animals) 120',
+    ];
+
+    setUp(() => policy.takeover = const CatalogSearchTakeover.atResults());
+
+    testWidgets('keeps its strip and its sections until they are there', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      search.pause();
+      host.searchState = const PanelSearchState(isOpen: true);
+      await tester.pump();
+      expect((stripTop(tester), fieldTop(tester)), (0, 40));
+
+      host.searchState = typed;
+      await tester.pump(const Duration(seconds: 1));
+      expect((stripTop(tester), fieldTop(tester)), (0, 40));
+      expect(sections(tester), browsed);
+
+      search.resume();
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(sections(tester), ['${const CollectionId.query('a')} 2']);
+      expect(find.byKey(_stripKey), findsNothing);
+      expect(fieldTop(tester), 0);
+    });
+
+    testWidgets('rises over the strip in 160 ms and comes down again', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      host.searchState = typed;
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      await tester.pump();
+      expect((stripTop(tester), fieldTop(tester)), (0, 40));
+
+      await tester.pump(const Duration(milliseconds: 80));
+      final half = 40 * (1 - Curves.ease.transform(.5));
+      expect(fieldTop(tester), moreOrLessEquals(half, epsilon: .01));
+      expect(stripTop(tester), moreOrLessEquals(half - 40, epsilon: .01));
+
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(fieldTop(tester), 0);
+
+      await tester.pumpAndSettle();
+      host.searchState = const PanelSearchState(isOpen: true);
+      await tester.pump();
+      await tester.pump();
+      expect((stripTop(tester), fieldTop(tester)), (-40, 0));
+      await tester.pumpAndSettle();
+      expect((stripTop(tester), fieldTop(tester)), (0, 40));
+      expect(sections(tester), browsed);
+    });
+
+    testWidgets('keeps one query\'s results until the next one\'s come', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      host.searchState = typed;
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      search.pause();
+      host.searchState = const PanelSearchState(isOpen: true, query: 'ab');
+      await tester.pump(const Duration(seconds: 1));
+      expect(sections(tester), ['${const CollectionId.query('a')} 2']);
+      search.resume();
+      await tester.pumpAndSettle();
+      expect(sections(tester), ['${const CollectionId.query('ab')} 0']);
+    });
+
+    testWidgets('says in its middle that nothing was found', (tester) async {
+      const nothing = ValueKey('nothing');
+      policy.nothingFound = const SizedBox.square(key: nothing, dimension: 20);
+      await pumpPage(tester);
+      host.searchState = typed;
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.byKey(nothing), findsNothing);
+      host.searchState = const PanelSearchState(isOpen: true, query: 'z');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getCenter(find.byKey(nothing)),
+        tester.getCenter(find.byType(CatalogPage)),
+      );
+      host.searchState = PanelSearchState.closed;
+      await tester.pumpAndSettle();
+      expect(find.byKey(nothing), findsNothing);
+    });
+  });
+
+  testWidgets('the field takes the measures of its scope', (tester) async {
+    await tester.pumpWidget(
+      PanelShellTestScope(
+        child: FakeSearchFieldScope(
+          child: Builder(
+            builder: (context) => PanelSearchFieldScope(
+              controller: PanelSearchFieldScope.maybeOf(context)!.controller,
+              contextMenuBuilder: null,
+              metrics: const PanelSearchFieldMetrics(
+                height: 52,
+                pillMargin: 8,
+                pillMarginTop: 8,
+              ),
+              child: CatalogPage(
+                host: host,
+                source: source,
+                searchSource: search,
+                policy: policy,
+                assets: assets,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(PanelSearchField)).height, 52);
+    // The strip (40), the band (52) and the first section's header (24).
+    expect(
+      catalog()
+          .leafBoundsOf(
+            catalog().leafAt(
+              page(tester) + const Offset(10, 40 + 52 + 24 + 5),
+            )!,
+          )!
+          .top,
+      page(tester).dy + 40 + 52 + 24,
+    );
   });
 
   group('jumping to a section', () {

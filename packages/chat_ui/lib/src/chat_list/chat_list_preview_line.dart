@@ -4,6 +4,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatRowSender$Named,
         ChatRowSender$None,
         ChatRowSender$You;
+import 'package:chat_ui/src/view_once/spent_media_words.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChatListStrings;
 import 'package:content_model/content_model.dart';
 import 'package:meta/meta.dart';
@@ -26,6 +27,9 @@ enum ChatListPrefixKind {
 ///
 /// | Message | Body | Media colour |
 /// | --- | --- | --- |
+/// | media that went once it was opened | that it did ("Expired voice message"), never a prefix or a thumb | yes |
+/// | a photo or a video that goes after it is opened | only that ("Self-destructing photo"): no caption, no thumb | yes |
+/// | a voice message or a round video to be opened once, where it is named so | only that ("One-time voice message") | yes |
 /// | words | the words, with their inline styles, spoilers and inline emoji | no |
 /// | media with a caption | the caption, after an emoji naming the kind when no thumb shows it (🖼 photo, 📹 video, 🎤 voice, 🎧 music, 📎 else) | no |
 /// | a photo, a video, a GIF, voice, a round video, a location, a contact | its name ("Photo") | yes |
@@ -47,9 +51,19 @@ final class ChatListPreviewLine {
     required this.media,
   });
 
-  /// The line of [row] in [strings]' words.
-  factory ChatListPreviewLine.of(ChatListRow row, ChatListStrings strings) {
-    final preview = row.preview;
+  /// The line of [row] in [strings]' words, [now] for a message that stays
+  /// for some seconds once it was opened (null: as the row has it);
+  /// [namesViewOnce] for the words of a recording that can be opened once.
+  factory ChatListPreviewLine.of(
+    ChatListRow row,
+    ChatListStrings strings, {
+    DateTime? now,
+    bool namesViewOnce = true,
+  }) {
+    final preview = switch (now) {
+      final now? => row.preview.at(now),
+      null => row.preview,
+    };
     final (prefix, kind) = switch ((row.draft, row.sender)) {
       (true, _) => (strings.draft, ChatListPrefixKind.draft),
       (false, ChatRowSender$You()) => (strings.you, ChatListPrefixKind.sender),
@@ -68,7 +82,18 @@ final class ChatListPreviewLine {
         media: false,
       );
     }
-    final (body, media) = _body(preview, strings);
+    if (preview.spent) {
+      return ChatListPreviewLine._(
+        prefix: null,
+        prefixKind: null,
+        thumbs: const [],
+        body: RichText.plain(
+          SpentMediaWords.ofPreview(preview.kind, strings.spent),
+        ),
+        media: true,
+      );
+    }
+    final (body, media) = _body(preview, strings, namesViewOnce: namesViewOnce);
     return ChatListPreviewLine._(
       prefix: prefix,
       prefixKind: kind,
@@ -80,8 +105,17 @@ final class ChatListPreviewLine {
 
   static (RichText, bool) _body(
     MessagePreview preview,
-    ChatListStrings strings,
-  ) {
+    ChatListStrings strings, {
+    required bool namesViewOnce,
+  }) {
+    if (preview.isVeiled || (namesViewOnce && preview.isRecordingOnce)) {
+      return (
+        RichText.plain(
+          VeiledMediaWords.ofPreview(preview.kind, strings.veiled),
+        ),
+        true,
+      );
+    }
     final text = preview.text;
     final words = text.plain.isNotEmpty;
     switch (preview.kind) {

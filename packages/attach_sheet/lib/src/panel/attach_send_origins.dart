@@ -104,13 +104,18 @@ class _AttachSendOriginState extends State<AttachSendOrigin> {
     super.dispose();
   }
 
+  // Where [box] is drawn, any scaling of what holds it counted.
+  static Rect _drawn(RenderBox box) => MatrixUtils.transformRect(
+    box.getTransformTo(null),
+    Offset.zero & box.size,
+  );
+
   /// The thumbnail's global rect, or null when it is not laid out or not
   /// on screen.
   Rect? onScreenRect() {
     if (!mounted) return null;
     var rect = switch (context.findRenderObject()) {
-      final RenderBox box when box.attached && box.hasSize =>
-        box.localToGlobal(Offset.zero) & box.size,
+      final RenderBox box when box.attached && box.hasSize => _drawn(box),
       _ => null,
     };
     if (rect == null) return null;
@@ -125,7 +130,7 @@ class _AttachSendOriginState extends State<AttachSendOrigin> {
       context,
     )?.context.findRenderObject()) {
       final RenderBox viewport when viewport.attached && viewport.hasSize =>
-        viewport.localToGlobal(Offset.zero) & viewport.size,
+        _drawn(viewport),
       _ => Offset.zero & MediaQuery.sizeOf(context),
     };
     return rect.overlaps(area) ? rect : null;

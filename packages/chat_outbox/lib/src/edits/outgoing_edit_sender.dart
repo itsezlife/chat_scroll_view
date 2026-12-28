@@ -1,6 +1,9 @@
 import 'package:chat_outbox/src/edits/pending_edit.dart';
 import 'package:chat_outbox/src/message/outgoing_ids.dart';
+import 'package:content_model/content_model.dart' show MediaItemId;
 import 'package:meta/meta.dart';
+import 'package:mpx_core/mpx_core.dart' show MediaKey;
+import 'package:mpx_transfer/mpx_transfer.dart' show PublishItemRefs;
 
 /// The host's code that sends one pending edit to its server: registered
 /// once at start (`ChatEdits.registerSender`), since an edit outlives the
@@ -29,6 +32,7 @@ final class OutgoingEditRequest<E> {
     required this.target,
     required this.id,
     required this.edit,
+    this.items = const {},
   });
 
   /// The chat.
@@ -44,6 +48,12 @@ final class OutgoingEditRequest<E> {
   /// The message as the edit makes it.
   final E edit;
 
+  /// The media the edit brings, uploaded: each item's place at the remote
+  /// end, by the item's id. An item the server already has carries no file
+  /// (`PublishItemRefs.isRemote`). Empty for a text edit: the message's
+  /// media stays. The server applies [edit] and these together, or neither.
+  final Map<MediaItemId, PublishItemRefs> items;
+
   // The edit is the user's content.
   @override
   String toString() => 'OutgoingEditRequest($chatId, $target, $id)';
@@ -55,7 +65,18 @@ sealed class OutgoingEditAnswer {
   const OutgoingEditAnswer._();
 
   /// The server applied the edit (or had applied it under this key).
-  const factory OutgoingEditAnswer.applied() = OutgoingEditAnswer$Applied;
+  /// [serverKeys], for an edit with media, are the keys the server's own
+  /// message shows its items by, so the uploaded bytes answer for them and
+  /// nothing is downloaded again.
+  const factory OutgoingEditAnswer.applied({
+    Map<MediaItemId, MediaKey> serverKeys,
+  }) = OutgoingEditAnswer$Applied;
+
+  /// The server no longer has the uploads of [itemIds]: they are uploaded
+  /// again and the edit goes once more, once. Asked a second time, the edit
+  /// is refused.
+  const factory OutgoingEditAnswer.reuploadItems(Set<MediaItemId> itemIds) =
+      OutgoingEditAnswer$ReuploadItems;
 
   /// The server refused it, with the host's short [code] (never user
   /// content): the message goes back to the version the server holds.
@@ -72,7 +93,19 @@ sealed class OutgoingEditAnswer {
 /// [OutgoingEditAnswer.applied].
 final class OutgoingEditAnswer$Applied extends OutgoingEditAnswer {
   /// See [OutgoingEditAnswer.applied].
-  const OutgoingEditAnswer$Applied() : super._();
+  const OutgoingEditAnswer$Applied({this.serverKeys = const {}}) : super._();
+
+  /// The server's key of each item's content, by item id.
+  final Map<MediaItemId, MediaKey> serverKeys;
+}
+
+/// [OutgoingEditAnswer.reuploadItems].
+final class OutgoingEditAnswer$ReuploadItems extends OutgoingEditAnswer {
+  /// See [OutgoingEditAnswer.reuploadItems].
+  const OutgoingEditAnswer$ReuploadItems(this.itemIds) : super._();
+
+  /// The items to upload again.
+  final Set<MediaItemId> itemIds;
 }
 
 /// [OutgoingEditAnswer.rejected].

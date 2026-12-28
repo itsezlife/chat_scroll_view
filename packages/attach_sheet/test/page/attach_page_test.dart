@@ -134,7 +134,7 @@ void main() {
       await rig.tapTab('gallery');
 
       expect(gallery.scrollController.offset, 0);
-      expect(rig.top, 24);
+      expect(rig.top, 34);
     });
   });
 
@@ -165,7 +165,7 @@ void main() {
       final rest = rig.top;
       gallery.requestExpansion();
       await tester.pumpAndSettle();
-      expect(rig.top, 24);
+      expect(rig.top, 34);
 
       // Files was never raised: the sheet goes down to its rest as Files
       // comes in, after the old page has left (180 ms).
@@ -174,7 +174,7 @@ void main() {
 
       // Gallery was at the top when left: back there.
       await rig.tapTab('gallery');
-      expect(rig.top, 24);
+      expect(rig.top, 34);
     });
 
     testWidgets('Android: the tab bar leaves while the sheet is at its top '
@@ -640,7 +640,7 @@ void main() {
         await step(tester, drag, 16);
       }
       // The edge's run up to the top plays out on its own time.
-      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 400));
       expect(rig.top, 24);
       for (var i = 0; i < 10; i++) {
         await step(tester, drag, -16);

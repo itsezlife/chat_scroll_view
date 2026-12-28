@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Rect;
 
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeHintTiming;
 import 'package:content_model/content_model.dart';
@@ -84,14 +85,27 @@ final class PanelShellController {
     );
   }
 
+  /// The state of [page] alone, which has nothing to remember; for
+  /// `StandalonePanelPage`.
+  @internal
+  factory PanelShellController.ofOne(PanelPage page) {
+    final controllers = PanelPageControllers();
+    return PanelShellController._(
+      [page],
+      null,
+      controllers,
+      controllers,
+      defaultDeniedRepeatWindow,
+    );
+  }
+
   PanelShellController._(
     List<PanelPage> pages,
-    PreferenceStore preferences,
+    this._preferences,
     this.controllers,
     this._ownedControllers,
     this.deniedRepeatWindow,
-  ) : pages = List.unmodifiable(pages),
-      _preferences = preferences {
+  ) : pages = List.unmodifiable(pages) {
     if (pages.isEmpty) {
       throw ArgumentError.value(pages, 'pages', 'must not be empty');
     }
@@ -106,7 +120,7 @@ final class PanelShellController {
     });
     _availability = ValueNotifier(availability);
     _shown = ValueNotifier(_shownOf(availability));
-    final remembered = preferences.selectedPageId;
+    final remembered = _preferences?.selectedPageId;
     final wanted = remembered != null && _byId.containsKey(remembered)
         ? remembered
         : pages.first.id;
@@ -131,7 +145,8 @@ final class PanelShellController {
   /// presentation switch restores scroll offsets and loaded collections.
   final PageControllerRegistry controllers;
 
-  final PreferenceStore _preferences;
+  // Null for a page alone.
+  final PreferenceStore? _preferences;
   final PanelPageControllers? _ownedControllers;
   final _byId = <String, PanelPage>{};
   late final ValueNotifier<String> _selected;
@@ -532,7 +547,7 @@ final class PanelShellController {
 
   Future<void> _persist(String pageId) async {
     try {
-      await _preferences.setSelectedPageId(pageId);
+      await _preferences?.setSelectedPageId(pageId);
     } on Object catch (error, stackTrace) {
       Zone.current.handleUncaughtError(error, stackTrace);
     }
@@ -569,6 +584,7 @@ final class _PageHost with ChangeNotifier implements PanelPageHost {
     required SemanticKind kind,
     SemanticKind? recentsKind,
     PickSource source = PickSource.collection,
+    Rect? bounds,
   }) {
     if (_shell._disposed) return;
     _shell._events.publish(
@@ -577,6 +593,7 @@ final class _PageHost with ChangeNotifier implements PanelPageHost {
         kind: kind,
         recentsKind: recentsKind,
         source: source,
+        bounds: bounds,
       ),
     );
   }

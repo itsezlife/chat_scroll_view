@@ -1,6 +1,9 @@
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_item.dart';
+import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_picker.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_presentation.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_slots.dart';
+import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_strip_layout.dart';
+import 'package:content_model/content_model.dart' show Reaction;
 import 'package:flutter/material.dart';
 
 /// Snapshot used to present a message menu session.
@@ -26,7 +29,15 @@ final class ChatMessageMenuPresentConfig {
     this.menuBuilder,
     this.transitionBuilder,
     this.surfaceBuilder,
-  });
+    this.chosenReactions = const {},
+    this.expandBuilder,
+    this.pickerBuilder,
+    this.stripLayout,
+    this.rootBuilder,
+  }) : assert(
+         pickerBuilder == null || expandBuilder != null,
+         'a strip that opens a picker needs its control',
+       );
 
   /// Captured slot rect in overlay coordinates.
   final Rect messageRect;
@@ -34,8 +45,8 @@ final class ChatMessageMenuPresentConfig {
   /// Action rows.
   final List<ChatMessageMenuItem> items;
 
-  /// Reaction emojis. Empty omits the strip.
-  final List<String> reactions;
+  /// The strip's reactions. Empty omits the strip.
+  final List<Reaction> reactions;
 
   /// IME height ([MediaQuery.viewInsets.bottom]) at session start.
   final double keyboardHeight;
@@ -94,4 +105,20 @@ final class ChatMessageMenuPresentConfig {
 
   /// Optional surface of the action card. Null uses the package card.
   final ChatMessageMenuSurfaceBuilder? surfaceBuilder;
+
+  /// The user's own of [reactions].
+  final Set<Reaction> chosenReactions;
+
+  /// The control that expands the strip; needed with a [pickerBuilder].
+  final ChatMessageMenuExpandBuilder? expandBuilder;
+
+  /// The full picker. Null for a strip that does not expand.
+  final ChatMessageMenuPickerBuilder? pickerBuilder;
+
+  /// The strip's measures. Null uses the presentation's own.
+  final ChatMessageMenuStripLayout? stripLayout;
+
+  /// Optional layer around the whole session: the scrim, the menu and the
+  /// picker. A host's own feedback over all of them goes there.
+  final Widget Function(BuildContext context, Widget session)? rootBuilder;
 }

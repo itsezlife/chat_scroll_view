@@ -2,6 +2,7 @@ import 'package:content_model/content_model.dart';
 import 'package:meta/meta.dart';
 import 'package:mpx_core/mpx_core.dart' show AssetFit;
 import 'package:panel_catalog/src/model/catalog_glyph_box.dart';
+import 'package:panel_catalog/src/model/catalog_leaf_more.dart';
 
 /// How a cell stands in for its content until the content can be drawn.
 ///
@@ -25,6 +26,29 @@ enum CatalogPlaceholderStyle {
   static const double circleRadiusFactor = 0.4;
 }
 
+/// What the host says of a cell beyond its content.
+enum CatalogLeafMark {
+  /// Nothing.
+  none,
+
+  /// The user has chosen it: a box behind it, and its content a little
+  /// smaller.
+  chosen,
+
+  /// The user may not choose it: a lock in its corner. It is pressed as any
+  /// other cell, for the host to say why.
+  locked,
+
+  /// Its content is drawn elsewhere for now: the cell is empty.
+  away;
+
+  /// The size of a [chosen] cell's content, as a part of its own.
+  static const double chosenScale = 0.84;
+
+  /// The corners of the box behind a [chosen] cell.
+  static const double chosenRadius = 4;
+}
+
 /// One cell of a [CatalogSection], as a value.
 ///
 /// A leaf is the identity of the content ([key]), the descriptor facts the
@@ -35,8 +59,9 @@ enum CatalogPlaceholderStyle {
 /// those are projected at paint time from the asset binding, and storing them
 /// here would make a second write model that goes stale when readiness flips.
 ///
-/// Equality covers [key], the facts, the [spokenName] (a republished
-/// snapshot in another language is a different catalog) and the [shortcode]. The [tag] is excluded from equality and
+/// Equality covers [key], the facts, the [mark], the [spokenName] (a
+/// republished snapshot in another language is a different catalog) and the
+/// [shortcode]. The [tag] is excluded from equality and
 /// is never painted: it lets the host that built a leaf recognise it again in a
 /// hit ([CatalogLeafHit.leaf]) without a side map keyed by leaf instance, and a
 /// republished snapshot whose leaves differ only by tag is the same catalog.
@@ -59,8 +84,23 @@ final class CatalogLeaf {
     this.sizeHint,
     this.spokenName,
     this.shortcode,
+    this.mark = CatalogLeafMark.none,
     this.tag,
-  });
+  }) : more = null;
+
+  /// Creates the cell that stands for the last [count] of a folded section, a
+  /// pill that says how many; [key] is the first of them.
+  const CatalogLeaf.more(int count, {required this.key, this.spokenName})
+    : assert(count > 0, 'a fold hides something'),
+      more = count,
+      semanticKind = SemanticKind.unknown,
+      mediaForm = MediaForm.unknown,
+      animated = false,
+      tintable = false,
+      sizeHint = null,
+      shortcode = null,
+      mark = CatalogLeafMark.none,
+      tag = null;
 
   /// Creates a unicode emoji leaf for the exact [glyph] sequence.
   ///
@@ -68,13 +108,19 @@ final class CatalogLeaf {
   /// empty. The leaf is a [MediaForm.glyph] of kind
   /// [SemanticKind.unicodeEmoji]: its stand-in is a circle. [spokenName] is the
   /// name in the active language, when the host has one.
-  CatalogLeaf.unicode(String glyph, {this.spokenName, this.shortcode, this.tag})
-    : key = ContentKey.unicode(glyph),
-      semanticKind = SemanticKind.unicodeEmoji,
-      mediaForm = MediaForm.glyph,
-      animated = false,
-      tintable = false,
-      sizeHint = null;
+  CatalogLeaf.unicode(
+    String glyph, {
+    this.spokenName,
+    this.shortcode,
+    this.mark = CatalogLeafMark.none,
+    this.tag,
+  }) : key = ContentKey.unicode(glyph),
+       semanticKind = SemanticKind.unicodeEmoji,
+       mediaForm = MediaForm.glyph,
+       animated = false,
+       tintable = false,
+       sizeHint = null,
+       more = null;
 
   /// Creates a document-backed leaf (custom emoji, sticker, GIF) for the
   /// opaque [documentId], which must not be empty.
@@ -87,21 +133,27 @@ final class CatalogLeaf {
     this.sizeHint,
     this.spokenName,
     this.shortcode,
+    this.mark = CatalogLeafMark.none,
     this.tag,
-  }) : key = ContentKey.document(documentId);
+  }) : key = ContentKey.document(documentId),
+       more = null;
 
   /// Creates the leaf of [descriptor]: its key, paint facts, spoken name and
   /// shortcode. The rest of the descriptor (thumbnail, flags) is the host's to use
   /// elsewhere.
-  CatalogLeaf.fromDescriptor(ContentDescriptor descriptor, {this.tag})
-    : key = descriptor.key,
-      semanticKind = descriptor.semanticKind,
-      mediaForm = descriptor.mediaForm,
-      animated = descriptor.animated,
-      tintable = descriptor.tintable,
-      sizeHint = descriptor.size,
-      spokenName = descriptor.spokenName,
-      shortcode = descriptor.shortcode;
+  CatalogLeaf.fromDescriptor(
+    ContentDescriptor descriptor, {
+    this.mark = CatalogLeafMark.none,
+    this.tag,
+  }) : key = descriptor.key,
+       semanticKind = descriptor.semanticKind,
+       mediaForm = descriptor.mediaForm,
+       animated = descriptor.animated,
+       tintable = descriptor.tintable,
+       sizeHint = descriptor.size,
+       spokenName = descriptor.spokenName,
+       shortcode = descriptor.shortcode,
+       more = null;
 
   /// The identity of the content.
   final ContentKey key;
@@ -131,6 +183,13 @@ final class CatalogLeaf {
   /// or null when the data has none. Never painted; a host shows it as a hint.
   final String? shortcode;
 
+  /// How many cells of a folded section this one stands for, itself among
+  /// them; null for a cell of content.
+  final int? more;
+
+  /// What the host says of the cell.
+  final CatalogLeafMark mark;
+
   /// Opaque host data, excluded from equality and never painted.
   final Object? tag;
 
@@ -141,6 +200,7 @@ final class CatalogLeaf {
   String? get semanticLabel =>
       spokenName ??
       switch (key) {
+        _ when more != null => CatalogLeafMore.textOf(more ?? 0),
         ContentKey$Unicode(:final sequence) => sequence,
         _ => null,
       };
@@ -190,7 +250,9 @@ final class CatalogLeaf {
       other.tintable == tintable &&
       other.sizeHint == sizeHint &&
       other.spokenName == spokenName &&
-      other.shortcode == shortcode;
+      other.shortcode == shortcode &&
+      other.more == more &&
+      other.mark == mark;
 
   @override
   int get hashCode => Object.hash(
@@ -202,6 +264,8 @@ final class CatalogLeaf {
     sizeHint,
     spokenName,
     shortcode,
+    more,
+    mark,
   );
 
   @override

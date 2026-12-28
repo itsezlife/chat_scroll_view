@@ -278,8 +278,15 @@ class ChatChunkFetchScheduler {
     return _lastNonZeroScrollDirection;
   }
 
+  /// Whether [ci] needs no poll of this scheduler: a fetch of it is out, or
+  /// failed and is repeated when its backoff ends. A chunk that never loaded
+  /// is still dirty then, and polling it would spin on [Duration.zero] until
+  /// the retry.
+  bool _isAsked(int ci) =>
+      _dataSource.coversChunkInFlight(ci) || _dataSource.awaitsRetry(ci);
+
   bool _chunkIsUrgent(int ci) {
-    if (_dataSource.coversChunkInFlight(ci)) return false;
+    if (_isAsked(ci)) return false;
     final chunk = _dataSource.chunkAt(ci);
     if (chunk == null) return true;
     final status = chunk.status;
@@ -335,7 +342,7 @@ class ChatChunkFetchScheduler {
     for (var ci = minChunk; ci <= maxChunk; ci++) {
       // In-flight cover wins even if the map entry was evicted — otherwise
       // poll sees perpetual null pending and spins with Duration.zero.
-      if (_dataSource.coversChunkInFlight(ci)) continue;
+      if (_isAsked(ci)) continue;
       final chunk = _dataSource.chunkAt(ci);
       if (chunk == null) return true;
       final status = chunk.status;
@@ -353,7 +360,7 @@ class ChatChunkFetchScheduler {
   /// chunks (those use [_pollInterval] so incomplete tails cannot busy-spin).
   bool _chunkRangeHasUrgentPending(int minChunk, int maxChunk) {
     for (var ci = minChunk; ci <= maxChunk; ci++) {
-      if (_dataSource.coversChunkInFlight(ci)) continue;
+      if (_isAsked(ci)) continue;
       final chunk = _dataSource.chunkAt(ci);
       if (chunk == null) return true;
       final status = chunk.status;

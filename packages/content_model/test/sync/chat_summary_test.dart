@@ -220,6 +220,46 @@ void main() {
     });
   });
 
+  group('saved and the rights', () {
+    test('are not said unless given', () {
+      final chat = summary('a');
+
+      expect(chat.saved, isFalse);
+      expect(chat.rights, isNull);
+    });
+
+    test('are kept, set and cleared, and take part in equality', () {
+      const rights = EncodedChatRights('{"writes":false}');
+      final before = summary('a');
+      final after = before.copyWith(saved: true, rights: () => rights);
+
+      expect((after.saved, after.rights), (true, rights));
+      expect(after, isNot(before));
+      expect(after, isNot(before.copyWith(saved: true)));
+      expect(after.copyWith(unreadCount: 1).rights, rights);
+      expect(after.copyWith(saved: false, rights: () => null), before);
+    });
+
+    test('a change of the rest leaves them: they are the server\'s to tell '
+        'again', () {
+      const rights = EncodedChatRights('r');
+      final patch =
+          ChatListPatch({
+            const CachedChatId('a'): summary(
+              'a',
+            ).copyWith(rights: () => rights),
+          })..apply(
+            const SyncUpdate.readInbox(
+              CachedChatId('a'),
+              maxId: 3,
+              stillUnread: 0,
+            ),
+          );
+
+      expect(patch.chats[const CachedChatId('a')]?.rights, rights);
+    });
+  });
+
   group('ChatMute', () {
     final now = DateTime.utc(2026, 12, 9);
 

@@ -43,11 +43,17 @@ class ChatListRowCell extends StatelessWidget {
     this.onLongPress,
     this.selected = false,
     this.reordering = false,
+    this.dropTarget = false,
     this.saved = false,
+    this.namesViewOnce = true,
     this.activity,
     this.online,
     super.key,
   });
+
+  /// Whether a voice message or a round video that can be opened once is
+  /// named as such.
+  final bool namesViewOnce;
 
   /// The send action shown in the preview's place; null for none.
   final ChatActivityLabel? activity;
@@ -63,7 +69,8 @@ class ChatListRowCell extends StatelessWidget {
   /// What the row shows.
   final ChatListRow row;
 
-  /// The present, for the date's form.
+  /// The present, for the date's form and for what stays for some seconds
+  /// once it was opened.
   final DateTime now;
 
   /// The look.
@@ -91,6 +98,9 @@ class ChatListRowCell extends StatelessWidget {
   /// handle.
   final bool reordering;
 
+  /// Whether the row is lit for the files dragged over it.
+  final bool dropTarget;
+
   Widget _withOnline(Widget picture) => switch (online) {
     final online? => ChatListOnlineDot(online: online, child: picture),
     null => picture,
@@ -105,7 +115,12 @@ class ChatListRowCell extends StatelessWidget {
       ChromeTypography.of(context),
       tokens.preview,
     );
-    final line = ChatListPreviewLine.of(row, strings);
+    final line = ChatListPreviewLine.of(
+      row,
+      strings,
+      now: now,
+      namesViewOnce: namesViewOnce,
+    );
     final use24h = MediaQuery.alwaysUse24HourFormatOf(context);
     final date = switch (row.date) {
       final date? => dateText(strings, date, now, use24h: use24h),
@@ -164,6 +179,7 @@ class ChatListRowCell extends StatelessWidget {
       date: date,
       pinned: row.pinned,
       reordering: reordering,
+      dropTarget: dropTarget,
       delivery: row.delivery,
       badges: badges,
       subject: summary.chat,

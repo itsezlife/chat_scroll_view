@@ -1,6 +1,8 @@
+import 'package:chrome_foundation/src/icons/chrome_camera_glyphs.dart';
 import 'package:chrome_foundation/src/icons/chrome_icon_id.dart';
 import 'package:chrome_foundation/src/icons/chrome_icon_painter.dart';
 import 'package:chrome_foundation/src/icons/chrome_mark_glyphs.dart';
+import 'package:chrome_foundation/src/icons/chrome_player_glyphs.dart';
 import 'package:chrome_foundation/src/icons/lucide/lucide_icons.dart';
 import 'package:flutter/foundation.dart';
 
@@ -49,6 +51,7 @@ final class ChromeIconRegistry {
     ChromeIconId.lock: ChromeIconPainter.font(LucideIcons.lock),
     ChromeIconId.moveUp: ChromeIconPainter.font(LucideIcons.arrowUpToLine),
     ChromeIconId.moveDown: ChromeIconPainter.font(LucideIcons.arrowDownToLine),
+    ChromeIconId.expand: ChromeIconPainter.font(LucideIcons.chevronDown),
     ChromeIconId.enlarge: ChromeIconPainter.font(LucideIcons.maximize2),
     ChromeIconId.shrink: ChromeIconPainter.font(LucideIcons.minimize2),
     ChromeIconId.delete: ChromeIconPainter.font(LucideIcons.trash2),
@@ -94,9 +97,80 @@ final class ChromeIconRegistry {
     ChromeIconId.read: ChromeIconPainter.font(LucideIcons.checkCheck),
     ChromeIconId.muted: ChromeIconPainter.font(LucideIcons.volumeX),
     ChromeIconId.mention: ChromeIconPainter.font(LucideIcons.atSign),
+    ChromeIconId.camera: ChromeIconPainter.font(LucideIcons.camera),
+    ChromeIconId.video: ChromeIconPainter.font(LucideIcons.film),
+    ChromeIconId.audio: ChromeIconPainter.font(LucideIcons.music),
+    ChromeIconId.file: ChromeIconPainter.font(LucideIcons.file),
+    ChromeIconId.spoiler: ChromeIconPainter.font(LucideIcons.sparkles),
+    ChromeIconId.next: ChromeIconPainter.font(LucideIcons.chevronRight),
+    ChromeIconId.previous: ChromeIconPainter.font(LucideIcons.chevronLeft),
+    ChromeIconId.preview: ChromeIconPainter.font(LucideIcons.eye),
+    ChromeIconId.openExternal: ChromeIconPainter.font(LucideIcons.externalLink),
+    ChromeIconId.ungroup: ChromeIconPainter.font(LucideIcons.ungroup),
+    ChromeIconId.highQuality: ChromeIconPainter.font(LucideIcons.imageUp),
+    ChromeIconId.timer: ChromeIconPainter.font(LucideIcons.timer),
+    ChromeIconId.hide: ChromeIconPainter.font(LucideIcons.eyeOff),
     // Filled marks Lucide has no glyph for; they cross-fade, never morph.
     ChromeIconId.pinned: ChromeIconPainter.paint(ChromePinnedGlyph.paint),
     ChromeIconId.reorder: ChromeIconPainter.paint(ChromeReorderGlyph.paint),
+    ChromeIconId.nextReaction: ChromeIconPainter.stroke(
+      ChromeReactionGlyph.outline,
+      weight: 1.7,
+    ),
+    ChromeIconId.switchCamera: ChromeIconPainter.stroke(
+      ChromeCameraGlyphs.change,
+      weight: 1.8,
+    ),
+    ChromeIconId.skipPrevious: ChromeIconPainter.stroke(
+      ChromePlayerGlyphs.skipPrevious,
+      weight: 1.8,
+    ),
+    ChromeIconId.skipNext: ChromeIconPainter.stroke(
+      ChromePlayerGlyphs.skipNext,
+      weight: 1.8,
+    ),
+    ChromeIconId.repeat: ChromeIconPainter.stroke(
+      ChromePlayerGlyphs.repeat,
+      weight: 1.8,
+    ),
+    ChromeIconId.repeatOne: ChromeIconPainter.stroke(
+      ChromePlayerGlyphs.repeatOne,
+      weight: 1.8,
+    ),
+    ChromeIconId.shuffle: ChromeIconPainter.stroke(
+      ChromePlayerGlyphs.shuffle,
+      weight: 1.8,
+    ),
+    ChromeIconId.reversed: ChromeIconPainter.stroke(
+      ChromePlayerGlyphs.reversed,
+      weight: 1.8,
+    ),
+    ChromeIconId.cast: ChromeIconPainter.stroke(
+      ChromePlayerGlyphs.cast,
+      weight: 1.8,
+    ),
+    ChromeIconId.volumeLow: ChromeIconPainter.stroke(
+      ChromePlayerGlyphs.volumeLow,
+      weight: 1.8,
+    ),
+    ChromeIconId.volumeHigh: ChromeIconPainter.stroke(
+      ChromePlayerGlyphs.volumeHigh,
+      weight: 1.8,
+    ),
+    ChromeIconId.flash: ChromeIconPainter.stroke(
+      ChromeCameraGlyphs.flash,
+      weight: 1.8,
+    ),
+    ChromeIconId.flashOff: ChromeIconPainter.stroke(
+      ChromeCameraGlyphs.flashOff,
+      weight: 1.8,
+    ),
+    ChromeIconId.viewOnce: ChromeIconPainter.stroke(
+      ChromeViewOnceGlyph.outline,
+      weight: 1.8,
+    ),
+    ChromeIconId.flame: ChromeIconPainter.stroke(ChromeViewOnceGlyph.flame),
+    ChromeIconId.add: ChromeIconPainter.stroke(ChromeAddGlyph.outline),
     ChromeIconId.reaction: ChromeIconPainter.paint(ChromeReactionGlyph.paint),
   });
 

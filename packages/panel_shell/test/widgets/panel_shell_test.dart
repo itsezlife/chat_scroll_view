@@ -604,10 +604,7 @@ void main() {
         final cancel = tester.getRect(find.bySemanticsLabel('Cancel'));
         expect(open.right, lessThan(closed.right));
         expect(cancel.left, greaterThanOrEqualTo(open.right));
-        expect(
-          cancel.right,
-          moreOrLessEquals(field.right - PanelSearchField.pillMargin),
-        );
+        expect(cancel.right, moreOrLessEquals(field.right - 10));
       });
 
       testWidgets('under the back exit the field has no control that closes '
@@ -1273,10 +1270,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(
-        tester.getSize(find.byType(PanelSearchField)).height,
-        PanelSearchField.height,
-      );
+      expect(tester.getSize(find.byType(PanelSearchField)).height, 50);
     });
   });
 

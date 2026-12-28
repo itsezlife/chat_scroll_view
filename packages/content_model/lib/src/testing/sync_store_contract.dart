@@ -11,9 +11,13 @@ abstract final class SyncStoreContract {
   ///
   /// [create] is called once per test and must return an empty store, so
   /// tests do not leak into each other; [close], when given, releases it
-  /// after the test. Run it from the test file of every adapter.
+  /// after the test. [refuseWrites] makes the storage refuse to store the
+  /// sync state from then on, the last thing an [SyncStore.apply] writes, or
+  /// refuse the whole apply; without it the test of a failed apply is
+  /// skipped. Run it from the test file of every adapter.
   static void run(
     FutureOr<SyncStore> Function() create, {
+    FutureOr<void> Function(SyncStore store)? refuseWrites,
     FutureOr<void> Function(SyncStore store)? close,
   }) {
     group('SyncStore contract', () {
@@ -55,6 +59,9 @@ abstract final class SyncStoreContract {
         for (final m in (await store.messages.read(chat, 0, 1000)).messages)
           m.id,
       ];
+
+      Future<List<CachedMessage>> contentOf(MessageCache cache) async =>
+          (await cache.read(a, 0, 1000)).messages;
 
       test('starts with no state and no chats', () async {
         expect(await store.readState(), isNull);
@@ -153,6 +160,8 @@ abstract final class SyncStoreContract {
             // Not what a channel carries either; round-tripped.
             contact: true,
             bot: true,
+            saved: true,
+            rights: const EncodedChatRights('{"writes":false}'),
           );
           await store.apply(SyncApplication(state: state(1), chats: [full]));
 
@@ -185,6 +194,159 @@ abstract final class SyncStoreContract {
         );
 
         expect(await messageIds(a), [1, 3, 4]);
+      });
+
+      test('reactions change the rows held and nothing else', () async {
+        MessageReactions liked(int count) => MessageReactions([
+          ReactionCount(const Reaction.emoji('\u{1F44D}'), count: count),
+        ]);
+        await store.messages.write(a, 0, 63, [
+          message(1),
+          message(2).withReactions(liked(1)),
+          message(3),
+        ]);
+        await store.messages.delete(a, [3]);
+        await store.apply(
+          SyncApplication(
+            state: state(1),
+            reactions: {
+              a: {1: liked(2), 2: null, 3: liked(1), 4: liked(1)},
+              b: {1: liked(1)},
+            },
+          ),
+        );
+
+        final span = await store.messages.read(a, 0, 63);
+        expect(span.messages, [message(1).withReactions(liked(2)), message(2)]);
+        expect(span.complete, isTrue);
+        expect(await messageIds(b), isEmpty);
+        expect(await store.readState(), state(1));
+      });
+
+      test('opened ids mark the rows held and nothing else', () async {
+        await store.messages.write(a, 0, 63, [
+          message(1),
+          message(2),
+          message(3),
+        ]);
+        await store.messages.delete(a, [3]);
+        await store.apply(
+          SyncApplication(
+            state: state(1),
+            opened: const {
+              a: {1: null, 3: null, 4: null},
+              b: {1: null},
+            },
+          ),
+        );
+
+        final span = await store.messages.read(a, 0, 63);
+        expect(span.messages, [message(1).withContentOpened(), message(2)]);
+        expect(span.complete, isTrue);
+        expect(await messageIds(b), isEmpty);
+        expect(await store.readState(), state(1));
+      });
+
+      test(
+        'opened ids are marked with the rest, or not at all',
+        () async {
+          await store.apply(
+            SyncApplication(
+              state: state(1),
+              puts: {
+                a: [message(1)],
+              },
+            ),
+          );
+          await refuseWrites!(store);
+
+          await expectLater(
+            store.apply(
+              SyncApplication(
+                state: state(2),
+                opened: const {
+                  a: {1: null},
+                },
+              ),
+            ),
+            throwsA(anything),
+          );
+
+          expect(await contentOf(store.messages), [message(1)]);
+        },
+        skip: refuseWrites == null ? 'needs refuseWrites' : null,
+      );
+
+      test('marks opened ids alone, the state left where it is', () async {
+        await store.apply(
+          SyncApplication(
+            state: state(1),
+            puts: {
+              a: [message(1), message(2), message(3)],
+            },
+            deletes: const {
+              b: {1},
+            },
+          ),
+        );
+        await store.messages.delete(a, [3]);
+
+        await store.markOpened(a, const {1, 3, 4});
+        await store.markOpened(a, const {1});
+        await store.markOpened(b, const {1});
+        await store.markOpened(a, const {});
+
+        expect(await contentOf(store.messages), [
+          message(1).withContentOpened(),
+          message(2),
+        ]);
+        expect(await messageIds(b), isEmpty);
+        expect(await store.readState(), state(1));
+      });
+
+      test('an opened message keeps when, and the first time counts', () async {
+        final first = DateTime.utc(2026, 1, 1, 12, 0, 0, 0, 7);
+        final later = first.add(const Duration(minutes: 1));
+        await store.apply(
+          SyncApplication(
+            state: state(1),
+            puts: {
+              a: [message(1), message(2), message(3)],
+            },
+          ),
+        );
+
+        await store.apply(
+          SyncApplication(
+            state: state(2),
+            opened: {
+              a: {1: first, 3: null},
+            },
+          ),
+        );
+        await store.markOpened(a, const {2}, at: first);
+        // The server's word comes back later than the device's own.
+        await store.apply(
+          SyncApplication(
+            state: state(3),
+            opened: {
+              a: {1: later, 2: later, 3: later},
+            },
+          ),
+        );
+
+        expect(await contentOf(store.messages), [
+          message(1).withContentOpened(at: first),
+          message(2).withContentOpened(at: first),
+          message(3).withContentOpened(),
+        ]);
+        expect(
+          [
+            for (final read in await contentOf(store.messages))
+              read.contentOpenedAt,
+          ],
+          [first, first, null],
+        );
       });
 
       test('a removed chat loses its summary and its messages', () async {

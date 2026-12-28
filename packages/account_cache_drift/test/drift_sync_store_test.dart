@@ -15,12 +15,19 @@ void main() {
 
   final databases = Expando<TestDatabase>();
 
-  SyncStoreContract.run(() {
-    final database = TestDatabase(NativeDatabase.memory());
-    final store = DriftSyncStore(database);
-    databases[store] = database;
-    return store;
-  }, close: (store) => databases[store]!.close());
+  SyncStoreContract.run(
+    () {
+      final database = TestDatabase(NativeDatabase.memory());
+      final store = DriftSyncStore(database);
+      databases[store] = database;
+      return store;
+    },
+    refuseWrites: (store) => databases[store]!.customStatement(
+      'CREATE TRIGGER refuse_state BEFORE INSERT ON sync_state '
+      "BEGIN SELECT RAISE(ABORT, 'refused'); END",
+    ),
+    close: (store) => databases[store]!.close(),
+  );
 
   const chat = CachedChatId('c');
   final at = DateTime.utc(2026, 12, 7);
@@ -124,7 +131,7 @@ void main() {
       database.customStatement(
         'INSERT INTO chat_summaries VALUES '
         "('c', 't', 'group', NULL, 'not json', 0, 0, 0, 0, 0, 0, NULL, 0, "
-        'NULL, 0, NULL, 0, 0)',
+        'NULL, 0, NULL, 0, 0, 0, NULL)',
       ),
       throwsA(isA<SqliteException>()),
     );
@@ -148,7 +155,7 @@ void main() {
     await database.customStatement(
       'INSERT INTO chat_summaries VALUES '
       "('c', 't', 'group', NULL, '{\"v\": 2}', 0, 0, 0, 0, 0, 0, NULL, 0, "
-      'NULL, 0, NULL, 0, 0)',
+      'NULL, 0, NULL, 0, 0, 0, NULL)',
     );
 
     await expectLater(store.readChats(), throwsFormatException);

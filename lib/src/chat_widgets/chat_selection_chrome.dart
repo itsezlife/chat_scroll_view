@@ -2,9 +2,11 @@ import 'dart:math' as math;
 
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_allowed.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_policy.dart';
+import 'package:chat_scroll_view/src/chat_widgets/chat_message_theme.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_scroll_theme.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_selection_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 /// Snapshot handed to a [ChatSelectionChromeBuilder] each animation frame.
 @immutable
@@ -19,6 +21,7 @@ final class ChatSelectionChromeState {
     required this.showsCheck,
     required this.onTap,
     required this.onLongPress,
+    this.staysInPlace = false,
     this.policy = const ChatSelectionPolicy.mobile(),
     this.canPerformActions = true,
   });
@@ -49,6 +52,10 @@ final class ChatSelectionChromeState {
   /// False for [ChatSelectionAllowed.gutterOnly]: the mode gutter still
   /// opens so the body shifts, but the circle is omitted.
   final bool showsCheck;
+
+  /// Whether the row makes no room for a check that slides in beside it
+  /// ([ChatSelectionAllowed.stays]).
+  final bool staysInPlace;
 
   /// Host tap handler (toggle while in selection mode).
   final VoidCallback onTap;
@@ -86,12 +93,16 @@ typedef ChatSelectionChromeBuilder =
 /// Bundled checkbox + row-tint chrome. Restyle via [ChatSelectionThemeData].
 ///
 /// Adapts to [ChatSelectionChromeState.policy]:
-/// - Under mobile policy: opens a start-side gutter and slides the checkbox in
-///   behind a [ClipRect] while shifting the message body.
+/// - Under mobile policy: slides the checkbox in from the start side, and moves
+///   the message by the same way unless it stays in place
+///   ([ChatSelectionChromeState.staysInPlace]).
 /// - Under desktop policy: leaves the message body stationary and fades/scales
 ///   the checkbox in place at the trailing edge.
 ///
-/// The selected-row tint is painted **outside** that [ClipRect]. Clipping the
+/// The message is laid out once, for the row as wide as it is, and is the same
+/// element with the mode and without: the motion only moves what is painted.
+///
+/// The selected-row tint is painted **outside** the check's clip. Clipping the
 /// tint to the row box was cutting its anti-aliased edges and leaving a
 /// hairline of the chat background between abutting selected rows.
 class DefaultSelectionChrome extends StatelessWidget {
@@ -103,7 +114,7 @@ class DefaultSelectionChrome extends StatelessWidget {
     super.key,
   });
 
-  /// Explicit mobile variant (shifts message body into a start-side gutter).
+  /// Explicit mobile variant (the check slides in at the start side).
   const DefaultSelectionChrome.mobile({
     required this.state,
     required this.child,
@@ -158,131 +169,271 @@ class DefaultSelectionChrome extends StatelessWidget {
       ),
     };
 
-    if (m == 0.0 && overlay == 0.0) return child;
-
     final isDesktop =
         forceDesktop ?? state.policy.positionsSelectionCheckAtTrailingEdge;
-
-    if (isDesktop) {
-      final layout = ChatScrollTheme.messageOf(context);
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final rowWidth = constraints.maxWidth.isFinite
-              ? constraints.maxWidth
-              : null;
-          final endSlack = constraints.maxWidth.isFinite
-              ? layout.endSlack(constraints.maxWidth)
-              : 0.0;
-          final checkEnd = math.max(
-            theme.checkTrailingMargin,
-            endSlack - theme.checkSize - theme.checkTrailingMargin,
-          );
-
-          return Stack(
-            clipBehavior: Clip.none,
-            children: <Widget>[
-              SizedBox(width: rowWidth, child: child),
-              if (m > 0.0)
-                Positioned.directional(
-                  textDirection: Directionality.of(context),
-                  end: checkEnd,
-                  bottom: 6,
-                  child: IgnorePointer(
-                    child: Opacity(
-                      opacity: m,
-                      child: state.showsCheck
-                          ? CustomPaint(
-                              key: const ValueKey<String>('chatSelectionCheck'),
-                              size: Size.square(theme.checkSize),
-                              painter: _CheckPainter(
-                                select: s,
-                                accent: accent,
-                                ring: theme.checkRing,
-                                checkmark: theme.checkmark,
-                              ),
-                            )
-                          : SizedBox.square(dimension: theme.checkSize),
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
-      );
-    }
-
-    final slot = theme.slotWidth;
     final layout = ChatScrollTheme.messageOf(context);
+    final slot = theme.slotWidth;
+    // The room the check needs beside the column; there is none without.
+    bool fits(double width) =>
+        isDesktop ||
+        layout.selectionGutterFits(viewportWidth: width, slotWidth: slot);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final fits = layout.selectionGutterFits(
-          viewportWidth: constraints.maxWidth,
-          slotWidth: slot,
-        );
-        final t = fits ? m : 0.0;
-        if (t == 0.0 && overlay == 0.0) return child;
-
-        // Tint outside ClipRect; clip only the sliding check.
-        return Stack(
-          clipBehavior: Clip.none,
-          children: <Widget>[
-            if (overlay > 0.0)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: ColoredBox(
-                    key: const ValueKey<String>('chatSelectionTint'),
-                    color: Color.lerp(
-                      const Color(0x00000000),
-                      peakTint,
-                      overlay,
-                    )!,
-                  ),
-                ),
+    return _SelectionRow(
+      layout: isDesktop ? _TrailingCheck(theme, layout) : _StartCheck(theme),
+      direction: Directionality.of(context),
+      mode: m,
+      // In a wide view every row stands in one column, the user's own too, and
+      // all of them move together.
+      moves: (width) =>
+          !isDesktop &&
+          fits(width) &&
+          !(state.staysInPlace &&
+              layout.columnAlignment(viewportWidth: width, outgoing: true) ==
+                  AlignmentDirectional.centerEnd),
+      body: child,
+      tint: overlay > 0.0 && !isDesktop
+          ? IgnorePointer(
+              child: ColoredBox(
+                key: const ValueKey<String>('chatSelectionTint'),
+                color: Color.lerp(const Color(0x00000000), peakTint, overlay)!,
               ),
-            ClipRect(
-              child: Stack(
-                clipBehavior: Clip.hardEdge,
-                children: <Widget>[
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: <Widget>[
-                      SizedBox(width: slot * t),
-                      Expanded(child: child),
-                    ],
-                  ),
-                  if (t > 0.0)
-                    Positioned.directional(
-                      textDirection: Directionality.of(context),
-                      start: slot * (t - 1.0),
-                      bottom: 6,
-                      width: slot,
-                      child: IgnorePointer(
-                        child: Center(
-                          child: state.showsCheck
-                              ? CustomPaint(
-                                  key: const ValueKey<String>(
-                                    'chatSelectionCheck',
-                                  ),
-                                  size: Size.square(theme.checkSize),
-                                  painter: _CheckPainter(
-                                    select: s,
-                                    accent: accent,
-                                    ring: theme.checkRing,
-                                    checkmark: theme.checkmark,
-                                  ),
-                                )
-                              : SizedBox.square(dimension: theme.checkSize),
+            )
+          : null,
+      check: m > 0.0 && state.showsCheck
+          ? LayoutBuilder(
+              builder: (context, constraints) => fits(constraints.maxWidth)
+                  ? IgnorePointer(
+                      child: Opacity(
+                        opacity: isDesktop ? m : 1,
+                        child: CustomPaint(
+                          key: const ValueKey<String>('chatSelectionCheck'),
+                          size: Size.square(theme.checkSize),
+                          painter: _CheckPainter(
+                            select: s,
+                            accent: accent,
+                            ring: theme.checkRing,
+                            checkmark: theme.checkmark,
+                          ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        );
-      },
+                    )
+                  : const SizedBox.shrink(),
+            )
+          : null,
     );
+  }
+}
+
+/// Where the check stands in its row.
+sealed class _CheckPlace {
+  const _CheckPlace(this.theme);
+
+  final ChatSelectionThemeData theme;
+
+  /// The room under it.
+  static const double bottom = 6;
+
+  /// How far its start edge is from the start side of a row [width] wide, with
+  /// the mode open by [mode].
+  double startIn(double width, double mode);
+}
+
+/// In the slot that slides in at the start side.
+final class _StartCheck extends _CheckPlace {
+  const _StartCheck(super.theme);
+
+  @override
+  double startIn(double width, double mode) =>
+      theme.slotWidth * (mode - 1) + (theme.slotWidth - theme.checkSize) / 2;
+}
+
+/// Past the end of the message column.
+final class _TrailingCheck extends _CheckPlace {
+  const _TrailingCheck(super.theme, this.layout);
+
+  final ChatMessageThemeData layout;
+
+  @override
+  double startIn(double width, double mode) {
+    final margin = theme.checkTrailingMargin;
+    final slack = width.isFinite ? layout.endSlack(width) : 0.0;
+    return width -
+        theme.checkSize -
+        math.max(margin, slack - theme.checkSize - margin);
+  }
+}
+
+enum _RowPart { tint, body, check }
+
+/// A message with its selection's tint under it and the check beside it.
+class _SelectionRow
+    extends SlottedMultiChildRenderObjectWidget<_RowPart, RenderBox> {
+  const _SelectionRow({
+    required this.layout,
+    required this.direction,
+    required this.mode,
+    required this.moves,
+    required this.body,
+    required this.tint,
+    required this.check,
+  });
+
+  final _CheckPlace layout;
+  final TextDirection direction;
+  final double mode;
+
+  /// Whether the body moves by the check's slot in a view so wide.
+  final bool Function(double width) moves;
+  final Widget body;
+  final Widget? tint;
+  final Widget? check;
+
+  @override
+  Iterable<_RowPart> get slots => _RowPart.values;
+
+  @override
+  Widget? childForSlot(_RowPart slot) => switch (slot) {
+    _RowPart.tint => tint,
+    _RowPart.body => body,
+    _RowPart.check => check,
+  };
+
+  @override
+  _RenderSelectionRow createRenderObject(BuildContext context) =>
+      _RenderSelectionRow()..update(this);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderSelectionRow renderObject,
+  ) => renderObject.update(this);
+}
+
+class _RenderSelectionRow extends RenderBox
+    with SlottedContainerRenderObjectMixin<_RowPart, RenderBox> {
+  late _CheckPlace _layout;
+  late bool Function(double width) _moves;
+  TextDirection _direction = TextDirection.ltr;
+  double _mode = 0;
+
+  /// Only where things are painted follows the mode: no layout.
+  void update(_SelectionRow widget) {
+    _layout = widget.layout;
+    _mode = widget.mode;
+    _moves = widget.moves;
+    _direction = widget.direction;
+    markNeedsPaint();
+    markNeedsSemanticsUpdate();
+  }
+
+  RenderBox? get _body => childForSlot(_RowPart.body);
+  RenderBox? get _tint => childForSlot(_RowPart.tint);
+  RenderBox? get _check => childForSlot(_RowPart.check);
+
+  @override
+  Iterable<RenderBox> get children => [?_tint, ?_body, ?_check];
+
+  Offset _offsetOf(RenderBox child) {
+    final width = constraints.maxWidth;
+    final ltr = _direction == TextDirection.ltr;
+    if (identical(child, _body)) {
+      final way = _mode > 0 && _moves(width)
+          ? _layout.theme.slotWidth * _mode
+          : 0.0;
+      return Offset(ltr ? way : -way, 0);
+    }
+    if (identical(child, _check)) {
+      final start = _layout.startIn(size.width, _mode);
+      return Offset(
+        ltr ? start : size.width - start - child.size.width,
+        size.height - _CheckPlace.bottom - child.size.height,
+      );
+    }
+    return Offset.zero;
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) =>
+      _body?.getMinIntrinsicWidth(height) ?? 0;
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      _body?.getMaxIntrinsicWidth(height) ?? 0;
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      _body?.getMinIntrinsicHeight(width) ?? 0;
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      _body?.getMaxIntrinsicHeight(width) ?? 0;
+
+  @override
+  Size computeDryLayout(covariant BoxConstraints constraints) =>
+      _body?.getDryLayout(constraints) ?? constraints.smallest;
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) =>
+      _body?.getDistanceToActualBaseline(baseline);
+
+  @override
+  void performLayout() {
+    final body = _body;
+    body?.layout(constraints, parentUsesSize: true);
+    size = body?.size ?? constraints.smallest;
+    _tint?.layout(BoxConstraints.tight(size));
+    _check?.layout(
+      BoxConstraints(maxWidth: constraints.maxWidth),
+      parentUsesSize: true,
+    );
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (_tint case final tint?) context.paintChild(tint, offset);
+    if (_body case final body?) {
+      context.paintChild(body, offset + _offsetOf(body));
+    }
+    // On its way in it is past the row's start side.
+    if (_check case final check?) {
+      _clip.layer = context.pushClipRect(
+        needsCompositing,
+        offset,
+        Offset.zero & size,
+        (context, offset) =>
+            context.paintChild(check, offset + _offsetOf(check)),
+        oldLayer: _clip.layer,
+      );
+    } else {
+      _clip.layer = null;
+    }
+  }
+
+  final LayerHandle<ClipRectLayer> _clip = LayerHandle<ClipRectLayer>();
+
+  @override
+  void dispose() {
+    _clip.layer = null;
+    super.dispose();
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    final at = _offsetOf(child);
+    transform.translateByDouble(at.dx, at.dy, 0, 1);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    for (final child in [?_check, ?_body]) {
+      final hit = result.addWithPaintOffset(
+        offset: _offsetOf(child),
+        position: position,
+        hitTest: (result, local) => child.hitTest(result, position: local),
+      );
+      if (hit) return true;
+    }
+    return false;
   }
 }
 

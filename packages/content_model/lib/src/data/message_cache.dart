@@ -1,3 +1,4 @@
+import 'package:content_model/src/reactions/message_reactions.dart';
 import 'package:meta/meta.dart';
 
 /// The host's key of one chat in a [MessageCache]: any non-empty string the
@@ -14,13 +15,18 @@ extension type const CachedChatId(String value) implements String {}
 @immutable
 final class CachedMessage {
   /// A message [id] of its chat, by [sender], made at [createdAt] and last
-  /// changed at [updatedAt], whose other fields are [body].
+  /// changed at [updatedAt], whose other fields are [body], with its
+  /// [reactions] and whether its content was opened ([contentOpened]), and
+  /// when ([contentOpenedAt]).
   const CachedMessage({
     required this.id,
     required this.sender,
     required this.createdAt,
     required this.updatedAt,
     required this.body,
+    this.reactions,
+    this.contentOpened = false,
+    this.contentOpenedAt,
   });
 
   /// The message's id in its chat (sequential per chat).
@@ -38,6 +44,51 @@ final class CachedMessage {
   /// The rest of the message, in the host's encoding.
   final String body;
 
+  /// The message's reactions, or null when it has none.
+  ///
+  /// Beside [body], not in it: they change on their own, without a change
+  /// of the message ([updatedAt] stays). A write replaces the row whole, so
+  /// a host's row always carries the reactions the server gave with it.
+  final MessageReactions? reactions;
+
+  /// Whether the message's media was played or viewed: by the user when it
+  /// came in, by its receiver when the user sent it.
+  ///
+  /// Beside [body] for the same reason as [reactions]: it changes on its
+  /// own, by the message's id. A write replaces the row whole, so a host's
+  /// row always carries the flag the server gave with it.
+  final bool contentOpened;
+
+  /// When its content was opened, by the server's clock, or null while it was
+  /// not or when nobody said when. What stays for some seconds after it was
+  /// opened goes that long after this time, and at once without one.
+  final DateTime? contentOpenedAt;
+
+  /// This message with its content opened [at] a time. The first opening
+  /// counts: one opened already stays as it is.
+  CachedMessage withContentOpened({DateTime? at}) => CachedMessage(
+    id: id,
+    sender: sender,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+    body: body,
+    reactions: reactions,
+    contentOpened: true,
+    contentOpenedAt: contentOpened ? contentOpenedAt : at,
+  );
+
+  /// This message with [reactions] in place of its own.
+  CachedMessage withReactions(MessageReactions? reactions) => CachedMessage(
+    id: id,
+    sender: sender,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+    body: body,
+    reactions: reactions,
+    contentOpened: contentOpened,
+    contentOpenedAt: contentOpenedAt,
+  );
+
   // Equal instants are equal whatever their time zone: a cache gives back
   // the instant it kept, not the zone it was written in.
   @override
@@ -49,7 +100,11 @@ final class CachedMessage {
           createdAt.microsecondsSinceEpoch &&
       other.updatedAt.microsecondsSinceEpoch ==
           updatedAt.microsecondsSinceEpoch &&
-      other.body == body;
+      other.body == body &&
+      other.reactions == reactions &&
+      other.contentOpened == contentOpened &&
+      other.contentOpenedAt?.microsecondsSinceEpoch ==
+          contentOpenedAt?.microsecondsSinceEpoch;
 
   @override
   int get hashCode => Object.hash(
@@ -58,6 +113,9 @@ final class CachedMessage {
     createdAt.microsecondsSinceEpoch,
     updatedAt.microsecondsSinceEpoch,
     body,
+    reactions,
+    contentOpened,
+    contentOpenedAt?.microsecondsSinceEpoch,
   );
 
   // The body and the sender are user content: they stay out of logs.

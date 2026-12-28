@@ -8,7 +8,7 @@ void main() {
   const anchor = Rect.fromLTWH(8, 790, 44, 44);
   const size = Size(390, 844);
   const padding = EdgeInsets.only(top: 47);
-  const rest = 209.0;
+  const rest = 268.0;
 
   Rect sheet(WidgetTester tester) =>
       tester.getRect(find.byKey(const ValueKey('attach-sheet')));

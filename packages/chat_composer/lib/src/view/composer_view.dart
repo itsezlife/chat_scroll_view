@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
@@ -15,9 +16,11 @@ import 'package:chat_composer/src/spec/composer_header.dart';
 import 'package:chat_composer/src/spec/composer_panel.dart';
 import 'package:chat_composer/src/spec/composer_spec.dart';
 import 'package:chat_composer/src/view/composer_access_panel.dart';
+import 'package:chat_composer/src/view/composer_action_presses.dart';
 import 'package:chat_composer/src/view/composer_button.dart';
 import 'package:chat_composer/src/view/composer_field.dart';
 import 'package:chat_composer/src/view/composer_header_strip.dart';
+import 'package:chat_composer/src/view/composer_island_style.dart';
 import 'package:chat_composer/src/view/composer_length_counter.dart';
 import 'package:chat_composer/src/view/composer_metrics.dart';
 import 'package:chat_composer/src/view/composer_primary_style.dart';
@@ -28,6 +31,8 @@ import 'package:composer_editable/composer_editable.dart'
     show ExtendedEditableTextState, ProcessTextQueryCache;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show Material, MaterialType;
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/services.dart' show BinaryMessenger, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
@@ -127,6 +132,9 @@ class ComposerView extends StatefulWidget {
     this.accessAction,
     this.deniedForms,
     this.capabilities,
+    this.island = const ComposerIslandStyle(),
+    this.trailing,
+    this.wrapField,
     super.key,
   });
 
@@ -152,6 +160,18 @@ class ComposerView extends StatefulWidget {
   /// sees, and a field that mounts later costs no platform call.
   static BinaryMessenger shareTextActions(BinaryMessenger platform) =>
       ProcessTextQueryCache(platform);
+
+  /// The island's measures; the chat's own unless the host gives others.
+  final ComposerIslandStyle island;
+
+  /// The host's own widget at the row's end, inside the island and on its
+  /// bottom line: a button an [ActionDescriptor] does not draw. It is laid
+  /// out in the row, so the text ends before it. Null for none.
+  final Widget? trailing;
+
+  /// Puts a widget of the host's around the text field alone, such as a fade;
+  /// it stays the same field with it. Null for none.
+  final ComposerFieldWrap? wrapField;
 
   /// The input state: text, focus, selection, soft keyboard mode. Its
   /// `extent` and `fieldHeight` receive what the view measures.
@@ -260,6 +280,9 @@ class ComposerView extends StatefulWidget {
   State<ComposerView> createState() => _ComposerViewState();
 }
 
+/// Puts a widget of the host's around the composer's text [field].
+typedef ComposerFieldWrap = Widget Function(BuildContext context, Widget field);
+
 class _ComposerViewState extends State<ComposerView>
     with TickerProviderStateMixin {
   // 0 hidden, 1 revealed; the controller value is already curved.
@@ -277,8 +300,8 @@ class _ComposerViewState extends State<ComposerView>
   // Whether the next field built takes focus: true until the first one is.
   late var _autofocusPending = widget.autofocus;
 
-  double _rowFrom = ComposerMetrics.islandHeight;
-  double _rowTo = ComposerMetrics.islandHeight;
+  late double _rowFrom = widget.island.height;
+  late double _rowTo = widget.island.height;
   var _rowLaidOut = false;
 
   late final Map<Type, Action<Intent>> _intentActions = {
@@ -348,6 +371,12 @@ class _ComposerViewState extends State<ComposerView>
     if (!identical(oldWidget.capabilities, widget.capabilities) ||
         oldWidget.deniedForms != widget.deniedForms) {
       _bind();
+    }
+    // The handles and the menu are over the row, not in it.
+    if (_fieldIsCovered && oldWidget.spec.panel == ComposerPanelId.text) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _controller.hideSelectionUi();
+      });
     }
     _syncHeader();
   }
@@ -438,6 +467,7 @@ class _ComposerViewState extends State<ComposerView>
 
   @override
   void dispose() {
+    _presses.dispose();
     _controller.slowMode.removeListener(_onSlowModeState);
     _controller.capabilities.removeListener(_onCapabilities);
     unawaited(_slowModeEdges?.cancel());
@@ -477,13 +507,12 @@ class _ComposerViewState extends State<ComposerView>
   // --- Row height ---
 
   double get _rowHeight =>
-      lerpDouble(_rowFrom, _rowTo, _rowProgress.value) ??
-      ComposerMetrics.islandHeight;
+      lerpDouble(_rowFrom, _rowTo, _rowProgress.value) ?? widget.island.height;
 
   void _onRowMeasured(Size size) {
     if (!mounted) return;
-    final target = size.height < ComposerMetrics.islandHeight
-        ? ComposerMetrics.islandHeight
+    final target = size.height < widget.island.height
+        ? widget.island.height
         : size.height;
 
     // The first layout sets the height at once. It must run before the
@@ -521,12 +550,42 @@ class _ComposerViewState extends State<ComposerView>
 
   bool _usable(ActionDescriptor action) =>
       _spec.enabled &&
-      action.isTappable &&
+      (action.isTappable || action.takesPointer) &&
       !(action.primary && (_spec.busy || _controller.isSendDisabledBySlowMode));
 
   bool get _overBudget {
     final limit = _messageLengthLimit;
     return limit != null && widget.controller.length > limit;
+  }
+
+  void _activate(ActionDescriptor action) {
+    if (_presses.isHeld(action.id) || _refuses(action)) return;
+    action.onTap?.call();
+  }
+
+  // The presses under way on the actions that take the raw pointer.
+  final ComposerActionPresses _presses = ComposerActionPresses();
+
+  void _press(ActionDescriptor action, PointerDownEvent event) {
+    final handler = action.onPointer;
+    if (handler == null || _refuses(action)) return;
+    _presses.start(action.id, event, handler);
+  }
+
+  // The raw handlers of the actions that react now, by id.
+  Map<String, ValueChanged<PointerEvent>> _pointerHandlers() => {
+    for (final placement in ActionPlacement.values)
+      for (final action in _rowActions(placement))
+        action.id: ?_pointerHandler(action),
+  };
+
+  ValueChanged<PointerEvent>? _pointerHandler(ActionDescriptor action) {
+    if (!_usable(action) || _controller.isHeldBySlowMode(action)) return null;
+    return switch (action.capability) {
+      final capability? when _controller.actionDenial(capability) != null =>
+        null,
+      _ => action.onPointer,
+    };
   }
 
   // The primary action is the send: over the budget it is refused, with the
@@ -535,9 +594,10 @@ class _ComposerViewState extends State<ComposerView>
   //
   // In slow mode a send during the wait is refused first: the text stays
   // and the controller reports the attempt.
-  void _activate(ActionDescriptor action) {
-    if (action.primary && _controller.refuseEarlySend()) return;
-    if (action.primary && _overBudget) {
+  bool _refuses(ActionDescriptor action) {
+    if (!action.primary) return false;
+    if (_controller.refuseEarlySend()) return true;
+    if (_overBudget) {
       final duration = ChromeMotionScope.of(
         context,
       ).durationOf(MotionRole.release);
@@ -546,9 +606,9 @@ class _ComposerViewState extends State<ComposerView>
           ..duration = duration
           ..forward(from: 0);
       }
-      return;
+      return true;
     }
-    action.onTap?.call();
+    return false;
   }
 
   Widget _button(ActionDescriptor action) {
@@ -575,6 +635,10 @@ class _ComposerViewState extends State<ComposerView>
     );
   }
 
+  // A button is as tall as an action, and no taller than the island.
+  double get _actionHeight =>
+      math.min(ComposerMetrics.actionSize, widget.island.height);
+
   ComposerButton _face(
     ActionDescriptor action, {
     required bool enabled,
@@ -587,9 +651,16 @@ class _ComposerViewState extends State<ComposerView>
     text: text,
     semanticLabel: semanticLabel ?? action.semanticLabel,
     semanticHint: semanticHint,
-    onTap: action.primary && action.onTap != null
-        ? () => _activate(action)
-        : action.onTap,
+    onTap: switch (action.onTap) {
+      null => null,
+      _ when action.primary => () => _activate(action),
+      _ when _presses.isHeld(action.id) => () => _activate(action),
+      final onTap => onTap,
+    },
+    onPointerDown: action.onPointer == null
+        ? null
+        : (event) => _press(action, event),
+    showsPress: action.showsPress,
     enabled: enabled,
     primary: action.primary,
     primaryStyle: widget.primaryStyle,
@@ -597,6 +668,7 @@ class _ComposerViewState extends State<ComposerView>
     fill: action.fill,
     onFill: action.onFill,
     iconSize: action.iconSize ?? ComposerMetrics.actionIconSize,
+    height: _actionHeight,
     active: action.active,
   );
 
@@ -655,6 +727,7 @@ class _ComposerViewState extends State<ComposerView>
         fill: action.fill,
         onFill: action.onFill,
         iconSize: action.iconSize ?? ComposerMetrics.actionIconSize,
+        height: _actionHeight,
       ),
     );
     final wrap = action.wrap;
@@ -665,48 +738,97 @@ class _ComposerViewState extends State<ComposerView>
     );
   }
 
-  Widget _panel(BuildContext context) {
+  // Whether the text field is in the row under a panel of the host's.
+  bool get _fieldIsCovered =>
+      _spec.keepsField &&
+      _capabilities.accessPanel == null &&
+      _spec.panel != ComposerPanelId.text;
+
+  // The field stays the same one under a panel that covers it, so its focus
+  // and its input connection stay too.
+  Widget _rowPanel(BuildContext context) {
     final panel = _panelId;
+    final isText = panel == ComposerPanelId.text;
+    final covered = _fieldIsCovered;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        if (isText || covered)
+          KeyedSubtree(
+            key: ValueKey<String>(ComposerPanelId.text.value),
+            child: CoveredBox(
+              covered: covered,
+              child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                includeSemantics: false,
+                descendantsAreTraversable: !covered,
+                child: Builder(
+                  builder: (context) {
+                    final field = _textPanel(context);
+                    return widget.wrapField?.call(context, field) ?? field;
+                  },
+                ),
+              ),
+            ),
+          ),
+        if (!isText)
+          KeyedSubtree(
+            key: ValueKey<String>(panel.value),
+            child: _PanelReach(
+              beyond: _rowInset,
+              child: _panel(context, panel),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _textPanel(BuildContext context) {
     final capabilities = _capabilities;
-    if (panel == ComposerPanelId.text) {
-      final autofocus = _autofocusPending;
-      _autofocusPending = false;
-      final textDenial = capabilities.textDenial;
-      final locked = textDenial != null;
-      final field = ComposerField(
-        controller: _controller,
-        enabled: _spec.enabled && !locked,
-        autofocus: autofocus,
-        formatting: _spec.formatting,
-        linkPrompt: _spec.linkPrompt,
-        backPriority: _spec.backPriority,
-        spellChecker: _spec.spellChecker,
-        menuPolicy: widget.menuPolicy,
-        onTap: widget.onFieldTap,
-        onPointerDown: widget.onFieldPointerDown,
-        onPointerEnd: widget.onFieldPointerEnd,
-        startInset: _spec.visibleActions(ActionPlacement.leading).isEmpty
-            ? widget.fieldStartInset
-            : 0,
-        hintFontSize: widget.hintFontSize,
-        hintText:
-            capabilities.lockedHint ??
-            _countdownHint(_slowState) ??
-            widget.hintText,
-        hintMaxLines: widget.hintMaxLines,
-        hintIcon: locked && _deniedForms.lockedFieldGlyph
-            ? ChromeIconId.lock
-            : null,
-      );
-      return switch (textDenial) {
-        null => field,
-        final DenialReason reason => _lockedField(
-          field,
-          reason,
-          capabilities.lockedHint,
-        ),
-      };
-    }
+    // Not under a panel: what covers the field has the focus to itself.
+    final autofocus = _autofocusPending && !_fieldIsCovered;
+    _autofocusPending = false;
+    final textDenial = capabilities.textDenial;
+    final locked = textDenial != null;
+    final field = ComposerField(
+      layout: ComposerFieldLayout.island(widget.island),
+      controller: _controller,
+      enabled: _spec.enabled && !locked,
+      autofocus: autofocus,
+      formatting: _spec.formatting,
+      linkPrompt: _spec.linkPrompt,
+      backPriority: _spec.backPriority,
+      spellChecker: _spec.spellChecker,
+      menuPolicy: widget.menuPolicy,
+      onTap: widget.onFieldTap,
+      onPointerDown: widget.onFieldPointerDown,
+      onPointerEnd: widget.onFieldPointerEnd,
+      startInset: _spec.visibleActions(ActionPlacement.leading).isEmpty
+          ? widget.fieldStartInset
+          : 0,
+      hintFontSize: widget.hintFontSize,
+      hintText:
+          capabilities.lockedHint ??
+          _countdownHint(_slowState) ??
+          widget.hintText,
+      hintMaxLines: widget.hintMaxLines,
+      hintIcon: locked && _deniedForms.lockedFieldGlyph
+          ? ChromeIconId.lock
+          : null,
+    );
+    return switch (textDenial) {
+      null => field,
+      final DenialReason reason => _lockedField(
+        field,
+        reason,
+        capabilities.lockedHint,
+      ),
+    };
+  }
+
+  Widget _panel(BuildContext context, ComposerPanelId panel) {
+    final capabilities = _capabilities;
     final built =
         widget.panelResolver?.call(context, panel) ??
         switch (capabilities.accessPanel) {
@@ -722,9 +844,7 @@ class _ComposerViewState extends State<ComposerView>
     );
     // A short panel centres in the island height; a taller one sets it.
     return ConstrainedBox(
-      constraints: const BoxConstraints(
-        minHeight: ComposerMetrics.islandHeight,
-      ),
+      constraints: BoxConstraints(minHeight: widget.island.height),
       child: Align(child: built),
     );
   }
@@ -786,6 +906,8 @@ class _ComposerViewState extends State<ComposerView>
     final safeBottom =
         widget.safeAreaBottom ?? MediaQuery.viewPaddingOf(context).bottom;
 
+    _presses.keep(_pointerHandlers());
+
     // Built outside the animation builder so animation ticks do not remount
     // the field and lose focus or the input connection.
     final row = Row(
@@ -793,14 +915,14 @@ class _ComposerViewState extends State<ComposerView>
       children: [
         for (final action in _rowActions(ActionPlacement.leading))
           _button(action),
+        // Keyed, so it is the same one whichever actions stand beside it.
         Expanded(
-          child: KeyedSubtree(
-            key: ValueKey<String>(_panelId.value),
-            child: _panel(context),
-          ),
+          key: const ValueKey<String>('row-panel'),
+          child: _rowPanel(context),
         ),
         for (final action in _rowActions(ActionPlacement.trailing))
           _button(action),
+        ?widget.trailing,
       ],
     );
 
@@ -813,8 +935,8 @@ class _ComposerViewState extends State<ComposerView>
           constraints: BoxConstraints(maxWidth: widget.maxWidth),
           child: Padding(
             padding: EdgeInsetsDirectional.only(
-              start: ComposerMetrics.islandSideGap,
-              end: ComposerMetrics.islandSideGap,
+              start: widget.island.sideGap,
+              end: widget.island.sideGap,
               top: ComposerMetrics.islandTopGap,
               bottom: ComposerMetrics.islandBottomGap + safeBottom,
             ),
@@ -830,7 +952,7 @@ class _ComposerViewState extends State<ComposerView>
                       GlassSurface(
                         key: widget.islandKey,
                         material: GlassMaterial.island,
-                        cornerRadius: ComposerMetrics.islandRadius,
+                        cornerRadius: widget.island.radius,
                         child: AnimatedBuilder(
                           animation: Listenable.merge([_reveal, _rowProgress]),
                           child: row,
@@ -840,7 +962,7 @@ class _ComposerViewState extends State<ComposerView>
                               if (_shownHeader case final header?)
                                 RevealBox(
                                   progress: _reveal.value,
-                                  extent: ComposerMetrics.headerHeight,
+                                  extent: ComposerHeaderStrip.heightOf(header),
                                   child: ComposerHeaderStrip(header: header),
                                 ),
                               DrivenHeightBox(
@@ -864,7 +986,7 @@ class _ComposerViewState extends State<ComposerView>
                           when _capabilities.offersActions)
                         PositionedDirectional(
                           end: _rowInset,
-                          bottom: ComposerMetrics.actionSize,
+                          bottom: _actionHeight,
                           width: ComposerLengthCounter.width,
                           height: ComposerLengthCounter.height,
                           child: ComposerLengthCounter(
@@ -886,6 +1008,28 @@ class _ComposerViewState extends State<ComposerView>
   }
 }
 
+/// Gives [child] the row's inset at both sides too: a panel is measured from
+/// the island's sides, not from its buttons.
+class _PanelReach extends StatelessWidget {
+  const _PanelReach({required this.beyond, required this.child});
+
+  final double beyond;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final width = constraints.maxWidth + 2 * beyond;
+      return OverflowBox(
+        minWidth: width,
+        maxWidth: width,
+        fit: OverflowBoxFit.deferToChild,
+        child: child,
+      );
+    },
+  );
+}
+
 class _SubmitAction extends Action<SubmitComposerIntent> {
   _SubmitAction(this._state);
 
@@ -895,7 +1039,9 @@ class _SubmitAction extends Action<SubmitComposerIntent> {
     // No send while a write-access panel replaces the row.
     if (!_state._capabilities.offersActions) return null;
     final primary = _state._spec.primaryAction;
-    if (primary == null || !_state._usable(primary)) return null;
+    if (primary == null || !primary.isTappable || !_state._usable(primary)) {
+      return null;
+    }
     return primary;
   }
 

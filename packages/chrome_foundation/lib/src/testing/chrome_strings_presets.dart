@@ -1,4 +1,8 @@
+import 'package:chrome_foundation/src/strings/attach_box_strings.dart';
+import 'package:chrome_foundation/src/strings/attach_drop_strings.dart';
+import 'package:chrome_foundation/src/strings/attach_files_strings.dart';
 import 'package:chrome_foundation/src/strings/attach_strings.dart';
+import 'package:chrome_foundation/src/strings/attach_timer_strings.dart';
 import 'package:chrome_foundation/src/strings/bulletin_strings.dart';
 import 'package:chrome_foundation/src/strings/chat_list_strings.dart';
 import 'package:chrome_foundation/src/strings/chrome_strings.dart';
@@ -7,12 +11,21 @@ import 'package:chrome_foundation/src/strings/connection_strings.dart';
 import 'package:chrome_foundation/src/strings/draft_options_strings.dart';
 import 'package:chrome_foundation/src/strings/edit_menu_strings.dart';
 import 'package:chrome_foundation/src/strings/formatting_strings.dart';
+import 'package:chrome_foundation/src/strings/full_player_strings.dart';
 import 'package:chrome_foundation/src/strings/media_strings.dart';
 import 'package:chrome_foundation/src/strings/notification_strings.dart';
 import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
 import 'package:chrome_foundation/src/strings/panel_strings.dart';
+import 'package:chrome_foundation/src/strings/player_control_strings.dart';
+import 'package:chrome_foundation/src/strings/player_strings.dart';
 import 'package:chrome_foundation/src/strings/presence_strings.dart';
+import 'package:chrome_foundation/src/strings/reaction_strings.dart';
+import 'package:chrome_foundation/src/strings/record_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
+import 'package:chrome_foundation/src/strings/sound_picker_strings.dart';
+import 'package:chrome_foundation/src/strings/spent_media_strings.dart';
+import 'package:chrome_foundation/src/strings/veiled_media_strings.dart';
+import 'package:chrome_foundation/src/strings/view_once_strings.dart';
 
 /// English and Russian [ChromeStrings] for tests and demos.
 ///
@@ -219,6 +232,7 @@ abstract final class ChromeStringsPresets {
     attach: AttachStrings(
       discardSelectionTitle: 'Discard selection?',
       libraryHighQuality: 'HD',
+      libraryEdited: 'edited',
       discardSelectionMessage: 'Do you want to close the attach menu?',
       discardSelectionConfirm: 'Discard',
       discardSelectionKeep: 'Cancel',
@@ -236,6 +250,7 @@ abstract final class ChromeStringsPresets {
       sendWhenOnline: 'Send when online',
       captionAbove: 'Move caption up',
       captionBelow: 'Move caption down',
+      showPreview: 'Show preview',
       openExternal: 'Open in external app',
       sendAsFile: 'Send as file',
       sendAsFiles: 'Send as files',
@@ -253,13 +268,56 @@ abstract final class ChromeStringsPresets {
       libraryNoAccess: 'Allow access to your photos and videos',
       libraryAllowAccess: 'Allow access',
       libraryEmpty: 'No photos or videos',
+      libraryFailed: "Couldn't load your photos and videos",
+      libraryRetry: 'Try again',
       chooseFromGallery: 'Choose from Gallery',
       chooseFromFiles: 'Choose from Files',
       recentFiles: 'Recent files',
+      files: AttachFilesStrings(
+        title: 'Select File',
+        back: 'Back',
+        search: 'Search',
+        clearSearch: 'Clear',
+        closeSearch: 'Close search',
+        sortByDate: 'Sort by date',
+        sortByName: 'Sort by name',
+        storage: (title: 'Internal Storage', text: 'Browse your file system'),
+        removable: (title: 'SD Card', text: 'Browse the external storage'),
+        appFolder: (title: 'App Folder', text: "Browse the app's files"),
+        gallery: (title: 'Gallery', text: 'Send images without compression'),
+        folder: 'Folder',
+        pickedElsewhere: 'Selected files',
+        sentFiles: 'Recently sent files',
+        filesByName: 'Files A–Z',
+        loading: 'Loading files',
+        noFiles: (
+          title: 'No recent files',
+          text: 'Files you send will appear here.',
+        ),
+        emptyFolder: (title: 'Empty folder', text: 'There are no files here.'),
+        noResultsTitle: 'No results',
+        noResultsText: (query) => 'There were no results for “$query”.',
+        searchFailedTitle: 'Search failed',
+        searchFailedText: 'Try again later.',
+        noAccessTitle: 'No access',
+        accessNeeded: 'Allow access to browse these files.',
+        accessDenied: 'Access was denied. Allow it in the system settings.',
+        accessGone: 'This storage is no longer available.',
+        byte: 'B',
+        kilobyte: 'KB',
+        megabyte: 'MB',
+        gigabyte: 'GB',
+        decimalMark: '.',
+        date: _numericDate,
+      ),
       sendPhoto: 'Send photo',
       sendVideo: 'Send video',
       sendFile: 'Send file',
       sendGif: 'Send GIF',
+      replacePhoto: 'Replace with photo',
+      replaceVideo: 'Replace with video',
+      replaceFile: 'Replace with file',
+      replaceGif: 'Replace with GIF',
       groupItems: 'Group items',
       sendAsDocuments: 'Send as documents',
       remember: 'Remember',
@@ -269,12 +327,50 @@ abstract final class ChromeStringsPresets {
       replaceItem: 'Replace',
       editItem: 'Edit',
       setTimer: 'Self-destruct timer',
+      timer: AttachTimerStrings(
+        about: 'Choose how long the media will be kept after opening.',
+        once: 'View once',
+        seconds: (seconds) => '$seconds seconds',
+        never: 'Do not delete',
+        custom: 'Custom time…',
+        customSeconds: (seconds) => 'Custom time ($seconds s)',
+        photoOnce: 'Photo set to view once.',
+        videoOnce: 'Video set to view once.',
+        photoSeconds: (seconds) =>
+            'Photo will be deleted $seconds seconds after opening.',
+        videoSeconds: (seconds) =>
+            'Video will be deleted $seconds seconds after opening.',
+        photoKept: 'Photo will be kept.',
+        videoKept: 'Video will be kept.',
+      ),
       sendAsMedia: 'Send as media',
       groupAll: 'Group all media',
       ungroupAll: 'Ungroup all media',
-      dropAsFiles: 'Drop files here to send them without compression',
-      dropAsMedia: 'Drop files here to send them in a quick way',
-      dropAdd: 'Add items',
+      box: const AttachBoxStrings(
+        sendAsDocument: 'Send as a document',
+        renameFile: 'Rename',
+        renameTitle: 'Rename file',
+        editCaption: 'Edit caption',
+        save: 'Save',
+        editHint: 'Click the photo to edit it.',
+        oneFile: 'A message being edited takes one file.',
+      ),
+      drop: AttachDropStrings(
+        imagesHere: 'Drop images here',
+        photosHere: 'Drop photos here',
+        mediaHere: 'Drop photos and videos',
+        filesHere: 'Drop files here',
+        folderHere: 'Drop folder here',
+        toSendUncompressed: 'to send them without compression',
+        toSendQuick: 'to send them in a quick way',
+        toSendAsMedia: 'to send them as media files',
+        toSendAsFiles: 'to send them as documents',
+        toSendFolderFiles: 'to send all its files',
+        filesHereToSend: 'Drop files here to send them',
+        quickly: 'in a quick way',
+        uncompressed: 'without compression',
+        addItems: (n) => n == 1 ? 'Add item' : 'Add items',
+      ),
       photosSelected: (n) => '$n photos selected',
       filesSelected: (n) => '$n files selected',
       sendPhotos: (n) => 'Send $n Photos',
@@ -338,6 +434,16 @@ abstract final class ChromeStringsPresets {
       fileDownload: 'DOWNLOAD',
       fileOpenWith: 'OPEN WITH',
       fileCancel: 'CANCEL',
+      voiceKind: 'Voice message',
+      speedAction: (speed) => 'Playback speed: $speed',
+      unlistened: 'Not played',
+      transcribeAction: 'Show transcription',
+      closeTranscriptAction: 'Hide transcription',
+      transcriptEmpty: 'No words recognized.',
+      transcriptFailed: 'Could not transcribe.',
+      transcriptTooLong: 'This recording is too long to transcribe.',
+      roundKind: 'Video message',
+      scanSeconds: (seconds) => '$seconds sec.',
     ),
     connection: const ConnectionStrings(
       waitingForNetwork: 'Waiting for network…',
@@ -386,6 +492,19 @@ abstract final class ChromeStringsPresets {
       album: 'Album',
       photos: (count) => count == 1 ? '1 photo' : '$count photos',
       media: (count) => '$count media',
+      veiled: VeiledMediaStrings(
+        photo: 'Self-destructing photo',
+        video: 'Self-destructing video',
+        voice: 'One-time voice message',
+        round: 'One-time video message',
+        seconds: (seconds) => '${seconds}s',
+      ),
+      spent: const SpentMediaStrings(
+        photo: 'Photo has expired',
+        video: 'Video has expired',
+        voice: 'Expired voice message',
+        round: 'Expired video message',
+      ),
       header: const ChatListHeaderStrings(
         title: 'Chats',
         search: 'Search',
@@ -570,6 +689,230 @@ abstract final class ChromeStringsPresets {
       other: 'Other',
       bannerHint: 'Opens the chat',
     ),
+    reaction: ReactionStrings(
+      picker: 'Reactions',
+      expand: 'More reactions',
+      recentlyUsed: 'Recently used',
+      popular: 'Popular',
+      nothingFound: 'No reactions found',
+      reactions: (count) => count == 1 ? '1 reaction' : '$count reactions',
+      everyone: 'Everyone',
+      back: 'Back',
+      loadFailed: "Couldn't load. Tap to retry",
+      todayAt: (time) => 'today at $time',
+      yesterdayAt: (time) => 'yesterday at $time',
+      dateAt: (date, time) => '$date at $time',
+      unread: (count) =>
+          count == 1 ? '1 unread reaction' : '$count unread reactions',
+      readAll: 'Read all reactions',
+    ),
+    record: RecordStrings(
+      slideToCancel: 'Slide to cancel',
+      releaseToSend: 'Release outside this field to cancel',
+      cancel: 'Cancel',
+      pause: 'Pause',
+      resume: 'Resume',
+      recording: (time) => 'Recording, $time',
+      voiceKind: 'Voice Message',
+      roundKind: 'Video Message',
+      holdForVoice: 'Hold to record audio. Tap to switch to video.',
+      holdForRound: 'Hold to record video. Tap to switch to audio.',
+      holdForVoiceOnly: 'Hold to record audio.',
+      holdForRoundOnly: 'Hold to record video.',
+      switchCamera: 'Switch camera',
+      flashOn: 'Turn the flash on',
+      flashOff: 'Turn the flash off',
+      delete: 'Delete',
+      trimStart: 'Start of the recording',
+      trimEnd: 'End of the recording',
+      play: 'Play recording',
+      slideToLock: 'Slide up to lock recording',
+      pauseHint: 'Pause to trim or replay',
+      viewOnce: 'Play once',
+      viewOnceHint: 'Tap to set this message to Play Once.',
+      viewOnceVoiceOn: 'The recipient will be able to listen to it only once.',
+      viewOnceRoundOn: 'The recipient will be able to play it only once.',
+      discardVoiceTitle: 'Discard Voice Message',
+      discardVoiceText:
+          'Are you sure you want to stop recording and discard your voice message?',
+      discardVoiceTakeText:
+          'Are you sure you want to discard your recorded voice message?',
+      discardRoundTitle: 'Discard Video Message',
+      discardRoundText:
+          'Are you sure you want to stop recording and discard your video message?',
+      discardRoundTakeText:
+          'Are you sure you want to discard your recorded video message?',
+      discard: 'Discard',
+      goOn: 'Continue',
+      stopTitle: 'Stop Recording',
+      stopText: 'Your recording will be kept in this chat until you return.',
+      stop: 'Stop',
+      trimTitle: 'Trim to selected range?',
+      trimText:
+          'Audio outside that range will be discarded, and recording will start immediately.',
+      trimConfirm: 'OK',
+      listening: 'Listening…',
+      noWords: 'No text recognized',
+      sendAsText: 'Send as text',
+    ),
+    player: PlayerStrings(
+      you: 'You',
+      voiceKind: 'Voice message',
+      roundKind: 'Video message',
+      unknownTitle: 'Unknown title',
+      unknownPerformer: 'Unknown artist',
+      sentAt: (sentAt, {required now, required use24h}) => _sentAt(
+        sentAt,
+        now: now,
+        time: 'at ${_clockTime(sentAt, use24h: use24h)}',
+        yesterday: 'yesterday',
+        months: _englishShortMonths,
+      ),
+      normalSpeed: 'Audio will play at normal speed.',
+      doubleSpeed: 'Audio will play two times faster.',
+      speed: (speed) => 'Audio will play at ${speed}x speed.',
+      holdForSpeeds: 'Long tap for more speed values.',
+    ),
+    fullPlayer: FullPlayerStrings(
+      title: 'Music',
+      back: 'Back',
+      search: 'Search',
+      searchHint: 'Search',
+      clearSearch: 'Clear',
+      nothingFound: 'No music found',
+      listFailed: "Couldn't load more",
+      retryList: 'Try again',
+      more: 'More options',
+      forward: 'Forward',
+      share: 'Share',
+      save: 'Save to music',
+      showInChat: 'Show in chat',
+      cast: 'Play on another device',
+      showCover: 'Show cover',
+      closeCover: 'Close cover',
+      nothingFoundFor: (query) => 'There is no music that matches “$query”.',
+      castingTo: (device) => 'Playing on $device',
+    ),
+    soundPicker: SoundPickerStrings(
+      title: 'Notification sound',
+      back: 'Back',
+      close: 'Close',
+      save: 'Save',
+      cancel: 'Cancel',
+      choose: 'Choose your tone',
+      ownTones: 'Your tones',
+      appTones: 'Alert tones',
+      systemTones: 'System tones',
+      none: 'No sound',
+      standard: 'Default',
+      upload: 'Upload sound',
+      uploadHint:
+          'Press and hold a short voice message or MP3 file in a chat and '
+          'choose “Save for notifications”. It will appear here.',
+      saveHint:
+          'Right click on a short voice message or MP3 file in a chat and '
+          'choose “Save for notifications”. It will appear here.',
+      volume: 'Volume',
+      listFailed: "Couldn't load your tones",
+      retryList: 'Try again',
+      delete: 'Delete',
+      share: 'Share',
+      selected: (count) => '$count selected',
+      deleteTitle: (count) =>
+          count == 1 ? 'Delete tone' : 'Delete $count tones',
+      deleteText: (name) => name == null
+          ? 'Do you want to delete these notification sounds?'
+          : 'Do you want to delete “$name”?',
+      wrongType: "This file can't be a tone. Please choose an MP3 file.",
+      tooLarge: (bytes) =>
+          'The file is too large. It must be under ${bytes ~/ 1024} KB.',
+      tooLong: (longest) =>
+          'The file is too long. It must be under ${longest.inSeconds} seconds.',
+      tooMany: (most) =>
+          'You have $most tones already. Please delete one first.',
+      addFailed: "Couldn't add the sound. Please try again.",
+      removeFailed: "Couldn't delete the sound. Please try again.",
+    ),
+    viewOnce: ViewOnceStrings(
+      voiceHint: 'This voice message can only be played once.',
+      roundHint: 'This video message can only be played once.',
+      photoHint: 'This photo can only be viewed once.',
+      videoHint: 'This video can only be viewed once.',
+      sentVoiceHint: (name) =>
+          'This message will disappear once $name plays it once.',
+      sentRoundHint: (name) =>
+          'This video message will disappear once $name plays it once.',
+      sentPhotoHint: (name) =>
+          'This photo will disappear after $name views it once.',
+      sentVideoHint: (name) =>
+          'This video will disappear after $name views it once.',
+      close: 'Close',
+      closeAndDelete: 'Delete and Close',
+      closeVoiceTitle: 'Close Voice Message',
+      closeVoiceText:
+          'Are you sure you want to stop listening and delete voice message?',
+      closeRoundTitle: 'Close Video Message',
+      closeRoundText:
+          'Are you sure you want to stop watching and delete video message?',
+      goOn: 'Continue',
+      delete: 'Delete',
+      soundOff: 'Please turn on the sound first.',
+      screenRecorded:
+          "You can't play this message while the screen is being recorded.",
+      voiceElsewhere: (name) =>
+          '$name sent you a voice message that plays once. Please open it on '
+          'your phone.',
+      roundElsewhere: (name) =>
+          '$name sent you a video message that plays once. Please open it on '
+          'your phone.',
+      photoElsewhere: (name) =>
+          '$name sent you a self-destructing photo. Please view it on your phone.',
+      videoElsewhere: (name) =>
+          '$name sent you a self-destructing video. Please view it on your phone.',
+      veiled: VeiledMediaStrings(
+        photo: 'Self-destructing photo',
+        video: 'Self-destructing video',
+        voice: 'One-time voice message',
+        round: 'One-time video message',
+        seconds: (seconds) => '${seconds}s',
+      ),
+      spent: const SpentMediaStrings(
+        photo: 'Photo has expired',
+        video: 'Video has expired',
+        voice: 'Expired voice message',
+        round: 'Expired video message',
+      ),
+    ),
+    playerControls: PlayerControlStrings(
+      play: 'Play',
+      pause: 'Pause',
+      retry: 'Try again',
+      close: 'Close player',
+      previous: 'Previous',
+      next: 'Next',
+      open: 'Open what is playing',
+      position: 'Position',
+      volume: 'Volume',
+      mute: 'Mute',
+      unmute: 'Unmute',
+      repeatOff: 'Repeat: off',
+      repeatAll: 'Repeat: all',
+      repeatOne: 'Repeat: one',
+      order: 'Order',
+      reversed: 'Reverse order',
+      shuffled: 'Shuffle',
+      speedSlider: 'Speed',
+      speedButton: (speed) => 'Speed: ${speed}x',
+      speedStep: (speed) => switch (speed) {
+        0.5 => 'Slow',
+        1 => 'Normal',
+        1.2 => 'Medium',
+        1.5 => 'Fast',
+        1.7 => 'Very fast',
+        2 => 'Super fast',
+        _ => null,
+      },
+    ),
     semantics: SemanticsStrings(
       panelOpened: 'Panel opened',
       panelClosed: 'Panel closed',
@@ -584,6 +927,11 @@ abstract final class ChromeStringsPresets {
       variantsAction: 'Show variants',
       categoryStripLabel: 'Categories',
       stickerPackStripLabel: 'Sticker packs',
+      reactionChip: (reaction, count, {required mine}) =>
+          '${switch (reaction) {
+            final emoji? => 'reaction $emoji',
+            null => 'custom reaction',
+          }}, $count${mine ? ', chosen by you' : ''}',
     ),
   );
 
@@ -783,6 +1131,7 @@ abstract final class ChromeStringsPresets {
     attach: AttachStrings(
       discardSelectionTitle: 'Отменить выбор?',
       libraryHighQuality: 'HD',
+      libraryEdited: 'изменено',
       discardSelectionMessage: 'Закрыть меню вложений?',
       discardSelectionConfirm: 'Отменить',
       discardSelectionKeep: 'Назад',
@@ -800,6 +1149,7 @@ abstract final class ChromeStringsPresets {
       sendWhenOnline: 'Отправить, когда будет в сети',
       captionAbove: 'Подпись сверху',
       captionBelow: 'Подпись снизу',
+      showPreview: 'Показать предпросмотр',
       openExternal: 'Открыть во внешнем приложении',
       sendAsFile: 'Отправить как файл',
       sendAsFiles: 'Отправить как файлы',
@@ -817,13 +1167,56 @@ abstract final class ChromeStringsPresets {
       libraryNoAccess: 'Разрешите доступ к фото и видео',
       libraryAllowAccess: 'Разрешить',
       libraryEmpty: 'Нет фото и видео',
+      libraryFailed: 'Не удалось загрузить фото и видео',
+      libraryRetry: 'Повторить',
       chooseFromGallery: 'Выбрать из галереи',
       chooseFromFiles: 'Выбрать из файлов',
       recentFiles: 'Недавние файлы',
+      files: AttachFilesStrings(
+        title: 'Выберите файл',
+        back: 'Назад',
+        search: 'Поиск',
+        clearSearch: 'Очистить',
+        closeSearch: 'Закрыть поиск',
+        sortByDate: 'Сортировать по дате',
+        sortByName: 'Сортировать по имени',
+        storage: (title: 'Внутренняя память', text: 'Обзор файловой системы'),
+        removable: (title: 'Карта памяти', text: 'Обзор внешнего накопителя'),
+        appFolder: (title: 'Папка приложения', text: 'Обзор файлов приложения'),
+        gallery: (title: 'Галерея', text: 'Отправка изображений без сжатия'),
+        folder: 'Папка',
+        pickedElsewhere: 'Выбранные файлы',
+        sentFiles: 'Недавно отправленные файлы',
+        filesByName: 'Файлы А–Я',
+        loading: 'Загрузка файлов',
+        noFiles: (
+          title: 'Нет недавних файлов',
+          text: 'Здесь появятся отправленные файлы.',
+        ),
+        emptyFolder: (title: 'Пустая папка', text: 'Здесь нет файлов.'),
+        noResultsTitle: 'Ничего не найдено',
+        noResultsText: (query) => 'По запросу «$query» ничего не найдено.',
+        searchFailedTitle: 'Поиск не удался',
+        searchFailedText: 'Попробуйте ещё раз позже.',
+        noAccessTitle: 'Нет доступа',
+        accessNeeded: 'Разрешите доступ, чтобы видеть эти файлы.',
+        accessDenied: 'Доступ запрещён. Разрешите его в настройках системы.',
+        accessGone: 'Это хранилище больше недоступно.',
+        byte: 'Б',
+        kilobyte: 'КБ',
+        megabyte: 'МБ',
+        gigabyte: 'ГБ',
+        decimalMark: ',',
+        date: _numericDate,
+      ),
       sendPhoto: 'Отправить фото',
       sendVideo: 'Отправить видео',
       sendFile: 'Отправить файл',
       sendGif: 'Отправить GIF',
+      replacePhoto: 'Заменить на фото',
+      replaceVideo: 'Заменить на видео',
+      replaceFile: 'Заменить на файл',
+      replaceGif: 'Заменить на GIF',
       groupItems: 'Группировать',
       sendAsDocuments: 'Отправить как документы',
       remember: 'Запомнить',
@@ -833,12 +1226,51 @@ abstract final class ChromeStringsPresets {
       replaceItem: 'Заменить',
       editItem: 'Изменить',
       setTimer: 'Таймер удаления',
+      timer: AttachTimerStrings(
+        about: 'Выберите, через какое время после открытия медиафайл исчезнет.',
+        once: 'Один просмотр',
+        seconds: (seconds) =>
+            '$seconds ${_ru(seconds, 'секунда', 'секунды', 'секунд')}',
+        never: 'Не удалять',
+        custom: 'Своё время…',
+        customSeconds: (seconds) => 'Своё время ($seconds с)',
+        photoOnce: 'Фотография исчезнет после просмотра.',
+        videoOnce: 'Видео исчезнет после просмотра.',
+        photoSeconds: (seconds) =>
+            'Фотография исчезнет через $seconds ${_ru(seconds, 'секунду', 'секунды', 'секунд')} после открытия.',
+        videoSeconds: (seconds) =>
+            'Видео исчезнет через $seconds ${_ru(seconds, 'секунду', 'секунды', 'секунд')} после открытия.',
+        photoKept: 'Фотография не будет удалена.',
+        videoKept: 'Видео не будет удалено.',
+      ),
       sendAsMedia: 'Отправить как медиа',
       groupAll: 'Группировать все',
       ungroupAll: 'Разгруппировать все',
-      dropAsFiles: 'Перетащите сюда, чтобы отправить без сжатия',
-      dropAsMedia: 'Перетащите сюда для быстрой отправки',
-      dropAdd: 'Добавить файлы',
+      box: const AttachBoxStrings(
+        sendAsDocument: 'Отправить как документ',
+        renameFile: 'Переименовать',
+        renameTitle: 'Переименовать файл',
+        editCaption: 'Изменить подпись',
+        save: 'Сохранить',
+        editHint: 'Нажмите на фото, чтобы изменить его.',
+        oneFile: 'В сообщение можно вставить только один файл.',
+      ),
+      drop: AttachDropStrings(
+        imagesHere: 'Перетащите сюда изображения',
+        photosHere: 'Перетащите сюда фото',
+        mediaHere: 'Перетащите сюда фото и видео',
+        filesHere: 'Перетащите сюда файлы',
+        folderHere: 'Перетащите сюда папку',
+        toSendUncompressed: 'чтобы отправить их без сжатия',
+        toSendQuick: 'для быстрой отправки',
+        toSendAsMedia: 'чтобы отправить их как медиа',
+        toSendAsFiles: 'чтобы отправить их как документы',
+        toSendFolderFiles: 'чтобы отправить все её файлы',
+        filesHereToSend: 'Перетащите файлы сюда для отправки',
+        quickly: 'быстрым способом',
+        uncompressed: 'без сжатия',
+        addItems: (n) => n == 1 ? 'Добавить файл' : 'Добавить файлы',
+      ),
       photosSelected: (n) => 'Выбрано фото: $n',
       filesSelected: (n) => 'Выбрано файлов: $n',
       sendPhotos: (n) => 'Отправить $n фото',
@@ -903,6 +1335,16 @@ abstract final class ChromeStringsPresets {
       fileDownload: 'СКАЧАТЬ',
       fileOpenWith: 'ОТКРЫТЬ В',
       fileCancel: 'ОТМЕНА',
+      voiceKind: 'Голосовое сообщение',
+      speedAction: (speed) => 'Скорость воспроизведения: $speed',
+      unlistened: 'Не прослушано',
+      transcribeAction: 'Показать расшифровку',
+      closeTranscriptAction: 'Скрыть расшифровку',
+      transcriptEmpty: 'Слова не распознаны.',
+      transcriptFailed: 'Не удалось расшифровать.',
+      transcriptTooLong: 'Запись слишком длинная для расшифровки.',
+      roundKind: 'Видеосообщение',
+      scanSeconds: (seconds) => '$seconds сек.',
     ),
     connection: const ConnectionStrings(
       waitingForNetwork: 'Ожидание сети…',
@@ -949,6 +1391,19 @@ abstract final class ChromeStringsPresets {
       photos: (count) =>
           '$count ${_ru(count, 'фотография', 'фотографии', 'фотографий')}',
       media: (count) => '$count медиа',
+      veiled: VeiledMediaStrings(
+        photo: 'Исчезающая фотография',
+        video: 'Исчезающее видео',
+        voice: 'Одноразовое голосовое сообщение',
+        round: 'Одноразовое видеосообщение',
+        seconds: (seconds) => '$seconds с',
+      ),
+      spent: const SpentMediaStrings(
+        photo: 'Истёкшая фотография',
+        video: 'Истёкшее видео',
+        voice: 'Истёкшее голосовое сообщение',
+        round: 'Истёкшее видеосообщение',
+      ),
       header: const ChatListHeaderStrings(
         title: 'Чаты',
         search: 'Поиск',
@@ -1130,6 +1585,233 @@ abstract final class ChromeStringsPresets {
       other: 'Другое',
       bannerHint: 'Открывает чат',
     ),
+    reaction: ReactionStrings(
+      picker: 'Реакции',
+      expand: 'Больше реакций',
+      recentlyUsed: 'Недавние',
+      popular: 'Популярные',
+      nothingFound: 'Реакции не найдены',
+      reactions: (count) =>
+          _ru(count, '$count реакция', '$count реакции', '$count реакций'),
+      everyone: 'Все',
+      back: 'Назад',
+      loadFailed: 'Не загрузилось. Нажмите, чтобы повторить',
+      todayAt: (time) => 'сегодня в $time',
+      yesterdayAt: (time) => 'вчера в $time',
+      dateAt: (date, time) => '$date в $time',
+      unread: (count) => _ru(
+        count,
+        '$count непрочитанная реакция',
+        '$count непрочитанные реакции',
+        '$count непрочитанных реакций',
+      ),
+      readAll: 'Прочитать все реакции',
+    ),
+    record: RecordStrings(
+      slideToCancel: 'Влево — отмена',
+      releaseToSend: 'Для отмены отпустите курсор вне поля',
+      cancel: 'Отмена',
+      pause: 'Пауза',
+      resume: 'Продолжить',
+      recording: (time) => 'Идёт запись, $time',
+      voiceKind: 'Голосовое сообщение',
+      roundKind: 'Видеосообщение',
+      holdForVoice:
+          'Удерживайте для записи звука. Нажмите для переключения в режим видео.',
+      holdForRound:
+          'Удерживайте для записи видео. Нажмите для переключения в голосовой режим.',
+      holdForVoiceOnly: 'Удерживайте для записи звука.',
+      holdForRoundOnly: 'Удерживайте для записи видео.',
+      switchCamera: 'Сменить камеру',
+      flashOn: 'Включить вспышку',
+      flashOff: 'Выключить вспышку',
+      delete: 'Удалить',
+      trimStart: 'Начало записи',
+      trimEnd: 'Конец записи',
+      play: 'Прослушать запись',
+      slideToLock: 'Проведите вверх, чтобы зафиксировать запись',
+      pauseHint: 'Нажмите на паузу, чтобы обрезать или прослушать',
+      viewOnce: 'Одноразовое',
+      viewOnceHint: 'Нажмите, чтобы сделать сообщение одноразовым.',
+      viewOnceVoiceOn: 'Получатель сможет прослушать его только один раз.',
+      viewOnceRoundOn: 'Получатель сможет воспроизвести его только один раз.',
+      discardVoiceTitle: 'Удалить голосовое сообщение',
+      discardVoiceText: 'Остановить запись и удалить голосовое сообщение?',
+      discardVoiceTakeText: 'Удалить записанное голосовое сообщение?',
+      discardRoundTitle: 'Удалить видеосообщение',
+      discardRoundText: 'Остановить запись и удалить видеосообщение?',
+      discardRoundTakeText: 'Удалить записанное видеосообщение?',
+      discard: 'Удалить',
+      goOn: 'Продолжить',
+      stopTitle: 'Остановить запись',
+      stopText: 'Запись останется в этом чате до вашего возвращения.',
+      stop: 'Остановить',
+      trimTitle: 'Обрезать до выбранного фрагмента?',
+      trimText:
+          'Звук за пределами фрагмента будет удалён, и запись сразу продолжится.',
+      trimConfirm: 'ОК',
+      listening: 'Слушаю…',
+      noWords: 'Текст не распознан',
+      sendAsText: 'Отправить текстом',
+    ),
+    player: PlayerStrings(
+      you: 'Вы',
+      voiceKind: 'Голосовое сообщение',
+      roundKind: 'Видеосообщение',
+      unknownTitle: 'Неизвестный трек',
+      unknownPerformer: 'Неизвестный исполнитель',
+      sentAt: (sentAt, {required now, required use24h}) => _sentAt(
+        sentAt,
+        now: now,
+        time: 'в ${_clockTime(sentAt, use24h: use24h)}',
+        yesterday: 'вчера',
+        months: _russianShortMonths,
+      ),
+      normalSpeed: 'Звук будет проигрываться с обычной скоростью.',
+      doubleSpeed: 'Звук будет проигрываться в два раза быстрее.',
+      speed: (speed) => 'Звук будет проигрываться со скоростью ${speed}x.',
+      holdForSpeeds: 'Удерживайте для более точного выбора скорости.',
+    ),
+    fullPlayer: FullPlayerStrings(
+      title: 'Музыка',
+      back: 'Назад',
+      search: 'Поиск',
+      searchHint: 'Поиск',
+      clearSearch: 'Очистить',
+      nothingFound: 'Музыка не найдена',
+      listFailed: 'Не удалось загрузить ещё',
+      retryList: 'Повторить',
+      more: 'Ещё',
+      forward: 'Переслать',
+      share: 'Поделиться',
+      save: 'Сохранить в музыку',
+      showInChat: 'Показать в чате',
+      cast: 'Воспроизвести на другом устройстве',
+      showCover: 'Показать обложку',
+      closeCover: 'Закрыть обложку',
+      nothingFoundFor: (query) => 'Нет музыки по запросу «$query».',
+      castingTo: (device) => 'Играет на $device',
+    ),
+    soundPicker: SoundPickerStrings(
+      title: 'Звук уведомлений',
+      back: 'Назад',
+      close: 'Закрыть',
+      save: 'Сохранить',
+      cancel: 'Отмена',
+      choose: 'Выберите звук',
+      ownTones: 'Ваши звуки',
+      appTones: 'Звуки приложения',
+      systemTones: 'Системные звуки',
+      none: 'Без звука',
+      standard: 'По умолчанию',
+      upload: 'Загрузить звук',
+      uploadHint:
+          'Удерживайте короткое голосовое сообщение или файл MP3 в чате и '
+          'выберите «Сохранить для уведомлений». Звук появится здесь.',
+      saveHint:
+          'Нажмите правой кнопкой на короткое голосовое сообщение или файл '
+          'MP3 в чате и выберите «Сохранить для уведомлений». Звук появится '
+          'здесь.',
+      volume: 'Громкость',
+      listFailed: 'Не удалось загрузить ваши звуки',
+      retryList: 'Повторить',
+      delete: 'Удалить',
+      share: 'Поделиться',
+      selected: (count) => 'Выбрано: $count',
+      deleteTitle: (count) => count == 1
+          ? 'Удалить звук'
+          : 'Удалить $count ${_ru(count, 'звук', 'звука', 'звуков')}',
+      deleteText: (name) => name == null
+          ? 'Удалить эти звуки уведомлений?'
+          : 'Удалить звук «$name»?',
+      wrongType: 'Этот файл не подходит. Выберите файл MP3.',
+      tooLarge: (bytes) =>
+          'Файл слишком большой. Он должен быть меньше ${bytes ~/ 1024} КБ.',
+      tooLong: (longest) =>
+          'Звук слишком длинный. Он должен быть короче '
+          '${longest.inSeconds} секунд.',
+      tooMany: (most) => 'У вас уже $most звуков. Сначала удалите один.',
+      addFailed: 'Не удалось добавить звук. Попробуйте ещё раз.',
+      removeFailed: 'Не удалось удалить звук. Попробуйте ещё раз.',
+    ),
+    viewOnce: ViewOnceStrings(
+      voiceHint: 'Это голосовое сообщение можно прослушать только один раз.',
+      roundHint: 'Это видеосообщение можно посмотреть только один раз.',
+      photoHint: 'Эту фотографию можно посмотреть только один раз.',
+      videoHint: 'Это видео можно посмотреть только один раз.',
+      sentVoiceHint: (name) =>
+          'Сообщение исчезнет, как только $name его прослушает.',
+      sentRoundHint: (name) =>
+          'Видеосообщение исчезнет, как только $name его посмотрит.',
+      sentPhotoHint: (name) =>
+          'Фотография исчезнет, как только $name её посмотрит.',
+      sentVideoHint: (name) =>
+          'Видео исчезнет, как только $name его посмотрит.',
+      close: 'Закрыть',
+      closeAndDelete: 'Удалить и закрыть',
+      closeVoiceTitle: 'Закрыть голосовое сообщение',
+      closeVoiceText: 'Прекратить прослушивание и удалить сообщение?',
+      closeRoundTitle: 'Закрыть видеосообщение',
+      closeRoundText: 'Прекратить просмотр и удалить видеосообщение?',
+      goOn: 'Продолжить',
+      delete: 'Удалить',
+      soundOff: 'Сначала включите звук.',
+      screenRecorded:
+          'Это сообщение нельзя воспроизвести во время записи экрана.',
+      voiceElsewhere: (name) =>
+          'Одноразовое голосовое сообщение. Отправитель: $name. Откройте его '
+          'на телефоне.',
+      roundElsewhere: (name) =>
+          'Одноразовое видеосообщение. Отправитель: $name. Откройте его на '
+          'телефоне.',
+      photoElsewhere: (name) =>
+          'Исчезающая фотография. Отправитель: $name. Откройте её на телефоне.',
+      videoElsewhere: (name) =>
+          'Исчезающее видео. Отправитель: $name. Откройте его на телефоне.',
+      veiled: VeiledMediaStrings(
+        photo: 'Исчезающая фотография',
+        video: 'Исчезающее видео',
+        voice: 'Одноразовое голосовое сообщение',
+        round: 'Одноразовое видеосообщение',
+        seconds: (seconds) => '$seconds с',
+      ),
+      spent: const SpentMediaStrings(
+        photo: 'Истёкшая фотография',
+        video: 'Истёкшее видео',
+        voice: 'Истёкшее голосовое сообщение',
+        round: 'Истёкшее видеосообщение',
+      ),
+    ),
+    playerControls: PlayerControlStrings(
+      play: 'Воспроизвести',
+      pause: 'Пауза',
+      retry: 'Повторить попытку',
+      close: 'Закрыть плеер',
+      previous: 'Предыдущий',
+      next: 'Следующий',
+      open: 'Открыть то, что играет',
+      position: 'Позиция',
+      volume: 'Громкость',
+      mute: 'Выключить звук',
+      unmute: 'Включить звук',
+      repeatOff: 'Повтор: выключен',
+      repeatAll: 'Повтор: все',
+      repeatOne: 'Повтор: один',
+      order: 'Порядок',
+      reversed: 'Обратный порядок',
+      shuffled: 'Случайный порядок',
+      speedSlider: 'Скорость',
+      speedButton: (speed) => 'Скорость: ${speed}x',
+      speedStep: (speed) => switch (speed) {
+        0.5 => 'Медленно',
+        1 => 'Обычная',
+        1.2 => 'Средняя',
+        1.5 => 'Быстро',
+        1.7 => 'Очень быстро',
+        2 => 'Сверхбыстро',
+        _ => null,
+      },
+    ),
     semantics: SemanticsStrings(
       panelOpened: 'Панель открыта',
       panelClosed: 'Панель закрыта',
@@ -1144,6 +1826,11 @@ abstract final class ChromeStringsPresets {
       variantsAction: 'Показать варианты',
       categoryStripLabel: 'Категории',
       stickerPackStripLabel: 'Наборы стикеров',
+      reactionChip: (reaction, count, {required mine}) =>
+          '${switch (reaction) {
+            final emoji? => 'реакция $emoji',
+            null => 'реакция своим эмодзи',
+          }}, $count${mine ? ', выбрана вами' : ''}',
     ),
   );
 }
@@ -1280,6 +1967,26 @@ String _clockTime(DateTime date, {required bool use24h}) {
   if (use24h) return '${_twoDigits(date.hour)}:$minutes';
   final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
   return '$hour:$minutes ${date.hour < 12 ? 'AM' : 'PM'}';
+}
+
+// [time] alone today, after the day otherwise; with the year once a year has
+// passed.
+String _sentAt(
+  DateTime sentAt, {
+  required DateTime now,
+  required String time,
+  required String yesterday,
+  required List<String> months,
+}) {
+  final days = DateTime.utc(
+    now.year,
+    now.month,
+    now.day,
+  ).difference(DateTime.utc(sentAt.year, sentAt.month, sentAt.day)).inDays;
+  if (days == 0) return time;
+  if (days == 1) return '$yesterday $time';
+  final date = '${sentAt.day} ${months[sentAt.month - 1]}';
+  return days < 365 ? '$date $time' : '$date ${sentAt.year} $time';
 }
 
 String _numericDate(DateTime date) =>

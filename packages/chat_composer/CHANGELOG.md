@@ -6,6 +6,65 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (a panel's width)
+
+- A panel begins at the island's side, 2 further out than the buttons, and
+  ends as far under the button after it.
+
+### Fixed (the keyboard that is asked for)
+
+- `ComposerController.requestKeyboard` raises the keyboard also while nothing
+  else is drawn: it asks for the frame it is answered after.
+
+### Added (a field under a panel)
+
+- `ComposerSpec.keepsField`: the text field stays under a panel of the host's
+  with its focus, caret and the on-screen keyboard. A write-access panel still
+  takes it away.
+- `ComposerController.holdsInput` drops what is typed or put in meanwhile;
+  `requestFocus(raisesKeyboard: false)` gives the caret alone.
+- `ComposerView.wrapField`: the host's widget around the field, such as a fade.
+
+### Changed (haptics through the cue door)
+
+- The draft options and the field's long press and handles name a
+  `ChromeMoment` to `ChromeCues`; what plays by default is the same.
+
+### Added (a raw pointer action)
+
+- `ActionDescriptor.onPointer`: an action may take the raw events of a press
+  (its down, every move, one up or cancel) in place of a tap, for a control
+  that holds and slides. It is dimmed, denied and held as a tapped one is;
+  one that stops reacting under the finger gets a cancel. `showsPress` turns
+  the composer's press feedback off for a host that draws its own.
+
+### Added (an island by the host's measures)
+
+- `ComposerIslandStyle` (`ComposerView.island`): the island's height, radius,
+  side gap, text size, pads and most lines, for a field outside the chat (a
+  caption). The defaults are the chat's own.
+- `ComposerView.trailing`: the host's widget at the row's end, inside the
+  island.
+- `ComposerFieldLayout.island` takes the style.
+
+### Changed
+
+- The pencil over the picture of an edited message is 24 on desktops, not 18.
+
+### Added (the desktop's bar of an edit)
+
+- `ComposerHeader.edit` takes a `style` (`ComposerEditBarStyle`, with
+  `$Desktop` and `forPlatform`), `media` (the message's picture: a press edits
+  it, under the pointer a pencil) and `onMenu` (a secondary click on the bar).
+  Without a style the strip is what it was.
+
+### Added (media of an edited message)
+
+- `ComposerHeader.edit` takes `actions` (buttons in place of its two lines),
+  `onOpen` (a tap on the lines) and `timeLeft` (a countdown at its end). One
+  tap per `ComposerHeaderStrip.tapGuard` over all of the strip, its dismiss
+  control included.
+
 ### Changed (change signals are Flutter foundation's)
 
 - **Breaking:** `listen` is no longer a dependency; every signal the

@@ -2,7 +2,7 @@ import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart'
-    show BuildContext, State, StatefulWidget, Widget;
+    show BuildContext, Rect, State, StatefulWidget, Widget;
 import 'package:panel_shell/panel_shell.dart';
 import 'package:panel_shell/testing.dart';
 
@@ -57,6 +57,9 @@ final class FakePanelPageHost with ChangeNotifier implements PanelPageHost {
     })
   >
   picks = [];
+
+  /// Where the cell of each of [picks] was.
+  final List<Rect?> pickBounds = [];
 
   /// Every clear-recents request, in order.
   final List<SemanticKind> clearRecentsRequests = [];
@@ -141,12 +144,16 @@ final class FakePanelPageHost with ChangeNotifier implements PanelPageHost {
     required SemanticKind kind,
     SemanticKind? recentsKind,
     PickSource source = PickSource.collection,
-  }) => picks.add((
-    key: key,
-    kind: kind,
-    recentsKind: recentsKind ?? kind,
-    source: source,
-  ));
+    Rect? bounds,
+  }) {
+    picks.add((
+      key: key,
+      kind: kind,
+      recentsKind: recentsKind ?? kind,
+      source: source,
+    ));
+    pickBounds.add(bounds);
+  }
 
   @override
   void requestClearRecents(SemanticKind kind) => clearRecentsRequests.add(kind);

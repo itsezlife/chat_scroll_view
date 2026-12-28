@@ -1,0 +1,195 @@
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/theme/glass_header_metrics.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/widgets.dart';
+
+/// One pill of the header: [child] on the header glass, a stadium
+/// [GlassHeaderMetrics.pillHeight] tall, as wide as [child] and at least
+/// round.
+class GlassHeaderPill extends StatelessWidget {
+  /// A pill around [child].
+  const GlassHeaderPill({required this.child, super.key});
+
+  /// The pill's content.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => GlassSurface(
+    material: GlassMaterial.header,
+    cornerRadius: GlassHeaderMetrics.pillHeight / 2,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(
+        minWidth: GlassHeaderMetrics.pillHeight,
+        minHeight: GlassHeaderMetrics.pillHeight,
+        maxHeight: GlassHeaderMetrics.pillHeight,
+      ),
+      // Centred down the pill, as wide as the content.
+      child: Center(widthFactor: 1, child: child),
+    ),
+  );
+}
+
+/// The page header: an optional [leading] pill (the back button), the
+/// [title] pill wrapped to its content and starting after it, and the
+/// [actions] in one pill at the end, laid over the page below the top safe
+/// area.
+///
+/// The bar paints nothing between the pills: the page shows through.
+class GlassHeaderBar extends StatelessWidget {
+  /// A header of [title] with an optional [leading] button and [actions].
+  const GlassHeaderBar({
+    required this.title,
+    this.leading,
+    this.actions = const [],
+    super.key,
+  });
+
+  /// The button before the title (typically [GlassHeaderButton.back]),
+  /// alone in a round pill.
+  final Widget? leading;
+
+  /// What the middle pill holds.
+  final Widget title;
+
+  /// The buttons in the end pill, [GlassHeaderMetrics.actionExtent] apart;
+  /// none leaves the pill out.
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(top: MediaQuery.viewPaddingOf(context).top),
+    child: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: GlassHeaderMetrics.maxTextScale,
+      child: SizedBox(
+        height: GlassHeaderMetrics.barHeight,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: GlassHeaderMetrics.edgeInset,
+          ),
+          child: Row(
+            children: [
+              if (leading case final leading?) ...[
+                GlassHeaderPill(child: leading),
+                const SizedBox(width: GlassHeaderMetrics.pillGap),
+              ],
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: GlassHeaderPill(child: title),
+                ),
+              ),
+              if (actions.isNotEmpty) ...[
+                const SizedBox(width: GlassHeaderMetrics.pillGap),
+                GlassHeaderPill(
+                  child: Padding(
+                    // One action is centred in a round pill; several sit
+                    // [GlassHeaderMetrics.actionExtent] apart, inset by what
+                    // makes the end ones as round as the lone one.
+                    padding: EdgeInsets.symmetric(
+                      horizontal: actions.length == 1
+                          ? 0
+                          : (GlassHeaderMetrics.pillHeight -
+                                    GlassHeaderMetrics.actionExtent) /
+                                2,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: actions,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// One header action: [icon] in a [GlassHeaderMetrics.actionExtent] (or,
+/// as a [lone] button, [GlassHeaderMetrics.pillHeight]) wide cell with the
+/// chrome's press ink, named [label] to assistive technology.
+class GlassHeaderButton extends StatelessWidget {
+  /// A button that calls [onPressed].
+  const GlassHeaderButton({
+    required String this.label,
+    required this.icon,
+    required this.onPressed,
+    this.lone = false,
+    super.key,
+  });
+
+  /// The back button: a lone button with the back arrow.
+  const GlassHeaderButton.back({required this.onPressed, this.label, super.key})
+    : icon = const HeaderBackArrow(),
+      lone = true;
+
+  /// What the button is called to assistive technology; the back button's
+  /// own name when null.
+  final String? label;
+
+  /// The glyph, [GlassHeaderMetrics.iconSize] square.
+  final Widget icon;
+
+  /// Called on a tap.
+  final VoidCallback? onPressed;
+
+  /// Whether the button is alone in its pill (round, the pill's size).
+  final bool lone;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ChromeThemeScope.paletteOf(context);
+    final extent = lone
+        ? GlassHeaderMetrics.pillHeight
+        : GlassHeaderMetrics.actionExtent;
+    return Semantics(
+      button: true,
+      label: label ?? context.l10n.actionBack,
+      excludeSemantics: true,
+      child: ChromeInk(
+        color: ChromeButtonInks.pressOf(palette),
+        hoverColor: ChromeButtonInks.hoverOf(palette),
+        circleRadius: GlassHeaderMetrics.pillHeight / 2,
+        onTap: onPressed,
+        child: SizedBox(
+          width: extent,
+          height: GlassHeaderMetrics.pillHeight,
+          child: Center(
+            child: IconTheme.merge(
+              data: IconThemeData(
+                color: palette.onSurface,
+                size: GlassHeaderMetrics.iconSize,
+              ),
+              child: SizedBox.square(
+                dimension: GlassHeaderMetrics.iconSize,
+                child: icon,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The back arrow, the back glyph settled: the same arrow the chat header's
+/// back turns into its X from, mirrored right to left. It takes the
+/// [IconTheme]'s colour and fills its box.
+class HeaderBackArrow extends StatelessWidget {
+  /// The arrow.
+  const HeaderBackArrow({super.key});
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: ChromeMorphGlyphPainter(
+      glyph: GlassHeaderMetrics.backGlyph,
+      pose: const ChromeMorphGlyphPose(ChromeBackGlyphState.back),
+      color:
+          IconTheme.of(context).color ??
+          ChromeThemeScope.paletteOf(context).onSurface,
+      mirrored: Directionality.of(context) == TextDirection.rtl,
+    ),
+  );
+}

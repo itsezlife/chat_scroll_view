@@ -109,6 +109,33 @@ void main() {
         const MessagePreview(kind: MessagePreviewKind.voice),
         'Voice message',
       ),
+      'photo to be opened once': (
+        const MessagePreview(kind: MessagePreviewKind.photo, viewOnce: true),
+        'Self-destructing photo',
+      ),
+      'video to be opened once': (
+        const MessagePreview(kind: MessagePreviewKind.video, viewOnce: true),
+        'Self-destructing video',
+      ),
+      'voice to be opened once': (
+        const MessagePreview(kind: MessagePreviewKind.voice, viewOnce: true),
+        'One-time voice message',
+      ),
+      'round video to be opened once': (
+        const MessagePreview(
+          kind: MessagePreviewKind.roundVideo,
+          viewOnce: true,
+        ),
+        'One-time video message',
+      ),
+      'voice gone once it was opened': (
+        const MessagePreview(
+          kind: MessagePreviewKind.voice,
+          text: RichText.plain('listen'),
+          viewOnce: true,
+        ).toSpent(),
+        'Expired voice message',
+      ),
       'poll question': (
         const MessagePreview(
           kind: MessagePreviewKind.poll,
@@ -127,6 +154,28 @@ void main() {
     for (final MapEntry(key: name, value: (preview, words)) in cases.entries) {
       test(name, () => expect(NoticeText.bodyOf(preview, _strings), words));
     }
+  });
+
+  test('a recording opened once is named as such in every form but one', () {
+    final notice = _notice(
+      ChatKind.direct,
+      preview: const MessagePreview(
+        kind: MessagePreviewKind.voice,
+        viewOnce: true,
+      ),
+    );
+    expect(
+      {
+        for (final form in NoticeTitleForm.values)
+          form: NoticeText.of(notice, strings: _strings, form: form).body,
+      },
+      {
+        NoticeTitleForm.android: 'One-time voice message',
+        NoticeTitleForm.apple: 'Voice message',
+        NoticeTitleForm.desktop: 'One-time voice message',
+        NoticeTitleForm.web: 'One-time voice message',
+      },
+    );
   });
 
   test('the summary line', () {

@@ -1,5 +1,6 @@
 import 'package:content_model/src/data/message_cache.dart';
 import 'package:content_model/src/notifications/notification_settings.dart';
+import 'package:content_model/src/reactions/message_reactions.dart';
 import 'package:content_model/src/sync/chat_filter.dart';
 import 'package:content_model/src/sync/chat_summary.dart';
 import 'package:content_model/src/sync/message_preview.dart';
@@ -19,6 +20,7 @@ sealed class SyncUpdate {
   /// [outgoing] when the user sent it, from this device or another, and
   /// then [clientMessageId] is the sending device's id of it when known
   /// (a send's echo); [mentionsMe] when it mentions the user;
+  /// [silent] when its sender asked for no sound;
   /// [unreadCount] the chat's unread count after it, when the server
   /// gives one.
   const factory SyncUpdate.newMessage(
@@ -28,6 +30,7 @@ sealed class SyncUpdate {
     bool outgoing,
     String? clientMessageId,
     bool mentionsMe,
+    bool silent,
     int? unreadCount,
   }) = SyncUpdate$NewMessage;
 
@@ -51,6 +54,24 @@ sealed class SyncUpdate {
     int? unreadCount,
     int? unreadMentions,
   }) = SyncUpdate$DeleteMessages;
+
+  /// The reactions of [message] in [chat] are now [reactions], the whole
+  /// picture; null when it has none left. Not an edit: the message's row
+  /// keeps its text and its date, and its chat its place in the list.
+  const factory SyncUpdate.messageReactions(
+    CachedChatId chat,
+    int message,
+    MessageReactions? reactions,
+  ) = SyncUpdate$MessageReactions;
+
+  /// The media of the messages [ids] of [chat] was played or viewed, on some
+  /// device, [at] a time of the server's clock (null when it did not say). A
+  /// message the device does not hold is skipped: its flag comes with its row.
+  const factory SyncUpdate.contentOpened(
+    CachedChatId chat,
+    List<int> ids, {
+    DateTime? at,
+  }) = SyncUpdate$ContentOpened;
 
   /// The user read [chat] up to [maxId] (on some device): [stillUnread]
   /// incoming messages remain unread, by the server's count.
@@ -113,6 +134,7 @@ final class SyncUpdate$NewMessage extends SyncUpdate {
     this.outgoing = false,
     this.clientMessageId,
     this.mentionsMe = false,
+    this.silent = false,
     this.unreadCount,
   }) : super._();
 
@@ -133,6 +155,9 @@ final class SyncUpdate$NewMessage extends SyncUpdate {
 
   /// Whether it mentions the user.
   final bool mentionsMe;
+
+  /// Whether its sender asked for no sound.
+  final bool silent;
 
   /// The chat's unread count after it, when the server gives one.
   final int? unreadCount;
@@ -155,6 +180,7 @@ final class SyncUpdate$NewMessage extends SyncUpdate {
       other.outgoing == outgoing &&
       other.clientMessageId == clientMessageId &&
       other.mentionsMe == mentionsMe &&
+      other.silent == silent &&
       other.unreadCount == unreadCount;
 
   @override
@@ -165,6 +191,7 @@ final class SyncUpdate$NewMessage extends SyncUpdate {
     outgoing,
     clientMessageId,
     mentionsMe,
+    silent,
     unreadCount,
   );
 
@@ -254,6 +281,69 @@ final class SyncUpdate$DeleteMessages extends SyncUpdate {
 
   @override
   String toString() => 'SyncUpdate.deleteMessages($chat, ${ids.length} ids)';
+}
+
+/// [SyncUpdate.messageReactions].
+final class SyncUpdate$MessageReactions extends SyncUpdate {
+  /// See [SyncUpdate.messageReactions].
+  const SyncUpdate$MessageReactions(this.chat, this.message, this.reactions)
+    : super._();
+
+  /// The chat.
+  final CachedChatId chat;
+
+  /// The message's id.
+  final int message;
+
+  /// Its reactions now, or null for none.
+  final MessageReactions? reactions;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SyncUpdate$MessageReactions &&
+      other.chat == chat &&
+      other.message == message &&
+      other.reactions == reactions;
+
+  @override
+  int get hashCode =>
+      Object.hash(SyncUpdate$MessageReactions, chat, message, reactions);
+
+  @override
+  String toString() => 'SyncUpdate.messageReactions($chat, $message)';
+}
+
+/// [SyncUpdate.contentOpened].
+final class SyncUpdate$ContentOpened extends SyncUpdate {
+  /// See [SyncUpdate.contentOpened].
+  const SyncUpdate$ContentOpened(this.chat, this.ids, {this.at}) : super._();
+
+  /// The chat.
+  final CachedChatId chat;
+
+  /// The messages opened.
+  final List<int> ids;
+
+  /// When, by the server's clock; null when it did not say.
+  final DateTime? at;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SyncUpdate$ContentOpened &&
+      other.chat == chat &&
+      ValueEquality.lists(other.ids, ids) &&
+      other.at?.microsecondsSinceEpoch == at?.microsecondsSinceEpoch;
+
+  @override
+  int get hashCode => Object.hash(
+    SyncUpdate$ContentOpened,
+    chat,
+    Object.hashAll(ids),
+    at?.microsecondsSinceEpoch,
+  );
+
+  @override
+  String toString() => 'SyncUpdate.contentOpened($chat, ${ids.length} ids)';
 }
 
 /// [SyncUpdate.readInbox].

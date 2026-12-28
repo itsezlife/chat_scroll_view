@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../chat_message.dart';
 
-IChatMessage _msg(int i, [String content = '']) => UserChatMessage(
+IChatMessage _msg(int i, [String content = '']) => ChatMessage$User(
   id: i,
   sender: 'User',
   createdAt: DateTime(2026),
@@ -191,7 +191,7 @@ void main() {
                       child: Text(
                         message == null
                             ? 'shimmer-$id'
-                            : '${(message as UserChatMessage).content} [${status.isDirty ? "stale" : "fresh"}]',
+                            : '${(message as ChatMessage$User).content} [${status.isDirty ? "stale" : "fresh"}]',
                       ),
                     ),
               ),
@@ -252,7 +252,7 @@ void main() {
                           child: Text(
                             message == null
                                 ? 'shimmer-$id'
-                                : (message as UserChatMessage).content,
+                                : (message as ChatMessage$User).content,
                           ),
                         ),
                   ),
@@ -279,7 +279,7 @@ void main() {
         // The visible chunk (chunkOf(128) = 2) is now fresh.
         final visibleChunk = ds.chunkAt(ChatScrollChunk.chunkOf(128))!;
         expect(visibleChunk.status.isValid, isTrue);
-        expect((ds.getMessage(128)! as UserChatMessage).content, 'fresh 128');
+        expect((ds.getMessage(128)! as ChatMessage$User).content, 'fresh 128');
 
         // A far-away chunk (chunk 0, ids 0..63) is still dirty — it never
         // entered the layout range so the poll did not fetch it.
@@ -287,7 +287,7 @@ void main() {
         expect(farChunk, isNotNull);
         expect(farChunk!.status.isDirty, isTrue);
         expect(
-          (ds.getMessage(0)! as UserChatMessage).content,
+          (ds.getMessage(0)! as ChatMessage$User).content,
           'content 0',
         ); // pre-invalidate data
       },
@@ -321,7 +321,7 @@ void main() {
                         child: Text(
                           message == null
                               ? 'shimmer-$id'
-                              : (message as UserChatMessage).content,
+                              : (message as ChatMessage$User).content,
                         ),
                       ),
                 ),
@@ -359,7 +359,7 @@ void main() {
       await tester.pump(); // markNeedsLayout from invalidate
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump();
-      expect((ds.getMessage(0)! as UserChatMessage).content, 'recovered 0');
+      expect((ds.getMessage(0)! as ChatMessage$User).content, 'recovered 0');
     });
   });
 }

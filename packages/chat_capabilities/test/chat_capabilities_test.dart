@@ -3,6 +3,7 @@
 // ignore_for_file: prefer_const_constructors, prefer_const_literals_to_create_immutables
 
 import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:content_model/content_model.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -16,6 +17,8 @@ void main() {
         slowMode: SlowMode$None(),
         protection: ChatProtection(),
         limits: ChatLimits(),
+        editing: EditingCapabilities(),
+        reactions: ReactionCapabilities(),
         custom: <String, Capability>{},
       );
       expect(built, const ChatCapabilities());
@@ -81,6 +84,18 @@ void main() {
         const ChatProtection(forward: false),
         isNot(const ChatProtection()),
       );
+      expect(
+        const EditingCapabilities(text: denied),
+        isNot(const EditingCapabilities()),
+      );
+      expect(
+        const EditingCapabilities(window: null),
+        isNot(const EditingCapabilities()),
+      );
+      expect(
+        const EditingCapabilities(everyMessage: true),
+        isNot(const EditingCapabilities()),
+      );
       expect(const ChatLimits(fileSize: 1), isNot(const ChatLimits()));
       expect(const ChatLimits(fileSize: 1), const ChatLimits(fileSize: 1));
     });
@@ -137,6 +152,10 @@ void main() {
         const ChatProtection().copyWith(captureBlocked: true),
         const ChatProtection(captureBlocked: true),
       );
+      final editing = const EditingCapabilities().copyWith(media: denied);
+      expect(editing.media, denied);
+      expect(editing.window, EditingCapabilities.defaultWindow);
+      expect(editing.copyWith(clearWindow: true).window, isNull);
       final limits = const ChatLimits().copyWith(fileSize: 100);
       expect(limits.fileSize, 100);
       expect(limits.copyWith(clearFileSize: true).fileSize, isNull);
@@ -166,6 +185,11 @@ void main() {
           fileSize: 0,
           albumSize: 0,
         ),
+        editing: const EditingCapabilities(window: Duration.zero),
+        reactions: const ReactionCapabilities(
+          ownReactionsMax: 0,
+          distinctReactionsMax: 0,
+        ),
         custom: {'': denied},
       );
       expect(value.brokenRules, [
@@ -175,6 +199,9 @@ void main() {
         CapabilitiesRule.captionLengthNegative,
         CapabilitiesRule.fileSizeBelowOne,
         CapabilitiesRule.albumSizeBelowOne,
+        CapabilitiesRule.editWindowNotPositive,
+        CapabilitiesRule.ownReactionsBelowOne,
+        CapabilitiesRule.distinctReactionsBelowOne,
         CapabilitiesRule.customKeyEmpty,
       ]);
       expect(
@@ -247,6 +274,19 @@ void main() {
           'fileSize': 'unlimited',
           'albumSize': 10,
         },
+        'editing': {
+          'text': 'allowed',
+          'media': 'allowed',
+          'everyMessage': false,
+          'windowMs': 172800000,
+        },
+        'reactions': {
+          'mode': 'all',
+          'own': 1,
+          'distinct': 11,
+          'custom': 'allowed',
+          'canReact': 'allowed',
+        },
         'custom': <String, Object>{},
       });
     });
@@ -278,6 +318,14 @@ void main() {
         ),
         protection: const ChatProtection(copy: false, captureBlocked: true),
         limits: const ChatLimits(fileSize: 2048),
+        reactions: ReactionCapabilities(
+          reactionsMode: ReactionsMode.list(const [Reaction.emoji('👍')]),
+          ownReactionsMax: 3,
+          customReactions: const Capability.denied(
+            DenialReason.unlockable('premium'),
+          ),
+          canReact: denied,
+        ),
         custom: const {'hostRule': Capability.allowed()},
       );
       expect(value.debugDescribe(), {
@@ -311,6 +359,19 @@ void main() {
           'captionLength': 1024,
           'fileSize': 2048,
           'albumSize': 10,
+        },
+        'editing': {
+          'text': 'allowed',
+          'media': 'allowed',
+          'everyMessage': false,
+          'windowMs': 172800000,
+        },
+        'reactions': {
+          'mode': 'list(1)',
+          'own': 3,
+          'distinct': 11,
+          'custom': 'denied(unlockable(premium))',
+          'canReact': 'denied(everyone)',
         },
         'custom': {'hostRule': 'allowed'},
       });
@@ -373,6 +434,7 @@ void main() {
         CapabilityAction.copy,
         CapabilityAction.forward,
         CapabilityAction.save,
+        CapabilityAction.react,
       ]) {
         expect(sending.reasonFor(action), isNull, reason: action.name);
       }

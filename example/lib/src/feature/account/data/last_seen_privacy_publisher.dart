@@ -1,0 +1,41 @@
+import 'dart:async';
+import 'dart:developer' as dev;
+
+import 'package:chat_scroll_view_example/src/common/model/last_seen_privacy.dart';
+import 'package:flutter/foundation.dart';
+
+/// Tells the server who sees the user's last seen time ([LastSeenPrivacy]):
+/// the choice at hand when made, then every change, until [dispose].
+///
+/// The stored choice ([LastSeenPrivacy.setting]) is the user's, and the
+/// server's copy follows it: a publish that fails is tried again at the
+/// next start.
+final class LastSeenPrivacyPublisher {
+  /// Follows the choice of the first argument, telling the second (the
+  /// account's presence) each one.
+  LastSeenPrivacyPublisher(this._privacy, this._publish) {
+    _privacy.addListener(_onChanged);
+    _onChanged();
+  }
+
+  final ValueListenable<LastSeenPrivacy> _privacy;
+  final Future<void> Function(LastSeenPrivacy privacy) _publish;
+
+  void _onChanged() => unawaited(_send(_privacy.value));
+
+  Future<void> _send(LastSeenPrivacy privacy) async {
+    try {
+      await _publish(privacy);
+    } on Object catch (error, stackTrace) {
+      dev.log(
+        'The last seen privacy did not reach the server',
+        name: 'presence',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  /// Stops following the choice.
+  void dispose() => _privacy.removeListener(_onChanged);
+}

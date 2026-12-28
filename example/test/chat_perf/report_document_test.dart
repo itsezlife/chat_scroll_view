@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../integration_test/chat_perf/metrics.dart';
-import '../../integration_test/chat_perf/report_document.dart';
+import '../support/perf_library.dart';
 
 void main() {
   const meta = LaunchMeta(

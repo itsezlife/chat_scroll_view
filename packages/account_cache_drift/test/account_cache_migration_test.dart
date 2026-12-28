@@ -245,6 +245,221 @@ void main() {
     expect(await database.select(database.messageExtras).get(), hasLength(1));
   });
 
+  test('the saved and rights columns added by their step keep the chat list, '
+      'reading false and null for the rows before them', () async {
+    // The chat list as a version before the columns made it.
+    final old = TestDatabase(NativeDatabase(file));
+    await old.customStatement('ALTER TABLE chat_summaries DROP COLUMN rights');
+    await old.customStatement('ALTER TABLE chat_summaries DROP COLUMN saved');
+    await old.close();
+
+    final dropped = <Object?>[];
+    final database = await upgrade((m, from, to) async {
+      final account = AccountCacheMigration(
+        m,
+        onDropped: (_, _, error, _) => dropped.add(error),
+      );
+      await account.step(() => _addRights(m));
+      await account.finish(from, to);
+    });
+
+    final store = DriftSyncStore(database);
+    expect(dropped, isEmpty);
+    expect(await cachedIds(database), [1]);
+    final [before] = await store.readChats();
+    expect((before.saved, before.rights), (false, null));
+
+    const rights = EncodedChatRights('the host\'s text');
+    await store.apply(
+      SyncApplication(
+        state: SyncState(pts: 5, date: DateTime.utc(2026)),
+        chats: [before.copyWith(saved: true, rights: () => rights)],
+      ),
+    );
+    final [after] = await store.readChats();
+    expect((after.saved, after.rights), (true, rights));
+  });
+
+  test('a rights step that fails drops only the cache group', () async {
+    final dropped = <Object?>[];
+    final database = await upgrade((m, from, to) async {
+      final account = AccountCacheMigration(
+        m,
+        onDropped: (_, _, error, _) => dropped.add(error),
+      );
+      // The columns are there already: adding them again fails.
+      await account.step(() => _addRights(m));
+      await account.finish(from, to);
+    });
+
+    expect(dropped, hasLength(1));
+    expect(await cachedIds(database), isEmpty);
+    await expectSynced(database, null, []);
+    expect(await database.select(database.messageExtras).get(), hasLength(1));
+  });
+
+  test('the reactions column added by its step keeps the messages, without '
+      'reactions until they are written', () async {
+    // The messages as a version before the column made them.
+    final old = TestDatabase(NativeDatabase(file));
+    await old.customStatement(
+      'ALTER TABLE cached_messages DROP COLUMN reactions',
+    );
+    await old.close();
+
+    final dropped = <Object?>[];
+    final database = await upgrade((m, from, to) async {
+      final account = AccountCacheMigration(
+        m,
+        onDropped: (_, _, error, _) => dropped.add(error),
+      );
+      await account.step(() => _addReactions(m));
+      await account.finish(from, to);
+    });
+
+    const chat = CachedChatId('c');
+    final store = DriftSyncStore(database);
+    expect(dropped, isEmpty);
+    final before = await store.messages.read(chat, 0, 63);
+    expect(before.complete, isTrue);
+    expect([for (final m in before.messages) (m.id, m.reactions)], [(1, null)]);
+
+    final reactions = MessageReactions(const [
+      ReactionCount(Reaction.emoji('\u{2764}'), count: 2),
+    ]);
+    await store.apply(
+      SyncApplication(
+        state: SyncState(pts: 5, date: DateTime.utc(2026)),
+        reactions: {
+          chat: {1: reactions},
+        },
+      ),
+    );
+    final after = await store.messages.read(chat, 0, 63);
+    expect(after.messages.single.reactions, reactions);
+  });
+
+  test('a reactions column step that fails drops only the cache '
+      'group', () async {
+    final dropped = <Object?>[];
+    final database = await upgrade((m, from, to) async {
+      final account = AccountCacheMigration(
+        m,
+        onDropped: (_, _, error, _) => dropped.add(error),
+      );
+      // The column is already there: adding it again fails.
+      await account.step(() => _addReactions(m));
+      await account.finish(from, to);
+    });
+
+    expect(dropped, hasLength(1));
+    expect(await cachedIds(database), isEmpty);
+    await expectSynced(database, null, []);
+    expect(await database.select(database.messageExtras).get(), hasLength(1));
+  });
+
+  // The versions a host may come from: which columns of the messages it did
+  // not have yet, and the steps that add them.
+  for (final (name, missing, steps) in [
+    (
+      'the opened column',
+      ['content_opened_at', 'content_opened'],
+      [_addContentOpened, _addContentOpenedAt],
+    ),
+    (
+      'the opened column after the reactions one',
+      ['content_opened_at', 'content_opened', 'reactions'],
+      [_addReactions, _addContentOpened, _addContentOpenedAt],
+    ),
+    ('the opened time column', ['content_opened_at'], [_addContentOpenedAt]),
+  ]) {
+    test('$name added by its step keeps the messages, not opened until '
+        'they are marked', () async {
+      final old = TestDatabase(NativeDatabase(file));
+      for (final column in missing) {
+        await old.customStatement(
+          'ALTER TABLE cached_messages DROP COLUMN $column',
+        );
+      }
+      await old.close();
+
+      final dropped = <Object?>[];
+      final database = await upgrade((m, from, to) async {
+        final account = AccountCacheMigration(
+          m,
+          onDropped: (_, _, error, _) => dropped.add(error),
+        );
+        for (final step in steps) {
+          await account.step(() => step(m));
+        }
+        await account.finish(from, to);
+      });
+
+      const chat = CachedChatId('c');
+      final openedAt = DateTime.utc(2026, 1, 1, 12);
+      final store = DriftSyncStore(database);
+      expect(dropped, isEmpty);
+      final before = await store.messages.read(chat, 0, 63);
+      expect(before.complete, isTrue);
+      expect(before.messages.single.contentOpened, isFalse);
+      await expectSynced(
+        database,
+        SyncState(pts: 4, date: DateTime.utc(2026)),
+        [chat],
+      );
+
+      await store.apply(
+        SyncApplication(
+          state: SyncState(pts: 5, date: DateTime.utc(2026)),
+          opened: {
+            chat: {1: openedAt},
+          },
+        ),
+      );
+      final after = await store.messages.read(chat, 0, 63);
+      expect(after.messages.single.contentOpened, isTrue);
+      expect(after.messages.single.contentOpenedAt, openedAt);
+    });
+  }
+
+  test('an opened time column step that fails drops only the cache '
+      'group', () async {
+    final dropped = <Object?>[];
+    final database = await upgrade((m, from, to) async {
+      final account = AccountCacheMigration(
+        m,
+        onDropped: (_, _, error, _) => dropped.add(error),
+      );
+      // The column is already there: adding it again fails.
+      await account.step(() => _addContentOpenedAt(m));
+      await account.finish(from, to);
+    });
+
+    expect(dropped, hasLength(1));
+    expect(await cachedIds(database), isEmpty);
+    await expectSynced(database, null, []);
+    expect(await database.select(database.messageExtras).get(), hasLength(1));
+  });
+
+  test('an opened column step that fails drops only the cache '
+      'group', () async {
+    final dropped = <Object?>[];
+    final database = await upgrade((m, from, to) async {
+      final account = AccountCacheMigration(
+        m,
+        onDropped: (_, _, error, _) => dropped.add(error),
+      );
+      // The column is already there: adding it again fails.
+      await account.step(() => _addContentOpened(m));
+      await account.finish(from, to);
+    });
+
+    expect(dropped, hasLength(1));
+    expect(await cachedIds(database), isEmpty);
+    await expectSynced(database, null, []);
+    expect(await database.select(database.messageExtras).get(), hasLength(1));
+  });
+
   test('a step of the cache that fails drops the whole group (messages, chat '
       'list, sync state), makes it anew and keeps the host\'s', () async {
     final dropped = <(int, int, Object?)>[];
@@ -331,6 +546,37 @@ void main() {
 Future<void> _addPeer(Migrator m) {
   final tables = AccountCacheTables(m.database);
   return m.addColumn(tables.chatSummaries, tables.chatSummaries.peerUserId);
+}
+
+// The host's step for the reactions column.
+Future<void> _addReactions(Migrator m) {
+  final tables = AccountCacheTables(m.database);
+  return m.addColumn(tables.cachedMessages, tables.cachedMessages.reactions);
+}
+
+// The host's step for the opened column.
+Future<void> _addContentOpened(Migrator m) {
+  final tables = AccountCacheTables(m.database);
+  return m.addColumn(
+    tables.cachedMessages,
+    tables.cachedMessages.contentOpened,
+  );
+}
+
+// The host's step for the opened time column.
+Future<void> _addContentOpenedAt(Migrator m) {
+  final tables = AccountCacheTables(m.database);
+  return m.addColumn(
+    tables.cachedMessages,
+    tables.cachedMessages.contentOpenedAt,
+  );
+}
+
+// The host's step for the saved and rights columns.
+Future<void> _addRights(Migrator m) async {
+  final tables = AccountCacheTables(m.database);
+  await m.addColumn(tables.chatSummaries, tables.chatSummaries.saved);
+  await m.addColumn(tables.chatSummaries, tables.chatSummaries.rights);
 }
 
 // The host's step for the contact and bot columns and the filters table.

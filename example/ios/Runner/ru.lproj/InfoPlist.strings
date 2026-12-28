@@ -1,0 +1,4 @@
+"NSPhotoLibraryUsageDescription" = "Чтобы вы могли выбирать фото и видео для отправки.";
+"NSPhotoLibraryAddUsageDescription" = "Чтобы сохранять фото и видео из чатов в вашу медиатеку.";
+"NSCameraUsageDescription" = "Чтобы вы могли снять и отправить фото, видео или видеосообщение.";
+"NSMicrophoneUsageDescription" = "Чтобы записывать ваши голосовые сообщения и звук снятых видео.";

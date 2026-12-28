@@ -67,6 +67,39 @@ void main() {
       );
     });
 
+    test('takes a tap or the raw pointer, not both, and a copy given one '
+        'drops the other', () {
+      void tap() {}
+      void pointer(PointerEvent event) {}
+      expect(
+        () => ActionDescriptor(
+          id: 'a',
+          icon: ChromeIconId.voice,
+          semanticLabel: 'Record',
+          onTap: tap,
+          onPointer: pointer,
+        ),
+        throwsAssertionError,
+      );
+      final raw = ActionDescriptor(
+        id: 'a',
+        icon: ChromeIconId.voice,
+        semanticLabel: 'Record',
+        onPointer: pointer,
+        showsPress: false,
+      );
+      expect(raw.takesPointer, isTrue);
+      expect(raw.isTappable, isFalse);
+      expect(raw.copyWith(enabled: false).takesPointer, isFalse);
+      expect(raw.copyWith(visible: false).takesPointer, isFalse);
+      expect(raw.copyWith(active: true).onPointer, same(raw.onPointer));
+      expect(raw.copyWith(active: true).showsPress, isFalse);
+      final tapped = raw.copyWith(onTap: tap);
+      expect(tapped.isTappable, isTrue);
+      expect(tapped.onPointer, isNull);
+      expect(tapped.copyWith(onPointer: pointer).onTap, isNull);
+    });
+
     test('rejects an empty semantic label', () {
       expect(
         () => ActionDescriptor(

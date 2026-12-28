@@ -62,6 +62,9 @@ extension type const ChromeIconId._(String value) {
   /// Move down: what a choice of position moves below the text.
   static const ChromeIconId moveDown = ChromeIconId('moveDown');
 
+  /// Open the rest of what a short row shows, such as every reaction.
+  static const ChromeIconId expand = ChromeIconId('expand');
+
   /// Enlarge, such as a preview's media.
   static const ChromeIconId enlarge = ChromeIconId('enlarge');
 
@@ -195,6 +198,99 @@ extension type const ChromeIconId._(String value) {
   /// (a chat's in its list): a filled heart. A favourite is [favourite].
   static const ChromeIconId reaction = ChromeIconId('reaction');
 
+  /// A camera, such as a button that opens one.
+  static const ChromeIconId camera = ChromeIconId('camera');
+
+  /// A video, or a file that holds one: a strip of film.
+  static const ChromeIconId video = ChromeIconId('video');
+
+  /// Audio, or a file that is played: a note.
+  static const ChromeIconId audio = ChromeIconId('audio');
+
+  /// A file with no picture of its own: a sheet with a folded corner.
+  static const ChromeIconId file = ChromeIconId('file');
+
+  /// Hide under a spoiler, such as media before it is sent: sparkles.
+  static const ChromeIconId spoiler = ChromeIconId('spoiler');
+
+  /// On to what follows, such as a row that opens a further page: a
+  /// chevron pointing to the right. A right-to-left surface shows
+  /// [previous] in its place.
+  static const ChromeIconId next = ChromeIconId('next');
+
+  /// Back to what came before, such as a title that leaves a further page:
+  /// a chevron pointing to the left. A right-to-left surface shows [next]
+  /// in its place.
+  static const ChromeIconId previous = ChromeIconId('previous');
+
+  /// Look at something before acting on it, such as the selected items.
+  static const ChromeIconId preview = ChromeIconId('preview');
+
+  /// Open in another app.
+  static const ChromeIconId openExternal = ChromeIconId('openExternal');
+
+  /// Take a group apart, such as an album into messages of its own.
+  static const ChromeIconId ungroup = ChromeIconId('ungroup');
+
+  /// The higher quality of a picture or a video.
+  static const ChromeIconId highQuality = ChromeIconId('highQuality');
+
+  /// What is gone some time after it is seen: a stopwatch.
+  static const ChromeIconId timer = ChromeIconId('timer');
+
+  /// Hide from sight, such as a picture of an album before it is sent: an eye
+  /// crossed out. The entry of a menu that covers media is [spoiler].
+  static const ChromeIconId hide = ChromeIconId('hide');
+
+  /// Go to the next unread reaction, a control of its own: an outlined
+  /// heart. The mark beside text is [reaction].
+  static const ChromeIconId nextReaction = ChromeIconId('nextReaction');
+
+  /// Change to the other camera while recording.
+  static const ChromeIconId switchCamera = ChromeIconId('switchCamera');
+
+  /// A camera's light, on.
+  static const ChromeIconId flash = ChromeIconId('flash');
+
+  /// A camera's light, off.
+  static const ChromeIconId flashOff = ChromeIconId('flashOff');
+
+  /// Opened only once: a one in a ring that is half broken.
+  static const ChromeIconId viewOnce = ChromeIconId('viewOnce');
+
+  /// Burning down: something that plays once, as it plays.
+  static const ChromeIconId flame = ChromeIconId('flame');
+
+  /// To the previous track.
+  static const ChromeIconId skipPrevious = ChromeIconId('skipPrevious');
+
+  /// To the next track.
+  static const ChromeIconId skipNext = ChromeIconId('skipNext');
+
+  /// Repeat what plays, over and over.
+  static const ChromeIconId repeat = ChromeIconId('repeat');
+
+  /// Repeat one track.
+  static const ChromeIconId repeatOne = ChromeIconId('repeatOne');
+
+  /// Play in a random order.
+  static const ChromeIconId shuffle = ChromeIconId('shuffle');
+
+  /// Play in the reversed order.
+  static const ChromeIconId reversed = ChromeIconId('reversed');
+
+  /// The volume, while it is low.
+  static const ChromeIconId volumeLow = ChromeIconId('volumeLow');
+
+  /// The volume.
+  static const ChromeIconId volumeHigh = ChromeIconId('volumeHigh');
+
+  /// Another device that what plays can sound on.
+  static const ChromeIconId cast = ChromeIconId('cast');
+
+  /// Adding something: a plus.
+  static const ChromeIconId add = ChromeIconId('add');
+
   /// Every id the stock registry paints.
   static const List<ChromeIconId> stockIds = [
     emoji,
@@ -214,6 +310,7 @@ extension type const ChromeIconId._(String value) {
     lock,
     moveUp,
     moveDown,
+    expand,
     enlarge,
     shrink,
     delete,
@@ -257,9 +354,59 @@ extension type const ChromeIconId._(String value) {
     reorder,
     mention,
     reaction,
+    camera,
+    video,
+    audio,
+    file,
+    spoiler,
+    next,
+    previous,
+    preview,
+    openExternal,
+    ungroup,
+    highQuality,
+    timer,
+    hide,
+    nextReaction,
+    switchCamera,
+    flash,
+    flashOff,
+    viewOnce,
+    flame,
+    skipPrevious,
+    skipNext,
+    repeat,
+    repeatOne,
+    shuffle,
+    reversed,
+    volumeLow,
+    volumeHigh,
+    cast,
+    add,
   ];
 
   /// The stock ids painted as filled outlines rather than font glyphs:
   /// they cross-fade into another icon, never morph.
   static const List<ChromeIconId> markIds = [pinned, reorder, reaction];
+
+  /// The stock ids painted as one stroked path of their own: a control's form
+  /// of a mark, a camera's and a player's controls. They cross-fade into a font glyph.
+  static const List<ChromeIconId> strokeIds = [
+    nextReaction,
+    switchCamera,
+    flash,
+    flashOff,
+    viewOnce,
+    flame,
+    skipPrevious,
+    skipNext,
+    repeat,
+    repeatOne,
+    shuffle,
+    reversed,
+    volumeLow,
+    volumeHigh,
+    cast,
+    add,
+  ];
 }

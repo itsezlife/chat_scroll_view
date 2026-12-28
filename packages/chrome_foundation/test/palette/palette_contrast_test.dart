@@ -76,6 +76,13 @@ List<_Pair> _pairs(ChromeThemeData d) {
   final composerBg = d.composer.background;
   final panelBg = d.panel.background;
   return [
+    on('drop card text', d.attach.dropText, d.attach.dropCard, min: _text),
+    on(
+      'drop card text under the pointer',
+      d.attach.dropTextTarget,
+      d.attach.dropCard,
+      min: _text,
+    ),
     on(
       'bulletin text on its card',
       d.bulletin.foreground,

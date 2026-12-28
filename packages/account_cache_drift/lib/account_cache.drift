@@ -38,6 +38,20 @@ CREATE TABLE IF NOT EXISTS cached_messages (
     deleted BOOLEAN NOT NULL DEFAULT FALSE CHECK (deleted IN (0, 1)),
     -- The host's encoding of the rest of the message.
     body TEXT NOT NULL,
+    -- The message's reactions, the bytes of `MessageReactionsCodec`; null
+    -- without any, and for a row stored before the column was added (the
+    -- next fetch of the message fills it). A host's step adds it to a table
+    -- an older version made, at its end.
+    reactions BLOB,
+    -- Whether the message's media was played or viewed; false for a row
+    -- stored before the column was added, until the message is fetched
+    -- again. At the end, for the same reason.
+    content_opened BOOLEAN NOT NULL DEFAULT FALSE
+        CHECK (content_opened IN (0, 1)),
+    -- When it was, by the server's clock, in microseconds; null while it was
+    -- not, when nobody said when, and for a row stored before the column was
+    -- added. Last, for the same reason.
+    content_opened_at INTEGER,
     PRIMARY KEY (chat_id, id)
 ) STRICT AS MessageRow;
 
@@ -144,7 +158,14 @@ CREATE TABLE IF NOT EXISTS chat_summaries (
     -- the table's end with a default, so a host's step adds them to an
     -- older table.
     contact BOOLEAN NOT NULL DEFAULT FALSE CHECK (contact IN (0, 1)),
-    bot BOOLEAN NOT NULL DEFAULT FALSE CHECK (bot IN (0, 1))
+    bot BOOLEAN NOT NULL DEFAULT FALSE CHECK (bot IN (0, 1)),
+    -- Whether it is the user's own saved chat, and what the user may do in
+    -- the chat, the host's encoding: null where the server does not tell it
+    -- with the chat, and for a row stored before the column was added (the
+    -- server's next word on the chat fills both). Added after `bot`, at the
+    -- table's end.
+    saved BOOLEAN NOT NULL DEFAULT FALSE CHECK (saved IN (0, 1)),
+    rights TEXT
 ) STRICT AS ChatSummaryRow;
 
 -- The user's chat filters: one row per filter, replaced as a whole on each

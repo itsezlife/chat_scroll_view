@@ -65,6 +65,7 @@ void main() {
       late ComposerStrings composer;
       late FormattingStrings formatting;
       late SemanticsStrings semantics;
+      late PlayerStrings player;
       await tester.pumpWidget(
         ChromeStringsScope(
           strings: ChromeStringsPresets.english,
@@ -75,6 +76,7 @@ void main() {
               composer = ChromeStringsScope.composerOf(c);
               formatting = ChromeStringsScope.formattingOf(c);
               semantics = ChromeStringsScope.semanticsOf(c);
+              player = ChromeStringsScope.playerOf(c);
               return const SizedBox();
             },
           ),
@@ -85,6 +87,7 @@ void main() {
       expect(composer, same(seen.composer));
       expect(formatting, same(seen.formatting));
       expect(semantics, same(seen.semantics));
+      expect(player, same(seen.player));
     });
 
     testWidgets('a nested scope replaces the strings below it', (tester) async {

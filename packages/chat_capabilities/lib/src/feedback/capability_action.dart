@@ -54,7 +54,17 @@ enum CapabilityAction {
   forward,
 
   /// Saving a message's media.
-  save;
+  save,
+
+  /// Editing a sent message's text or caption.
+  editText,
+
+  /// Changing a sent message's media: another file in its place, or its own
+  /// picture edited.
+  editMedia,
+
+  /// Reacting to a message.
+  react;
 
   /// The action of sending media of [kind].
   static CapabilityAction forMediaKind(MediaKind kind) => switch (kind) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chat_ui/src/media_viewer/chat_media_gallery.dart';
 import 'package:chat_ui/src/media_viewer/chat_media_history.dart';
 import 'package:chat_ui/src/media_viewer/chat_viewer_icons.dart';
@@ -162,11 +164,14 @@ abstract final class ChatViewerChrome {
   /// them: Forward in the bar where the chat allows it ([canForward]); in
   /// the menu the save entry saying [saveLabel] (none when null: protection
   /// denies the save), a gap, then Show in chat ([canShowInChat]), Reply
-  /// ([canReply]: the chat lets the user write), Share where [allowed] (the
+  /// ([canReply]: the chat lets the user write), Edit saying [editLabel] where
+  /// the item may be edited ([onEdit]), Share where [allowed] (the
   /// item's `MediaItemAction.allowedItemActions`) has it, and Delete where
   /// the chat allows it ([canDelete]). Each reaches [onAction] with the
   /// item; Show in chat and Reply close the viewer first
-  /// ([ChatViewerAction.closesViewer]).
+  /// ([ChatViewerAction.closesViewer]). Edit reaches [onEdit] with the open
+  /// viewer: the host edits over it, and closes it (`closeViewer`) once the
+  /// item is another one.
   static List<ViewerAction> actionsFor(
     MediaItem item, {
     required Set<MediaItemAction> allowed,
@@ -174,6 +179,9 @@ abstract final class ChatViewerChrome {
     required bool canDelete,
     required void Function(MediaItem item, ChatViewerAction action) onAction,
     String? saveLabel,
+    String editLabel = 'Edit',
+    FutureOr<void> Function(MediaItem item, ViewerActionRequest request)?
+    onEdit,
     bool canShowInChat = false,
     bool canReply = false,
   }) {
@@ -197,6 +205,12 @@ abstract final class ChatViewerChrome {
         of(ChatViewerAction.save, label, endsGroup: true),
       if (canShowInChat) of(ChatViewerAction.showInChat, 'Show in chat'),
       if (canReply) of(ChatViewerAction.reply, 'Reply'),
+      if (onEdit != null)
+        ViewerAction(
+          label: editLabel,
+          icon: const ChromeIcon(ChromeIconId.edit),
+          onSelected: (request) => onEdit(item, request),
+        ),
       if (allowed.contains(MediaItemAction.share))
         of(ChatViewerAction.share, 'Share'),
       if (canDelete) of(ChatViewerAction.delete, 'Delete'),

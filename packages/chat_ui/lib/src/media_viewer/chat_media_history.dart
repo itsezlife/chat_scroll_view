@@ -30,8 +30,10 @@ enum ChatMediaFilter {
 
   /// The list [item] opens, or null for an item the viewer does not show (a
   /// file that is no picture, a voice note, a sticker): those open
-  /// elsewhere.
+  /// elsewhere. A photo or a video opened once is in none: it is looked at
+  /// alone (`ViewOncePictureSurface`).
   static ChatMediaFilter? of(MediaItem item) => switch (item.kind) {
+    _ when item.isVeiled => null,
     MediaItemKind.photo || MediaItemKind.video => pictures,
     MediaItemKind.animation => animations,
     MediaItemKind.file when shownAs(item) != null => files,

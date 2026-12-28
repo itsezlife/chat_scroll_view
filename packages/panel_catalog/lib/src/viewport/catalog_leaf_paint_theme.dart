@@ -38,6 +38,7 @@ class CatalogLeafPaintTheme {
     required this.leafPressSelectorRadius,
     required this.sectionHeaderStyle,
     required this.sectionHeaderStartInset,
+    this.sectionHeaderCentered = false,
     this.leafHoverHighlightColor,
     this.leafHoverHighlightRadius = 8,
     this.leafHoverHighlightInset = 2,
@@ -78,6 +79,7 @@ class CatalogLeafPaintTheme {
     leafPreviewFeedback: data.leafPreviewFeedback,
     sectionHeaderStyle: data.sectionHeaderStyle,
     sectionHeaderStartInset: data.sectionHeaderStartInset,
+    sectionHeaderCentered: data.sectionHeaderCentered,
     loading: loading,
   );
 
@@ -140,6 +142,9 @@ class CatalogLeafPaintTheme {
   /// Extra start inset after horizontal content padding for header titles.
   final double sectionHeaderStartInset;
 
+  /// Whether a header without an action has its title in the middle.
+  final bool sectionHeaderCentered;
+
   /// How media rise through their stages in the cells: the fade of a
   /// thumbnail over its preview (`stages.stageFade`), the fill and sweep of
   /// an outline preview (`stages.outlineFill`, `stages.outlineShimmer`), and
@@ -167,6 +172,7 @@ class CatalogLeafPaintTheme {
       other.leafPreviewFeedback == leafPreviewFeedback &&
       other.sectionHeaderStyle == sectionHeaderStyle &&
       other.sectionHeaderStartInset == sectionHeaderStartInset &&
+      other.sectionHeaderCentered == sectionHeaderCentered &&
       other.loading == loading;
 
   @override
@@ -189,6 +195,7 @@ class CatalogLeafPaintTheme {
     leafPreviewFeedback,
     sectionHeaderStyle,
     sectionHeaderStartInset,
+    sectionHeaderCentered,
     loading,
   );
 }

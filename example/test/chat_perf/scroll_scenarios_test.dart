@@ -1,9 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../integration_test/chat_perf/gesture_driver.dart';
-import '../../integration_test/chat_perf/metrics.dart';
-import '../../integration_test/chat_perf/registry.dart';
-import '../../integration_test/chat_perf/scenarios/scroll_scenarios.dart';
+import '../support/perf_library.dart';
 
 final class _RecordingContext implements ScenarioContext {
   final calls = <String>[];

@@ -39,6 +39,7 @@ export 'src/model/section_layout.dart';
 export 'src/theme/panel_catalog_theme.dart';
 export 'src/viewport/catalog_focus.dart';
 export 'src/viewport/catalog_leaf_preview.dart' show CatalogLeafPreview;
+export 'src/viewport/catalog_leaf_scale.dart';
 export 'src/viewport/catalog_overscroll_sink.dart' show CatalogOverscrollSink;
 export 'src/viewport/catalog_scroll_position.dart';
 export 'src/viewport/catalog_section_navigation.dart'

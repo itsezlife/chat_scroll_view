@@ -39,6 +39,7 @@ export 'src/widget/editable_text.dart'
         ExtendedEditableTextContextMenuBuilder,
         ExtendedEditableTextState,
         ExtendedPasteTextTransformer;
+export 'src/widget/field_cue.dart' show ExtendedFieldCue, ExtendedFieldCues;
 export 'src/widget/padded_viewport_offset.dart' show PaddedViewportOffset;
 export 'src/widget/process_text_query_cache.dart' show ProcessTextQueryCache;
 export 'src/widget/render_editable.dart'

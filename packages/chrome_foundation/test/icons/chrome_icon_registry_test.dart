@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:chrome_foundation/src/icons/lucide/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -23,7 +24,8 @@ void main() {
     test('the stock icons are font glyphs, so any two can morph', () {
       final glyphs = [
         for (final id in ChromeIconId.stockIds)
-          if (!ChromeIconId.markIds.contains(id))
+          if (!ChromeIconId.markIds.contains(id) &&
+              !ChromeIconId.strokeIds.contains(id))
             switch (registry.painterFor(id)) {
               ChromeIconPainter$Font(:final icon, turn: 0, scale: 1) => icon,
               _ => fail('${id.value} is not an upright, unscaled font glyph'),
@@ -40,6 +42,98 @@ void main() {
         ('Lucide', 'chrome_foundation'),
       });
     });
+  });
+
+  test('the media and paging ids paint their Lucide glyphs', () {
+    final expected = {
+      ChromeIconId.camera: LucideIcons.camera,
+      ChromeIconId.video: LucideIcons.film,
+      ChromeIconId.audio: LucideIcons.music,
+      ChromeIconId.file: LucideIcons.file,
+      ChromeIconId.spoiler: LucideIcons.sparkles,
+      ChromeIconId.next: LucideIcons.chevronRight,
+      ChromeIconId.previous: LucideIcons.chevronLeft,
+      ChromeIconId.preview: LucideIcons.eye,
+      ChromeIconId.openExternal: LucideIcons.externalLink,
+      ChromeIconId.ungroup: LucideIcons.ungroup,
+      ChromeIconId.highQuality: LucideIcons.imageUp,
+    };
+    for (final MapEntry(key: id, value: icon) in expected.entries) {
+      expect(ChromeIconId.stockIds, contains(id), reason: id.value);
+      expect(
+        ChromeIconRegistry.stock.painterFor(id),
+        ChromeIconPainter.font(icon),
+        reason: id.value,
+      );
+    }
+  });
+
+  test('the outlined heart is one closed line', () {
+    final painter = ChromeIconRegistry.stock.painterFor(
+      ChromeIconId.nextReaction,
+    );
+    final lines = (painter as ChromeIconPainter$Stroke).glyph.path
+        .computeMetrics()
+        .toList();
+    expect(lines.single.isClosed, isTrue);
+  });
+
+  test('a camera has a glyph for changing it and its flash, on and off', () {
+    expect(
+      ChromeIconId.strokeIds,
+      containsAll(<ChromeIconId>[
+        ChromeIconId.switchCamera,
+        ChromeIconId.flash,
+        ChromeIconId.flashOff,
+      ]),
+    );
+  });
+
+  test('a thing opened once has a one in a broken ring', () {
+    expect(ChromeIconId.strokeIds, contains(ChromeIconId.viewOnce));
+    expect(ChromeIconId.stockIds, contains(ChromeIconId.viewOnce));
+  });
+
+  test('a thing that burns down as it plays has a flame', () {
+    expect(ChromeIconId.strokeIds, contains(ChromeIconId.flame));
+    expect(ChromeIconId.stockIds, contains(ChromeIconId.flame));
+    expect(ChromeIconRegistry.stock.contains(ChromeIconId.flame), isTrue);
+  });
+
+  test('adding something is a plus', () {
+    expect(ChromeIconId.stockIds.map((id) => id.value), contains('add'));
+  });
+
+  test('a player has glyphs for its neighbours, order, repeat and volume', () {
+    expect(
+      ChromeIconId.strokeIds,
+      containsAll(<ChromeIconId>[
+        ChromeIconId.skipPrevious,
+        ChromeIconId.skipNext,
+        ChromeIconId.repeat,
+        ChromeIconId.repeatOne,
+        ChromeIconId.shuffle,
+        ChromeIconId.reversed,
+        ChromeIconId.volumeLow,
+        ChromeIconId.volumeHigh,
+        ChromeIconId.cast,
+      ]),
+    );
+  });
+
+  test('a control\'s stroke is one path within its box', () {
+    for (final id in ChromeIconId.strokeIds) {
+      switch (ChromeIconRegistry.stock.painterFor(id)) {
+        case ChromeIconPainter$Stroke(:final glyph, :final weight):
+          final drawn = glyph.path.getBounds().inflate(weight / 2);
+          expect(drawn.left, greaterThan(0), reason: id.value);
+          expect(drawn.top, greaterThan(0), reason: id.value);
+          expect(drawn.right, lessThan(glyph.grid), reason: id.value);
+          expect(drawn.bottom, lessThan(glyph.grid), reason: id.value);
+        case _:
+          fail('${id.value} is not a stroke');
+      }
+    }
   });
 
   group('filled marks', () {

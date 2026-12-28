@@ -283,7 +283,7 @@ class _ChatListSwipeCellState extends State<ChatListSwipeCell>
   }
 
   void _feel() {
-    if (widget.policy.feelsThreshold) unawaited(ChromeHaptics.threshold());
+    if (widget.policy.feelsThreshold) ChromeCues.play(ChromeMoment.swipeArmed);
   }
 
   void _onUp(Offset velocity) {

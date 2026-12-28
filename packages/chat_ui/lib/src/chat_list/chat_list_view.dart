@@ -32,6 +32,7 @@ import 'package:chat_ui/src/chat_list/chat_list_archive_pull.dart';
 import 'package:chat_ui/src/chat_list/chat_list_archive_pull_op.dart';
 import 'package:chat_ui/src/chat_list/chat_list_archive_scroll.dart';
 import 'package:chat_ui/src/chat_list/chat_list_cell_style.dart';
+import 'package:chat_ui/src/chat_list/chat_list_countdown.dart';
 import 'package:chat_ui/src/chat_list/chat_list_date.dart';
 import 'package:chat_ui/src/chat_list/chat_list_media_warmup.dart';
 import 'package:chat_ui/src/chat_list/chat_list_presence.dart';
@@ -78,7 +79,7 @@ typedef ChatDeliveryOf = ChatDeliveryMark? Function(ChatSummary summary);
 /// A tap is the controller's ([ChatListController.activate]: opens, one at
 /// a time, or toggles while selecting), a long press selects, or toggles
 /// while selecting ([ChatListController.hold]), and is felt once
-/// (`ChromeHaptics.longPress`; a tap is not felt). With a [preview], a long press on a row's
+/// (`ChromeMoment.rowHeld`; a tap is not felt). With a [preview], a long press on a row's
 /// avatar ([ChatPreviewHit]) shows the chat in a card instead, while
 /// nothing is selected and no open runs; the finger's moves and lift go to
 /// the card (a pull, the pin), and its expand opens the chat under the
@@ -126,6 +127,10 @@ typedef ChatDeliveryOf = ChatDeliveryMark? Function(ChatSummary summary);
 /// [onScrolled] counts from under it. Where the policy
 /// has no pull a hidden archive leaves the list: the host offers it in its
 /// own menu.
+///
+/// The row files are dragged over is lit while the controller names it
+/// ([ChatListController.dropTarget]); [ChatListController.chatAt] tells which
+/// one that is.
 ///
 /// A back ([ChatListController.back]) with chats selected ends the
 /// selection (each check runs its way out) and the page stays; with none
@@ -175,8 +180,14 @@ class ChatListView extends StatefulWidget {
     this.swipeStyle = ChatListSwipeStyle.$Android,
     this.onScrolled,
     this.collapseExtent = 0,
+    this.namesViewOnce,
     super.key,
   });
+
+  /// Whether a voice message or a round video that can be opened once is
+  /// named as such in its row ("One-time voice message"); null for the
+  /// platform's ([MessagePreviewPolicy.chatList]).
+  final bool? namesViewOnce;
 
   /// How rows swipe; null for the platform's preset
   /// ([ChatListSwipePolicy.forPlatform], on the web by the window's width
@@ -417,7 +428,9 @@ class _ChatListViewState extends State<ChatListView>
       ..addJumpListener(_onJump)
       ..addScrollToTopListener(_onTop)
       ..addReorderListener(_onReorder)
-      ..addArchiveListener(_onArchive);
+      ..addArchiveListener(_onArchive)
+      ..addDropTargetListener(_onDropTarget)
+      ..attachRows(_chatAt);
   }
 
   void _unfollow(ChatListDataSource data, ChatListController controller) {
@@ -431,7 +444,9 @@ class _ChatListViewState extends State<ChatListView>
       ..removeJumpListener(_onJump)
       ..removeScrollToTopListener(_onTop)
       ..removeReorderListener(_onReorder)
-      ..removeArchiveListener(_onArchive);
+      ..removeArchiveListener(_onArchive)
+      ..removeDropTargetListener(_onDropTarget)
+      ..detachRows(_chatAt);
   }
 
   @override
@@ -655,7 +670,7 @@ class _ChatListViewState extends State<ChatListView>
       ArchivePullFeel.armed => ChatListArchivePullOp.pullArmed,
       ArchivePullFeel.disarmed => ChatListArchivePullOp.pullDisarmed,
     });
-    unawaited(ChromeHaptics.threshold());
+    ChromeCues.play(ChromeMoment.pullArmed);
   }
 
   // One pull event: offsets and states, never a title.
@@ -941,7 +956,7 @@ class _ChatListViewState extends State<ChatListView>
     // One lift at a time: a dropped row still gliding home is not lifted.
     if (_lift != null) return null;
     if (!_controller.lift(chat.chat, _pinned)) return null;
-    unawaited(ChromeHaptics.longPress());
+    ChromeCues.play(ChromeMoment.rowLifted);
     final top = list.globalToLocal(Offset(0, rowTop)).dy;
     setState(() {
       _lift = _Lift(
@@ -978,6 +993,28 @@ class _ChatListViewState extends State<ChatListView>
     final first = _keys.indexWhere((key) => key is CachedChatId);
     if (first < 0) return;
     _controller.moveLifted(slot - first);
+  }
+
+  void _onDropTarget(CachedChatId? _) => setState(() {});
+
+  // The chat whose row is at [global], as the rows are once they have slid to
+  // their places.
+  CachedChatId? _chatAt(Offset global) {
+    final under = switch (_listKey.currentContext?.findRenderObject()) {
+      final RenderBox list when list.hasSize && _scroll.hasClients => (
+        at: list.globalToLocal(global),
+        list: Offset.zero & list.size,
+      ),
+      _ => null,
+    };
+    if (under == null) return null;
+    final (:at, :list) = under;
+    if (!widget.padding.deflateRect(list).contains(at)) return null;
+    final index = (at.dy - widget.padding.top + _scroll.offset) ~/ _extent;
+    return switch (_keys.elementAtOrNull(index)) {
+      final CachedChatId chat => chat,
+      _ => null,
+    };
   }
 
   double get _extent => widget.style.extentWith(
@@ -1124,6 +1161,18 @@ class _ChatListViewState extends State<ChatListView>
     });
   }
 
+  bool get _namesViewOnce =>
+      widget.namesViewOnce ??
+      switch (defaultTargetPlatform) {
+        _ when kIsWeb => MessagePreviewPolicy.web,
+        TargetPlatform.android ||
+        TargetPlatform.fuchsia => MessagePreviewPolicy.android,
+        TargetPlatform.iOS => MessagePreviewPolicy.ios,
+        TargetPlatform.macOS ||
+        TargetPlatform.windows ||
+        TargetPlatform.linux => MessagePreviewPolicy.desktop,
+      }.chatList.namesViewOnce;
+
   ChatListSwipePolicy get _swipePolicy =>
       widget.swipePolicy ??
       ChatListSwipePolicy.forPlatform(
@@ -1183,7 +1232,7 @@ class _ChatListViewState extends State<ChatListView>
       // A long press that selects, or flips a chat while selecting, is
       // felt once; a tap that flips one is not. A preview is felt by its
       // peek, so the two never play together.
-      if (_controller.hold(chat)) unawaited(ChromeHaptics.longPress());
+      if (_controller.hold(chat)) ChromeCues.play(ChromeMoment.rowHeld);
       return null;
     }
     final pinned = _data
@@ -1232,26 +1281,32 @@ class _ChatListViewState extends State<ChatListView>
           BuildContext context, {
           required ChatActivityLabel? activity,
           required bool? online,
-        }) {
-          final cell = ChatListRowCell(
-            row: row,
-            now: now,
-            style: widget.style,
-            growth: growth,
-            dateText: widget.dateText,
-            avatarBuilder: widget.avatarBuilder,
-            selected: _controller.selected.contains(chat.chat),
-            reordering: _controller.selecting,
-            saved: saved,
-            activity: activity,
-            online: online,
-            onTap: onTap,
-          );
-          return switch (widget.cellBuilder) {
-            final build? => build(context, row, onTap, cell),
-            null => cell,
-          };
-        }
+        }) => ChatListCountdown(
+          preview: row.preview,
+          now: widget.now,
+          builder: (context, now) {
+            final cell = ChatListRowCell(
+              row: row,
+              namesViewOnce: _namesViewOnce,
+              now: now,
+              style: widget.style,
+              growth: growth,
+              dateText: widget.dateText,
+              avatarBuilder: widget.avatarBuilder,
+              selected: _controller.selected.contains(chat.chat),
+              reordering: _controller.selecting,
+              dropTarget: _controller.dropTarget == chat.chat,
+              saved: saved,
+              activity: activity,
+              online: online,
+              onTap: onTap,
+            );
+            return switch (widget.cellBuilder) {
+              final build? => build(context, row, onTap, cell),
+              null => cell,
+            };
+          },
+        );
 
         final policy = _swipePolicy;
         return _ChatListRowHold(
@@ -1428,7 +1483,11 @@ class _ChatListViewState extends State<ChatListView>
     return PopScope<Object?>(
       canPop: !_controller.selecting,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _controller.back();
+        // A menu or a peek over the list closes itself.
+        if (didPop || ChromeBackClaim.isHeldOn(ModalRoute.of(this.context))) {
+          return;
+        }
+        _controller.back();
       },
       child: Stack(
         children: [
@@ -1693,9 +1752,15 @@ class _ChatListRowHoldState extends State<_ChatListRowHold> {
 
   @override
   void dispose() {
-    // The row went with the finger still down: the peek takes the lift.
-    _$peek?.end();
-    _$peek = null;
+    // The row went with the finger still down: the peek takes the lift, after
+    // the frame, as nothing can be marked to build while the tree is taken
+    // apart.
+    if (_$peek case final peek?) {
+      _$peek = null;
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) => peek.end())
+        ..ensureVisualUpdate();
+    }
     super.dispose();
   }
 

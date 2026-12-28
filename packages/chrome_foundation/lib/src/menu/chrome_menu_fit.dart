@@ -43,6 +43,7 @@ final class ChromeMenuPlacement {
     this.offset = 0,
     this.align = ChromeMenuAlign.end,
     this.flips = true,
+    this.inset = 0,
   });
 
   /// The side the menu prefers.
@@ -60,6 +61,10 @@ final class ChromeMenuPlacement {
   /// Whether the menu may take the other side when it does not fit.
   final bool flips;
 
+  /// How far inside the anchor's edge the menu's own stands, where it lines up
+  /// with one.
+  final double inset;
+
   @override
   bool operator ==(Object other) =>
       other is ChromeMenuPlacement &&
@@ -67,10 +72,11 @@ final class ChromeMenuPlacement {
       other.covers == covers &&
       other.offset == offset &&
       other.align == align &&
-      other.flips == flips;
+      other.flips == flips &&
+      other.inset == inset;
 
   @override
-  int get hashCode => Object.hash(side, covers, offset, align, flips);
+  int get hashCode => Object.hash(side, covers, offset, align, flips, inset);
 }
 
 /// A fitted menu: its rectangle, and the side it ended up on.
@@ -129,10 +135,10 @@ abstract final class ChromeMenuFit {
     final rtl = textDirection == TextDirection.rtl;
     final left = switch (placement.align) {
       ChromeMenuAlign.center => anchor.center.dx - width / 2,
-      ChromeMenuAlign.end when rtl => anchor.left,
-      ChromeMenuAlign.end => anchor.right - width,
-      ChromeMenuAlign.start when rtl => anchor.right - width,
-      ChromeMenuAlign.start => anchor.left,
+      ChromeMenuAlign.end when rtl => anchor.left + placement.inset,
+      ChromeMenuAlign.end => anchor.right - placement.inset - width,
+      ChromeMenuAlign.start when rtl => anchor.right - placement.inset - width,
+      ChromeMenuAlign.start => anchor.left + placement.inset,
     };
     // A menu lined up with an edge of a control near the screen's edge keeps
     // that edge: it goes no further out than the control itself.

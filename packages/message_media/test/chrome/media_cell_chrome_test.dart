@@ -7,6 +7,7 @@
 /// `ContentAssetScope` whose media producer is a `FakeAssetProducer`.
 library;
 
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -330,15 +331,13 @@ void main() {
       state.revealSpoiler(item.id);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      final fade = tester.widget<Opacity>(
-        find
-            .descendant(
-              of: find.byType(MediaSpoilerCover),
-              matching: find.byType(Opacity),
-            )
-            .first,
+      final fade = tester.widget<MediaBakedBlur>(
+        find.descendant(
+          of: find.byType(MediaSpoilerCover),
+          matching: find.byType(MediaBakedBlur),
+        ),
       );
-      expect(fade.opacity, closeTo(0.5, 0.01));
+      expect(fade.opacity.value, closeTo(0.5, 0.01));
 
       await tester.pump(const Duration(milliseconds: 101));
       expect(find.byType(MediaSpoilerCover), findsNothing);

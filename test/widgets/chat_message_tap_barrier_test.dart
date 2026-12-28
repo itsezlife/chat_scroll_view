@@ -10,7 +10,7 @@ import '../chat_message.dart';
 /// [ChatMessageTapBarrier] against the real [ChatScrollView]: the viewport's
 /// selection pointer listens above the gesture arena, so only the viewport's
 /// own seam can keep a press on row chrome from being a message press.
-IChatMessage _msg(int id) => UserChatMessage(
+IChatMessage _msg(int id) => ChatMessage$User(
   id: id,
   sender: 'User',
   createdAt: DateTime(2026),

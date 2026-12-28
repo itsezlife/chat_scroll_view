@@ -7,6 +7,7 @@
 - [Content and Assets](./docs/content/CONTEXT.md) — content identity, collections, data seams, the asset cache and media pipeline
 - [Chat Chrome](./docs/chrome/CONTEXT.md) — theme and glass, panel shell and pages, panel presentation, composer, host wiring
 - [Chat Capabilities](./docs/capabilities/CONTEXT.md) — what the user may do in one chat: outcomes and denial reasons the host resolves, read by the composer, picker, message media and outbox
+- [Attach](./docs/attach/CONTEXT.md) — picking photos, videos and files to send: the attach sheet and its pages, the confirm box, the attach selection and send plan; hosts the media set's library grid and file browser
 
 ## Relationships
 

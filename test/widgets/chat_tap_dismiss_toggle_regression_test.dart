@@ -8,7 +8,7 @@ import '../chat_message.dart';
 
 /// Red loop for ADR 015 regression: with [ChatMarkdownBody] (scope-armed
 /// selected rows), tap must still dismiss text and toggle message membership.
-IChatMessage _msg(int id) => UserChatMessage(
+IChatMessage _msg(int id) => ChatMessage$User(
   id: id,
   sender: 'User',
   createdAt: DateTime(2026),

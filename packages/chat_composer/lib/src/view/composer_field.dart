@@ -12,6 +12,8 @@ import 'package:chat_composer/src/menu/composer_spell_checker.dart';
 import 'package:chat_composer/src/menu/selection_menu_items.dart';
 import 'package:chat_composer/src/shortcuts/composer_intents.dart';
 import 'package:chat_composer/src/spec/composer_spec.dart';
+import 'package:chat_composer/src/view/composer_field_cues.dart';
+import 'package:chat_composer/src/view/composer_island_style.dart';
 import 'package:chat_composer/src/view/composer_metrics.dart';
 import 'package:chat_composer/src/view/list_gutter_painter.dart';
 import 'package:chat_composer/src/view/list_gutter_semantics.dart';
@@ -24,6 +26,7 @@ import 'package:flutter/foundation.dart'
     show clampDouble, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart' show TextInputFormatter;
 
 /// The default panel: the entity-aware text field bound to a
 /// [ComposerController].
@@ -176,16 +179,16 @@ class _ComposerFieldState extends State<ComposerField> {
 
   // The focus autofocus gives on a touch platform attaches as if suppressed,
   // so the caret shows and the keyboard stays down until it is asked for.
-  late var _quietFocus =
-      widget.autofocus &&
-      switch (defaultTargetPlatform) {
-        TargetPlatform.android ||
-        TargetPlatform.iOS ||
-        TargetPlatform.fuchsia => true,
-        TargetPlatform.macOS ||
-        TargetPlatform.windows ||
-        TargetPlatform.linux => false,
-      };
+  late var _quietFocus = widget.autofocus && _hasSoftKeyboard;
+
+  static bool get _hasSoftKeyboard => switch (defaultTargetPlatform) {
+    TargetPlatform.android ||
+    TargetPlatform.iOS ||
+    TargetPlatform.fuchsia => true,
+    TargetPlatform.macOS ||
+    TargetPlatform.windows ||
+    TargetPlatform.linux => false,
+  };
   var _revealScheduled = false;
 
   // The markers of a list, painted beside the text; null for a text that does
@@ -196,9 +199,11 @@ class _ComposerFieldState extends State<ComposerField> {
   @override
   void initState() {
     super.initState();
+    ComposerFieldCues.bind();
     widget.controller.text.addListener(_scheduleAnchor);
     widget.controller.text.addListener(_onGutterText);
     widget.controller.keyboardRequests.addListener(_onKeyboardRequest);
+    widget.controller.quietFocuses.addListener(_onQuietFocus);
     widget.controller.caretReveals.addListener(_onCaretReveal);
     widget.controller.selectionUiHides.addListener(_onSelectionUiHide);
     widget.controller.focusNode.addListener(_onFocus);
@@ -214,12 +219,14 @@ class _ComposerFieldState extends State<ComposerField> {
       _gutter?.dispose();
       _gutter = null;
       oldWidget.controller.keyboardRequests.removeListener(_onKeyboardRequest);
+      oldWidget.controller.quietFocuses.removeListener(_onQuietFocus);
       oldWidget.controller.caretReveals.removeListener(_onCaretReveal);
       oldWidget.controller.selectionUiHides.removeListener(_onSelectionUiHide);
       oldWidget.controller.focusNode.removeListener(_onFocus);
       widget.controller.text.addListener(_scheduleAnchor);
       widget.controller.text.addListener(_onGutterText);
       widget.controller.keyboardRequests.addListener(_onKeyboardRequest);
+      widget.controller.quietFocuses.addListener(_onQuietFocus);
       widget.controller.caretReveals.addListener(_onCaretReveal);
       widget.controller.selectionUiHides.addListener(_onSelectionUiHide);
       widget.controller.focusNode.addListener(_onFocus);
@@ -232,6 +239,7 @@ class _ComposerFieldState extends State<ComposerField> {
     widget.controller.text.removeListener(_scheduleAnchor);
     widget.controller.text.removeListener(_onGutterText);
     widget.controller.keyboardRequests.removeListener(_onKeyboardRequest);
+    widget.controller.quietFocuses.removeListener(_onQuietFocus);
     widget.controller.caretReveals.removeListener(_onCaretReveal);
     widget.controller.selectionUiHides.removeListener(_onSelectionUiHide);
     widget.controller.focusNode.removeListener(_onFocus);
@@ -265,10 +273,23 @@ class _ComposerFieldState extends State<ComposerField> {
   }
 
   // Answered after the frame, so the field is built with the option the host
-  // set together with the request.
+  // set together with the request. The request draws nothing itself, so it asks
+  // for that frame.
   void _onKeyboardRequest() {
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) _raiseKeyboard();
+      })
+      ..ensureVisualUpdate();
+  }
+
+  // The focus alone: the field is built with no keyboard type first, as for
+  // autofocus.
+  void _onQuietFocus() {
+    if (!_hasSoftKeyboard) return widget.controller.focusNode.requestFocus();
+    setState(() => _quietFocus = true);
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _raiseKeyboard();
+      if (mounted) widget.controller.focusNode.requestFocus();
     });
   }
 
@@ -668,9 +689,9 @@ class _ComposerFieldState extends State<ComposerField> {
     final TextStyle? ownStyle;
     final InputDecoration decoration;
     switch (layout) {
-      case ComposerFieldLayout$Island():
-        const lineHeight = ComposerMetrics.fieldLineHeight;
-        const fontSize = ComposerMetrics.fieldFontSize;
+      case ComposerFieldLayout$Island(:final style):
+        final lineHeight = style.lineHeight;
+        final fontSize = style.fontSize;
         fieldStyle = TextStyle(
           color: composer.text,
           fontSize: fontSize,
@@ -731,8 +752,8 @@ class _ComposerFieldState extends State<ComposerField> {
               },
               contentPadding: EdgeInsetsDirectional.only(
                 start: widget.startInset,
-                top: ComposerMetrics.fieldTopPad,
-                bottom: ComposerMetrics.fieldBottomPad,
+                top: style.topPad,
+                bottom: style.bottomPad,
                 end: ComposerMetrics.fieldEndPad,
               ),
               // The pads are the island's metrics, exact on every platform:
@@ -776,6 +797,7 @@ class _ComposerFieldState extends State<ComposerField> {
           selectionControls: extendedMaterialTextSelectionHandleControls,
           enabled: widget.enabled,
           autofocus: widget.autofocus,
+          inputFormatters: [_HeldInput(controller)],
           minLines: layout.minLines,
           maxLines: layout.maxLines,
           keyboardType: mode == SoftKeyboardMode.suppressed
@@ -852,10 +874,8 @@ class _ComposerFieldState extends State<ComposerField> {
         // The island's row: as tall as the island at least, padded to the
         // action slots through the decoration, its height reported for the
         // row's animation.
-        ComposerFieldLayout$Island() => ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: ComposerMetrics.islandHeight,
-          ),
+        ComposerFieldLayout$Island(:final style) => ConstrainedBox(
+          constraints: BoxConstraints(minHeight: style.height),
           child: input,
         ),
         // A form lays the field out itself, through the decoration.
@@ -889,9 +909,11 @@ sealed class ComposerFieldLayout {
     required this.textCapitalization,
   });
 
-  /// The chat island's: one to `ComposerMetrics.fieldMaxLines` lines in the
-  /// composer's own style and hint, the height reported to the controller.
-  const factory ComposerFieldLayout.island() = ComposerFieldLayout$Island;
+  /// The island's: one to [ComposerIslandStyle.maxLines] lines in the
+  /// composer's own colours and hint, by the island's measures, the height
+  /// reported to the controller.
+  const factory ComposerFieldLayout.island([ComposerIslandStyle style]) =
+      ComposerFieldLayout$Island;
 
   /// A host form's: its [decoration] (label, hint, helper, error, counter,
   /// border), text style and line limits.
@@ -920,14 +942,20 @@ sealed class ComposerFieldLayout {
 
 /// The chat island's layout; see [ComposerFieldLayout.island].
 final class ComposerFieldLayout$Island extends ComposerFieldLayout {
-  /// The island's layout.
-  const ComposerFieldLayout$Island()
+  /// The layout of an island of [style].
+  const ComposerFieldLayout$Island([this.style = const ComposerIslandStyle()])
     : super._(
         minLines: 1,
-        maxLines: ComposerMetrics.fieldMaxLines,
+        maxLines: null,
         textInputAction: TextInputAction.newline,
         textCapitalization: TextCapitalization.sentences,
       );
+
+  /// The island's measures.
+  final ComposerIslandStyle style;
+
+  @override
+  int get maxLines => style.maxLines;
 }
 
 /// A host form's layout; see [ComposerFieldLayout.form].
@@ -947,6 +975,22 @@ final class ComposerFieldLayout$Form extends ComposerFieldLayout {
 
   /// The host's text style, merged over the field's default.
   final TextStyle? style;
+}
+
+// --- Held input ---
+
+// Drops what is typed while the controller holds the input; the keyboard is
+// told the text as it was.
+class _HeldInput extends TextInputFormatter {
+  _HeldInput(this._controller);
+
+  final ComposerController _controller;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) => _controller.holdsInput ? oldValue : newValue;
 }
 
 // --- Clipboard actions ---

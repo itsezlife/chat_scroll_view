@@ -20,7 +20,7 @@ import 'package:flutter_md/flutter_md.dart';
 /// | the prefix ("Draft: ", "Ann: ") | a mention span: the theme's mention colour is the prefix colour, and nothing in the body is a mention |
 ///
 /// The engine lays text out without a line limit, so the one line is made
-/// before it draws, as the reference's dialog cell does: the words are
+/// before it draws: the words are
 /// measured, and when they run past the width they are cut at the last
 /// character that leaves room for an ellipsis and a slack, and "…" is added.
 abstract final class ChatListPreviewMarkdown {
@@ -172,7 +172,7 @@ abstract final class ChatListPreviewMarkdown {
       }
       at += span.text.length;
     }
-    // A space before the ellipsis reads as a gap; the reference trims it.
+    // A space before the ellipsis reads as a gap: it is trimmed.
     if (kept case [..., final tail] when tail.text.endsWith(' ')) {
       final trimmed = tail.text.trimRight();
       kept.removeLast();

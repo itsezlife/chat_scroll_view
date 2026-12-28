@@ -13,6 +13,7 @@ final class MediaTextSize {
     required this.height,
     this.lines = 1,
     this.cut,
+    this.lastWidth,
   });
 
   /// The widest line.
@@ -31,6 +32,9 @@ final class MediaTextSize {
   /// last shown line is a whole paragraph would end there as if it were
   /// all. Null when the text is drawn as given. The size is the cut text's.
   final int? cut;
+
+  /// Where the last line ends, or null when the measure does not tell.
+  final double? lastWidth;
 
   /// [text] as the paint draws it: as given when [cut] is null, otherwise
   /// its first [cut] characters with the ellipsis on the run the cut ends
@@ -96,10 +100,11 @@ final class MediaTextSize {
       other.width == width &&
       other.height == height &&
       other.lines == lines &&
-      other.cut == cut;
+      other.cut == cut &&
+      other.lastWidth == lastWidth;
 
   @override
-  int get hashCode => Object.hash(width, height, lines, cut);
+  int get hashCode => Object.hash(width, height, lines, cut, lastWidth);
 
   @override
   String toString() => 'MediaTextSize($width × $height, $lines lines)';
@@ -154,11 +159,13 @@ final class _PainterTextMeasure implements MediaTextMeasure {
         ..text = MediaTextSize.elide(text, cut)
         ..layout(maxWidth: math.max(0, maxWidth));
     }
+    final lines = painter.computeLineMetrics();
     final size = MediaTextSize(
       width: painter.width,
       height: painter.height,
-      lines: painter.computeLineMetrics().length.clamp(1, maxLines),
+      lines: lines.length.clamp(1, maxLines),
       cut: cut,
+      lastWidth: lines.isEmpty ? 0 : lines.last.width,
     );
     painter.dispose();
     return size;

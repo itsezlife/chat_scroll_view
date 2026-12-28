@@ -15,7 +15,8 @@ Decisions: [ADR 021](../adr/021-content-identity-and-collections.md),
 [ADR 042](../adr/042-native-media-decoding.md) (native decoders),
 [ADR 044](../adr/044-content-library-packs-and-preview.md) (content library, packs, preview, pack sheets),
 [ADR 047](../adr/047-message-media.md) (media item, link preview model, options and resolver; descriptor file facts),
-[ADR 053](../adr/053-account-sync.md) (account sync).
+[ADR 053](../adr/053-account-sync.md) (account sync),
+[ADR 063](../adr/063-audio-in-the-chat.md) (proposed: audio details, content opened, transcription).
 
 ## Language
 
@@ -100,6 +101,22 @@ _Avoid_: Icons or localized titles inside data sources
 **Media item**:
 One piece of media a message shows: a stable id unique in its chat, a content descriptor, a kind (photo, video, animation for GIFs, file, or a host kind drawn as a file) and a spoiler flag. A link preview's photo or media is a media item too, with an id derived from its message. The unit of message media layout, cells, status and hit-testing, and what the picker and the outbox name; none of them know whether the items came from one message or from several.
 _Avoid_: Attachment, media message, album entry, message media (for one item)
+
+**Audio details**:
+The optional sealed value on a **media item** that holds what only audio has: for a `voice` item its **waveform**; for an `audio` item its title, performer and cover key. A `round` item has none. An item without details still draws.
+_Avoid_: Audio metadata, track info, attributes
+
+**Waveform**:
+A small value that keeps a voice item's loudness profile in its packed wire form as received (100 five-bit peaks in 63 bytes) and decodes to peaks from 0 to 31, tolerant of any length. Resampling to a row's bar count is the row's.
+_Avoid_: Amplitudes, samples, spectrum
+
+**View once**:
+A lifetime on a **media item**, beside the spoiler flag: none, once, or a number of seconds. A consumed item keeps its row and loses its content: one of a number of seconds at the end of its **media countdown**.
+_Avoid_: Self-destruct, disappearing media, secret media
+
+**Media countdown**:
+What is left of a **media item** that stays for a number of seconds: from the server's date of its **content opened** on, the same on every device of both sides, whether or not anything shows it.
+_Avoid_: Timer, TTL, expiry
 
 **Link preview options**:
 A message's own choices about its link preview: which URL it shows, small, large or automatic media, and whether the preview is removed. Travels with the message and persists with the draft, apart from the page itself; the dismissal state the composer keeps lives in the draft only and is never sent. Whether the card sits above the text is not an option: it is the message's one above-or-below flag, which also places a caption above media.
@@ -284,7 +301,7 @@ Seams producing collections and paged search-result collections.
 _Avoid_: A single content data source, facades per kind
 
 **Recents store**:
-Host-driven `record(key, {source})`. Keeps count and last-used time, orders by frequency then recency, default cap 48. Search picks do not record. One list per kind recorded under; the kind names the page's list, not each key's content (the emoji page files unicode and custom emoji in one list). Holds the emoji recents; sticker and GIF recents are **content library** lists.
+Host-driven `record(key, {source})`. Keeps count and last-used time, orders by frequency then recency, default cap 48. Search picks do not record. One list per kind recorded under; the kind names the page's list, not each key's content (the emoji page files unicode and custom emoji in one list; the **reactions** chosen have a list of their own). Holds the emoji recents; sticker and GIF recents are **content library** lists.
 _Avoid_: Most-recently-used order for emoji, recording inside the page on tap
 
 **Preference store**:
@@ -302,6 +319,20 @@ _Avoid_: `shared_preferences` in logic packages, unloaded stores
 **Listenable**:
 The change-notification primitive of the pure-Dart packages is [`Listenable` / `ValueListenable` from `package:listen`](https://pub.dev/documentation/listen/latest/listen/Listenable-class.html) (owners: `ChangeNotifier`, `ValueNotifier`); this repository defines none of its own. Seams expose it; typed events (things that happen, not state that is) are synchronous broadcast `Stream`s. The host sets `Listenable.onError`; the packages never do ([ADR 023](../adr/023-data-layering-and-persistence.md), amendment).
 _Avoid_: A repository-owned observable type, Flutter's `Listenable` in the leaf, hand-rolled listener lists, assuming a listener is deduplicated or that a disposed notifier is silent
+
+### Edited media
+
+**Edited item**:
+An attach item whose picked media the user changed before sending. It keeps the untouched original, the editor's encoded result (opaque to the attach model) and a **derived output**.
+_Avoid_: Modified file, baked copy
+
+**Derived output**:
+What an **edited item** is sent as in place of its source: the rendered file or cover, size, duration, whether it is muted or animated, and its kind after the edit.
+_Avoid_: Export, temp file
+
+**Attach draft**:
+What the user picked for one chat and did not send yet: the items in order with their captions, edits and **derived outputs**. Kept across restarts on one device until it is sent or discarded.
+_Avoid_: Pending album, saved selection
 
 ### Account sync
 
@@ -348,6 +379,30 @@ _Avoid_: Channel, per-chat log for every chat
 What the chat list holds of one chat: title, kind, top message, unread, mention and reaction counts (the server's, never computed on the device), read inbox and outbox marks, marked unread, pinned rank, folder, draft, muted, and a direct chat's **peer** (the other user, whose **user status** its row shows).
 _Avoid_: Dialog, chat list entry, conversation row
 
+**Reaction**:
+What a user answers a message with: a unicode emoji or a custom emoji. Two reactions are the same when they name the same emoji.
+_Avoid_: Like, emoji response, message menu reaction (that is one entry of the menu's strip)
+
+**Message reactions**:
+The whole picture of one message's **reactions** as the server gives it to one user: each reaction with its count in the server's order, which of them are the user's own and in what order they chose them, a few recent reactors, and whether the full list of reactors may be read. It always arrives whole and replaces the one before; what changed is worked out from the two. See [ADR 061](../adr/061-message-reactions.md).
+_Avoid_: Reaction delta, reaction event, an edit of the message
+
+**Effective reactions**:
+What the user sees on a message: its **message reactions** with the user's own pending choice laid over them, counts adjusted. The server's picture is never rewritten to hold a pending choice; once the choice is confirmed or refused the overlay is gone and the server's picture shows through.
+_Avoid_: Optimistic reactions, local reactions, patched snapshot
+
+**Reaction set**:
+The unicode emoji that are **reactions**, in their default order, each with the content it is drawn with per role (still, appearing, at rest, the effect around). The host's. A **custom emoji** is never part of it: the chat's rules say who may choose one.
+_Avoid_: Emoji catalog, available reactions (that is what one chat allows), reaction pack
+
+**Quick reaction**:
+The one **reaction** a user sets on a message without choosing: by a double press, or by the pointer's control beside a message. One per user, changed in the settings. Naming one the message already has from the user takes it off, as any other trigger does.
+_Avoid_: Default reaction, double tap reaction, favourite reaction
+
+**Unread reaction**:
+Another user's **reaction** to the user's own message that the user has not seen. Read message by message as each comes into view, never by a mark that covers older ones; how many a chat has is its **chat summary**'s count.
+_Avoid_: Reaction notification, unread message, reaction badge
+
 **Chat order**:
 A **chat summary**'s place in the list: pinned chats first by rank, then by the latest of the top message's and the draft's date (newest first), then by chat id. Computed once per summary.
 _Avoid_: Sort index, last activity sort
@@ -355,6 +410,26 @@ _Avoid_: Sort index, last activity sort
 **Account cache**:
 The device's disposable copy of the account: the message cache, the **chat summaries** and the **sync state**, dropped together (a failed migration step, a user's clear, a reset), so a cursor never outlives the rows it vouches for. The outbox's journals are never in it.
 _Avoid_: Database, offline storage, message cache (that is one part of it)
+
+**Content opened**:
+A message flag: its media was played or viewed. A local play sets it at once; the **content opened report** carries it out; the update log carries it in from other devices as one update for a list of message ids, applied in the same transaction as the rest. The listened dot, an "unlistened only" queue and a view-once item's consumed state all read this one flag.
+_Avoid_: Listened flag, played flag, media unread
+
+**Content opened report**:
+The seam a host implements to send opened message ids: in batches, retried while offline.
+_Avoid_: Read receipt (that is for messages), listen report (that is the heard ranges of a track)
+
+### Transcription
+
+Decisions: [ADR 063](../adr/063-audio-in-the-chat.md) (proposed).
+
+**Transcription seam**:
+The seam that takes "transcribe this item" and gives a watchable **transcription state** per item key. The host backs it with its recogniser and decides what it keeps on disk. The message, the cache and sync do not carry transcripts.
+_Avoid_: Speech service, transcript store
+
+**Transcription state**:
+One item's state: none, pending, partial text, done, or failed with a typed reason. The host's access rules map to reasons (locked, hidden, too long).
+_Avoid_: Transcript status flag, loading flag
 
 ### Presence
 
@@ -431,3 +506,15 @@ _Avoid_: Push token (that is one field), subscription
 **Notification settings**:
 Per kind of chat (private, groups, channels) on or off and preview: the account's, on the server, so the push sender obeys them; in-app sound, vibrate and preview, the open chat's sound and what the badge counts: the device's.
 _Avoid_: Notification preferences, mute settings (a chat's mute is its own)
+
+**Sound choice**:
+The sealed notification setting for which sound an **alert** plays: the default, none, or a tone by an opaque id, with an optional volume. It exists at the chat and chat type levels and is resolved chat, then chat type, by the model that resolves mute; the alert carries the resolved choice. Where it is kept (the device or the server) is the host's.
+_Avoid_: Sound flag, ringtone, sound path
+
+**Tone catalog**:
+The seam a host implements for notification tones: list them (id, title, origin: built in, account, system), resolve an id to a file or "not on disk yet", add a tone from an audio file, remove one. A tone that cannot be resolved falls back to the default sound.
+_Avoid_: Ringtone list, sound library
+
+**Custom tone check**:
+The one pure check of an audio file against the tone limits (size, length, count, MIME types), used wherever a file is offered as a tone, so every entry agrees.
+_Avoid_: Tone validator (per call site)

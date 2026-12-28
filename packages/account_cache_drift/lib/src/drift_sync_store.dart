@@ -24,8 +24,8 @@ import 'package:drift/drift.dart';
 /// and closes it. The store never reads, clears or drops a table that is not
 /// the account cache's; the outbox's journals stay whatever happens here.
 ///
-/// [apply] writes the message rows, the summaries and the state in one
-/// transaction, so the stored state never vouches for rows that are not
+/// [apply] writes the message rows, their reactions and opened flags, the
+/// summaries and the state in one transaction, so the stored state never vouches for rows that are not
 /// there. [reset] empties every table of the group in one transaction.
 final class DriftSyncStore implements SyncStore {
   /// A store over the tables [database] includes, with its own
@@ -89,6 +89,16 @@ final class DriftSyncStore implements SyncStore {
     for (final MapEntry(key: chat, value: ids) in application.deletes.entries) {
       await messages.delete(chat, ids);
     }
+    for (final MapEntry(key: chat, value: pictures)
+        in application.reactions.entries) {
+      await messages.putReactions(chat, pictures);
+    }
+    for (final MapEntry(key: chat, value: times)
+        in application.opened.entries) {
+      for (final MapEntry(key: at, value: ids) in _byTime(times).entries) {
+        await messages.markOpened(chat, ids, at: at);
+      }
+    }
     for (final chat in application.removedChats) {
       await (_db.delete(
         _t.chatSummaries,
@@ -121,6 +131,19 @@ final class DriftSyncStore implements SyncStore {
           ),
         );
   });
+
+  @override
+  Future<void> markOpened(CachedChatId chat, Set<int> ids, {DateTime? at}) =>
+      messages.markOpened(chat, ids, at: at);
+
+  // The ids opened at each time: those of one update share it.
+  static Map<DateTime?, Set<int>> _byTime(Map<int, DateTime?> times) {
+    final ids = <DateTime?, Set<int>>{};
+    for (final MapEntry(key: id, value: at) in times.entries) {
+      (ids[at] ??= {}).add(id);
+    }
+    return ids;
+  }
 
   @override
   Future<void> reset() => _db.transaction(() async {
@@ -156,6 +179,8 @@ final class DriftSyncStore implements SyncStore {
         peerUserId: Value(summary.peer),
         contact: Value(summary.contact),
         bot: Value(summary.bot),
+        saved: Value(summary.saved),
+        rights: Value(summary.rights),
       );
 
   /// A stored row back as its summary. Throws a [FormatException] when a
@@ -189,6 +214,11 @@ final class DriftSyncStore implements SyncStore {
     },
     contact: row.contact,
     bot: row.bot,
+    saved: row.saved,
+    rights: switch (row.rights) {
+      final rights? => EncodedChatRights(rights),
+      null => null,
+    },
   );
 
   static ChatFilterTableCompanion _filterRow(ChatFilter filter, int position) =>

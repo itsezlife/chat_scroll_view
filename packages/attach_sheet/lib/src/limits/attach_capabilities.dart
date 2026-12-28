@@ -116,7 +116,8 @@ final class AttachCapabilityGate {
   /// Whether [item] is selected and of a kind the current limits refuse:
   /// what a page marks, and what keeps the send refused.
   bool isDeniedPick(AttachItem item) =>
-      selection.contains(item.id) && !selection.limits.allows(item.kind);
+      selection.contains(item.id) &&
+      !selection.limits.allows(item.effectiveKind);
 
   /// The host's text for [kind] denied, drawn in place as [form] (the
   /// page's name for it, reported when the text is missing); null when the
@@ -142,9 +143,9 @@ final class AttachCapabilityGate {
     bool guarded = true,
   }) {
     if (reason != AttachRefusal.kindNotAllowed) return false;
-    final denial = reasonFor(item.kind);
+    final denial = reasonFor(item.effectiveKind);
     if (denial == null) return false;
-    _denied(item.kind, denial, guarded: guarded);
+    _denied(item.effectiveKind, denial, guarded: guarded);
     return true;
   }
 
@@ -153,8 +154,8 @@ final class AttachCapabilityGate {
   /// Returns whether the send was refused.
   bool refusesSend(Iterable<AttachItem> items) {
     for (final item in items) {
-      if (reasonFor(item.kind) case final reason?) {
-        _denied(item.kind, reason, guarded: true);
+      if (reasonFor(item.effectiveKind) case final reason?) {
+        _denied(item.effectiveKind, reason, guarded: true);
         return true;
       }
     }

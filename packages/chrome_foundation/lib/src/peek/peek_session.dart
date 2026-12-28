@@ -2,8 +2,11 @@ import 'dart:async';
 
 import 'package:chrome_foundation/src/backdrop/chrome_scrim.dart';
 import 'package:chrome_foundation/src/backdrop/chrome_scrim_preset.dart';
+import 'package:chrome_foundation/src/cue/chrome_cues.dart';
+import 'package:chrome_foundation/src/cue/chrome_moment.dart';
+import 'package:chrome_foundation/src/keyboard/surface_keyboard.dart';
+import 'package:chrome_foundation/src/menu/chrome_back_claim.dart';
 import 'package:chrome_foundation/src/menu/overlay_back_button_listener.dart';
-import 'package:chrome_foundation/src/motion/chrome_haptics.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
 import 'package:chrome_foundation/src/motion/peek_timing.dart';
 import 'package:chrome_foundation/src/peek/peek_policy.dart';
@@ -11,7 +14,6 @@ import 'package:chrome_foundation/src/sheet/chrome_sheet_route.dart'
     show ChromeTextRoot;
 import 'package:chrome_foundation/src/theme/chrome_overlay_scopes.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// The host's handle on the **peeks** it opens: the one that is up, which
@@ -264,7 +266,7 @@ final class PeekSession<S extends Object> {
     final scopes = ChromeOverlayScopes.capture(context);
     // The peek closes the keyboard and gives none back (think §10.2), unless
     // it stands over a panel that replaced the keyboard.
-    if (policy.closesKeyboard) FocusManager.instance.primaryFocus?.unfocus();
+    if (policy.closesKeyboard) SurfaceKeyboard.letGo();
     final session = PeekSession<S>._(
       source: source,
       policy: policy,
@@ -296,13 +298,10 @@ final class PeekSession<S extends Object> {
       .._backDispatcher = Router.maybeOf(context)?.backButtonDispatcher;
     final ownsBack = !(scrim?.closesOnBack ?? false);
     if (ownsBack) {
-      final page = ModalRoute.of(context);
-      final pop = _PeekPopEntry(session);
-      page?.registerPopEntry(pop);
-      session._unregisterPop = () {
-        page?.unregisterPopEntry(pop);
-        pop.dispose();
-      };
+      session._claim = ChromeBackClaim.hold(
+        ModalRoute.of(context),
+        onBack: session.back,
+      );
     }
     session._entry = OverlayEntry(
       // In the text fields' tap group: a press that closes the peek is not
@@ -371,7 +370,7 @@ final class PeekSession<S extends Object> {
   bool _stillWithMenu = false;
   BackButtonDispatcher? _backDispatcher;
   OverlayEntry? _entry;
-  VoidCallback? _unregisterPop;
+  ChromeBackClaim? _claim;
   bool Function()? _$frameBack;
   Timer? _$menuTimer;
   Timer? _$readyTimer;
@@ -466,7 +465,8 @@ final class PeekSession<S extends Object> {
       case PeekEffect$None() || PeekEffect$Refuse() || PeekEffect$StartHold():
         break;
       case PeekEffect$Show():
-        if (policy.haptics && !withMenu) unawaited(ChromeHaptics.longPress());
+        if (policy.haptics && !withMenu)
+          ChromeCues.play(ChromeMoment.peekOpened);
         if (step.phase case PeekPhase$Opening(ready: false)) {
           _$readyTimer = Timer(
             policy.waitsForReady ?? Duration.zero,
@@ -485,7 +485,7 @@ final class PeekSession<S extends Object> {
         _$pull = 0;
         _$offset.value = 0;
         if (_stillWithMenu) _scrim?.hideStill();
-        if (policy.haptics) unawaited(HapticFeedback.selectionClick());
+        if (policy.haptics) ChromeCues.play(ChromeMoment.peekSwapped);
       case PeekEffect$Track(:final pull):
         _$pull = pull;
         _$offset.value = policy.pull.visible(pull);
@@ -498,12 +498,12 @@ final class PeekSession<S extends Object> {
         _$menuGone = false;
         _$menuShown = true;
         if (_stillWithMenu) _scrim?.showStill();
-        if (policy.haptics) unawaited(HapticFeedback.vibrate());
+        if (policy.haptics) ChromeCues.play(ChromeMoment.peekMenuShown);
       case PeekEffect$Expand(:final pull):
         _$pull = pull;
         _$offset.value = policy.pull.visible(pull);
         _stopTimers();
-        if (policy.haptics) unawaited(HapticFeedback.selectionClick());
+        if (policy.haptics) ChromeCues.play(ChromeMoment.peekExpanded);
       case PeekEffect$Expanded():
         _$previewing.value = false;
         _tellClosing();
@@ -558,6 +558,8 @@ final class PeekSession<S extends Object> {
 
   void _startClose() {
     _stopTimers();
+    // On its way out it takes no input: the next back is the page's.
+    _claim?.release();
     if (!frame.menuOutlastsClose) _$menuGone = true;
     _tellClosing();
     _scrim?.close();
@@ -594,8 +596,7 @@ final class PeekSession<S extends Object> {
   void _remove() {
     _stopTimers();
     if (_$open.value) _$open.value = false;
-    _unregisterPop?.call();
-    _unregisterPop = null;
+    _claim?.release();
     _entry?.remove();
     _entry?.dispose();
     // Removing the entry removes the scrim, which lets go of its still if
@@ -606,25 +607,6 @@ final class PeekSession<S extends Object> {
 
 final class _PeekChanges extends ChangeNotifier {
   void notify() => notifyListeners();
-}
-
-/// The peek's claim on its opener's back: while the peek is up the page
-/// may not pop, and a back steps the peek back.
-final class _PeekPopEntry extends PopEntry<Object?> {
-  _PeekPopEntry(this.session);
-
-  final PeekSession<Object> session;
-  final ValueNotifier<bool> _$canPop = ValueNotifier<bool>(false);
-
-  @override
-  ValueListenable<bool> get canPopNotifier => _$canPop;
-
-  @override
-  void onPopInvokedWithResult(bool didPop, Object? result) {
-    if (!didPop) session.back();
-  }
-
-  void dispose() => _$canPop.dispose();
 }
 
 class _PeekOverlay<S extends Object> extends StatefulWidget {

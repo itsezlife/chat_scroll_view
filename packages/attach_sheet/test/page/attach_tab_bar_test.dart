@@ -388,13 +388,13 @@ void main() {
   });
 
   group('iOS widths', () {
-    test('160 for two tabs, 240 for three, 300 for four, else the screen', () {
+    test('240 for three tabs, 300 for four, else the screen', () {
       double bar(int n, double available) =>
           ios
               .tabWidths(List.filled(n, 30), available)
               .fold<double>(0, (a, b) => a + b) +
           2 * ios.tabBar.innerPadding;
-      expect(bar(2, 346), 160);
+      expect(bar(2, 346), 346);
       expect(bar(3, 346), 240);
       expect(bar(4, 346), 300);
       expect(bar(5, 346), 346);
@@ -719,14 +719,13 @@ void main() {
         policy: ios,
         pages: [rowsPage('gallery'), rowsPage('files')],
       );
-      final sheetTop = rig.top;
+      double row(String page) =>
+          tester.getTopLeft(find.byKey(ValueKey('$page-row-0'))).dy;
+      final rested = row('gallery');
       await tester.tap(rig.tab('files'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
-      final rise =
-          tester.getTopLeft(find.byKey(const ValueKey('files-row-0'))).dy -
-          sheetTop;
-      expect(rise, inExclusiveRange(0, 10));
+      expect(row('files') - rested, inExclusiveRange(0, 10));
       expect(
         find.byKey(const ValueKey('gallery-row-0')).evaluate(),
         isNotEmpty,

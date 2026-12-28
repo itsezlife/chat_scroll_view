@@ -73,6 +73,9 @@ final class _Site {
   final actions = <(CachedChatId, ChatPreviewAction)>[];
   final expanded = <CachedChatId>[];
   final peeks = PeekController();
+
+  /// Whether the list is there.
+  final shown = ValueNotifier(true);
   late ChatListRig rig;
 
   ChatListPreview preview({ChatPreviewMenu menu = ChatPreviewMenu.$Android}) =>
@@ -255,12 +258,17 @@ void main() {
               child: Builder(
                 builder: (context) {
                   _listContext = context;
-                  return ChatListView(
-                    dataSource: rig.data,
-                    controller: rig.controller,
-                    now: () => chatListNow,
-                    preview: site.preview(),
-                    actionPolicy: policy,
+                  return ValueListenableBuilder(
+                    valueListenable: site.shown,
+                    builder: (context, shown, list) =>
+                        shown ? list! : const SizedBox.shrink(),
+                    child: ChatListView(
+                      dataSource: rig.data,
+                      controller: rig.controller,
+                      now: () => chatListNow,
+                      preview: site.preview(),
+                      actionPolicy: policy,
+                    ),
                   );
                 },
               ),
@@ -295,6 +303,26 @@ void main() {
       }
     }
 
+    testWidgets('over a list that selects, a back closes the card alone; the '
+        'next ends the selection', (tester) async {
+      final rig = await pump(tester);
+      final gesture = await hold(tester, avatarOf(tester, 1));
+      await gesture.up();
+      await settle(tester);
+      rig.controller.hold(chat(2));
+      await tester.pump();
+      expect(rig.controller.selecting, isTrue);
+
+      await tester.binding.handlePopRoute();
+      expect(site.peeks.isOpen.value, isFalse);
+      expect(rig.controller.selecting, isTrue);
+      // In a row: the card is still on its way out.
+      await tester.binding.handlePopRoute();
+      expect(rig.controller.selecting, isFalse);
+      await settle(tester);
+      expect(find.text('Screen of Chat 1: 0'), findsNothing);
+    });
+
     testWidgets('a long press on the avatar shows the chat in a card with '
         'its menu; the lift keeps it; nothing is selected', (tester) async {
       final rig = await pump(tester);
@@ -315,6 +343,24 @@ void main() {
         expect(find.text(label), findsOneWidget, reason: label);
       }
       expectChromeText(tester);
+    });
+
+    testWidgets('the rows go under a held finger: the card stays, as if the '
+        'finger had lifted', (tester) async {
+      await pump(tester);
+      final gesture = await hold(tester, avatarOf(tester, 1));
+
+      site.shown.value = false;
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Screen of Chat 1: 0'), findsOneWidget);
+      expect(site.peeks.isOpen.value, isTrue);
+      await tester.pump();
+      expect(find.text(strings.delete), findsOneWidget);
+      await gesture.up();
+      await settle(tester);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a long press past the avatar selects, with no card', (
@@ -344,6 +390,24 @@ void main() {
       await tester.pump();
       expect(find.text('Screen of Chat 1: 0'), findsOneWidget);
       expect(rig.controller.selecting, isFalse);
+    });
+
+    testWidgets('a row that goes with the finger still down lifts the card: '
+        'it stays, and a tap outside closes it', (tester) async {
+      await pump(tester);
+      final gesture = await hold(tester, avatarOf(tester, 1));
+      site.shown.value = false;
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(site.peeks.isOpen.value, isTrue);
+      expect(find.text('Screen of Chat 1: 0'), findsOneWidget);
+
+      await gesture.up();
+      await tester.pump();
+      await tester.tapAt(const Offset(2, 798));
+      await settle(tester);
+      expect(site.peeks.isOpen.value, isFalse);
     });
 
     testWidgets('a row closes the card, then acts; a burst acts once', (

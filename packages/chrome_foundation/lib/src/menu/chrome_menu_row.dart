@@ -161,13 +161,16 @@ class ChromeMenuRow extends StatelessWidget {
                       ),
                     ),
                     SizedBox(width: style.detailGap),
-                    Text(
-                      detail,
-                      maxLines: 1,
-                      softWrap: false,
-                      style: ChromeTypography.of(context).copyWith(
-                        fontSize: style.detailFontSize,
-                        color: color.withValues(alpha: color.a * 0.4),
+                    Transform.translate(
+                      offset: Offset(0, style.detailDrop),
+                      child: Text(
+                        detail,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: ChromeTypography.of(context).copyWith(
+                          fontSize: style.detailFontSize,
+                          color: color.withValues(alpha: color.a * 0.4),
+                        ),
                       ),
                     ),
                   ],

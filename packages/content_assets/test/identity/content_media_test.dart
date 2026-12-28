@@ -173,6 +173,45 @@ void main() {
     });
   });
 
+  group("a media item's descriptor", () {
+    MediaItem item(
+      MediaItemKind kind, {
+      MediaForm form = MediaForm.unknown,
+      ContentKey key = const ContentKey.document('7'),
+    }) => MediaItem(
+      id: const MediaItemId('1.0'),
+      kind: kind,
+      descriptor: ContentDescriptor(
+        key: key,
+        mediaForm: form,
+        byteSize: 9000,
+        duration: const Duration(seconds: 4),
+        streamable: true,
+      ),
+    );
+
+    for (final (kind, expected) in const [
+      (MediaItemKind.voice, MediaKind.audio),
+      (MediaItemKind.audio, MediaKind.audio),
+      (MediaItemKind.round, MediaKind.video),
+    ]) {
+      test('$kind is ${expected.name}, whatever form is known', () {
+        for (final form in [MediaForm.unknown, MediaForm.video]) {
+          expect(
+            item(kind, form: form).mediaDescriptor,
+            MediaDescriptor(
+              key: const MediaKey.remote('7'),
+              kind: expected,
+              byteSize: 9000,
+              duration: const Duration(seconds: 4),
+              streamable: true,
+            ),
+          );
+        }
+      });
+    }
+  });
+
   MediaResolverContract.run(
     () async => MediaResolverHarness(
       resolver: ContentMediaResolver(FakeContentResolver([_sticker, _gif])),

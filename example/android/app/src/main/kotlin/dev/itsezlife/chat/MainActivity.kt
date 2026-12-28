@@ -4,9 +4,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioManager
 import android.os.Build
-import android.os.Vibrator
-import android.os.VibratorManager
+import android.os.Environment
 import android.view.KeyEvent
 import android.view.Surface
 import android.view.SurfaceView
@@ -65,14 +65,20 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
-        // The app's cache folder, for the caches the Dart side keeps on disk
-        // (the example takes no path_provider).
+        // The app's cache folder, for the caches the Dart side keeps on disk,
+        // and the public Downloads, where its saves are listed from (the
+        // example takes no path_provider).
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             PATHS_CHANNEL,
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "cacheDir" -> result.success(cacheDir.path)
+                "downloadsDir" -> result.success(
+                    Environment.getExternalStoragePublicDirectory(
+                        Environment.DIRECTORY_DOWNLOADS,
+                    ).path,
+                )
                 else -> result.notImplemented()
             }
         }
@@ -90,18 +96,10 @@ class MainActivity : FlutterActivity() {
             }
             result.success(null)
         }
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            HAPTIC_CHANNEL,
-        ).setMethodCallHandler { call, result ->
-            if (call.method == "playError") {
-                playSelectionLimit()
-                result.success(null)
-            } else {
-                result.notImplemented()
-            }
-        }
 
+        // As the window came: what it goes back to once nothing hides it.
+        val cameSecure =
+            window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
         // What decides whether the system confirms a copy by itself
         // (the system's clipboard-toast rule).
         MethodChannel(
@@ -112,19 +110,51 @@ class MainActivity : FlutterActivity() {
                 "clipboardToast" -> result.success(
                     mapOf("sdkInt" to Build.VERSION.SDK_INT, "oneUi40" to isOneUi40()),
                 )
-                // A chat that blocks capture: the window shows blank in
-                // screenshots and recordings while the flag is set.
+                // Content that blocks capture: no screenshot is taken and a
+                // recording is blank while the flag is set. It goes with the
+                // window, so an app that dies leaves nothing behind.
                 "secureWindow" -> {
-                    if (call.arguments == true) {
+                    if (call.arguments == true || cameSecure) {
                         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     } else {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                    result.success(true)
+                }
+                // At the ear the keys change how loud the earpiece is; away
+                // from it, what the system says.
+                "volumeKeysAtEar" -> {
+                    volumeControlStream = if (call.arguments == true) {
+                        AudioManager.STREAM_VOICE_CALL
+                    } else {
+                        AudioManager.USE_DEFAULT_STREAM_TYPE
                     }
                     result.success(null)
                 }
                 else -> result.notImplemented()
             }
         }
+
+        // The screen as a light: this window's brightness, and what it was.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            LIGHT_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "bright" -> {
+                    setBright(call.arguments == true)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        // The device's own notification tones, for the picker of a chat's
+        // sound.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            TONES_CHANNEL,
+        ).setMethodCallHandler(SystemTones(applicationContext))
 
         preImeBackChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -230,26 +260,30 @@ class MainActivity : FlutterActivity() {
         surface.setFrameRate(rate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
     }
 
+    /// The window's own brightness before it was a light; null while it is none.
+    private var brightnessBefore: Float? = null
+
+    private fun setBright(isBright: Boolean) {
+        val before = brightnessBefore
+        if (isBright == (before != null)) return
+        val attributes = window.attributes
+        if (before == null) {
+            brightnessBefore = attributes.screenBrightness
+            attributes.screenBrightness =
+                WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL
+        } else {
+            brightnessBefore = null
+            attributes.screenBrightness = before
+        }
+        window.attributes = attributes
+    }
+
     private fun findSurfaceView(view: View): SurfaceView? = when (view) {
         is SurfaceView -> view
         is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull {
             findSurfaceView(view.getChildAt(it))
         }
         else -> null
-    }
-
-    /// Selecting past the 100-message cap: `vibrator.vibrate(200)` — a 200 ms
-    /// one-shot, not `APP_ERROR`.
-    private fun playSelectionLimit() {
-        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val manager = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-            manager.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        }
-        @Suppress("DEPRECATION")
-        vibrator.vibrate(200)
     }
 
     /// `OneUIUtilities.hasBuiltInClipboardToasts`: One UI 4.0 exactly.
@@ -276,10 +310,11 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val FRAME_RATE_CHANNEL = "chat_scroll_view_example/frame_rate"
-        private const val HAPTIC_CHANNEL = "chat_scroll_view_example/selection_cap_haptic"
         private const val LAB_CHANNEL = "chat_scroll_view_example/lab"
         private const val PATHS_CHANNEL = "chat_scroll_view_example/paths"
         private const val PRE_IME_BACK_CHANNEL = "chat_scroll_view_example/pre_ime_back"
         private const val SYSTEM_CHANNEL = "chat_scroll_view_example/system"
+        private const val LIGHT_CHANNEL = "chat_scroll_view_example/light"
+        private const val TONES_CHANNEL = "chat_scroll_view_example/tones"
     }
 }

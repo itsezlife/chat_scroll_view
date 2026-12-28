@@ -5,8 +5,8 @@ library;
 
 import 'package:chat_composer/chat_composer.dart' show ComposerController;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_spec.dart';
-import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_composer.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';

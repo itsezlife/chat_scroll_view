@@ -6,8 +6,10 @@ import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_common.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_controller.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_events.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_controller.dart';
+import 'package:chat_scroll_view/src/chat_scroll/chat_self_insert_follow.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_sender_run_layout.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_floating_header_marker.dart';
+import 'package:chat_scroll_view/src/chat_widgets/chat_message_double_press.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_scroll_element.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_scroll_theme.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_scrollbar.dart';
@@ -153,6 +155,8 @@ class ChatScrollView extends RenderObjectWidget {
     this.onBackgroundTap,
     this.onSecondaryMessageTap,
     this.onMessageLongPress,
+    this.hasDoublePress,
+    this.onDoublePress,
     this.selectionChromeBuilder,
     this.bottomPadding,
     this.topPadding,
@@ -171,6 +175,7 @@ class ChatScrollView extends RenderObjectWidget {
     this.extraBuildExtent = 0.0,
     this.reverse = false,
     this.isSelfMessage,
+    this.selfInsertFollow = const ChatSelfInsertFollow.scaled(),
     this.physics,
     this.overscrollSink,
     this.scrollbar,
@@ -299,6 +304,22 @@ class ChatScrollView extends RenderObjectWidget {
   /// and one that yields to text selection never get here. Only policies
   /// with a long-press span ask (`ChatSelectionPolicy.usesTimerBasedLongPress`).
   final ChatMessageLongPressCallback? onMessageLongPress;
+
+  /// Whether a **double press** on the message would do anything now: the
+  /// host's setting, the chat's rights and the message's state. Null is no.
+  ///
+  /// Asked as a press goes down, so keep it cheap. Under a touch policy a
+  /// message that answers true holds its [onIdleMessageTap] back until the
+  /// time for a second press is over; one that answers false opens at once
+  /// (`ChatDoublePressPolicy`).
+  final bool Function(int messageId)? hasDoublePress;
+
+  /// Called for the second of two presses on a message that
+  /// [hasDoublePress]: on touch anywhere the message does not take the press
+  /// itself (a link, a chip, media), under a pointer beside its text, where
+  /// a double click selects a word. Never while messages or text are being
+  /// selected. The two presses open no menu.
+  final ValueChanged<ChatMessageDoublePress>? onDoublePress;
 
   /// Replaces the bundled checkbox-gutter chrome. Ignored when
   /// [selectionController] is null.
@@ -549,6 +570,10 @@ class ChatScrollView extends RenderObjectWidget {
   /// the page-down badge.
   final bool Function(IChatMessage message)? isSelfMessage;
 
+  /// How the list goes to such a message when it is scrolled up; by default
+  /// the farther it is the longer it takes.
+  final ChatSelfInsertFollow selfInsertFollow;
+
   /// Scroll physics: the fling that carries a released drag and the edge
   /// effect shown at a reached conversation boundary.
   ///
@@ -649,7 +674,10 @@ class ChatScrollView extends RenderObjectWidget {
         onBackgroundTap: onBackgroundTap,
         onSecondaryMessageTap: onSecondaryMessageTap,
         onMessageLongPress: onMessageLongPress,
+        hasDoublePress: hasDoublePress,
+        onDoublePress: onDoublePress,
         isSelfMessage: isSelfMessage,
+        selfInsertFollow: selfInsertFollow,
         physics: _effectivePhysics,
       )
       ..overscrollSink = overscrollSink
@@ -690,7 +718,10 @@ class ChatScrollView extends RenderObjectWidget {
       ..onBackgroundTap = onBackgroundTap
       ..onSecondaryMessageTap = onSecondaryMessageTap
       ..onMessageLongPress = onMessageLongPress
+      ..hasDoublePress = hasDoublePress
+      ..onDoublePress = onDoublePress
       ..isSelfMessage = isSelfMessage
+      ..selfInsertFollow = selfInsertFollow
       ..physics = _effectivePhysics
       ..overscrollSink = overscrollSink
       ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context);

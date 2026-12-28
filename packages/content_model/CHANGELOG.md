@@ -6,6 +6,146 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- A `MessagePreview` of what goes once opened has no `thumbs`, whatever made it,
+  a summary kept by an earlier build too. **Breaking**:
+  `MessagePreviewPolicy.viewOnceThumb` is gone.
+
+- What stays for some seconds after it is opened: `MediaCountdown`, over
+  `CachedMessage.contentOpenedAt`. `SyncUpdate.contentOpened(at:)` and
+  `SyncStore.markOpened(at:)` carry when, and a `MessagePreview` turns by itself
+  (`goesAt`, `at(now)`). **Breaking**: `SyncChatChanges.opened` is a map of the
+  message to when it was opened.
+- `MessagePreview.isRecordingOnce`: a voice message or a round video opened once.
+  `NoticeText.of(namesViewOnce:)` names it so, by default where the platform does.
+  **Breaking**: `NoticeStrings.veiledWord` words the two as well.
+
+- `MediaItem.isVeiled`: a photo or a video that goes once it is opened.
+  `MessagePreview.isVeiled` says it by its kind alone, with neither caption nor
+  thumbs. **Breaking**: `NoticeStrings.veiledWord` words it.
+
+- `MessagePreview.spent` and `toSpent`: a top message whose media went once it
+  was opened, with neither caption nor thumbs. `MessagePreview.of` takes
+  `opened`; the chat list follows the content opened update and
+  `SyncEngine.openedHere`. **Breaking**: `NoticeStrings.spentWord` words it.
+
+- `WriteBehindRecord`: a small record a host keeps in a `KeyValueStore`,
+  answered from memory at once and written behind; a read or a write that fails
+  is told as a `WriteBehindRecordOp`, and the next write makes up for it.
+  `LatestMap` is a map of the latest entries, up to a limit.
+- `ToneCatalogOp`: what a tone catalog's calls failed with, for the
+  diagnostics.
+
+- The sound of a notice is a choice (ADR 058 amendment): `NoticeSound` is the
+  app's own, none, or a tone by the host's id, with an optional volume.
+  - `NotificationSettings.sounds` (`NoticeSounds`) holds one per kind of chat
+    and one for each chat that has its own; a chat's wins over its kind's.
+    `NoticeSoundsCodec` writes them for a host's store.
+  - `NoticeAlert.system`, `inApp` and `banner` carry the resolved choice.
+    **Breaking**: `sound` was a boolean; `sound.isSilent` is the old `!sound`.
+  - `NotificationPolicy.choiceInFront`, `choiceHidden` and `choiceVolume` say
+    how much of the choice a platform follows. The policy has a `copyWith`.
+
+- The tones to choose from:
+  - `ToneCatalog`, a seam over the host's tones: the list, a tone's file
+    (`ToneFile`: ready, pending, missing), add and remove. `FakeToneCatalog`
+    and `ToneCatalogContract` in `testing.dart`.
+  - `ToneRules`: the one check of a file that is to become a tone (type, size,
+    length, count), with a preset per platform and the typed `ToneRefusal`.
+  - `PlayableNoticeSound.of`: what a choice plays now. A tone that is missing,
+    on its way or cannot be looked up plays the default sound, never silence.
+
+- What takes a notice's sound, all of it in `NotificationPolicy`:
+  - `MessageNotifications` takes `activity` (a recording, a call; the host
+    feeds a plain `NoticeActivity`) and `quietModes`, a `QuietModes` seam over
+    the system's own, with a fake and a contract. `soundsWhileRecording`,
+    `soundsInCall`, `quietModes` and `silencing` say what they do.
+  - `soundLimit` (`NoticeSoundLimit`): in a group or a channel two sounds, and
+    then none until three minutes have passed without one. On in the Android
+    preset; a third message there is posted quietly now. `soundLimitOf` gives a
+    chat its own.
+  - `openChat`: a desktop chat that is open but does not read a message as it
+    arrives notifies of it. The host answers `readsOnArrival`; without it
+    nothing changes.
+  - `soundSettingAlways`: on the desktop and the web the in-app sound setting
+    turns the sound of every alert off, a hidden app's too.
+  - `SyncUpdate.newMessage` has `silent`: such a message makes no sound, and
+    where only a banner shows it, the banner is quiet.
+  - `NotificationOp.silenced` reports the gate. **Breaking** for an exhaustive
+    switch over `NotificationOp`.
+
+- Transcription (`src/transcription/`, ADR 063): the `Transcription` seam
+  (a watchable `TranscriptionState` and the host's `TranscriptionAccess` per
+  item, typed failures), `TranscriptionBoard` for its implementations,
+  `TranscriptionPolicy` (where the button is, what a tap does, how an empty
+  transcript shows), a fake and a contract. A finished transcript may say
+  when its words are said (`TranscribedWord`).
+
+- Content opened (a message's media was played or viewed, ADR 063):
+  - `CachedMessage.contentOpened` and `withContentOpened`. A put or a write
+    replaces the row whole, the flag included.
+  - `SyncUpdate.contentOpened`, `SyncApplication.opened` and
+    `SyncChatChanges.opened`: rows held are marked in the transaction that
+    moves the state, a message not held is skipped, the chat list does not
+    move. **Breaking** for an exhaustive switch over `SyncUpdate`.
+  - `SyncStore.markOpened`: marks by id, for a play on this device.
+    **Breaking** for an implementation of `SyncStore`.
+    `SyncEngine.openedHere` writes it and tells the open chat.
+  - `ContentOpened` turns a local play into the flag and its report, by a
+    `ContentOpenedPolicy`; the `ContentOpenedReport` seam, with a fake and a
+    contract.
+  - `SyncStoreContract.run` takes `refuseWrites`, `SyncSourceHarness`
+    `openContent`; without them their tests are skipped.
+
+- Audio in a media item (ADR 063):
+  - `MediaItemKind.voice`, `audio` and `round`, all three `plays`.
+    **Breaking**: `MediaItemKind.custom` no longer takes these names, and a
+    stored kind of that name now reads as the built-in one.
+  - `MediaItem.audio`: `AudioDetails.voice` (a `Waveform`) or
+    `AudioDetails.track` (title, performer, cover). An item without them
+    stays valid.
+  - `MediaItem.lifetime`: `MediaLifetime.none`, `once` or `seconds`.
+  - `MediaItemCodec` writes both, and reads a record without them.
+  - `MusicPolicy`: what counts as music, what a track is called, where its
+    cover comes from.
+- `MessagePreview.of` names voice messages, songs and round videos. A
+  `MessagePreviewForm` from `MessagePreviewPolicy` says how a chat list row
+  or a reply shows them. `MessagePreview.viewOnce`.
+- `MediaItemFixtures` in `testing.dart`: a voice, a song and a round video.
+
+- `ChatSummary.rights` (`EncodedChatRights`, null unless the server tells
+  them with the chat): what the user may do in the chat, in the host's own
+  encoding, stored and compared as text; an encoder writes equal rights as
+  equal text. `ChatSummary.saved`: the user's own saved chat, as the server
+  marks it. Both are in the `SyncStore` contract.
+- Message reactions (`src/reactions/`, ADR 061):
+  - Model: `Reaction`, `ReactionCount`, `Reactor`, `MessageReactions`,
+    `ReactionLimits`, `ReactionsMode`.
+  - Policies: `EffectiveReactions.of` (the pending set over the server's
+    picture), `ReactionTap.of` (what naming a reaction does),
+    `ReactionChipOrder.of`, `ReactionStripOrder.of`.
+  - The full picker's sources: `ReactionCollections` (the first sixteen, the
+    rest, the packs; or one flat grid) and `ReactionSearch` (a host's search
+    narrowed to what can be a reaction).
+  - Codecs: `ReactionSetCodec` (the user's set), `MessageReactionsCodec`
+    (the whole picture).
+  - Seams `ReactionSet`, `ReactorsSource`, `UnreadReactionsSource`, each
+    with a fake and a contract.
+  - `ReactionRole.activate`: what a chosen reaction plays in its chip. A
+    set's `still` is a frame of what its other roles play.
+  - `SemanticKind.reaction`: the reactions' own recents list. **Breaking**
+    for an exhaustive switch over `SemanticKind`.
+- `ChatListPatch`: a `readInbox` no longer clears
+  `ChatSummary.unreadReactions`: reactions are read by message, not by the
+  read mark.
+- `CachedMessage.reactions` and `withReactions`. A put or a write replaces
+  the row whole, reactions included, so an adapter's rows carry them.
+- `SyncUpdate.messageReactions`: applied to the row held, in the
+  transaction that moves the state (`SyncApplication.reactions`); a message
+  not held is ignored and the chat list does not move. An open chat hears
+  the ids in `SyncChatChanges.reacted`, apart from edits. **Breaking** for
+  an implementation of `MessageCache` or `SyncStore` (both contracts cover
+  it) and for an exhaustive switch over `SyncUpdate`.
+
 - `MessageNotifications.readHere`: a read on this device takes its notices at once (after the policy's read debounce), before the read comes back through the sync.
 
 - `ChatEventCategory.chatList`: the chat list's archive pull and the

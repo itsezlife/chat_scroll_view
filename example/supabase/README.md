@@ -22,11 +22,12 @@ flutter run --dart-define-from-file=config/development.supabase.json
 2. `supabase db push`
 3. Apply seed SQL on the target database (or run generator + push seeds)
 4. `supabase functions deploy load_chats load_chat load_messages send_message edit_message delete_message changes_since get_read_state update_read_state get_state get_difference load_dialogs get_peer_dialogs` (the account sync functions verify the caller's JWT: keep `verify_jwt` on)
-5. Seed order: `seed.sql` (disables last-message trigger) → `demo_messages.sql` → `chat_last_message_backfill.sql` (backfill + re-enable trigger) → `sync_demo.sql` (the second user and the other chats)
+5. Seed order: `seed.sql` (disables last-message trigger) → `demo_messages.sql` → `chat_last_message_backfill.sql` (backfill + re-enable trigger) → `sync_demo.sql` (the second user and the other chats) → `content_library.sql` (packs and reactions)
 6. Enable Realtime for `public.messages`, `public.chat_read_state` and `public.user_updates` if not already published
 7. Turn on anonymous sign-ins (Authentication → Sign In / Providers); `config.toml` does it locally
 8. Schedule `select public.purge_user_updates('30 days')` (pg_cron, daily) beside `purge_message_tombstones`
-9. Pushes: [Notifications → Setup](#setup-by-hand) (Firebase, secrets, pg_net, pg_cron, Vault, `push_dispatch`)
+9. Packs and their files: [Content library](#content-library)
+10. Pushes: [Notifications → Setup](#setup-by-hand) (Firebase, secrets, pg_net, pg_cron, Vault, `push_dispatch`)
 
 ## Tests
 
@@ -40,8 +41,8 @@ tests/local/run.sh --seed  # … after loading the seeds too
 `tests/local/run.sh` needs only Postgres binaries (`initdb`, `pg_ctl`,
 `psql`; Homebrew's `postgresql@17` is found on its own): it makes a cluster
 in a temporary directory, loads `tests/local/stub.sql` (the roles,
-`auth.uid()`, the Realtime publication and Realtime's broadcast table and
-functions a Supabase database has) and
+`auth.uid()`, the Realtime publication, Realtime's broadcast table and
+functions, and Storage's two tables a Supabase database has) and
 `tests/local/pgtap.sql` (the pgTAP assertions the tests use), applies every
 migration, runs each `tests/database/*.test.sql`, then each
 `tests/local/*.check.sh`, and removes the cluster. `--keep` leaves it
@@ -123,8 +124,8 @@ copy and to the chat on screen, and keeps the new cursor; the header says
 `changes_since` takes `{ chat_id, cursor? }` and answers `{ changes,
 cursor, too_far }`. `changes` lists, oldest first, each message's latest
 change since the cursor: `{ id, deleted: false, message }` for a message
-sent or edited (any `UPDATE`, `edit_message`'s included), `{ id, deleted:
-true }` for one removed or flagged `DELETED`. The cursor is opaque to the
+sent or edited (any `UPDATE`, `edit_message`'s, a change of its reactions
+and its content opened included), `{ id, deleted: true }` for one removed or flagged `DELETED`. The cursor is opaque to the
 app (`"<microseconds>:<id>"` of the last change). `too_far: true` (no
 changes, and the chat's present cursor) when there is no cursor, the
 cursor is from before the purge horizon, or more than 500 things changed:
@@ -214,11 +215,13 @@ they are and never computes a counter itself.
 | `kind` | To | `payload` |
 | --- | --- | --- |
 | `new_message` | every member, the sender too (its `client_message_id` names the echo) | `{ message, outgoing, mentions_me }` |
-| `edit_message` | every member | `{ message }` |
+| `edit_message` | every member | `{ message, reactions, content_opened }`: beside the message, its reactions as that member sees them, or null, and whether it is opened for them ([Opened content](#opened-content)) |
 | `delete_messages` | every member | `{ ids, top_changed, new_top }`: whether the top message went, and the chat's preview after it (null when none is left) |
+| `message_reactions` | every member, on a change of a message's reactions; its author alone, when they read them | `{ reactions }`: the message's whole picture for that member, or null when none is left ([Reactions](#reactions)) |
+| `content_opened` | who opened a voice or a round video; the sender, once anybody opened it | `{ ids }`: the messages newly opened for that member, in order ([Opened content](#opened-content)) |
 | `read_inbox` | the reader | `{ max_id, still_unread_count }` |
 | `read_outbox` | each other member with a message of theirs newly read | `{ max_id }` |
-| `chat_summary` | the member (on joining, on a settings change); every member (a new title, avatar, kind or parent) | `{ dialog }` |
+| `chat_summary` | the member (on joining, on a settings change, when their unread reactions move); every member (a new title, avatar, kind or parent) | `{ dialog }` |
 | `chat_removed` | the member who left | `{}` |
 | `draft` | the member | `{ draft }`: `{ text, …, date }` or null |
 | `pinned_order` | the member (no `chat_id`) | `{ chat_ids }`, in order |
@@ -235,8 +238,8 @@ a read; an edit does not move them.
 A dialog (`load_dialogs`, `get_peer_dialogs`, `chat_summary`): `{ chat_id,
 kind, parent_id, title, peer_id, avatar_url, member_count, top_message: {
 id, sender_id, created_at, kind, flags, content_preview } | null,
-unread_count, unread_mentions, read_inbox_max_id, read_outbox_max_id,
-marked_unread, pinned_rank, folder, muted_until, draft, order_date,
+unread_count, unread_mentions, unread_reactions, read_inbox_max_id,
+read_outbox_max_id, marked_unread, pinned_rank, folder, muted_until, draft, order_date,
 contact, bot }`. `contact`: a direct chat whose other member is one of
 the caller's contacts (the saved chat too); `bot`: one whose other member
 has the `BOT` user flag (`0x0002`).
@@ -278,7 +281,8 @@ Errors: `unauthorized` (not signed in, or not joined), `malformed_frame`,
 
 ### Writing
 
-RPCs the signed-in user calls (`supabase.rpc`); each appends its updates.
+RPCs the signed-in user calls (`supabase.rpc`); each appends its updates. Reactions have their own
+([Reactions](#reactions)).
 
 | RPC | Arguments | Answer |
 | --- | --- | --- |
@@ -317,7 +321,7 @@ behind that gets too long. Schedule it daily (pg_cron).
 ### The app's client
 
 The example app follows this log with `CHAT_SOURCE=backend`
-(`example/lib/src/features/chat/sync/backend/`):
+(`example/lib/src/backend/supabase/`):
 
 | Step | What the app does |
 | --- | --- |
@@ -330,6 +334,9 @@ The example app follows this log with `CHAT_SOURCE=backend`
 | read mark | `read_history` (held a few seconds, the highest sent) |
 | mark unread, mute, archive | `update_chat_settings` (`marked_unread`, `muted_until`, `folder`) |
 | pin, unpin | `pin_chat` |
+| react, read reactions, read all | `set_message_reactions`, `read_reactions`, `read_all_reactions` |
+| open a voice or a round video | `open_content` (kept on the device until answered, sent again after a lost link) |
+| who reacted, the oldest unread reaction | `get_message_reactors`, `get_oldest_unread_reaction` |
 | delete a chat | `delete_chat` (after the Undo notice has gone) |
 | send, edit, delete | the older chat functions, `sender_id` the joined user |
 
@@ -337,8 +344,8 @@ Every answer is decoded strictly (a missing field or a wrong type fails the
 sync, which tries again later); an update `kind` the app does not know
 still moves its `pts`. The counters an update carries are taken as they
 are. The app derives only what the wire does not carry: a message's
-preview line, `muted` from `muted_until`, an avatar version from the
-picture's address, and no unread reactions.
+preview line, `muted` from `muted_until`, and an avatar version from the
+picture's address.
 
 What is left on the server for the app: the chat functions (`send_message`,
 `edit_message`, `delete_message`, `load_chat`, `load_messages`,
@@ -419,6 +426,164 @@ write answers the filters as they are after it; a change that changes
 nothing logs nothing. pgTAP: `tests/database/chat_filters.test.sql`. Not
 applied anywhere by the change that added it: `supabase db push` it.
 
+## Reactions
+
+What users answer a message with. A client sends its user's whole set for a
+message; every member is told the message's whole picture, each their own
+(which reactions are theirs and which are unread differ), as a
+`message_reactions` update. It is no edit: `updated_at` and the `EDITED`
+flag stay.
+
+A reaction is text, the client's encoded content key: `unicode:1F44D` (the
+code points in upper-case hex, joined by `-`), `document:<id>` or
+`external:<id>` (a custom emoji). A picture is `{ counts: [{ reaction,
+count, chosen_order }], recent: [{ user_id, reaction, date, unread, mine
+}], can_see_list }`: `counts` the most chosen first, `chosen_order` the
+place among the member's own or null; `recent` the last three reactors,
+the newest last; `date` in Unix seconds. A channel shows counts only: no
+reactors, and nothing unread.
+
+Migration `20261224000000_message_reactions.sql`:
+
+| Object | Role |
+| --- | --- |
+| `message_reactions` | one row per user and reaction on a message, and whether the message's author has seen it; no client access |
+| `chats.reactions_mode`, `reactions_list` | `all`, `list` (only those in the list) or `none` |
+| `chats.reactions_own_limit`, `reactions_distinct_limit` | how many one member has on a message (1), how many different ones it holds (null: 11) |
+| `chats.reactions_custom`, `chat_members.can_react` | whether a member may bring a custom reaction; whether the member may react at all |
+| `user_updates.kind` | gains `message_reactions` |
+| `user_dialogs`, `messages_write_user_updates` | replaced: an entry carries `unread_reactions` (the member's messages with a reaction they have not seen, counted from the rows); an `edit_message` carries the reactions |
+| `messages_drop_reactions` | a deleted message loses its reactions, and its author hears the count that is left |
+| `set_message_reactions(p_chat_id, p_reactions, p_message_id \| p_client_message_id)` | the caller's set, in the order chosen; past the own limit the oldest go; answers `{ reactions }` |
+| `read_reactions(p_chat_id, p_message_ids)`, `read_all_reactions(p_chat_id)` | the caller has seen the reactions on their messages: a `message_reactions` per message read and one `chat_summary`, to the caller; answers `{ unread_reactions }` |
+| `get_message_reactions(p_chat_id, p_message_ids)` | the pictures by message id; `load_messages` and `changes_since` put them on their messages (`reactions`) when the caller is signed in and in the chat |
+| `get_message_reactors(p_chat_id, p_message_id, p_limit, p_reaction?, p_cursor?)` | who reacted, the newest first: `{ reactors, total, next_cursor }`, `total` under the filter |
+| `get_oldest_unread_reaction(p_chat_id)` | the caller's oldest message with an unread reaction, or null |
+| `get_reaction_rules(p_chat_id)` | `{ mode, list, own_limit, distinct_limit, custom, can_react }` for the caller |
+
+A reaction refused for a rule of the chat is SQLSTATE `RX001` with the
+reason as its message: `reactions_off`, `reaction_not_allowed`,
+`reaction_not_in_list`, `custom_reaction_unavailable`, `reaction_limit`.
+The last three do not touch a reaction already on the message, and taking
+one's own off is never refused. A set the caller has already, and a read
+of nothing unread, log nothing. The rules have no screen: set the columns
+by hand.
+
+pgTAP: `tests/database/message_reactions.test.sql`. Not applied to any
+hosted project by the change that added it: `supabase db push` first, then
+`supabase functions deploy load_messages changes_since` (they call
+`get_message_reactions`).
+
+## Opened content
+
+A voice message or a round video says whether it was opened, which is not
+whether the message was read. Two people are told, by a `content_opened`
+update: who opened it, on every device of theirs, and who sent it, once
+anybody did. Another member of a group keeps it as it was for them.
+
+Migration `20261227000000_content_opened.sql`:
+
+| Object | Role |
+| --- | --- |
+| `message_opens` | one row per user and message they opened, never its sender's; gone with the message; no client access |
+| `user_updates.kind` | gains `content_opened` |
+| `messages_write_user_updates` | replaced: an `edit_message` carries `content_opened` beside the reactions |
+| `open_content(p_chat_id, p_message_ids)` | the caller opened these (1 to 1000); their own, deleted and unknown ones, and those opened before, are left out, so asking again is safe; answers `{ ids }`, those newly opened |
+| `get_opened_content(p_chat_id, p_message_ids)` | which are opened for the caller; `load_messages` and `changes_since` put it on their messages (`content_opened`) when the caller is signed in and in the chat |
+
+The functions do not look at what a message holds: a message carries no
+media on this server yet. A message that is to go once it was opened is the
+client's to take away; the server does not remove its content.
+
+pgTAP: `tests/database/content_opened.test.sql`. Not applied to any hosted
+project by the change that added it: `supabase db push` first, then
+`supabase functions deploy load_messages changes_since` (they call
+`get_opened_content`).
+
+## Content library
+
+Packs of stickers and custom emoji, what each piece of content is, the packs
+each user has, the files in Storage, and the reactions there are.
+
+Migration `20261226000000_content_library.sql`:
+
+| Table | A row | Read by |
+| --- | --- | --- |
+| `content_packs` | a pack: kind, title, cover, whether new users are given it (`default_rank`) | every signed-in user |
+| `content_items` | a piece of content by its key: what it is, its pack and place there, its file's `storage_path` | every signed-in user |
+| `user_packs` | a pack a user has, and its place in their list | that user |
+| `available_reactions` | a reaction, and its place | every signed-in user |
+
+Row level security is on for all four, and no client writes them: the first
+two and the reactions are seeded, and a trigger gives a new user the default
+packs (`give_default_packs`, which the seed runs for the users there are).
+Installing and removing a pack stays on the device: there is no call for it.
+
+A file is an object of the private bucket `library`. Its policy lets in who
+the functions do, a signed-in user that has joined.
+
+| RPC | Answers |
+| --- | --- |
+| `get_installed_packs(p_limit, p_cursor)` | `{ packs: [{ id, title }], next_cursor }`, the caller's, in their order |
+| `get_pack(p_pack_id)` | `{ id, kind, title, cover, official, items }`; null when there is none |
+| `get_pack_contents(p_pack_id, p_limit, p_cursor)` | `{ items, next_cursor }`, in the pack's order |
+| `search_content(p_query, p_limit, p_cursor)` | the same, for an emoji it stands for or a part of its name; by key |
+| `describe_content(p_keys)` | an array of items; a key there is not is left out |
+| `get_content_file(p_key)` | `{ path, byte_size }`; null when there is no such file, one not uploaded yet among them |
+| `get_available_reactions()` | an array of reactions, in order |
+
+A page has 1 to 100 entries and a call describes 100 keys at most
+(`malformed_frame` otherwise). A cursor is opaque to the app, and null on the
+last page. An item's keys are `content_item_json`'s.
+
+The app reads the object at `path` from Storage with a `Range`, as the
+signed-in user. One that comes whole is cut; one of another length than
+`byte_size` is not taken, and is looked for again.
+
+### Before the migration
+
+The functions are not found (PGRST202), which the app reads as the server
+unable to answer now, not as an answer of nothing:
+
+| | The app |
+| --- | --- |
+| packs | shows those the device holds, and asks again when the connection is back, as the panel opens and at the next launch |
+| reactions | keeps the last answer, and asks again when the connection is back and at the next launch |
+| a file | fails for now and may be asked for again |
+
+A project migrated and not seeded has answered: no packs and no reactions.
+Seed it right after the migration.
+
+### Setup
+
+From `example/`, linked to the project (`supabase link --project-ref <ref>`):
+
+```bash
+supabase db push
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/seeds/content_library.sql
+SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SECRET_KEY=<secret key> \
+  supabase/seeds/upload_content_library.sh
+```
+
+`DATABASE_URL` is the project's connection string (Dashboard → Connect);
+the SQL editor runs the seed as well. The secret key (or the legacy
+`service_role` key) is under Project Settings → API Keys. There is no
+function to deploy. Locally `supabase db reset` runs the migration and the
+seed, and `supabase status` prints the address and the key for the upload.
+
+Check: `select count(*) from public.content_items i join storage.objects o on
+o.bucket_id = 'library' and o.name = i.storage_path;` answers 50.
+
+The seed and the list of files are generated from the app's fixtures. After
+one of them changes, from `example/`:
+
+```bash
+UPDATE_LIBRARY_SEED=1 flutter test test/backend/supabase/library_seed_test.dart
+```
+
+pgTAP: `tests/database/content_library.test.sql`. Not applied to any hosted
+project by the change that added it.
+
 ## Presence
 
 Who is online, when someone was last seen, and what a member is doing in a
@@ -498,7 +663,7 @@ subscribes to the private channel `user:<id>` (`config: { private: true
 
 pgTAP: `tests/database/presence.test.sql`; `tests/local/stub.sql` stubs
 `realtime.messages`, `realtime.send` and `realtime.topic()` for the local
-run. Not applied to any hosted project by the change that added it.
+run. A hosted project gets it with `supabase db push`, as every migration.
 
 ## Notifications
 
@@ -683,9 +848,10 @@ Anon RLS is permissive for `chat_id = 1` demo only. Tighten policies or enable S
 
 A signed-in user (role `authenticated`, anonymous sign-ins included) reads
 their own `chat_members`, `chat_read_state`, `user_sync_state` and
-`user_updates` rows, every user's profile, and the chats, messages and
-previews of chats they are in. Nobody writes the per-user tables through
-the API: the triggers and the RPCs above do, as security definer
+`user_updates` rows, their own packs, the content library, every user's
+profile, and the chats, messages and previews of chats they are in. Nobody
+writes the per-user tables or the content library through the API: the seed,
+the triggers and the RPCs above do, as security definer
 functions. The Edge Functions that take a user id in the body (the chat
 functions) still trust it; they run with the service role.
 

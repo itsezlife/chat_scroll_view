@@ -1,5 +1,6 @@
 import 'package:attach_model/attach_model.dart';
 import 'package:flutter/foundation.dart';
+import 'package:mpx_editor/mpx_editor.dart' show MotionLoss;
 
 /// Why the camera took no video.
 enum AttachVideoRefusal {
@@ -34,6 +35,113 @@ sealed class AttachInteraction {
   /// The camera took no video, for [reason].
   const factory AttachInteraction.videoRefused(AttachVideoRefusal reason) =
       AttachInteraction$VideoRefused;
+
+  /// A folder on the Files page could not be listed any more (its storage was
+  /// taken away), or the system file picker did not open.
+  const factory AttachInteraction.filesUnavailable() =
+      AttachInteraction$FilesUnavailable;
+
+  /// A photo or a video of the confirm box could not be opened in the editor.
+  const factory AttachInteraction.editNotOpened() =
+      AttachInteraction$EditNotOpened;
+
+  /// The last change of a video could not be saved once its page had closed:
+  /// the video has the edit before it.
+  const factory AttachInteraction.editNotFinished() =
+      AttachInteraction$EditNotFinished;
+
+  /// The edits of [items] kept from the last time are lost: they are in the
+  /// selection as they were picked.
+  const factory AttachInteraction.editsLost({required int items}) =
+      AttachInteraction$EditsLost;
+
+  /// Something that moved in the editor of the confirm box is not in the edit
+  /// as it was, by [loss].
+  const factory AttachInteraction.motionLost(MotionLoss loss) =
+      AttachInteraction$MotionLost;
+}
+
+/// [AttachInteraction.filesUnavailable].
+final class AttachInteraction$FilesUnavailable extends AttachInteraction {
+  /// Files that could not be reached.
+  const AttachInteraction$FilesUnavailable() : super._();
+
+  @override
+  bool operator ==(Object other) => other is AttachInteraction$FilesUnavailable;
+
+  @override
+  int get hashCode => (AttachInteraction$FilesUnavailable).hashCode;
+
+  @override
+  String toString() => 'AttachInteraction.filesUnavailable()';
+}
+
+/// [AttachInteraction.motionLost].
+final class AttachInteraction$MotionLost extends AttachInteraction {
+  /// What was lost of the motion.
+  const AttachInteraction$MotionLost(this.loss) : super._();
+
+  /// What was lost.
+  final MotionLoss loss;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AttachInteraction$MotionLost && other.loss == loss;
+
+  @override
+  int get hashCode => Object.hash(AttachInteraction$MotionLost, loss);
+
+  @override
+  String toString() => 'AttachInteraction.motionLost(${loss.name})';
+}
+
+/// [AttachInteraction.editsLost].
+final class AttachInteraction$EditsLost extends AttachInteraction {
+  /// The edits of [items] lost.
+  const AttachInteraction$EditsLost({required this.items}) : super._();
+
+  /// How many items came back without them.
+  final int items;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AttachInteraction$EditsLost && other.items == items;
+
+  @override
+  int get hashCode => Object.hash(AttachInteraction$EditsLost, items);
+
+  @override
+  String toString() => 'AttachInteraction.editsLost(items: $items)';
+}
+
+/// [AttachInteraction.editNotFinished].
+final class AttachInteraction$EditNotFinished extends AttachInteraction {
+  /// A change that could not be saved.
+  const AttachInteraction$EditNotFinished() : super._();
+
+  @override
+  bool operator ==(Object other) => other is AttachInteraction$EditNotFinished;
+
+  @override
+  int get hashCode => (AttachInteraction$EditNotFinished).hashCode;
+
+  @override
+  String toString() => 'AttachInteraction.editNotFinished()';
+}
+
+/// [AttachInteraction.editNotOpened].
+final class AttachInteraction$EditNotOpened extends AttachInteraction {
+  /// An item that could not be opened.
+  const AttachInteraction$EditNotOpened() : super._();
+
+  @override
+  bool operator ==(Object other) => other is AttachInteraction$EditNotOpened;
+
+  @override
+  int get hashCode => (AttachInteraction$EditNotOpened).hashCode;
+
+  @override
+  String toString() => 'AttachInteraction.editNotOpened()';
 }
 
 /// [AttachInteraction.oneSendRefused].

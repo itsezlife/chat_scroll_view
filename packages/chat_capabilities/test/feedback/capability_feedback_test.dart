@@ -231,6 +231,8 @@ void main() {
         'panel',
         'selection',
         'outbox',
+        'viewer',
+        'reactions',
       ]);
     });
 

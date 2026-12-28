@@ -114,6 +114,7 @@ class _GalleryFastScrollState extends State<GalleryFastScroll> {
           top: widget.topInset,
           bottom: MediaQuery.paddingOf(context).bottom,
         ),
+        cues: _playCue,
         child: child!,
       ),
       // Inside the sheet's glass source the label's glass may not sample
@@ -121,6 +122,11 @@ class _GalleryFastScrollState extends State<GalleryFastScroll> {
       child: GlassSource(child: widget.child),
     );
   }
+
+  static void _playCue(FastScrollbarCue cue) => ChromeCues.play(switch (cue) {
+    FastScrollbarCue.grabbed => ChromeMoment.scrollbarGrabbed,
+    FastScrollbarCue.labelChanged => ChromeMoment.scrollbarLabelChanged,
+  });
 
   // The tab thumb and its label share a fill a touch lighter than the
   // sheet; the line thumb is the system's scroll indicator grey, its label

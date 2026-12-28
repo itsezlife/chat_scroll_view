@@ -35,7 +35,9 @@ abstract final class ContentAssetPresets {
   /// decoded at [devicePixelRatio] as [decodeMode] and filled as [fit].
   ///
   /// Plays and loops while visible unless [animate] is false (a grid that
-  /// should show stills).
+  /// should show stills). One that does not [loop] plays the pass under way
+  /// to its end and rests on the first frame: a cell's picture taken over by
+  /// a surface where it comes to rest.
   ///
   /// A playing cell of at most [smallCellExtent] logical pixels is small: it
   /// plays at half rate (`AssetProfile.halfFrameRate`) and decodes at most
@@ -52,6 +54,7 @@ abstract final class ContentAssetPresets {
     required double extent,
     required double devicePixelRatio,
     bool animate = true,
+    bool loop = true,
     AssetDecodeMode decodeMode = AssetDecodeMode.original,
     AssetFit fit = AssetFit.contain,
     bool rasterPreview = false,
@@ -75,6 +78,7 @@ abstract final class ContentAssetPresets {
       ),
       profile: AssetProfile(
         animate: animate,
+        loop: loop,
         fit: fit,
         halfFrameRate: small,
         rasterPreview: rasterPreview,

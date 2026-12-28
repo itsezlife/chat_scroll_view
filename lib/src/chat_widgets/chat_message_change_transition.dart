@@ -52,6 +52,7 @@ class ChatMessageChangeTransition extends StatefulWidget {
     required this.outgoing,
     this.selectedColor,
     this.header,
+    this.boundsIdentity,
     this.edited = false,
     this.spacing = 8,
     this.padding = EdgeInsets.zero,
@@ -61,6 +62,13 @@ class ChatMessageChangeTransition extends StatefulWidget {
 
   /// Changes when the body text (or other morph identity) changes.
   final Object contentIdentity;
+
+  /// Changes when the message changes size with its text the same (its
+  /// reactions): the bubble and the time move to their new place, and
+  /// nothing crossfades. A change that moves neither is not animated, and
+  /// one told while another is on its way to the same place leaves that one
+  /// its pace.
+  final Object? boundsIdentity;
 
   /// Optional sender / forward band.
   final Widget? header;
@@ -113,6 +121,9 @@ class _ChatMessageChangeTransitionState
 
   ChatMessageChangeParams _params = ChatMessageChangeParams.settled;
 
+  /// Where the change on its way ends: the bubble and the time in it.
+  ({Rect background, Offset meta})? _end;
+
   Widget? _outgoingContent;
   Widget? _outgoingMeta;
 
@@ -137,7 +148,8 @@ class _ChatMessageChangeTransitionState
     super.didUpdateWidget(oldWidget);
     final textChanged = oldWidget.contentIdentity != widget.contentIdentity;
     final editedEnter = !oldWidget.edited && widget.edited;
-    if (textChanged || editedEnter) {
+    final boundsChanged = oldWidget.boundsIdentity != widget.boundsIdentity;
+    if (textChanged || editedEnter || boundsChanged) {
       _beginChange(
         outgoingContent: oldWidget.content,
         outgoingIdentity: oldWidget.contentIdentity,
@@ -192,9 +204,43 @@ class _ChatMessageChangeTransitionState
     final oldMetaWidth = ro?.metaWidth ?? 0.0;
     final oldMetaOffset = ro?.metaOffset;
 
+    // What the change ends at is known once it is laid out. Until then one
+    // that only moves the bounds leaves the running change as it is.
+    if (!textChanged && !editedEnter) {
+      if ((_controller, _end, oldBackground) case (
+        AnimationController(isAnimating: true),
+        final end?,
+        final painted?,
+      )) {
+        setState(
+          () =>
+              _params = _params.toldAgain(painted: painted, to: end.background),
+        );
+        SchedulerBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          if (_render case final render?
+              when render.hasSize &&
+                  render.finalBackgroundRect == end.background &&
+                  render.metaOffset == end.meta) {
+            setState(() => _params = _params.released());
+            return;
+          }
+          _controller?.stop();
+          _run(
+            oldBackground: painted,
+            oldMetaOffset: oldMetaOffset,
+            oldMetaWidth: oldMetaWidth,
+            textChanged: false,
+            editedEnter: false,
+          );
+        });
+        return;
+      }
+    }
+
     _controller?.stop();
     setState(() {
-      _outgoingContent = outgoingContent;
+      _outgoingContent = textChanged || editedEnter ? outgoingContent : null;
       // Meta is not dual-crossfaded — only body text is.
       // Incoming meta handles edited-enter via opacity + meta paint offset.
       _outgoingMeta = null;
@@ -216,34 +262,66 @@ class _ChatMessageChangeTransitionState
 
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final render = _render;
-      if (render == null || !render.hasSize) {
-        _animation.forward(from: 0);
-        return;
-      }
-      final newBackground = render.finalBackgroundRect;
-      final oldBg = oldBackground ?? newBackground;
-      final newMetaWidth = render.metaWidth;
-
-      final editedWidthDiff = editedEnter ? (newMetaWidth - oldMetaWidth) : 0.0;
-      final settledMeta = render.metaOffset;
-
-      setState(() {
-        _params = ChatMessageChangeParams.begin(
-          oldBackground: oldBg,
-          newBackground: newBackground,
-          textChanged: textChanged,
-          editedEnter: editedEnter,
-          editedWidthDiff: editedWidthDiff,
-          animateFromMetaOffset: oldMetaOffset,
-          animateFromMetaWidth: oldMetaWidth,
-          settledMetaOffset: settledMeta,
-        );
-      });
-      _animation
-        ..duration = ChatMessageChangeParams.duration
-        ..forward(from: 0);
+      _run(
+        oldBackground: oldBackground,
+        oldMetaOffset: oldMetaOffset,
+        oldMetaWidth: oldMetaWidth,
+        textChanged: textChanged,
+        editedEnter: editedEnter,
+      );
     });
+  }
+
+  /// Starts the change from the old bubble and time to where the message is
+  /// laid out now.
+  void _run({
+    required Rect? oldBackground,
+    required Offset? oldMetaOffset,
+    required double oldMetaWidth,
+    required bool textChanged,
+    required bool editedEnter,
+  }) {
+    final render = _render;
+    if (render == null || !render.hasSize) {
+      _end = null;
+      _animation.forward(from: 0);
+      return;
+    }
+    final newBackground = render.finalBackgroundRect;
+    final oldBg = oldBackground ?? newBackground;
+    final newMetaWidth = render.metaWidth;
+
+    final editedWidthDiff = editedEnter ? (newMetaWidth - oldMetaWidth) : 0.0;
+    final settledMeta = render.metaOffset;
+
+    if (!textChanged &&
+        !editedEnter &&
+        oldBg == newBackground &&
+        oldMetaOffset == settledMeta) {
+      setState(() {
+        _outgoingContent = null;
+        _params = ChatMessageChangeParams.settled;
+      });
+      return;
+    }
+
+    _end = (background: newBackground, meta: settledMeta);
+    setState(() {
+      if (!textChanged && !editedEnter) _outgoingContent = null;
+      _params = ChatMessageChangeParams.begin(
+        oldBackground: oldBg,
+        newBackground: newBackground,
+        textChanged: textChanged,
+        editedEnter: editedEnter,
+        editedWidthDiff: editedWidthDiff,
+        animateFromMetaOffset: oldMetaOffset,
+        animateFromMetaWidth: oldMetaWidth,
+        settledMetaOffset: settledMeta,
+      );
+    });
+    _animation
+      ..duration = ChatMessageChangeParams.duration
+      ..forward(from: 0);
   }
 
   @override

@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'chat_message.dart';
 
 IChatMessage _msg(int id, {String sender = 'alice', DateTime? when}) =>
-    UserChatMessage(
+    ChatMessage$User(
       id: id,
       sender: sender,
       createdAt: when ?? DateTime(2026, 5, 29, 14, id % 60),

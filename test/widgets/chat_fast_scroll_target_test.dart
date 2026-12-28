@@ -11,7 +11,7 @@ import 'package:viewport_scroll/viewport_scroll.dart';
 
 import '../chat_message.dart';
 
-IChatMessage _msg(int id) => UserChatMessage(
+IChatMessage _msg(int id) => ChatMessage$User(
   id: id,
   sender: 'User',
   createdAt: DateTime(2026),

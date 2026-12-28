@@ -35,7 +35,105 @@ void main() {
     });
   });
 
+  group('ChromeMenuSpeedRange', () {
+    test('a range of its own has its own ends and stops', () {
+      const range = ChromeMenuSpeedRange(min: 0.5, max: 2.5, stops: [1, 1.7]);
+      expect(range.valueOf(0.5), 0);
+      expect(range.valueOf(2.5), 1);
+      expect(range.valueOf(1), 0.25);
+      expect(range.speedOf(0.25), 1);
+      expect(range.snap(0.27), 0.25);
+      expect(range.snap(0.4), 0.4);
+    });
+
+    test('the standard one is the slider without a range', () {
+      expect(
+        ChromeMenuSpeedRange.standard.valueOf(1.4),
+        ChromeMenuSpeed.valueOf(1.4),
+      );
+    });
+  });
+
   group('ChromeMenuSpeedSlider', () {
+    testWidgets('a tap in the middle of a narrower range gives its middle', (
+      tester,
+    ) async {
+      final changes = <double>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChromeThemeScope(
+            palette: const ChromePalette.light(),
+            child: Center(
+              child: SizedBox(
+                width: 200,
+                child: ChromeMenuSpeedSlider(
+                  speed: 1,
+                  label: 'Speed',
+                  range: const ChromeMenuSpeedRange(
+                    min: 0.5,
+                    max: 2.5,
+                    stops: [],
+                  ),
+                  onChanged: (speed, {required isFinal}) => changes.add(speed),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(ChromeMenuSpeedSlider));
+      expect(changes, [1.5]);
+    });
+
+    testWidgets('its name is written at the start, or the speed is there', (
+      tester,
+    ) async {
+      Future<void> pump({required bool writesLabel}) => tester.pumpWidget(
+        MaterialApp(
+          home: ChromeThemeScope(
+            palette: const ChromePalette.light(),
+            child: Center(
+              child: SizedBox(
+                width: 400,
+                child: ChromeMenuSpeedSlider(
+                  speed: 1,
+                  label: 'Speed',
+                  writesLabel: writesLabel,
+                  onChanged: (_, {required isFinal}) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final slider = find.descendant(
+        of: find.byType(ChromeMenuSpeedSlider),
+        matching: find.byType(CustomPaint),
+      );
+      bool atStart(Offset at) => at.dx >= 20 && at.dx < 40;
+      final startsWithWords = paints
+        ..something((name, arguments) {
+          if (name != #drawParagraph) return false;
+          return atStart(arguments[1] as Offset);
+        });
+      await pump(writesLabel: true);
+      expect(slider, startsWithWords);
+      final named = tester.renderObject(slider);
+      var count = 0;
+      final counts = paints
+        ..everything((name, arguments) {
+          if (name == #drawParagraph) count++;
+          return true;
+        });
+      expect(named, counts);
+      final all = count;
+      await pump(writesLabel: false);
+      count = 0;
+      expect(slider, counts);
+      expect(count, all - 2, reason: 'the name goes, twice drawn');
+      expect(find.bySemanticsLabel('Speed'), findsOneWidget);
+    });
+
     Future<List<(double, bool)>> openSlider(WidgetTester tester) async {
       tester.view
         ..physicalSize = const Size(400, 800)

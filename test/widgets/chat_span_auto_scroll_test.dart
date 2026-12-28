@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../chat_message.dart';
 
-IChatMessage _msg(int id, {DateTime? createdAt}) => UserChatMessage(
+IChatMessage _msg(int id, {DateTime? createdAt}) => ChatMessage$User(
   id: id,
   sender: 'User',
   createdAt: createdAt ?? DateTime(2026),

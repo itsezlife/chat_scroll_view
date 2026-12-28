@@ -697,7 +697,10 @@ class _GifPageState extends State<GifPage> with SingleTickerProviderStateMixin {
     final page = searches
         ? Stack(
             children: [
-              Positioned.fill(top: PanelSearchField.height, child: list),
+              Positioned.fill(
+                top: PanelSearchFieldScope.metricsOf(context).height,
+                child: list,
+              ),
               PositionedDirectional(
                 start: 0,
                 end: 0,

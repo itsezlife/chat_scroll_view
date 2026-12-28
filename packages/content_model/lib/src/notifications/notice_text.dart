@@ -31,6 +31,15 @@ abstract interface class NoticeStrings {
   /// "Voice message".
   String previewWord(MessagePreviewKind kind, int count);
 
+  /// A photo or a video that goes after it is opened, not opened yet:
+  /// "Self-destructing photo". And a voice message or a round video that can
+  /// be opened once: "One-time voice message".
+  String veiledWord(MessagePreviewKind kind);
+
+  /// A message of [kind] whose media went once it was opened: "Expired voice
+  /// message".
+  String spentWord(MessagePreviewKind kind);
+
   /// A group's sender before the chat: "Anna @ Team".
   String senderInChat(String sender, String chat);
 
@@ -73,13 +82,20 @@ final class NoticeText {
   /// A notification's [title] and [body].
   const NoticeText({required this.title, required this.body});
 
-  /// [notice]'s title and body in [form], worded by [strings].
+  /// [notice]'s title and body in [form], worded by [strings]; whether a
+  /// recording that can be opened once is named as such is [namesViewOnce]
+  /// (null: in every form but [NoticeTitleForm.apple]).
   factory NoticeText.of(
     MessageNotice notice, {
     required NoticeStrings strings,
     required NoticeTitleForm form,
+    bool? namesViewOnce,
   }) {
-    final words = bodyOf(notice.preview, strings);
+    final words = bodyOf(
+      notice.preview,
+      strings,
+      namesViewOnce: namesViewOnce ?? form != NoticeTitleForm.apple,
+    );
     final sender = notice.sender.name;
     final chat = notice.chatTitle;
     return switch ((form, notice.chatKind)) {
@@ -103,8 +119,19 @@ final class NoticeText {
   }
 
   /// The words of [preview] (null: hidden), worded by [strings].
-  static String bodyOf(MessagePreview? preview, NoticeStrings strings) {
+  ///
+  /// A voice message or a round video that can be opened once reads
+  /// [NoticeStrings.veiledWord] when [namesViewOnce], else its kind's word.
+  static String bodyOf(
+    MessagePreview? preview,
+    NoticeStrings strings, {
+    bool namesViewOnce = true,
+  }) {
     if (preview == null) return strings.newMessage;
+    if (preview.spent) return strings.spentWord(preview.kind);
+    if (preview.isVeiled || (namesViewOnce && preview.isRecordingOnce)) {
+      return strings.veiledWord(preview.kind);
+    }
     final text = preview.text.plain.trim();
     String word() => strings.previewWord(preview.kind, preview.count);
     final words = switch (preview.kind) {

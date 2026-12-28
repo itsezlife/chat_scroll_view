@@ -69,6 +69,23 @@ void main() {
       );
     });
 
+    test('what goes once it was opened is not forwarded or saved; its words '
+        'are copied', () {
+      ProtectionFlags of(
+        ChatProtection chat, {
+        bool messageProtected = false,
+      }) => chat.forMessage(
+        messageProtected: messageProtected,
+        selfDestructs: true,
+      );
+      expect(of(const ChatProtection()), forward | save);
+      expect(of(const ChatProtection(copy: false)), copy | forward | save);
+      expect(
+        of(const ChatProtection(), messageProtected: true),
+        copy | forward | save,
+      );
+    });
+
     test('captureBlocked comes from the chat only', () {
       expect(
         const ChatProtection()

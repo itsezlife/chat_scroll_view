@@ -1,7 +1,8 @@
 # Chat Chrome
 
 The chrome around a chat's message list: the theme and glass it paints with,
-the panel shell and its pages, how the panel is presented, and the composer.
+the panel shell and its pages, how the panel is presented, the composer, and
+the player chrome and the record control of `chat_ui`.
 Covers `chrome_foundation`, `panel_shell`, `panel_pages`, `panel_presentation`,
 `chat_composer`, `composer_editable`, `chat_wallpaper` and `bulletins`. Does not cover the catalog viewport (see the
 [Panel Catalog glossary](../panel-catalog/CONTEXT.md)) or content and asset
@@ -15,7 +16,9 @@ Decisions: [ADR 025](../adr/025-panel-shell-and-pages.md),
 [ADR 031](../adr/031-localization-accessibility-and-input.md),
 [ADR 038](../adr/038-composer-editable-fork.md),
 [ADR 040](../adr/040-chat-wallpaper.md),
-[ADR 045](../adr/045-bulletins.md).
+[ADR 045](../adr/045-bulletins.md),
+[ADR 063](../adr/063-audio-in-the-chat.md) (proposed: the cue door, the record control),
+[ADR 064](../adr/064-header-panel-stack-and-floating-media-host.md) (proposed: the header panel stack, the floating media host).
 
 ## Language
 
@@ -96,6 +99,34 @@ _Avoid_: A counter animation per site; an animated switcher over a text; a numbe
 **Chrome strings**:
 Required scope of grouped, host-provided strings, including plural functions. No production default language.
 _Avoid_: Per-package label classes, hard-coded English defaults
+
+**Cue door**:
+The one point every chrome package plays short feedback through. Code names a **moment**; a pure table, moment by platform, gives a **haptic kind** and a **sound slot**, either of which may be none; the result goes to the **cue sink**. A host replaces a row of the table or the whole table. The door holds no switch.
+_Avoid_: Haptics helper, feedback service, direct platform haptic calls
+
+**Moment**:
+A named point in the interface that may be felt or heard ("message sent", "record locked", "row held", "speed step"). A moment never names a haptic figure or a file.
+_Avoid_: Event (unqualified), effect, sound id
+
+**Sound slot**:
+A named place for a short sample. The host registers a file per slot when it binds the **cue sink**; an empty slot is silent and the moment's haptic still plays. No chrome package ships audio files.
+_Avoid_: Sound asset, sample id; slot (unqualified: a player's slot is a different thing)
+
+**Haptic kind**:
+One of a closed set of eleven figures: selection, light, medium, heavy, soft, rigid, success, warning, error, notification, long press.
+_Avoid_: Vibration pattern, impact style
+
+**Cue sink**:
+The replaceable target of the **cue door**. The default plays the system haptic and no sample; a host binds it to its sample and haptic player and puts its own switches in front of it (the **cue gate**).
+_Avoid_: Haptics sink (it carries sound too), feedback delegate
+
+**Header panel stack**:
+Ordered rows under a screen's header. Each row has an order key and a replacement rule (a row may stand in another's place); rows enter and leave with the platform preset's motion; the stack reports one total height that the screen gives its list as an inset, so content keeps its place. The order is the host's.
+_Avoid_: Top bars, accessory bar, banner area
+
+**Header panel row**:
+One row of a **header panel stack**. A screen adds it to its own stack, with an optional filter and its own veto; an app shell may mount a row once instead. A row built while its content is already live appears open, with no appear motion.
+_Avoid_: Strip, top panel
 
 ### Panel shell and pages
 
@@ -274,6 +305,43 @@ _Avoid_: Sending headless feedback to a host captured where a screen was built, 
 What a host lays over every surface's page (`ChromeSurfaceLayer`), applied once per route by the page's surface root (every chrome text root and box layer); the host's layer mounts the surface's own bulletin host. A surface reports its bottom bar into it (`ChromeSurfaceBar`).
 _Avoid_: Mounting a host per call site, a host in the root overlay above all routes
 
+### Player chrome
+
+Decisions: [ADR 063](../adr/063-audio-in-the-chat.md) and
+[ADR 064](../adr/064-header-panel-stack-and-floating-media-host.md) (proposed).
+
+**Player bar**:
+The **header panel row** that shows the app's player: one view state from a headless controller (which slot shows, the text lines, which controls exist, loading) and intents back (toggle, speed, close, next, previous, open). Its content never depends on the screen that hosts it.
+_Avoid_: Mini player, now-playing strip
+
+**Reveal intent**:
+The navigation intent a tap on the **player bar** emits: "reveal this item" or "open the full player", with the item and its owner key. The host's navigator resolves it (scroll, pop, push, switch account) and may veto it.
+_Avoid_: Jump callback, open chat action
+
+**Floating media host**:
+The one overlay above navigation (in the chat's UI package), mounted once by the app, that holds floating pictures, each kind with its own remembered place. The first draws a playing round item's **picture surface** whenever no row can. Hidden is not closed: a hidden float keeps playing.
+_Avoid_: Picture in picture (that is the platform's window), overlay player
+
+**View-once surface**:
+The route a **view once** item plays on, over the chat (in the chat's UI package): the message comes out of its row, plays with a small player of its own, and goes back to its row or, **spent**, to dust. The shared player and the **player bar** never hear of it. What it does is a policy per platform; the web has none, and its row says to open the message elsewhere.
+_Avoid_: One-time viewer, secret player
+
+**Spent**:
+Said of a **view once** message its receiver has played: its content goes, its row stays as a service line, on the sender's side too once the receiver opened it. An item that never sounded is not spent, nor is one its sender plays.
+_Avoid_: Consumed, expired (a timer's word)
+
+**Float policy**:
+The per-platform strategy of a floating slot: default place, snapping, margins, keyboard avoidance, the dismissal gesture.
+_Avoid_: Float config
+
+**Full player**:
+The surface over one headless controller for a queue of audio items (list with paging and search, order, repeat, speed, seek, item actions). Its form is the platform's: a sheet, a panel under the bar, or none.
+_Avoid_: Music screen, player page
+
+**Sound picker**:
+The surface that edits one **sound choice** for a scope (chat or chat type): the catalog's list, default and none, add from a file, remove, a volume where the policy has one. A tap previews a tone; the preview stops on another row and on leaving.
+_Avoid_: Ringtone picker
+
 ### Composer
 
 **Composer spec**:
@@ -352,14 +420,34 @@ _Avoid_: Popup menu (alone), a popup route for a glass control
 The card look of a **chrome menu** (`ClassicMenuLook`): a raised card over or beside its control, opening from the corner at the control by the platform's appear motion (the classic reveal on both phones, the context popup where a site names it).
 _Avoid_: Material popup menu, dropdown (alone)
 
+**Confirm box**:
+The modal of the desktop and the web that every way of bringing a file leads to (the dialog, a drop, a paste): previews of what goes as it will go, the send options, a caption, the button that ends it. One per chat at a time; a later file is added to the open one. The box of a message being edited is the same box saying Save (`ConfirmBox`, `ConfirmBoxController` in `attach_sheet`).
+_Avoid_: Send dialog, attach sheet (that is the phones' container), preview popup
+
+**Drop zone**:
+What letting files go at a place means: send as media, as files, add to the open box (`DropZone`, chosen by the `DropZonePolicy` from what is dragged). It is there only during a drag, and has a **drop card** for its look.
+_Avoid_: Drop target (a place that leads to a chat, such as a list row, `DropTargetsPolicy`), drop area
+
+**Drop card**:
+How a **drop zone** looks: a card over the chat with a title and a line that say what it does, lit while the pointer is over it (`DropZoneCard`, `DropZoneStyle`).
+_Avoid_: Drop overlay (that is the layer all cards of a region lie in), drop zone for the look
+
 **Composer editable**:
 The composer's one editable: the package `composer_editable`, a patched copy of the framework's text field kept as a patch series over a baseline of the pinned SDK. It supplies the touch gesture matrix, the handle and magnifier motion and the toolbar fade; a host reaches it only through the composer view.
 _Avoid_: Extended text, a stock text field fallback, a second editable beside it
 
+**Raw pointer action**:
+A composer action that gives its pointer events (down, move, up, cancel) instead of one tap, so a host can put a gesture-driven control in an action's place.
+_Avoid_: Gesture button, long-press action
+
+**Record control**:
+The skin of a record session, driven by a **raw pointer action** and shown in the composer's existing panel slot (no new slot): the circle, the lock, the timer, slide to cancel, the preview with trim. It draws the session's phase and forwards pointer events; rules live in the session and its gesture policy. It reads the session's contract only: a host that records binds an implementation, and a host that gives no session has no record control.
+_Avoid_: Mic button (that is its idle form), voice recorder (that is the capture seam)
+
 ### Wallpaper
 
 **Chat wallpaper**:
-What a chat draws behind its messages: a value of one fill kind (solid, linear, freeform) with an optional pattern over it. Equal values paint equal pixels.
+What a chat draws behind its messages: a value of one fill kind (solid, linear, freeform) with an optional pattern over it, or a wallpaper picture. Equal values paint equal pixels.
 _Avoid_: Background image, chat theme
 
 **Freeform fill**:
@@ -369,6 +457,10 @@ _Avoid_: Mesh gradient, animated gradient
 **Wallpaper pattern**:
 Monochrome artwork named by slug, drawn over a fill with soft light or as a mask onto black. Rasterized once per display and scaled to the window when drawn ([ADR 040](../adr/040-chat-wallpaper.md)).
 _Avoid_: Wallpaper image, overlay
+
+**Wallpaper picture**:
+The user's own picture behind a chat, named by id and drawn cover-fit over its average colour, which stands for it wherever the wallpaper's colours are asked for ([ADR 040](../adr/040-chat-wallpaper.md)). The host has the image.
+_Avoid_: Photo background, custom wallpaper
 
 **Service fill**:
 Service chrome (day headers, system pills) filled with the part of the freeform gradient behind it, shaded, so it moves with the wallpaper.

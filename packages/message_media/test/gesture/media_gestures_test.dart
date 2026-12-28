@@ -30,10 +30,12 @@ MediaItem _item(
   bool spoiler = false,
   int? byteSize = 2048,
   Duration? duration,
+  MediaLifetime lifetime = MediaLifetime.none,
 }) => MediaItem(
   id: MediaItemId(id),
   kind: kind,
   spoiler: spoiler,
+  lifetime: lifetime,
   descriptor: ContentDescriptor(
     key: ContentKey.document('doc-$id'),
     size: const ContentSize(4, 3),
@@ -324,6 +326,35 @@ void main() {
 
       final hit = hitAt(tester, _last, statusAt(tester, '$_last-a'));
       expect((hit.partId as MediaHitPart).part, MediaPart.content);
+    });
+  });
+
+  group('a picture opened once', () {
+    testWidgets('a tap opens it and never uncovers it; a burst opens it once', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        itemsOf: (id) => [
+          _item('$id-a', spoiler: true, lifetime: MediaLifetime.once),
+        ],
+      );
+      for (final attempt in [...producer.attempts]) {
+        attempt.advance(AssetStage.full);
+      }
+      await tester.pump(const Duration(milliseconds: 300));
+      final cover = find.descendant(
+        of: cellOf('$_last-a'),
+        matching: find.byType(MediaSpoilerCover),
+      );
+      expect(cover, findsOneWidget);
+      for (var i = 0; i < 5; i++) {
+        await tap(tester, statusAt(tester, '$_last-a'));
+      }
+      await tester.pump(const Duration(seconds: 1));
+      expect(opened, hasLength(1));
+      expect(cover, findsOneWidget);
+      expect(state.isSpoilerRevealed(const MediaItemId('$_last-a')), isFalse);
     });
   });
 

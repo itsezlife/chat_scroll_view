@@ -37,6 +37,36 @@ void main() {
       expect(forA, 1);
     });
 
+    test('an open transcript is kept beside what else the item has', () {
+      final state = MessageMediaState();
+      addTearDown(state.dispose);
+      var told = 0;
+      state.of(b).addListener(() => told++);
+      const watched = MediaWatchPosition(
+        position: Duration(seconds: 1),
+        duration: Duration(seconds: 2),
+      );
+
+      expect(state.isTranscriptOpen(a), isFalse);
+      state
+        ..setTranscriptOpen(a, open: true)
+        ..setWatched(a, watched)
+        ..revealSpoiler(a);
+
+      expect(
+        state.of(a).value,
+        const MediaItemState(
+          spoilerRevealed: true,
+          watched: watched,
+          transcriptOpen: true,
+        ),
+      );
+      state.setTranscriptOpen(a, open: false);
+      expect(state.isTranscriptOpen(a), isFalse);
+      expect(state.watchedOf(a), watched);
+      expect(told, 0);
+    });
+
     test('sendOrigin is stored and handed out through the function', () {
       const origin = Rect.fromLTWH(1, 2, 3, 4);
       final taken = <MediaItemId>[];

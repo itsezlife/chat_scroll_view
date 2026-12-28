@@ -5,6 +5,7 @@ import 'package:content_model/src/data/message_cache.dart';
 import 'package:content_model/src/data/message_catch_up.dart';
 import 'package:content_model/src/diagnostics/chat_diagnostics.dart';
 import 'package:content_model/src/diagnostics/chat_event.dart';
+import 'package:content_model/src/reactions/message_reactions.dart';
 import 'package:content_model/src/sync/chat_filter.dart';
 import 'package:content_model/src/sync/chat_list_patch.dart';
 import 'package:content_model/src/sync/chat_summary.dart';
@@ -298,6 +299,39 @@ final class SyncEngine
   void Function() followEchoes(void Function(List<SyncEcho> echoes) listener) =>
       _follow(_$echoFollowers, listener);
 
+  // --- This device ------------------------------------------------------------
+
+  /// The user opened the messages [ids] of [chat] on this device [at] a time
+  /// (the server's clock as the device knows it): marks them
+  /// in the account cache and tells the chat's followers, before the update
+  /// that will say the same comes back through the log. The chat's summary
+  /// follows in its turn among the engine's writes, when its last message had
+  /// something that goes once opened.
+  ///
+  /// Does not wait for a difference that runs, and does not tell the server:
+  /// that is the content opened report's. The future fails when the store
+  /// could not be written; nothing is told then.
+  Future<void> openedHere(
+    CachedChatId chat,
+    Set<int> ids, {
+    DateTime? at,
+  }) async {
+    if (_$disposed || ids.isEmpty) return;
+    await _store.markOpened(chat, ids, at: at);
+    if (_$disposed) return;
+    _tellChat(SyncChatChanges(chat, opened: {for (final id in ids) id: at}));
+    _enqueue(() async {
+      final state = _$state;
+      if (state == null) return;
+      final patch = ChatListPatch(_$chats)
+        ..apply(SyncUpdate.contentOpened(chat, ids.toList(), at: at));
+      final changed = patch.upserted.toList();
+      if (changed.isEmpty) return;
+      await _storeChats(state, changed);
+      if (!_$disposed) _tellCommit(SyncCommit(state: state, chats: changed));
+    });
+  }
+
   // --- The chat list's pages -------------------------------------------------
 
   /// Stores the summaries of [chats] the list does not have yet (a page the
@@ -572,6 +606,8 @@ final class SyncEngine
     final patch = ChatListPatch(_$chats);
     final puts = <CachedChatId, Map<int, CachedMessage>>{};
     final deletes = <CachedChatId, Set<int>>{};
+    final reactions = <CachedChatId, Map<int, MessageReactions?>>{};
+    final opened = <CachedChatId, Map<int, DateTime?>>{};
     final removed = <CachedChatId>{};
     final tooLong = <CachedChatId>{};
     ChatFilters? filters;
@@ -582,14 +618,43 @@ final class SyncEngine
             SyncUpdate$EditMessage(:final chat, :final message):
           removed.remove(chat);
           deletes[chat]?.remove(message.id);
+          reactions[chat]?.remove(message.id);
+          opened[chat]?.remove(message.id);
           puts.putIfAbsent(chat, () => {})[message.id] = message;
         case SyncUpdate$DeleteMessages(:final chat, :final ids):
           removed.remove(chat);
           if (puts[chat] case final rows?) ids.forEach(rows.remove);
+          if (reactions[chat] case final rows?) ids.forEach(rows.remove);
+          if (opened[chat] case final rows?) ids.forEach(rows.remove);
           deletes.putIfAbsent(chat, () => {}).addAll(ids);
+        case SyncUpdate$MessageReactions(
+          :final chat,
+          :final message,
+          reactions: final next,
+        ):
+          // A row of this write takes them; one gone in this write does not
+          // come back for them; any other is the store's to change.
+          if (puts[chat]?[message] case final row?) {
+            puts[chat]![message] = row.withReactions(next);
+          } else if (!removed.contains(chat) &&
+              !(deletes[chat]?.contains(message) ?? false)) {
+            reactions.putIfAbsent(chat, () => {})[message] = next;
+          }
+        case SyncUpdate$ContentOpened(:final chat, :final ids, :final at):
+          // As with reactions: a row of this write takes the flag.
+          for (final id in ids) {
+            if (puts[chat]?[id] case final row?) {
+              puts[chat]![id] = row.withContentOpened(at: at);
+            } else if (!removed.contains(chat) &&
+                !(deletes[chat]?.contains(id) ?? false)) {
+              opened.putIfAbsent(chat, () => {}).putIfAbsent(id, () => at);
+            }
+          }
         case SyncUpdate$ChatRemoved(:final chat):
+          opened.remove(chat);
           puts.remove(chat);
           deletes.remove(chat);
+          reactions.remove(chat);
           removed.add(chat);
         case SyncUpdate$ChatSummary(:final summary):
           removed.remove(summary.chat);
@@ -615,6 +680,8 @@ final class SyncEngine
             key: value.values.toList(),
         },
         deletes: deletes,
+        reactions: reactions,
+        opened: opened,
         chats: upserted,
         removedChats: removed,
         filters: filters,
@@ -748,6 +815,12 @@ final class SyncEngine
           of(chat).upsert(message.id);
         case SyncUpdate$DeleteMessages(:final chat, :final ids):
           ids.forEach(of(chat).delete);
+        case SyncUpdate$MessageReactions(:final chat, :final message):
+          of(chat).react(message);
+        case SyncUpdate$ContentOpened(:final chat, :final ids, :final at):
+          for (final id in ids) {
+            of(chat).open(id, at);
+          }
         case SyncUpdate$ReadInbox(
           :final chat,
           :final maxId,
@@ -949,6 +1022,8 @@ final class SyncEngine
 final class _ChatChanges {
   final Set<int> _upserted = {};
   final Set<int> _deleted = {};
+  final Set<int> _reacted = {};
+  final Map<int, DateTime?> _opened = {};
   int? _newestId;
   int? readInboxMaxId;
   int? stillUnread;
@@ -958,12 +1033,26 @@ final class _ChatChanges {
 
   void upsert(int id) {
     _deleted.remove(id);
+    _reacted.remove(id);
+    _opened.remove(id);
     _upserted.add(id);
   }
 
   void delete(int id) {
     _upserted.remove(id);
+    _reacted.remove(id);
+    _opened.remove(id);
     _deleted.add(id);
+  }
+
+  void react(int id) {
+    if (_upserted.contains(id) || _deleted.contains(id)) return;
+    _reacted.add(id);
+  }
+
+  void open(int id, DateTime? at) {
+    if (_upserted.contains(id) || _deleted.contains(id)) return;
+    _opened.putIfAbsent(id, () => at);
   }
 
   void arrived(int id) {
@@ -975,6 +1064,8 @@ final class _ChatChanges {
     chat,
     upserted: _upserted,
     deleted: _deleted,
+    reacted: _reacted,
+    opened: _opened,
     newestId: _newestId,
     readInboxMaxId: readInboxMaxId,
     stillUnread: stillUnread,

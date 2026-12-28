@@ -1,8 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../integration_test/chat_perf/corpus.dart';
-import '../../integration_test/chat_perf/corpus_rich.dart';
-import '../../integration_test/chat_perf/scenarios/selection_scenarios.dart';
+import '../support/perf_library.dart';
 
 void main() {
   test('the selection family registers its eight scenarios on the rich '

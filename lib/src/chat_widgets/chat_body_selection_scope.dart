@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_controller.dart';
+import 'package:chat_scroll_view/src/chat_scroll/chat_text_body.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_markdown_autoscroll.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_secondary_message_tap_scope.dart';
 import 'package:chat_scroll_view/src/chat_widgets/render_chat_scroll_view.dart'
@@ -41,6 +42,7 @@ class ChatBodySelectionScope extends StatefulWidget {
     required this.messageId,
     required this.mountSurface,
     required this.child,
+    this.body = ChatTextBody.message,
     this.autoscroll,
     super.key,
   });
@@ -50,6 +52,9 @@ class ChatBodySelectionScope extends StatefulWidget {
 
   /// The message whose body [child] paints.
   final int messageId;
+
+  /// Which text of the message [child] paints.
+  final ChatTextBody body;
 
   /// Whether the child mounts a selection surface now
   /// ([ChatSelectionController.exposesSelectionSurface] and the registration
@@ -98,7 +103,7 @@ class _ChatBodySelectionScopeState extends State<ChatBodySelectionScope> {
   /// scope's own language, from inside it, and only for the body that owns the
   /// chrome: the other bodies have no toolbar to move.
   void _onViewportMoved() {
-    if (_controller.textSelectionSubject != _id) return;
+    if (!_isSubject) return;
     final context = _pulseKey.currentContext;
     if (context == null || !context.mounted) return;
     _ViewportMoved(context).dispatch(context);
@@ -114,6 +119,9 @@ class _ChatBodySelectionScopeState extends State<ChatBodySelectionScope> {
 
   ChatSelectionController get _controller => widget.controller;
   int get _id => widget.messageId;
+  ChatTextBody get _body => widget.body;
+
+  bool get _isSubject => _controller.isTextSelectionIn(_id, _body);
 
   MarkdownSelectionAutoscrollConfig _resolvedAutoscroll() {
     final options = widget.autoscroll ?? const ChatMarkdownAutoscrollOptions();
@@ -135,16 +143,9 @@ class _ChatBodySelectionScopeState extends State<ChatBodySelectionScope> {
     );
   }
 
-  /// Whether a hit is something a tap does: every kind, except an embed the
-  /// host does not act on (it is part of the text, so a press on it may begin
-  /// a selection).
-  bool _blocksSelection(ChatInlineHit? hit) =>
-      hit != null &&
-      (hit is! ChatInlineHit$Embed || _controller.handlesEmbedHits);
-
   bool get _scopeEnabled {
     if (!widget.mountSurface) return false;
-    if (_controller.textSelectionSubject == _id) return true;
+    if (_isSubject) return true;
     final policy = _controller.selectionPolicy;
     // Mobile message-then-text: selected bodies stay armed for continuous
     // text entry and retarget, including while text is live on another
@@ -176,7 +177,7 @@ class _ChatBodySelectionScopeState extends State<ChatBodySelectionScope> {
     // Touch text-only: every body is armed, no message selection first.
     return !policy.allowsMessageSelection ||
         _controller.isSelected(_id) ||
-        _controller.textSelectionSubject == _id;
+        _isSubject;
   }
 
   /// Whether the scope may begin a character range at [global].
@@ -187,10 +188,10 @@ class _ChatBodySelectionScopeState extends State<ChatBodySelectionScope> {
   /// and desktop keep the scope off those hits so tap activation wins.
   bool _canStartTextSelectionAt(Offset global) {
     final hit = _controller.resolveInlineHit(_id, global);
-    if (!_blocksSelection(hit)) {
+    if (!_controller.actsOnTap(hit)) {
       // The painter reports fenced copy chrome even when resolveInlineHit
       // missed (a position clamp edge): never arm text over COPY CODE.
-      final surface = _controller.surfaceFor(_id);
+      final surface = _controller.surfaceFor(_id, body: _body);
       if (surface != null && surface.isLinkAtGlobal(global)) return false;
       return true;
     }
@@ -203,8 +204,7 @@ class _ChatBodySelectionScopeState extends State<ChatBodySelectionScope> {
     }
     final policy = _controller.selectionPolicy;
     return policy.usesTimerBasedLongPress &&
-        (_controller.isSelected(_id) ||
-            _controller.textSelectionSubject == _id);
+        (_controller.isSelected(_id) || _isSubject);
   }
 
   /// Whether any painted part of the text range is inside the chat viewport.
@@ -241,7 +241,7 @@ class _ChatBodySelectionScopeState extends State<ChatBodySelectionScope> {
         ),
       );
     }
-    if (_controller.hasBody(_id)) {
+    if (_controller.hasBody(_id, body: _body)) {
       items.add(
         ContextMenuButtonItem(
           type: ContextMenuButtonType.selectAll,
@@ -272,6 +272,9 @@ class _ChatBodySelectionScopeState extends State<ChatBodySelectionScope> {
 
   Widget _buildScope(BuildContext context, bool scopeEnabled) => Listener(
     behavior: HitTestBehavior.translucent,
+    onPointerMove: (_) => _controller.holdTextDrag(),
+    onPointerUp: (_) => _controller.endTextDrag(),
+    onPointerCancel: (_) => _controller.endTextDrag(),
     onPointerDown: (event) {
       // Desktop: a mouse press arms this body as the subject (ADR 012), so
       // the scope's recognizers can take the drag; a press on something a
@@ -282,10 +285,12 @@ class _ChatBodySelectionScopeState extends State<ChatBodySelectionScope> {
           _controller.isSelectionMode) {
         return;
       }
-      if (_blocksSelection(_controller.resolveInlineHit(_id, event.position))) {
+      if (_controller.actsOnTap(
+        _controller.resolveInlineHit(_id, event.position),
+      )) {
         return;
       }
-      _controller.armTextSelection(_id);
+      _controller.armTextSelection(_id, body: _body);
     },
     // The scope answers [CopySelectionTextIntent] itself, nearer to its
     // focus than the actions below, and writes plain text to the platform
@@ -331,7 +336,7 @@ class _ChatBodySelectionScopeState extends State<ChatBodySelectionScope> {
           // multi-select but must not paint this body's handles or toolbar
           // until they are the text selection subject.
           ownsSelectionChrome: (documentId) =>
-              documentId == _id && _controller.textSelectionSubject == _id,
+              documentId == ChatTextBodyDocument.of(_id, _body) && _isSubject,
           // Desktop + host secondary: yield right-click to the full-slot
           // message menu. Mobile keeps adaptive text chrome even when
           // secondary is also wired (menu entry is idle primary).

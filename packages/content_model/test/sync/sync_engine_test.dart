@@ -11,6 +11,8 @@ const _c = CachedChatId('chat.c');
 
 DateTime _at(int minute) => DateTime.utc(2026, 1, 1, 0, minute);
 
+final _openedAt = DateTime.utc(2026, 1, 1, 12, 0, 0, 3, 7);
+
 CachedMessage _row(int id) => CachedMessage(
   id: id,
   sender: 'peer',
@@ -1016,6 +1018,425 @@ void main() {
         h.engine.launched();
         h.flush();
         expect(h.source.filtersRequests, 0);
+      });
+    });
+  });
+
+  group('SyncEngine message reactions', () {
+    MessageReactions liked(int count) => MessageReactions([
+      ReactionCount(const Reaction.emoji('👍'), count: count),
+    ]);
+    SyncUpdate react(int id, MessageReactions? reactions) =>
+        SyncUpdate.messageReactions(_a, id, reactions);
+
+    // The row [id] of the first chat as the cache holds it.
+    CachedMessage? cached(_H h, int id) {
+      CachedSpan? span;
+      unawaited(h.store.messages.read(_a, id, id).then((s) => span = s));
+      h.flush();
+      return span!.messages.singleOrNull;
+    }
+
+    // Rows: the row held before, the updates of one batch, and the row
+    // held after.
+    final table =
+        <(String, CachedMessage?, List<SyncUpdate> Function(), CachedMessage?)>[
+          (
+            'the picture is applied to the row held',
+            _row(5),
+            () => [react(5, liked(1))],
+            _row(5).withReactions(liked(1)),
+          ),
+          (
+            'a new picture replaces the one before',
+            _row(5).withReactions(liked(1)),
+            () => [react(5, liked(2))],
+            _row(5).withReactions(liked(2)),
+          ),
+          (
+            'null clears',
+            _row(5).withReactions(liked(1)),
+            () => [react(5, null)],
+            _row(5),
+          ),
+          (
+            'the last of a batch wins',
+            _row(5),
+            () => [react(5, liked(1)), react(5, liked(3))],
+            _row(5).withReactions(liked(3)),
+          ),
+          (
+            'a message not held is ignored',
+            null,
+            () => [react(5, liked(1))],
+            null,
+          ),
+          (
+            'a message new in the same batch takes it',
+            null,
+            () => [_new(5), react(5, liked(1))],
+            _row(5).withReactions(liked(1)),
+          ),
+          (
+            'an edit after it brings its own picture',
+            _row(5),
+            () => [
+              react(5, liked(1)),
+              SyncUpdate.editMessage(
+                _a,
+                _row(5).withReactions(liked(2)),
+                preview: MessagePreview.text('edited'),
+              ),
+            ],
+            _row(5).withReactions(liked(2)),
+          ),
+          (
+            'a delete after it wins',
+            _row(5),
+            () => [
+              react(5, liked(1)),
+              const SyncUpdate.deleteMessages(_a, [5]),
+            ],
+            null,
+          ),
+          (
+            'a message deleted before it stays deleted',
+            _row(5),
+            () => [
+              const SyncUpdate.deleteMessages(_a, [5]),
+              react(5, liked(1)),
+            ],
+            null,
+          ),
+          (
+            'a chat removed after it goes whole',
+            _row(5),
+            () => [react(5, liked(1)), const SyncUpdate.chatRemoved(_a)],
+            null,
+          ),
+          (
+            'a chat removed before it stays gone',
+            _row(5),
+            () => [const SyncUpdate.chatRemoved(_a), react(5, liked(1))],
+            null,
+          ),
+        ];
+
+    for (final (name, before, updates, after) in table) {
+      test(name, () {
+        fakeAsync((async) {
+          final h = _H(async)..synced();
+          unawaited(h.store.messages.put(_a, [?before]));
+          h.flush();
+
+          h.source.append(updates());
+          h.flush();
+
+          expect(cached(h, 5), after);
+          expect(h.local, h.source.current.pts);
+        });
+      });
+    }
+
+    test('it is written with its state, and the chat list does not move', () {
+      fakeAsync((async) {
+        final h = _H(async)..synced();
+        List<ChatSummary>? stored() {
+          List<ChatSummary>? chats;
+          unawaited(h.store.readChats().then((read) => chats = read));
+          h.flush();
+          return chats;
+        }
+
+        final before = stored();
+
+        final batch = h.source.append([react(1, liked(1))]);
+        h.flush();
+
+        expect(h.store.applied.last.state, batch.state);
+        expect(h.store.applied.last.reactions, {
+          _a: {1: liked(1)},
+        });
+        expect(h.store.applied.last.chats, isEmpty);
+        expect(h.commits.last.chats, isEmpty);
+        expect(before, hasLength(2));
+        expect(stored(), before);
+      });
+    });
+
+    test('an open chat hears which messages, apart from edits', () {
+      fakeAsync((async) {
+        final h = _H(async)..synced();
+        final heard = <SyncChatChanges>[];
+        h.engine.followChat(_a, heard.add);
+
+        h.source
+          ..append([react(5, liked(1)), react(6, null)])
+          ..append([_new(9), react(9, liked(1))])
+          ..append([
+            react(5, liked(1)),
+            const SyncUpdate.deleteMessages(_a, [5]),
+          ]);
+        h.flush();
+
+        expect(heard, [
+          SyncChatChanges(_a, reacted: const {5, 6}),
+          SyncChatChanges(_a, upserted: const {9}, newestId: 9),
+          SyncChatChanges(_a, deleted: const {5}),
+        ]);
+      });
+    });
+  });
+
+  group('SyncEngine content opened', () {
+    const opened = SyncUpdate.contentOpened(_a, [5]);
+
+    List<CachedMessage> cached(_H h) {
+      CachedSpan? span;
+      unawaited(h.store.messages.read(_a, 0, 100).then((s) => span = s));
+      h.flush();
+      return span!.messages;
+    }
+
+    // Rows: the row held before, the updates of one batch, and the row
+    // held after.
+    final table = <(String, CachedMessage?, List<SyncUpdate>, CachedMessage?)>[
+      (
+        'a row held is marked',
+        _row(5),
+        const [opened],
+        _row(5).withContentOpened(),
+      ),
+      ('a message not held is skipped', null, const [opened], null),
+      (
+        'a message new in the same batch takes it',
+        null,
+        [_new(5), opened],
+        _row(5).withContentOpened(),
+      ),
+      (
+        'a row held keeps when',
+        _row(5),
+        [
+          SyncUpdate.contentOpened(_a, const [5], at: _openedAt),
+        ],
+        _row(5).withContentOpened(at: _openedAt),
+      ),
+      (
+        'a message new in the same batch keeps when',
+        null,
+        [
+          _new(5),
+          SyncUpdate.contentOpened(_a, const [5], at: _openedAt),
+        ],
+        _row(5).withContentOpened(at: _openedAt),
+      ),
+      (
+        'opened twice in a batch: the first time counts',
+        _row(5),
+        [
+          SyncUpdate.contentOpened(_a, const [5], at: _openedAt),
+          SyncUpdate.contentOpened(_a, const [
+            5,
+          ], at: _openedAt.add(const Duration(minutes: 1))),
+        ],
+        _row(5).withContentOpened(at: _openedAt),
+      ),
+      (
+        'reactions beside it do not clear it',
+        _row(5),
+        const [opened, SyncUpdate.messageReactions(_a, 5, null)],
+        _row(5).withContentOpened(),
+      ),
+      (
+        'an edit after it brings its own flag',
+        _row(5),
+        [
+          opened,
+          SyncUpdate.editMessage(
+            _a,
+            _row(5),
+            preview: MessagePreview.text('edited'),
+          ),
+        ],
+        _row(5),
+      ),
+      (
+        'a delete after it wins',
+        _row(5),
+        const [
+          opened,
+          SyncUpdate.deleteMessages(_a, [5]),
+        ],
+        null,
+      ),
+      (
+        'a message deleted before it stays deleted',
+        _row(5),
+        const [
+          SyncUpdate.deleteMessages(_a, [5]),
+          opened,
+        ],
+        null,
+      ),
+      (
+        'a chat removed after it goes whole',
+        _row(5),
+        const [opened, SyncUpdate.chatRemoved(_a)],
+        null,
+      ),
+      (
+        'a chat removed before it stays gone',
+        _row(5),
+        const [SyncUpdate.chatRemoved(_a), opened],
+        null,
+      ),
+      (
+        'a kind this build does not know marks nothing',
+        _row(5),
+        const [SyncUpdate.unknown('content_opened')],
+        _row(5),
+      ),
+    ];
+    for (final (name, before, updates, after) in table) {
+      test('$name, and the cursor moves', () {
+        fakeAsync((async) {
+          final h = _H(async)..synced();
+          unawaited(h.store.messages.put(_a, [?before]));
+          h.flush();
+
+          h.source.append(updates);
+          h.flush();
+
+          expect(cached(h), [?after]);
+          expect(h.phase, SyncPhase.idle);
+          expect(h.local, h.source.current.pts);
+        });
+      });
+    }
+
+    test('it is written with its state, and the chat list does not move', () {
+      fakeAsync((async) {
+        final h = _H(async)..synced();
+
+        final batch = h.source.append(const [opened]);
+        h.flush();
+
+        expect(h.store.applied.last.state, batch.state);
+        expect(h.store.applied.last.opened, {
+          _a: {5: null},
+        });
+        expect(h.store.applied.last.chats, isEmpty);
+        expect(h.commits.last.chats, isEmpty);
+        expect(h.commits.last.updates, const [opened]);
+      });
+    });
+
+    test('an open chat hears which messages, apart from edits', () {
+      fakeAsync((async) {
+        final h = _H(async)..synced();
+        final heard = <SyncChatChanges>[];
+        h.engine.followChat(_a, heard.add);
+
+        h.source
+          ..append(const [
+            opened,
+            SyncUpdate.messageReactions(_a, 5, null),
+            SyncUpdate.contentOpened(_a, [6]),
+          ])
+          ..append([
+            _new(9),
+            const SyncUpdate.contentOpened(_a, [9]),
+          ])
+          ..append(const [
+            opened,
+            SyncUpdate.deleteMessages(_a, [5]),
+          ]);
+        h.flush();
+
+        expect(heard, [
+          SyncChatChanges(
+            _a,
+            reacted: const {5},
+            opened: const {5: null, 6: null},
+          ),
+          SyncChatChanges(_a, upserted: const {9}, newestId: 9),
+          SyncChatChanges(_a, deleted: const {5}),
+        ]);
+      });
+    });
+
+    test('opened here: marked and heard at once, the state left, also while '
+        'a difference runs', () {
+      fakeAsync((async) {
+        final h = _H(async)..synced();
+        unawaited(h.store.messages.put(_a, [_row(5), _row(6)]));
+        h
+          ..flush()
+          ..catchingUp(SyncTrigger.reconnect);
+        final before = h.local;
+        final heard = <SyncChatChanges>[];
+        h.engine.followChat(_a, heard.add);
+
+        unawaited(h.engine.openedHere(_a, const {5}, at: _openedAt));
+        h.flush();
+
+        expect(cached(h), [_row(5).withContentOpened(at: _openedAt), _row(6)]);
+        expect(cached(h).first.contentOpenedAt, _openedAt);
+        expect(heard, [
+          SyncChatChanges(_a, opened: {5: _openedAt}),
+        ]);
+        expect(h.local, before);
+      });
+    });
+
+    test('opened here: the chat list says at once that what went is gone', () {
+      fakeAsync((async) {
+        final h = _H(async)..synced();
+        final once = _summary(_c, top: 7).copyWith(
+          topMessage: () => ChatTopMessage(
+            id: 7,
+            sender: 'peer',
+            date: DateTime.utc(2026),
+            preview: const MessagePreview(
+              kind: MessagePreviewKind.voice,
+              viewOnce: true,
+            ),
+            outgoing: false,
+          ),
+        );
+        unawaited(h.engine.addChats([once]));
+        h.flush();
+        final before = h.local;
+        final told = h.commits.length;
+
+        unawaited(h.engine.openedHere(_c, const {6}));
+        h.flush();
+        expect(h.commits, hasLength(told));
+
+        unawaited(h.engine.openedHere(_c, const {7}));
+        h.flush();
+        expect(
+          h.commits.last.chats.single.topMessage?.preview,
+          once.topMessage!.preview.toSpent(),
+        );
+        expect(h.store.applied.last.chats, h.commits.last.chats);
+        expect(h.local, before);
+      });
+    });
+
+    test('opened here: a store that fails tells nobody', () {
+      fakeAsync((async) {
+        final h = _H(async)..synced();
+        final heard = <SyncChatChanges>[];
+        h.engine.followChat(_a, heard.add);
+        final down = Exception('down');
+        h.store.failure = down;
+
+        expect(h.engine.openedHere(_a, const {5}), throwsA(down));
+        h.flush();
+
+        expect(heard, isEmpty);
       });
     });
   });

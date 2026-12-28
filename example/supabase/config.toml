@@ -16,7 +16,7 @@ major_version = 15
 
 [db.seed]
 enabled = true
-sql_paths = ["./seed.sql", "./seeds/demo_messages.sql", "./seeds/chat_last_message_backfill.sql", "./seeds/sync_demo.sql"]
+sql_paths = ["./seed.sql", "./seeds/demo_messages.sql", "./seeds/chat_last_message_backfill.sql", "./seeds/sync_demo.sql", "./seeds/content_library.sql"]
 
 [realtime]
 enabled = true

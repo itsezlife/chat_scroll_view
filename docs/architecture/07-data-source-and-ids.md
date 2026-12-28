@@ -58,6 +58,9 @@ of `chunkOf(toId)`. Verify with `ChatScrollChunk.isFullChunkRange`.
 Partial ranges corrupt absent-marking: null slots outside the partial range
 are incorrectly marked permanently absent.
 
+A row already in its slot stays when the answer lacks it: a source that
+learns a row was deleted removes it (`removeMessages`).
+
 Post-success pass: every null slot in fetched chunks → `markAbsentSlot`,
 except the **unconfirmed tail** past the highest returned id: rows the
 engine wrote through CRUD after the request went out (the answer may predate

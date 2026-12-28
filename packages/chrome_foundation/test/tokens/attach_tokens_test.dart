@@ -45,6 +45,23 @@ void main() {
     }
   });
 
+  test('a drop card: the base surface, muted text, the accent under the '
+      'pointer, readable on both palettes', () {
+    for (final palette in [
+      const ChromePalette.light(),
+      const ChromePalette.dark(),
+    ]) {
+      final tokens = AttachTokens.fromPalette(palette);
+      expect(tokens.dropCard, palette.surface);
+      expect(tokens.dropText, palette.onSurfaceMuted);
+      expect(tokens.dropTextTarget, palette.accent);
+      final dark = tokens.copyWith(dropCard: const Color(0xFF000001));
+      expect(dark.dropCard, const Color(0xFF000001));
+      expect(dark.dropText, tokens.dropText);
+      expect(dark, isNot(tokens));
+    }
+  });
+
   test('copyWith replaces only the named fields', () {
     final base = AttachTokens.fromPalette(const ChromePalette.light());
     final next = base.copyWith(background: const Color(0xFF010203));
@@ -56,6 +73,25 @@ void main() {
     expect(tabs.tabSelected, const Color(0xFF00FF00));
     expect(tabs.tabUnselected, base.tabUnselected);
     expect(tabs, isNot(base));
+  });
+
+  test('files: cards on the sheet, hues kept on every palette', () {
+    final light = AttachTokens.fromPalette(const ChromePalette.light());
+    final dark = AttachTokens.fromPalette(const ChromePalette.dark());
+    for (final tokens in [light, dark]) {
+      expect(tokens.files.background, tokens.background);
+      expect(tokens.files.card, isNot(tokens.background));
+      expect(tokens.files.onColor, const Color(0xFFFFFFFF));
+    }
+    expect(dark.files.storageDisc, light.files.storageDisc);
+    expect(dark.files.badgeRed, light.files.badgeRed);
+
+    final custom = light.copyWith(
+      files: light.files.copyWith(card: const Color(0xFF010203)),
+    );
+    expect(custom.files.card, const Color(0xFF010203));
+    expect(custom.files.divider, light.files.divider);
+    expect(custom, isNot(light));
   });
 
   test('lerp ends at each side', () {

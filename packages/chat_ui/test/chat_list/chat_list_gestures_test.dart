@@ -364,6 +364,36 @@ void main() {
       expect(find.byType(ChatListView), findsOneWidget);
     });
 
+    testWidgets('a menu over the selecting list takes the back alone; two in '
+        'a row close it, then end the selection', (tester) async {
+      final (_, controller, _) = await pump(tester);
+      await select(tester, 4);
+      ChromeMenuHandle open() => ChromeMenu.show(
+        tester.element(find.byType(ChatListView)),
+        anchor: const Rect.fromLTWH(300, 20, 48, 48),
+        look: const ClassicMenuLook(),
+        entries: [
+          ChromeMenuEntry.action(id: 'a', label: 'Row', onSelected: () {}),
+        ],
+      );
+
+      final first = open();
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(first.isOpen, isFalse);
+      expect(controller.selected, {chatId(4)});
+
+      open();
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      expect(controller.selecting, isTrue, reason: 'never both on the first');
+      await tester.binding.handlePopRoute();
+      expect(controller.selecting, isFalse);
+      await tester.pumpAndSettle();
+      expect(find.text('Row'), findsNothing);
+    });
+
     // What the platform is told: the app takes the back while chats are
     // selected and gives it back once the selection ends; a back button's
     // gesture (a press of the navigation bar's back, edge 2 and no touch)

@@ -10,8 +10,8 @@ environment:
   sdk: ^3.11.0
 
 dependencies:
-  # For the diagnostics contract only (ChatDiagnostics, DiagnosticOp); the
-  # value takes no content identity type.
+  # For the diagnostics contract (ChatDiagnostics, DiagnosticOp) and the
+  # reaction model the reactions group speaks (its mode, limits and denials).
   content_model:
     path: ../content_model
   listen: ^1.0.1

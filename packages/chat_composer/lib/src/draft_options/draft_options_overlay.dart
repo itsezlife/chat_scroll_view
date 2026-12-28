@@ -221,7 +221,7 @@ final class DraftOptionsController {
     if (policy case DraftOptionsPolicy$IOS(
       :final surface,
     ) when surface.hapticOnOpen) {
-      unawaited(HapticFeedback.mediumImpact());
+      ChromeCues.play(ChromeMoment.draftOptionsOpened);
     }
     return true;
   }

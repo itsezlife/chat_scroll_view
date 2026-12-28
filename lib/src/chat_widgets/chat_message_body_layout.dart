@@ -2,6 +2,35 @@ import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
 
+/// A render box inside a message's content that says itself where its last
+/// line ends, for the meta to pack after (a row of chips under the text).
+///
+/// The layout reads it in place of the glyphs of the paragraphs under it,
+/// which need not be laid out by then: one of a fixed size is laid out after
+/// the message.
+abstract interface class ChatMessageLastLine {
+  /// The right edge of the last line in this box's own coordinates, as of
+  /// its last layout; null while it has no line, and the meta packs after
+  /// what comes before it.
+  double? get lastLineEnd;
+}
+
+/// Where a message's meta (its time and status) goes after a text: on the
+/// text's last line, or on a line of its own under it.
+///
+/// One rule for every text of a message: its body, and a text its media opens
+/// under a row.
+abstract final class ChatMetaPacking {
+  /// Whether a meta [meta] wide stands on the last line, which ends at
+  /// [lineEnd], with [spacing] between them, in a text [available] wide.
+  static bool fitsLastLine({
+    required double lineEnd,
+    required double spacing,
+    required double meta,
+    required double available,
+  }) => lineEnd + spacing + meta <= available;
+}
+
 /// Measured offsets and size for one content + meta layout pass.
 ///
 /// Produced by [ChatMessageBodyLayout.measure] and applied by the slotted
@@ -76,7 +105,12 @@ class ChatMessageBodyLayout {
     }
 
     final lineWidth = lastLineWidth();
-    final fitsInline = lineWidth + spacing + metaSize.width <= availableWidth;
+    final fitsInline = ChatMetaPacking.fitsLastLine(
+      lineEnd: lineWidth,
+      spacing: spacing,
+      meta: metaSize.width,
+      available: availableWidth,
+    );
 
     if (fitsInline) {
       final packWidth = math.max(
@@ -140,12 +174,24 @@ class ChatMessageBodyLayout {
   /// maps the line's right edge through [RenderObject.getTransformTo] so
   /// nested padding still packs against visible glyphs.
   ///
+  /// A [ChatMessageLastLine] that comes last says its own.
+  ///
   /// Returns [fallback] when there is no paragraph or no boxes (non-text body,
   /// empty text, or before a wet layout). Prefer [content.size.width] as
   /// [fallback] for a conservative wrap bias.
   static double lastLineWidthOf(RenderBox content, {required double fallback}) {
-    final paragraph = _findLastParagraph(content);
-    if (paragraph == null) return fallback;
+    final RenderParagraph paragraph;
+    switch (_findLastLine(content)) {
+      case final RenderBox box && ChatMessageLastLine(:final lastLineEnd?):
+        return MatrixUtils.transformPoint(
+          box.getTransformTo(content),
+          Offset(lastLineEnd, 0),
+        ).dx;
+      case final RenderParagraph last:
+        paragraph = last;
+      case _:
+        return fallback;
+    }
 
     final plainLength = paragraph.text.toPlainText().length;
     if (plainLength == 0) return 0;
@@ -176,13 +222,18 @@ class ChatMessageBodyLayout {
   }
 }
 
-/// Depth-first last [RenderParagraph] under [root], or null if none.
+/// Depth-first last [RenderParagraph] or [ChatMessageLastLine] under [root],
+/// or null if none.
 ///
 /// Lets a [Text] nested under padding / alignment still drive last-line
 /// packing for the in-bubble content + meta layout.
-RenderParagraph? _findLastParagraph(RenderObject root) {
-  RenderParagraph? last;
+RenderObject? _findLastLine(RenderObject root) {
+  RenderObject? last;
   void visit(RenderObject node) {
+    if (node case ChatMessageLastLine(:final lastLineEnd)) {
+      if (lastLineEnd != null) last = node;
+      return;
+    }
     if (node is RenderParagraph) {
       last = node;
     }

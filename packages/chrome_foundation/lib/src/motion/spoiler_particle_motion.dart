@@ -24,6 +24,13 @@ final class SpoilerParticleMotion {
   /// 4-10 dp/s, 1-3 s of life, 30 frames per second.
   static const SpoilerParticleMotion standard = SpoilerParticleMotion();
 
+  /// The time between two moves at 60 a second: a hidden picture's particles on
+  /// a fast device.
+  static const Duration sixtyPerSecond = Duration(microseconds: 16667);
+
+  /// The same at 30 a second.
+  static const Duration thirtyPerSecond = Duration(microseconds: 33333);
+
   /// Slowest particle, in logical pixels per second.
   final double minSpeed;
 

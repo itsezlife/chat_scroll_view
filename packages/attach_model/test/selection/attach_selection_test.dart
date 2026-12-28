@@ -133,6 +133,32 @@ void main() {
       expect(selection.length, 1);
     });
 
+    test('an edited video is held against the limit and the kinds as what it '
+        'is sent as', () {
+      AttachRefusal? refusalOf(DerivedOutput derived, {bool gifs = true}) =>
+          selectionOf(
+            const AttachPolicy.android(),
+            limits: AttachLimits(
+              fileSizeLimit: 1000,
+              allowedKinds: {AttachKind.video, if (gifs) AttachKind.animation},
+            ),
+          ).refusalOf(
+            AttachItems.video(
+              'v',
+              derived: derived,
+            ).copyWith(facts: const AttachFacts(byteSize: 5000)),
+          );
+      expect(refusalOf(const DerivedOutput(byteSize: 900)), isNull);
+      expect(
+        refusalOf(const DerivedOutput(byteSize: 1001)),
+        AttachRefusal.fileTooLarge,
+      );
+      expect(
+        refusalOf(const DerivedOutput(byteSize: 9, muted: true), gifs: false),
+        AttachRefusal.kindNotAllowed,
+      );
+    });
+
     test('an empty file is refused', () {
       final selection = selectionOf(const AttachPolicy.desktop());
       expect(
@@ -214,7 +240,7 @@ void main() {
         spoiler: true,
         timer: const AttachTimer.once(),
         caption: const RichText.plain('first'),
-        edits: const ItemEdits(version: 2, recipe: 'crop'),
+        edits: ItemEdits(recipe: const [2]),
       );
       final selection = selectionOf(const AttachPolicy.desktop())
         ..toggle(edited)
@@ -232,7 +258,7 @@ void main() {
       expect(moved.spoiler, isTrue);
       expect(moved.timer, const AttachTimer.once());
       expect(moved.caption, const RichText.plain('first'));
-      expect(moved.edits, const ItemEdits(version: 2, recipe: 'crop'));
+      expect(moved.edits, ItemEdits(recipe: const [2]));
       expect(selection.orderOf(photos[0].id), 3);
     });
 

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../integration_test/chat_perf/registry.dart';
+import '../support/perf_library.dart';
 
 Scenario _s(String id, int version, [List<String> windows = const ['w']]) =>
     Scenario(id: id, version: version, windows: windows, run: (_) async {});

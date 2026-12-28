@@ -19,7 +19,7 @@ final class FakeSyncStore implements SyncStore {
   @override
   final FakeMessageCache messages;
 
-  /// Holds [apply] and [reset] until released, so a test can race them.
+  /// Holds [apply], [markOpened] and [reset] until released, so a test can race them.
   final FakeGate gate = FakeGate();
 
   /// When non-null, every call fails with this exception and changes
@@ -64,6 +64,21 @@ final class FakeSyncStore implements SyncStore {
     for (final MapEntry(key: chat, value: ids) in application.deletes.entries) {
       await messages.delete(chat, ids);
     }
+    for (final MapEntry(key: chat, value: pictures)
+        in application.reactions.entries) {
+      for (final MapEntry(key: id, value: reactions) in pictures.entries) {
+        final span = await messages.read(chat, id, id);
+        await messages.put(chat, [
+          for (final row in span.messages) row.withReactions(reactions),
+        ]);
+      }
+    }
+    for (final MapEntry(key: chat, value: times)
+        in application.opened.entries) {
+      for (final MapEntry(key: id, value: at) in times.entries) {
+        await _markOpened(chat, {id}, at);
+      }
+    }
     for (final chat in application.removedChats) {
       _$chats.remove(chat);
       await messages.clearChat(chat);
@@ -74,6 +89,30 @@ final class FakeSyncStore implements SyncStore {
     if (application.filters case final filters?) _$filters = filters;
     _$state = application.state;
     applied.add(application);
+  }
+
+  @override
+  Future<void> markOpened(
+    CachedChatId chat,
+    Set<int> ids, {
+    DateTime? at,
+  }) async {
+    await gate.turn();
+    _fail();
+    await _markOpened(chat, ids, at);
+  }
+
+  Future<void> _markOpened(
+    CachedChatId chat,
+    Set<int> ids,
+    DateTime? at,
+  ) async {
+    for (final id in ids) {
+      final span = await messages.read(chat, id, id);
+      await messages.put(chat, [
+        for (final row in span.messages) row.withContentOpened(at: at),
+      ]);
+    }
   }
 
   @override

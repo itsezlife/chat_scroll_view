@@ -56,7 +56,7 @@ List<IChatMessage> _generateMessages(int count) {
   final now = DateTime(2026, 1, 1);
   return [
     for (var i = 0; i < count; i++)
-      UserChatMessage(
+      ChatMessage$User(
         id: i,
         sender: 'User',
         createdAt: now.add(Duration(minutes: i)),
@@ -103,8 +103,8 @@ Widget _benchBuilder(
 ) {
   if (message == null) return const SizedBox(height: 60);
   final content = switch (message) {
-    UserChatMessage(:final content) => content,
-    SystemChatMessage(:final content) => content,
+    ChatMessage$User(:final content) => content,
+    ChatMessage$System(:final content) => content,
     _ => 'Message #$id',
   };
   return Padding(

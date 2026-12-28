@@ -3,12 +3,17 @@
  *
  * POST body: LoadRequest (chat_id, from_id, to_id, optional limit).
  * Response: MessageBatchJson with boundary flags (has_older, has_newer, oldest_id, newest_id).
- * Reads public.messages; does not use chat_last_message.
+ * Reads public.messages; does not use chat_last_message. A caller signed in
+ * and in the chat gets each message's `reactions` and `content_opened`
+ * (attachReactions, attachOpened).
  */
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { rowToMessageJson } from "../_shared/protocol.ts";
 import { errorResponse, jsonResponse } from "../_shared/errors.ts";
+import { attachOpened } from "../_shared/opened.ts";
+import { attachReactions } from "../_shared/reactions.ts";
+import { callerClient } from "../_shared/user_rpc.ts";
 import {
   DEFAULT_LIMIT,
   type LoadRequest,
@@ -125,6 +130,15 @@ Deno.serve(async (req) => {
   }
 
   const messages = (rows ?? []).map(rowToMessageJson);
+  const caller = callerClient(req);
+  const reactionsErr = await attachReactions(caller, chatId, messages);
+  if (reactionsErr) {
+    return errorResponse("database_error", reactionsErr.message);
+  }
+  const openedErr = await attachOpened(caller, chatId, messages);
+  if (openedErr) {
+    return errorResponse("database_error", openedErr.message);
+  }
   const windowSpan = toId - fromId + 1;
   const hasMore = messages.length < windowSpan &&
     messages.length >= limit;

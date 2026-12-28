@@ -95,6 +95,7 @@ class PanelCatalogThemeData {
     this.leafPreviewFeedback = CatalogPreviewFeedback.scale,
     this.leafPressSelectorRadiusNominalDp = _defaultSelectorRadiusNominalDp,
     this.sectionHeaderStartInset = _defaultSectionHeaderStartInset,
+    this.sectionHeaderCentered = false,
   });
 
   /// Picks [light] or [dark] from [brightness].
@@ -185,6 +186,9 @@ class PanelCatalogThemeData {
       b.sectionHeaderStartInset,
       t,
     )!,
+    sectionHeaderCentered: t < 0.5
+        ? a.sectionHeaderCentered
+        : b.sectionHeaderCentered,
   );
 
   /// Light catalog paint defaults.
@@ -314,6 +318,10 @@ class PanelCatalogThemeData {
   /// titles.
   final double sectionHeaderStartInset;
 
+  /// Whether section titles sit in the middle of their band rather than at
+  /// its start. A header with a trailing action keeps its title at the start.
+  final bool sectionHeaderCentered;
+
   /// Effective list-selector corner radius in logical pixels.
   ///
   /// [devicePixelRatio] is typically `MediaQuery.devicePixelRatioOf`.
@@ -342,6 +350,7 @@ class PanelCatalogThemeData {
     double? leafPressSelectorRadiusNominalDp,
     TextStyle? sectionHeaderStyle,
     double? sectionHeaderStartInset,
+    bool? sectionHeaderCentered,
   }) => PanelCatalogThemeData(
     circleColor: circleColor ?? this.circleColor,
     thumbColor: thumbColor ?? this.thumbColor,
@@ -371,6 +380,7 @@ class PanelCatalogThemeData {
     sectionHeaderStyle: sectionHeaderStyle ?? this.sectionHeaderStyle,
     sectionHeaderStartInset:
         sectionHeaderStartInset ?? this.sectionHeaderStartInset,
+    sectionHeaderCentered: sectionHeaderCentered ?? this.sectionHeaderCentered,
   );
 
   @override
@@ -394,7 +404,8 @@ class PanelCatalogThemeData {
       other.leafPressSelectorRadiusNominalDp ==
           leafPressSelectorRadiusNominalDp &&
       other.sectionHeaderStyle == sectionHeaderStyle &&
-      other.sectionHeaderStartInset == sectionHeaderStartInset;
+      other.sectionHeaderStartInset == sectionHeaderStartInset &&
+      other.sectionHeaderCentered == sectionHeaderCentered;
 
   @override
   int get hashCode => Object.hash(
@@ -416,6 +427,7 @@ class PanelCatalogThemeData {
     leafPressSelectorRadiusNominalDp,
     sectionHeaderStyle,
     sectionHeaderStartInset,
+    sectionHeaderCentered,
   );
 }
 

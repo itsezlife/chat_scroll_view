@@ -41,6 +41,7 @@ final class ComposerSpec {
   ComposerSpec({
     this.header,
     this.panel = ComposerPanelId.text,
+    this.keepsField = false,
     this.actions = const [],
     this.enabled = true,
     this.busy = false,
@@ -65,6 +66,13 @@ final class ComposerSpec {
 
   /// What occupies the input row.
   final ComposerPanelId panel;
+
+  /// Whether the text field stays under a [panel] of the host's own, out of
+  /// sight, with its focus, its caret and the on-screen keyboard: for a panel
+  /// that holds the row for a moment, such as a recording. Without it the
+  /// field is taken away, and the focus and the keyboard with it. A panel of
+  /// the chat's write access always takes it away.
+  final bool keepsField;
 
   /// The actions, in the order they appear within their placement.
   final List<ActionDescriptor> actions;

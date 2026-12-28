@@ -110,6 +110,9 @@ enum MediaHitOutcome {
   /// A hidden spoiler was revealed.
   reveal,
 
+  /// A download was asked for, a failed one again.
+  download,
+
   /// A download or an upload was stopped.
   cancel,
 
@@ -118,6 +121,21 @@ enum MediaHitOutcome {
 
   /// The card's action button was activated.
   action,
+
+  /// An item that plays was started, paused or gone on with.
+  toggle,
+
+  /// An item's position was moved.
+  seek,
+
+  /// An item's speed was changed, or its menu asked for.
+  speed,
+
+  /// An item's transcript was asked for, opened or closed.
+  transcript,
+
+  /// An item that is not played here was asked to.
+  refused,
 }
 
 /// When an item's rectangle was missing; the `at` of a
@@ -145,4 +163,7 @@ enum MediaFlightOutcome {
 enum MediaFlightSkip {
   /// No overlay above the cell to fly in.
   noOverlay,
+
+  /// The row has too far to come (`SendFlightPolicy`).
+  tooFar,
 }

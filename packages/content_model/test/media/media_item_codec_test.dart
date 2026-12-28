@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -183,6 +184,151 @@ void main() {
       () => codec.decode({...item(const {}), 'spoiler': 1}),
       names('"spoiler"'),
     );
+  });
+
+  test('round-trips audio with its details and its lifetime', () {
+    const cover = ContentKey.document('cover');
+    for (final item in [
+      MediaItemFixtures.voice(),
+      MediaItemFixtures.voice(waveform: Waveform(const [])),
+      MediaItemFixtures.voice(lifetime: MediaLifetime.once),
+      MediaItemFixtures.audio(),
+      MediaItemFixtures.audio(cover: cover),
+      MediaItemFixtures.audio(title: null, performer: null),
+      MediaItemFixtures.round(),
+      MediaItemFixtures.round(lifetime: const MediaLifetime.seconds(30)),
+    ]) {
+      expect(roundTrip(item), item, reason: '$item');
+    }
+  });
+
+  test('writes audio details and a lifetime in their documented form', () {
+    expect(
+      codec.encode(
+        MediaItem(
+          id: const MediaItemId('a'),
+          descriptor: const ContentDescriptor(key: ContentKey.document('d')),
+          lifetime: MediaLifetime.once,
+          audio: AudioDetails.voice(Waveform(const [1, 2, 3])),
+        ),
+      ),
+      {
+        'id': 'item:a',
+        'kind': 'voice',
+        'lifetime': 'once',
+        'audio': {'type': 'voice', 'waveform': 'AQID'},
+        'descriptor': {'key': 'document:d'},
+      },
+    );
+    expect(
+      codec.encode(
+        MediaItem(
+          id: const MediaItemId('a'),
+          descriptor: const ContentDescriptor(key: ContentKey.document('d')),
+          lifetime: const MediaLifetime.seconds(5),
+          audio: const AudioDetails.track(
+            title: 'Morning',
+            cover: ContentKey.document('c'),
+          ),
+        ),
+      ),
+      {
+        'id': 'item:a',
+        'kind': 'audio',
+        'lifetime': 5,
+        'audio': {'type': 'track', 'title': 'Morning', 'cover': 'document:c'},
+        'descriptor': {'key': 'document:d'},
+      },
+    );
+  });
+
+  test('a record written before audio details reads back unchanged', () {
+    const record = {
+      'id': 'item:a',
+      'kind': 'video',
+      'spoiler': true,
+      'descriptor': {'key': 'document:d', 'durationUs': 5000000},
+    };
+    final item = codec.decode(record);
+
+    expect(item.audio, isNull);
+    expect(item.lifetime, MediaLifetime.none);
+    expect(codec.encode(item), record);
+  });
+
+  test('details it does not know, or of a kind it does not know, are none', () {
+    Map<String, Object?> record(String kind, Map<String, Object?> audio) => {
+      'id': 'item:a',
+      'kind': kind,
+      'audio': audio,
+      'descriptor': {'key': 'document:d'},
+    };
+    expect(codec.decode(record('audio', {'type': 'score'})).audio, isNull);
+    expect(
+      codec.decode(record('podcast', {'type': 'track', 'title': 'T'})).audio,
+      isNull,
+    );
+  });
+
+  test('names the audio field it cannot read', () {
+    final bad = <(String, Map<String, Object?>)>[
+      ('"lifetime"', {'kind': 'voice', 'lifetime': 'twice'}),
+      ('"lifetime"', {'kind': 'voice', 'lifetime': 0}),
+      ('"audio"', {'kind': 'voice', 'audio': 5}),
+      ('"type"', {'kind': 'voice', 'audio': <String, Object?>{}}),
+      (
+        '"audio"',
+        {
+          'kind': 'voice',
+          'audio': {'type': 'track', 'performer': 'The Larks'},
+        },
+      ),
+      (
+        '"waveform"',
+        {
+          'kind': 'voice',
+          'audio': {'type': 'voice'},
+        },
+      ),
+      (
+        '"waveform"',
+        {
+          'kind': 'voice',
+          'audio': {'type': 'voice', 'waveform': '***'},
+        },
+      ),
+      (
+        '"cover"',
+        {
+          'kind': 'audio',
+          'audio': {'type': 'track', 'cover': 'nope'},
+        },
+      ),
+      (
+        '"title"',
+        {
+          'kind': 'audio',
+          'audio': {'type': 'track', 'title': 5},
+        },
+      ),
+    ];
+    for (final (field, record) in bad) {
+      expect(
+        () => codec.decode({
+          'id': 'item:a',
+          'descriptor': {'key': 'document:d'},
+          ...record,
+        }),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains(field),
+          ),
+        ),
+        reason: '$record',
+      );
+    }
   });
 
   group('ContentDescriptorCodec', () {

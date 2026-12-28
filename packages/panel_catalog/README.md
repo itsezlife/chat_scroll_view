@@ -201,6 +201,9 @@ requirements: `PanelCatalogViewport` takes `snapshots`, `assets` and
 | A new atlas (and cache) when the planned glyphs change, built from the old one's `retire()` so the cells do not blank | Dispose the atlas while a viewport still draws from it and expect the last frame to survive: the cells show placeholders |
 | An `overscrollSink` when the viewport sits in something a pull should move (a sheet), whose receiver passes `CatalogOverscrollSinkContract` | Wrap the viewport in a vertical drag detector of its own: the grid's recognizer wins those drags |
 
+A grid that comes in cell by cell has a `CatalogLeafScale` (`leafScale`): how
+large the host draws each cell, by where it is.
+
 Shell chrome (strip, search, tabs, pickers) lives outside this package.
 
 Decisions: [ADR 006](../../docs/adr/006-panel-catalog-viewport.md) (the

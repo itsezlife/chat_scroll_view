@@ -35,6 +35,7 @@ import 'package:panel_catalog/src/viewport/catalog_leaf_painter.dart';
 import 'package:panel_catalog/src/viewport/catalog_leaf_pointer.dart';
 import 'package:panel_catalog/src/viewport/catalog_leaf_press.dart';
 import 'package:panel_catalog/src/viewport/catalog_leaf_preview.dart';
+import 'package:panel_catalog/src/viewport/catalog_leaf_scale.dart';
 import 'package:panel_catalog/src/viewport/catalog_near_scroll.dart';
 import 'package:panel_catalog/src/viewport/catalog_overscroll_sink.dart';
 import 'package:panel_catalog/src/viewport/catalog_scroll_position.dart';
@@ -568,6 +569,19 @@ class RenderPanelCatalog extends RenderBox
   set pinnedLeaf(CatalogLeafHit? value) {
     if (_pinnedLeaf == value) return;
     _pinnedLeaf = value;
+    markNeedsPaint();
+  }
+
+  /// How large each cell is drawn, or null for its own size; see
+  /// [CatalogLeafScale].
+  CatalogLeafScale? _leafScale;
+  set leafScale(CatalogLeafScale? value) {
+    if (identical(_leafScale, value)) return;
+    if (attached) {
+      _leafScale?.removeListener(markNeedsPaint);
+      value?.addListener(markNeedsPaint);
+    }
+    _leafScale = value;
     markNeedsPaint();
   }
 
@@ -1501,6 +1515,7 @@ class RenderPanelCatalog extends RenderBox
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
+    _leafScale?.addListener(markNeedsPaint);
     _snapshots.addListener(_onDataChanged);
     _pressTickers = CatalogPressTickerProvider();
     _press = CatalogLeafPress(vsync: _pressTickers!, onChanged: markNeedsPaint);
@@ -1544,6 +1559,7 @@ class RenderPanelCatalog extends RenderBox
 
   @override
   void detach() {
+    _leafScale?.removeListener(markNeedsPaint);
     _snapshots.removeListener(_onDataChanged);
     _controller.detach(this);
     _setFocus(null);
@@ -2661,6 +2677,7 @@ class RenderPanelCatalog extends RenderBox
       Offset.zero & size,
       needsCompositing: needsCompositing,
     );
+    _painter.paintLocks(context, offset & size, _textDirection);
     _paintRemoveBadge(context, offset);
   }
 
@@ -2805,6 +2822,17 @@ class RenderPanelCatalog extends RenderBox
           },
         );
       case final CatalogLeafSlot leaf:
+        final hosted =
+            _leafScale?.scaleAt(
+              Rect.fromLTWH(
+                leaf.left,
+                leaf.top - _pixels,
+                leaf.width,
+                leaf.height,
+              ),
+            ) ??
+            1;
+        if (hosted <= 0) return;
         final isPressed = pressedSlotKey != null && leaf.key == pressedSlotKey;
         final focus = _focus;
         // A press with no feedback of its own keeps the hover box on the
@@ -2831,7 +2859,8 @@ class RenderPanelCatalog extends RenderBox
           origin: origin,
           slot: leaf,
           bound: _pool.boundFor(leaf),
-          pressScale: drawnPressed ? pressScale : previewScale ?? 1.0,
+          pressScale:
+              hosted * (drawnPressed ? pressScale : previewScale ?? 1.0),
           pressProgress: drawnPressed ? pressProgress : 0,
           focused:
               focus != null &&

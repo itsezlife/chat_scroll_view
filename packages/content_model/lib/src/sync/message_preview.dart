@@ -1,11 +1,14 @@
 import 'package:content_model/src/emoji/emoji_only_text.dart';
 import 'package:content_model/src/identity/content_descriptor.dart';
 import 'package:content_model/src/identity/content_key.dart';
+import 'package:content_model/src/media/audio_details.dart';
 import 'package:content_model/src/media/media_item.dart';
 import 'package:content_model/src/media/media_item_kind.dart';
+import 'package:content_model/src/media/media_lifetime.dart';
 import 'package:content_model/src/rich_text/entity.dart';
 import 'package:content_model/src/rich_text/entity_kind.dart';
 import 'package:content_model/src/rich_text/rich_text.dart';
+import 'package:content_model/src/sync/message_preview_policy.dart';
 import 'package:content_model/src/value_equality.dart';
 import 'package:meta/meta.dart';
 
@@ -40,7 +43,9 @@ enum MessagePreviewKind {
   /// A round video message.
   roundVideo('round_video'),
 
-  /// A song; [MessagePreview.text] is its performer and title.
+  /// A song; [MessagePreview.text] is its performer and title, or its file
+  /// name (a [MessagePreviewForm] may order them otherwise, or show the
+  /// caption).
   music('music'),
 
   /// An album of more than one kind of media.
@@ -151,15 +156,22 @@ final class MessagePreviewThumb {
 final class MessagePreview {
   /// A preview of [kind], [count] items of it, with [text] and [thumbs].
   ///
-  /// [text] is taken as given; [MessagePreview.of] makes it one line.
+  /// [text] is taken as given; [MessagePreview.of] makes it one line. One that
+  /// is [viewOnce] has no thumbs, whatever [thumbs] says: nobody sees such a
+  /// picture until they open it, nor after.
   const MessagePreview({
     this.kind = MessagePreviewKind.text,
     this.count = 1,
     this.text = RichText.empty,
-    this.thumbs = const [],
+    List<MessagePreviewThumb> thumbs = const [],
     this.fileName,
     this.emoji,
-  }) : assert(count >= 1, 'A preview names at least one item.');
+    this.viewOnce = false,
+    this.staysFor,
+    this.goesAt,
+    this.spent = false,
+  }) : assert(count >= 1, 'A preview names at least one item.'),
+       thumbs = viewOnce ? const [] : thumbs;
 
   /// A preview of words only: [text] as one line.
   factory MessagePreview.text(String text) =>
@@ -172,17 +184,34 @@ final class MessagePreview {
   /// | no media, a body of one document-keyed emoji [describe] calls a sticker | [MessagePreviewKind.sticker], [emoji] the descriptor's, else the alt when that is an emoji; no text | none: a sticker is named by its emoji |
   /// | no media, a body of one document-keyed emoji [describe] calls a GIF | [MessagePreviewKind.gif]; no text | the document |
   /// | no media | [MessagePreviewKind.text] | none |
-  /// | one item, or several of one kind | that kind (a photo, a video, an animation as a GIF, a file), [count] of them; the body is the caption | each picture, up to [maxThumbs] |
+  /// | one item, or several of one kind | that kind (a photo, a video, an animation as a GIF, a voice message, a round video, a file), [count] of them; the body is the caption | each picture, up to [maxThumbs] |
+  /// | a song, or several | [MessagePreviewKind.music]; the text is the first one's performer and title as [form] puts them, else its file name | the covers, when [form] shows them |
   /// | several of more than one kind | [MessagePreviewKind.media] | each picture, up to [maxThumbs] |
   ///
-  /// A file has no thumb. [fileName] is the first item's name, so an album
-  /// of files reads as its first file, as one of a single file does. [service] makes the body a service line
+  /// Once [opened], at [openedAt] when that is known, a message with an item
+  /// that goes after it was opened is [toOpened], its caption with it.
+  ///
+  /// A picture that goes once it was opened ([MediaItem.isVeiled]) is told by
+  /// its kind alone: no thumb and no caption. A round video that does has no
+  /// thumb either.
+  ///
+  /// A file or a voice message has no thumb. [fileName] is the first item's
+  /// name, so an album of files reads as its first file, as one of a single
+  /// file does. [service] makes the body a service line
   /// ([MessagePreviewKind.service]), whatever else the message holds.
+  ///
+  /// [form] is the place's, from a [MessagePreviewPolicy]; [songWords] are
+  /// the words it takes for a song's missing names. A preview kept with
+  /// them keeps the language they were in, so a stored one leaves them out.
   factory MessagePreview.of(
     RichText body, {
     List<MediaItem> media = const [],
     ContentDescriptor? Function(ContentKey key)? describe,
     bool service = false,
+    bool opened = false,
+    DateTime? openedAt,
+    MessagePreviewForm form = MessagePreviewForm.standard,
+    SongWords? songWords,
   }) {
     if (service) {
       return MessagePreview(
@@ -194,22 +223,60 @@ final class MessagePreview {
       if (_lone(body, describe) case final lone?) return lone;
       return MessagePreview(text: oneLine(body));
     }
+    final viewOnce = media.any((item) => item.lifetime.isLimited);
     final kinds = {for (final item in media) _kindOf(item.kind)};
+    final kind = kinds.length == 1 ? kinds.single : MessagePreviewKind.media;
+    final staysFor = _staysFor(media);
+    if (opened && viewOnce) {
+      return MessagePreview(
+        kind: kind,
+        count: media.length,
+        viewOnce: true,
+        staysFor: staysFor,
+      ).toOpened(at: openedAt);
+    }
+    if (media.any((item) => item.isVeiled)) {
+      return MessagePreview(
+        kind: kind,
+        count: media.length,
+        viewOnce: true,
+        staysFor: staysFor,
+      );
+    }
+    final names =
+        kind == MessagePreviewKind.music &&
+        form.song != SongPreviewText.caption;
     return MessagePreview(
-      kind: kinds.length == 1 ? kinds.single : MessagePreviewKind.media,
+      kind: kind,
       count: media.length,
-      text: oneLine(body),
+      text: oneLine(
+        names
+            ? RichText.plain(form.songLine(media.first, words: songWords))
+            : body,
+      ),
       thumbs: [
         for (final item in media)
-          if (item.kind.isPicture)
-            MessagePreviewThumb.of(
-              item.descriptor,
-              plays: item.kind.plays,
-              spoiler: item.spoiler,
-            ),
+          if (form.showsThumb(item)) ?_thumbOf(item),
       ].take(maxThumbs).toList(growable: false),
       fileName: media.first.descriptor.fileName,
+      viewOnce: viewOnce,
+      staysFor: staysFor,
     );
+  }
+
+  // How long what [media] holds stays once opened, when that is a time.
+  static Duration? _staysFor(List<MediaItem> media) {
+    for (final item in media) {
+      switch (item.lifetime) {
+        case MediaLifetime$Seconds(:final seconds):
+          return Duration(seconds: seconds);
+        case MediaLifetime$Once():
+          return null;
+        case MediaLifetime$None():
+          break;
+      }
+    }
+    return null;
   }
 
   /// What the message is.
@@ -222,7 +289,8 @@ final class MessagePreview {
   /// question, a service line), with its inline entities.
   final RichText text;
 
-  /// The pictures shown before the text, at most [maxThumbs].
+  /// The pictures shown before the text, at most [maxThumbs]; none of a
+  /// message that is [viewOnce].
   final List<MessagePreviewThumb> thumbs;
 
   /// The name of the first item's file, or null.
@@ -230,6 +298,71 @@ final class MessagePreview {
 
   /// The emoji a sticker stands for, or null.
   final String? emoji;
+
+  /// Whether an item goes after it is opened, so a place may give it a word
+  /// of its own.
+  final bool viewOnce;
+
+  /// How long that item stays once it is opened; null when it goes with the
+  /// one opening, or never.
+  final Duration? staysFor;
+
+  /// When that item goes, once it was opened; null while it was not, and for
+  /// one that goes at once. A place reads the preview [at] the time it draws.
+  final DateTime? goesAt;
+
+  /// Whether that item was opened and is gone: a place says only so, by
+  /// [kind], and there is nothing else to show.
+  final bool spent;
+
+  /// Whether it is a voice message or a round video that can be opened once
+  /// and was not yet: a place may name it so
+  /// ([MessagePreviewForm.namesViewOnce]).
+  bool get isRecordingOnce =>
+      viewOnce &&
+      !spent &&
+      (kind == MessagePreviewKind.voice ||
+          kind == MessagePreviewKind.roundVideo);
+
+  /// Whether it is a picture nobody sees until they open it, so it is told by
+  /// a word of its own.
+  bool get isVeiled =>
+      viewOnce &&
+      !spent &&
+      switch (kind) {
+        MessagePreviewKind.photo ||
+        MessagePreviewKind.video ||
+        MessagePreviewKind.gif => true,
+        _ => false,
+      };
+
+  /// The preview once the message was opened [at] a time: what stays for a
+  /// while goes that much later, what stays for none of it (or was opened
+  /// nobody knows when) is gone, and one that is not [viewOnce] is as it was.
+  /// The first opening counts.
+  MessagePreview toOpened({DateTime? at}) {
+    if (!viewOnce || spent || goesAt != null) return this;
+    final staysFor = this.staysFor;
+    if (staysFor == null || at == null) return toSpent();
+    return MessagePreview(
+      kind: kind,
+      count: count,
+      viewOnce: true,
+      staysFor: staysFor,
+      goesAt: at.add(staysFor),
+    );
+  }
+
+  /// The preview as it is told [now]: gone once its time is over.
+  MessagePreview at(DateTime now) => switch (goesAt) {
+    final goesAt? when !now.isBefore(goesAt) => toSpent(),
+    _ => this,
+  };
+
+  /// The preview with what goes once opened gone; any other one is as it was.
+  MessagePreview toSpent() => !viewOnce || spent
+      ? this
+      : MessagePreview(kind: kind, count: count, viewOnce: true, spent: true);
 
   /// How long [text] may be: a row shows one line, and the rest is never
   /// laid out.
@@ -301,7 +434,24 @@ final class MessagePreview {
     MediaItemKind.photo => MessagePreviewKind.photo,
     MediaItemKind.video => MessagePreviewKind.video,
     MediaItemKind.animation => MessagePreviewKind.gif,
+    MediaItemKind.voice => MessagePreviewKind.voice,
+    MediaItemKind.audio => MessagePreviewKind.music,
+    MediaItemKind.round => MessagePreviewKind.roundVideo,
     _ => MessagePreviewKind.file,
+  };
+
+  // A song's picture is its cover, a content of its own; it does not play.
+  static MessagePreviewThumb? _thumbOf(MediaItem item) => switch (item.audio) {
+    AudioDetails$Track(:final cover?) => MessagePreviewThumb(
+      cover,
+      spoiler: item.spoiler,
+    ),
+    _ when item.kind == MediaItemKind.audio => null,
+    _ => MessagePreviewThumb.of(
+      item.descriptor,
+      plays: item.kind.plays,
+      spoiler: item.spoiler,
+    ),
   };
 
   // A body of one document-keyed emoji the host calls a sticker or a GIF.
@@ -349,11 +499,25 @@ final class MessagePreview {
       other.text == text &&
       ValueEquality.lists(other.thumbs, thumbs) &&
       other.fileName == fileName &&
-      other.emoji == emoji;
+      other.emoji == emoji &&
+      other.viewOnce == viewOnce &&
+      other.staysFor == staysFor &&
+      other.goesAt?.microsecondsSinceEpoch == goesAt?.microsecondsSinceEpoch &&
+      other.spent == spent;
 
   @override
-  int get hashCode =>
-      Object.hash(kind, count, text, Object.hashAll(thumbs), fileName, emoji);
+  int get hashCode => Object.hash(
+    kind,
+    count,
+    text,
+    Object.hashAll(thumbs),
+    fileName,
+    emoji,
+    viewOnce,
+    staysFor,
+    goesAt?.microsecondsSinceEpoch,
+    spent,
+  );
 
   // The text is user content: it stays out of logs.
   @override

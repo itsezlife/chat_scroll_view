@@ -1,9 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../integration_test/chat_perf/ime_comparability.dart';
-import '../../integration_test/chat_perf/registry.dart';
-import '../../integration_test/chat_perf/scenarios/ime_scenarios.dart';
-import '../../integration_test/chat_perf/scenarios/keyboard_scenarios.dart';
+import '../support/perf_library.dart';
 
 final class _RecordingContext implements ImeContext {
   final calls = <String>[];

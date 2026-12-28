@@ -84,6 +84,8 @@ import 'spec/action_descriptor_test.dart' as action_descriptor_test;
 import 'spec/composer_header_test.dart' as composer_header_test;
 import 'text/composer_text_controller_atoms_test.dart'
     as composer_text_controller_atoms_test;
+import 'text/composer_text_controller_blocks_test.dart'
+    as composer_text_controller_blocks_test;
 import 'text/composer_text_controller_composition_test.dart'
     as composer_text_controller_composition_test;
 import 'text/composer_text_controller_continuation_test.dart'
@@ -106,11 +108,15 @@ import 'view/composer_bottom_fade_test.dart' as composer_bottom_fade_test;
 import 'view/composer_capabilities_test.dart' as composer_capabilities_test;
 import 'view/composer_caret_reveal_test.dart' as composer_caret_reveal_test;
 import 'view/composer_clipboard_test.dart' as view_composer_clipboard_test;
+import 'view/composer_covered_field_test.dart' as composer_covered_field_test;
+import 'view/composer_edit_strip_test.dart' as composer_edit_strip_test;
+import 'view/composer_field_cues_test.dart' as composer_field_cues_test;
 import 'view/composer_field_editable_test.dart' as composer_field_editable_test;
 import 'view/composer_form_field_test.dart' as composer_form_field_test;
 import 'view/composer_formatting_shortcuts_test.dart'
     as composer_formatting_shortcuts_test;
 import 'view/composer_golden_test.dart' as composer_golden_test;
+import 'view/composer_island_style_test.dart' as composer_island_style_test;
 import 'view/composer_length_budget_test.dart' as composer_length_budget_test;
 import 'view/composer_link_preview_strip_test.dart'
     as composer_link_preview_strip_test;
@@ -118,6 +124,7 @@ import 'view/composer_list_gutter_golden_test.dart'
     as composer_list_gutter_golden_test;
 import 'view/composer_lists_field_test.dart' as composer_lists_field_test;
 import 'view/composer_menu_labels_test.dart' as composer_menu_labels_test;
+import 'view/composer_pointer_action_test.dart' as composer_pointer_action_test;
 import 'view/composer_pointer_menu_golden_test.dart'
     as composer_pointer_menu_golden_test;
 import 'view/composer_pointer_menu_test.dart' as composer_pointer_menu_test;
@@ -289,6 +296,10 @@ void main() {
     composer_text_controller_atoms_test.main,
   );
   group(
+    'text/composer_text_controller_blocks_test.dart',
+    composer_text_controller_blocks_test.main,
+  );
+  group(
     'text/composer_text_controller_composition_test.dart',
     composer_text_controller_composition_test.main,
   );
@@ -322,6 +333,11 @@ void main() {
   );
   group('text/content_span_builder_test.dart', content_span_builder_test.main);
   group('view/composer_actions_test.dart', composer_actions_test.main);
+  group('view/composer_field_cues_test.dart', composer_field_cues_test.main);
+  group(
+    'view/composer_pointer_action_test.dart',
+    composer_pointer_action_test.main,
+  );
   group('view/composer_bottom_fade_test.dart', composer_bottom_fade_test.main);
   group(
     'view/composer_capabilities_test.dart',
@@ -343,9 +359,18 @@ void main() {
   );
   group('view/composer_golden_test.dart', composer_golden_test.main);
   group(
+    'view/composer_island_style_test.dart',
+    composer_island_style_test.main,
+  );
+  group(
     'view/composer_length_budget_test.dart',
     composer_length_budget_test.main,
   );
+  group(
+    'view/composer_covered_field_test.dart',
+    composer_covered_field_test.main,
+  );
+  group('view/composer_edit_strip_test.dart', composer_edit_strip_test.main);
   group(
     'view/composer_link_preview_strip_test.dart',
     composer_link_preview_strip_test.main,

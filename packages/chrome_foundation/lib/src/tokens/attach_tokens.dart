@@ -1,6 +1,7 @@
 import 'dart:ui' show Brightness, Color;
 
 import 'package:chrome_foundation/src/palette/chrome_palette.dart';
+import 'package:chrome_foundation/src/tokens/attach_files_tokens.dart';
 import 'package:meta/meta.dart';
 
 /// Colours of the **attach sheet**: the mobile container a user picks media
@@ -21,13 +22,20 @@ final class AttachTokens {
     required this.tabUnselected,
     required this.tabIndicator,
     required this.tabPressed,
+    required this.files,
+    required this.dropCard,
+    required this.dropText,
+    required this.dropTextTarget,
+    required this.dropShadow,
   });
 
   /// The group derived from [palette]: the sheet on the raised surface, a
   /// black scrim, and the grabber in the text colour at 7 % on a light
   /// palette and 20 % on a dark one. The shown tab is in the accent, marked
   /// by the accent at 9 %; the others are in the text colour, and a tab
-  /// held down is washed with it at 6 % (0x0F).
+  /// held down is washed with it at 6 % (0x0F). A drop card is on the base
+  /// surface in the muted text colour, and in the accent under the pointer,
+  /// over a shadow of 23 %.
   factory AttachTokens.fromPalette(ChromePalette palette) => AttachTokens(
     scrim: const Color(0xFF000000),
     background: palette.surfaceRaised,
@@ -40,6 +48,11 @@ final class AttachTokens {
     tabUnselected: palette.onSurface,
     tabIndicator: palette.accent.withValues(alpha: 0.09),
     tabPressed: palette.onSurface.withAlpha(0x0F),
+    files: AttachFilesTokens.fromPalette(palette),
+    dropCard: palette.surface,
+    dropText: palette.onSurfaceMuted,
+    dropTextTarget: palette.accent,
+    dropShadow: palette.shadow.withValues(alpha: 0.23),
   );
 
   /// The colour dimming the screen behind the sheet, at full strength; the
@@ -70,6 +83,21 @@ final class AttachTokens {
   /// The wash over a tab held down.
   final Color tabPressed;
 
+  /// The file browser and its file rows.
+  final AttachFilesTokens files;
+
+  /// The fill of a card files are dropped on.
+  final Color dropCard;
+
+  /// The two lines of such a card.
+  final Color dropText;
+
+  /// The two lines while the pointer is over the card.
+  final Color dropTextTarget;
+
+  /// The card's shadow, at its strength.
+  final Color dropShadow;
+
   /// A copy with the named fields replaced.
   AttachTokens copyWith({
     Color? scrim,
@@ -81,6 +109,11 @@ final class AttachTokens {
     Color? tabUnselected,
     Color? tabIndicator,
     Color? tabPressed,
+    AttachFilesTokens? files,
+    Color? dropCard,
+    Color? dropText,
+    Color? dropTextTarget,
+    Color? dropShadow,
   }) => AttachTokens(
     scrim: scrim ?? this.scrim,
     background: background ?? this.background,
@@ -91,6 +124,11 @@ final class AttachTokens {
     tabUnselected: tabUnselected ?? this.tabUnselected,
     tabIndicator: tabIndicator ?? this.tabIndicator,
     tabPressed: tabPressed ?? this.tabPressed,
+    files: files ?? this.files,
+    dropCard: dropCard ?? this.dropCard,
+    dropText: dropText ?? this.dropText,
+    dropTextTarget: dropTextTarget ?? this.dropTextTarget,
+    dropShadow: dropShadow ?? this.dropShadow,
   );
 
   /// Interpolates every field between [a] and [b].
@@ -111,6 +149,11 @@ final class AttachTokens {
         tabUnselected: Color.lerp(a.tabUnselected, b.tabUnselected, t)!,
         tabIndicator: Color.lerp(a.tabIndicator, b.tabIndicator, t)!,
         tabPressed: Color.lerp(a.tabPressed, b.tabPressed, t)!,
+        files: AttachFilesTokens.lerp(a.files, b.files, t),
+        dropCard: Color.lerp(a.dropCard, b.dropCard, t)!,
+        dropText: Color.lerp(a.dropText, b.dropText, t)!,
+        dropTextTarget: Color.lerp(a.dropTextTarget, b.dropTextTarget, t)!,
+        dropShadow: Color.lerp(a.dropShadow, b.dropShadow, t)!,
       );
 
   @override
@@ -125,7 +168,12 @@ final class AttachTokens {
           tabSelectedLabel == other.tabSelectedLabel &&
           tabUnselected == other.tabUnselected &&
           tabIndicator == other.tabIndicator &&
-          tabPressed == other.tabPressed;
+          tabPressed == other.tabPressed &&
+          files == other.files &&
+          dropCard == other.dropCard &&
+          dropText == other.dropText &&
+          dropTextTarget == other.dropTextTarget &&
+          dropShadow == other.dropShadow;
 
   @override
   int get hashCode => Object.hash(
@@ -138,6 +186,11 @@ final class AttachTokens {
     tabUnselected,
     tabIndicator,
     tabPressed,
+    files,
+    dropCard,
+    dropText,
+    dropTextTarget,
+    dropShadow,
   );
 
   @override

@@ -42,6 +42,24 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
+  testWidgets('a count is written as the format says', (tester) async {
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: ChromeCounterBadge(
+            count: 1250,
+            format: (count) => '1K',
+            fill: const Color(0xFF229AF0),
+            textStyle: style,
+          ),
+        ),
+      ),
+    );
+    expect(sizeOf(tester).width, closeTo(two, 1e-6));
+  });
+
   testWidgets('no count takes no room', (tester) async {
     await tester.pumpWidget(host(0));
     expect(sizeOf(tester), Size.zero);

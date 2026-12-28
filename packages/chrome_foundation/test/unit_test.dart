@@ -22,6 +22,8 @@ import 'box/chrome_tooltip_test.dart' as chrome_tooltip_test;
 import 'button/chrome_buttons_test.dart' as chrome_buttons_test;
 import 'counter/chrome_counter_badge_test.dart' as chrome_counter_badge_test;
 import 'counter/chrome_counter_roll_test.dart' as chrome_counter_roll_test;
+import 'cue/chrome_cue_table_test.dart' as chrome_cue_table_test;
+import 'cue/chrome_cues_test.dart' as chrome_cues_test;
 import 'glass/glass_flat_golden_test.dart' as glass_flat_golden_test;
 import 'glass/glass_layer_watch_test.dart' as glass_layer_watch_test;
 import 'glass/glass_material_test.dart' as glass_material_test;
@@ -32,6 +34,10 @@ import 'glass/glass_strategy_test.dart' as glass_strategy_test;
 import 'glass/glass_style_test.dart' as glass_style_test;
 import 'glass/glass_surface_route_test.dart' as glass_surface_route_test;
 import 'glass/glass_surface_test.dart' as glass_surface_test;
+import 'header/header_panel_controller_test.dart'
+    as header_panel_controller_test;
+import 'header/header_panel_policy_test.dart' as header_panel_policy_test;
+import 'header/header_panel_stack_test.dart' as header_panel_stack_test;
 import 'icons/animated_chrome_icon_frames_test.dart'
     as animated_chrome_icon_frames_test;
 import 'icons/chrome_icon_registry_test.dart' as chrome_icon_registry_test;
@@ -41,6 +47,7 @@ import 'icons/chrome_stroke_glyph_test.dart' as chrome_stroke_glyph_test;
 import 'icons/lucide_font_test.dart' as lucide_font_test;
 import 'keyboard/surface_keyboard_test.dart' as surface_keyboard_test;
 import 'listenable/listenable_bridge_test.dart' as listenable_bridge_test;
+import 'menu/chrome_back_claim_test.dart' as chrome_back_claim_test;
 import 'menu/chrome_menu_body_test.dart' as chrome_menu_body_test;
 import 'menu/chrome_menu_fit_test.dart' as chrome_menu_fit_test;
 import 'menu/chrome_menu_gesture_test.dart' as chrome_menu_gesture_test;
@@ -91,6 +98,7 @@ import 'sheet/chrome_sheet_close_input_test.dart'
 import 'sheet/chrome_sheet_drag_test.dart' as chrome_sheet_drag_test;
 import 'sheet/chrome_sheet_pull_test.dart' as chrome_sheet_pull_test;
 import 'sheet/chrome_sheet_test.dart' as chrome_sheet_test;
+import 'spoiler/media_spoiler_veil_test.dart' as media_spoiler_veil_test;
 import 'strings/chrome_strings_presets_test.dart'
     as chrome_strings_presets_test;
 import 'strings/chrome_strings_scope_test.dart' as chrome_strings_scope_test;
@@ -107,10 +115,14 @@ import 'tokens/attach_tokens_test.dart' as attach_tokens_test;
 import 'tokens/bulletin_tokens_test.dart' as bulletin_tokens_test;
 import 'tokens/chat_list_tokens_test.dart' as chat_list_tokens_test;
 import 'tokens/composer_tokens_test.dart' as composer_tokens_test;
+import 'tokens/full_player_tokens_test.dart' as full_player_tokens_test;
 import 'tokens/glass_material_tokens_test.dart' as glass_material_tokens_test;
 import 'tokens/panel_tokens_test.dart' as panel_tokens_test;
 import 'tokens/placeholder_tokens_test.dart' as placeholder_tokens_test;
+import 'tokens/player_bar_tokens_test.dart' as player_bar_tokens_test;
 import 'tokens/pointer_menu_tokens_test.dart' as pointer_menu_tokens_test;
+import 'tokens/reaction_chip_tokens_test.dart' as reaction_chip_tokens_test;
+import 'tokens/record_tokens_test.dart' as record_tokens_test;
 import 'tokens/selection_menu_tokens_test.dart' as selection_menu_tokens_test;
 import 'tokens/spoiler_tokens_test.dart' as spoiler_tokens_test;
 
@@ -138,6 +150,8 @@ void main() {
     chrome_counter_badge_test.main,
   );
   group('counter/chrome_counter_roll_test.dart', chrome_counter_roll_test.main);
+  group('cue/chrome_cue_table_test.dart', chrome_cue_table_test.main);
+  group('cue/chrome_cues_test.dart', chrome_cues_test.main);
   group('glass/glass_flat_golden_test.dart', glass_flat_golden_test.main);
   group('glass/glass_public_api_test.dart', glass_public_api_test.main);
   group('glass/glass_shaders_test.dart', glass_shaders_test.main);
@@ -148,6 +162,12 @@ void main() {
   group('glass/glass_surface_route_test.dart', glass_surface_route_test.main);
   group('glass/glass_material_test.dart', glass_material_test.main);
   group('glass/glass_surface_test.dart', glass_surface_test.main);
+  group(
+    'header/header_panel_controller_test.dart',
+    header_panel_controller_test.main,
+  );
+  group('header/header_panel_policy_test.dart', header_panel_policy_test.main);
+  group('header/header_panel_stack_test.dart', header_panel_stack_test.main);
   group(
     'icons/animated_chrome_icon_frames_test.dart',
     animated_chrome_icon_frames_test.main,
@@ -164,6 +184,7 @@ void main() {
   group('menu/chrome_menu_body_test.dart', chrome_menu_body_test.main);
   group('menu/chrome_menu_fit_test.dart', chrome_menu_fit_test.main);
   group('menu/chrome_menu_gesture_test.dart', chrome_menu_gesture_test.main);
+  group('menu/chrome_back_claim_test.dart', chrome_back_claim_test.main);
   group('menu/chrome_menu_replace_test.dart', chrome_menu_replace_test.main);
   group('menu/chrome_menu_rows_test.dart', chrome_menu_rows_test.main);
   group(
@@ -242,6 +263,7 @@ void main() {
   group('surface/chrome_surface_test.dart', chrome_surface_test.main);
   group('text/chrome_number_text_test.dart', chrome_number_text_test.main);
   group('text/chrome_rolling_text_test.dart', chrome_rolling_text_test.main);
+  group('spoiler/media_spoiler_veil_test.dart', media_spoiler_veil_test.main);
   group(
     'strings/chrome_strings_presets_test.dart',
     chrome_strings_presets_test.main,
@@ -259,6 +281,7 @@ void main() {
   group('tokens/chat_list_tokens_test.dart', chat_list_tokens_test.main);
   group('tokens/bulletin_tokens_test.dart', bulletin_tokens_test.main);
   group('tokens/composer_tokens_test.dart', composer_tokens_test.main);
+  group('tokens/full_player_tokens_test.dart', full_player_tokens_test.main);
   group(
     'tokens/glass_material_tokens_test.dart',
     glass_material_tokens_test.main,
@@ -270,5 +293,11 @@ void main() {
     'tokens/selection_menu_tokens_test.dart',
     selection_menu_tokens_test.main,
   );
+  group(
+    'tokens/reaction_chip_tokens_test.dart',
+    reaction_chip_tokens_test.main,
+  );
+  group('tokens/player_bar_tokens_test.dart', player_bar_tokens_test.main);
+  group('tokens/record_tokens_test.dart', record_tokens_test.main);
   group('tokens/spoiler_tokens_test.dart', spoiler_tokens_test.main);
 }

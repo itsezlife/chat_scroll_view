@@ -116,6 +116,7 @@ final class MediaTimePillPlacement {
       input.mediaIsBottom &&
       switch (layout.blocks) {
         [..., MediaBlock$Mosaic()] => true,
+        [..., MediaBlock$Round(isOpen: false)] => true,
         _ => false,
       };
 
@@ -156,7 +157,15 @@ final class MediaTimePillPlacement {
   Rect? of(MediaLayout layout, MediaLayoutInput input) {
     if (!sitsOnMedia(layout, input)) return null;
     return rectOf(
-      layout.blocks.last.rect,
+      switch (layout.blocks.last) {
+        final MediaBlock$Round round => Rect.fromLTRB(
+          round.circle.left,
+          round.circle.top,
+          round.rect.left + round.geometry.timeRight,
+          round.circle.bottom,
+        ),
+        final block => block.rect,
+      },
       input.chrome,
       isOutgoing: input.isOutgoing,
     );

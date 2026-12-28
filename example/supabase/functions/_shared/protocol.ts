@@ -70,6 +70,31 @@ export interface MessageJson {
   extra: Record<string, unknown> | null;
   /** The sender's own id of the message, for idempotent sends; null when none. */
   client_message_id?: string | null;
+  /**
+   * The message's reactions as the caller sees them, null without any;
+   * absent when the caller is no signed-in member (see reactions.ts).
+   */
+  reactions?: MessageReactionsJson | null;
+  /**
+   * Whether the content (a voice, a round video) was opened: by the caller,
+   * or for a message of the caller's by anybody. Absent as `reactions` is
+   * (see opened.ts).
+   */
+  content_opened?: boolean;
+}
+
+/** A message's reactions as one user sees them (message_reactions_json). */
+export interface MessageReactionsJson {
+  counts: { reaction: string; count: number; chosen_order: number | null }[];
+  /** At most three, the newest last. */
+  recent: {
+    user_id: number;
+    reaction: string;
+    date: number;
+    unread: boolean;
+    mine: boolean;
+  }[];
+  can_see_list: boolean;
 }
 
 /** Paginated history response from load_messages. */

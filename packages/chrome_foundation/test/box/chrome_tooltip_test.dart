@@ -35,6 +35,62 @@ void main() {
     expectChromeText(tester);
   });
 
+  testWidgets('an arrow points down from the box, so far from its end', (
+    tester,
+  ) async {
+    const arrow = ChromeTooltipArrow(fromEnd: 30);
+    await tester.pumpWidget(
+      _host(const ChromeTooltip(text: 'Hold to record', arrow: arrow)),
+    );
+    final box = tester.getSize(find.byType(ChromeTooltip));
+    final line = arrow.outline(
+      Offset.zero & box,
+      radius: 3,
+      direction: TextDirection.ltr,
+    );
+    final tip = Offset(box.width - 30, box.height - 1);
+    expect(line.contains(tip.translate(0, 1.1)), isFalse);
+    expect(line.contains(tip), isTrue);
+    expect(line.contains(tip.translate(6, 0)), isFalse);
+    final mirrored = arrow.outline(
+      Offset.zero & box,
+      radius: 3,
+      direction: TextDirection.rtl,
+    );
+    expect(mirrored.contains(Offset(30, box.height - 1)), isTrue);
+    // Never past a rounded corner.
+    const far = ChromeTooltipArrow(fromEnd: -50);
+    final kept = far.outline(
+      Offset.zero & box,
+      radius: 3,
+      direction: TextDirection.ltr,
+    );
+    expect(kept.getBounds().right, box.width);
+  });
+
+  testWidgets('an arrow points up at a control over the box', (tester) async {
+    const arrow = ChromeTooltipArrow(fromEnd: 30, pointsUp: true);
+    await tester.pumpWidget(
+      _host(const ChromeTooltip(text: 'Hold for more', arrow: arrow)),
+    );
+    final box = tester.getSize(find.byType(ChromeTooltip));
+    final line = arrow.outline(
+      Offset.zero & box,
+      radius: 3,
+      direction: TextDirection.ltr,
+    );
+    expect(line.contains(Offset(box.width - 30, 1)), isTrue);
+    expect(line.contains(Offset(box.width - 36, 1)), isFalse);
+    expect(line.contains(Offset(box.width / 3, box.height - 1)), isTrue);
+    // The words stand in the box, not in the arrow's room.
+    final words = tester.getRect(find.text('Hold for more'));
+    final whole = tester.getRect(find.byType(ChromeTooltip));
+    expect(
+      words.top - whole.top - arrow.height,
+      closeTo(whole.bottom - words.bottom, 0.01),
+    );
+  });
+
   testWidgets('the hint is centred, wider padded and a live region', (
     tester,
   ) async {

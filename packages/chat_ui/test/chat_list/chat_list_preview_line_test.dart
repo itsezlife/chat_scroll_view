@@ -85,6 +85,28 @@ void main() {
             media: false,
           ),
           (
+            name: 'a photo to be opened once',
+            content: const MessagePreview(
+              kind: MessagePreviewKind.photo,
+              viewOnce: true,
+            ),
+            kind: ChatKind.direct,
+            outgoing: false,
+            expected: 'Self-destructing photo',
+            media: true,
+          ),
+          (
+            name: 'a video to be opened once',
+            content: const MessagePreview(
+              kind: MessagePreviewKind.video,
+              viewOnce: true,
+            ),
+            kind: ChatKind.group,
+            outgoing: true,
+            expected: 'You: Self-destructing video',
+            media: true,
+          ),
+          (
             name: 'a photo',
             content: media(MessagePreviewKind.photo),
             kind: ChatKind.direct,
@@ -303,6 +325,27 @@ void main() {
             expected: '🎤 listen',
             media: false,
           ),
+          for (final (kind, words) in const [
+            (MessagePreviewKind.photo, 'Photo has expired'),
+            (MessagePreviewKind.video, 'Video has expired'),
+            (MessagePreviewKind.voice, 'Expired voice message'),
+            (MessagePreviewKind.roundVideo, 'Expired video message'),
+          ])
+            (
+              name:
+                  'a ${kind.name} gone once it was opened, the own one in a '
+                  'group: no prefix and no thumb',
+              content: MessagePreview(
+                kind: kind,
+                text: const RichText.plain('look'),
+                thumbs: const [MessagePreviewThumb(photo)],
+                viewOnce: true,
+              ).toSpent(),
+              kind: ChatKind.group,
+              outgoing: true,
+              expected: words,
+              media: true,
+            ),
           (
             name: 'a service line in a group: no prefix',
             content: media(MessagePreviewKind.service, caption: 'Ann joined'),
@@ -475,7 +518,7 @@ void main() {
         ),
         findsNWidgets(3),
       );
-      expect(find.byType(ImageFiltered), findsOneWidget);
+      expect(find.byType(MediaBakedBlur), findsOneWidget);
       await pumpRow(tester, rows['a sticker, named by its emoji, no thumb']!);
       expect(find.byType(ClipRRect), findsNothing);
       expect(previewText('🦆 Sticker'), findsOneWidget);

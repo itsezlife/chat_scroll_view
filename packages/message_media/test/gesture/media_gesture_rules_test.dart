@@ -89,6 +89,46 @@ void main() {
       });
     }
 
+    test('a row that plays: its control and the rest of the row do what the '
+        'control shows', () {
+      for (final (icon, action) in const [
+        (MediaStatusIcon.play, MediaPartAction.toggle),
+        (MediaStatusIcon.pause, MediaPartAction.toggle),
+        (MediaStatusIcon.download, MediaPartAction.download),
+        (MediaStatusIcon.none, MediaPartAction.none),
+      ]) {
+        for (final part in [MediaPart.control, MediaPart.content]) {
+          expect(
+            const MediaGesturePolicy.android().actionOf(
+              part,
+              _waiting,
+              fileRow: true,
+              control: MediaStatus.icon(icon),
+            ),
+            action,
+            reason: '${part.name} on ${icon.name}',
+          );
+        }
+      }
+      const loading = AssetLoadState(
+        stage: AssetStage.none,
+        transfer: AssetTransfer.receiving(10, 100),
+      );
+      for (final (policy, onRow) in const [
+        (MediaGesturePolicy.android(), MediaPartAction.none),
+        (MediaGesturePolicy.desktop(), MediaPartAction.cancel),
+      ]) {
+        MediaPartAction on(MediaPart part) => policy.actionOf(
+          part,
+          loading,
+          fileRow: true,
+          control: const MediaStatus.progress(0.1),
+        );
+        expect(on(MediaPart.control), MediaPartAction.cancel);
+        expect(on(MediaPart.content), onRow);
+      }
+    });
+
     test('a file row: a tap on the row downloads a file that waits for the '
         'user (or failed) on every platform; while it loads the row does '
         'nothing on Android and cancels where the content cancels; once it '
@@ -212,6 +252,40 @@ void main() {
           MediaPartAction.reveal,
         );
         expect(policy.actionOf(MediaPart.options, state), MediaPartAction.none);
+      }
+    });
+
+    test('a picture opened once: opens where it may, fetched first; where it '
+        'may not, refused', () {
+      const own = MediaViewOncePlay.ownSurface;
+      const elsewhere = MediaViewOncePlay.elsewhere;
+      const none = MediaPartAction.none;
+      const open = MediaPartAction.openViewer;
+      const fetch = MediaPartAction.download;
+      const cancel = MediaPartAction.cancel;
+      const refuse = MediaPartAction.refuse;
+      const android = MediaGesturePolicy.android();
+      const ios = MediaGesturePolicy.ios();
+      const web = MediaGesturePolicy.web();
+      for (final (policy, once, part, state, action) in [
+        (android, own, MediaPart.content, _shown, open),
+        (android, own, MediaPart.status, _shown, open),
+        (android, own, MediaPart.content, _waiting, fetch),
+        (android, own, MediaPart.content, _failed, fetch),
+        (android, own, MediaPart.content, _loading, none),
+        (android, own, MediaPart.status, _loading, cancel),
+        (android, own, MediaPart.content, _sending, none),
+        (ios, own, MediaPart.content, _loading, cancel),
+        (ios, own, MediaPart.content, _waiting, fetch),
+        (web, elsewhere, MediaPart.content, _shown, refuse),
+        (web, elsewhere, MediaPart.status, _shown, refuse),
+        (web, elsewhere, MediaPart.content, _waiting, refuse),
+      ]) {
+        expect(
+          policy.actionOf(part, state, once: once),
+          action,
+          reason: '$policy $part $state',
+        );
       }
     });
 

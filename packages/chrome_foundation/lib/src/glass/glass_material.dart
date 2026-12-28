@@ -27,6 +27,10 @@ enum GlassColorRole {
   /// A tab bar floating over content.
   tabs,
 
+  /// The cards at the top of a list, over its rows: the folder tabs, and
+  /// the panels under them (what plays).
+  topPanel,
+
   /// The pills of a page's header floating over its content, and the menu
   /// that grows out of them.
   header,
@@ -144,6 +148,26 @@ final class GlassMaterial {
     strokeWidth: 0.4,
     shadowBlur: 8 / 3,
     shadowOffset: Offset(0, 0.85),
+  );
+
+  /// A card of panels at the top of a list (what plays): the [tabs]' edges
+  /// and shadow with 24 dp corners.
+  static const topPanel = GlassMaterial(
+    colorRole: GlassColorRole.topPanel,
+    cornerRadius: 24,
+    strokeWidth: 0.4,
+    shadowBlur: 8 / 3,
+    shadowOffset: Offset(0, 0.85),
+  );
+
+  /// The tabs' pill at the top of a list: a stadium on a 36 dp strip, with a
+  /// shadow closer than a [topPanel]'s.
+  static const topTabs = GlassMaterial(
+    colorRole: GlassColorRole.topPanel,
+    cornerRadius: 18,
+    strokeWidth: 0.4,
+    shadowBlur: 1.75,
+    shadowOffset: Offset(0, 0.6),
   );
 
   /// The pills of a page's header floating over its content (back, title,

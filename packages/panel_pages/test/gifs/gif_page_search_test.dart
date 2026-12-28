@@ -108,7 +108,7 @@ void main() {
       ),
     );
     await settle(tester);
-    band = searchable ? PanelSearchField.height : 0;
+    band = searchable ? 50 : 0;
   }
 
   Offset firstCell(WidgetTester tester) =>
@@ -397,12 +397,12 @@ void main() {
       double listTop() =>
           tester.getTopLeft(list.first).dy -
           tester.getTopLeft(find.byType(GifPage)).dy;
-      expect(listTop(), PanelSearchField.height);
+      expect(listTop(), 50);
 
       await tester.drag(find.byType(GifPage), const Offset(0, -300));
       await settle(tester);
 
-      expect(listTop(), PanelSearchField.height);
+      expect(listTop(), 50);
     });
 
     testWidgets('is not there on a page given no search source', (

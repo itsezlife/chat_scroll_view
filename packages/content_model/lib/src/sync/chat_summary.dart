@@ -26,6 +26,13 @@ extension type const ChatFolder(int value) implements int {
   static const ChatFolder archive = ChatFolder(1);
 }
 
+/// What the user may do in a chat, in the host's own encoding.
+///
+/// Rights are the host's model: here they are text that is stored and handed
+/// back as it came, and compared as text. An encoder therefore writes equal
+/// rights as equal text, or every summary told again reads as a change.
+extension type const EncodedChatRights(String value) implements String {}
+
 /// A chat's newest message as its chat list row shows it.
 @immutable
 final class ChatTopMessage {
@@ -188,6 +195,8 @@ final class ChatSummary {
     this.muted = false,
     this.contact = false,
     this.bot = false,
+    this.saved = false,
+    this.rights,
   }) : order = ChatOrder._(
          pinnedRank: pinnedRank,
          date: _latest(topMessage?.date, draft?.date),
@@ -268,6 +277,15 @@ final class ChatSummary {
   /// channel.
   final bool bot;
 
+  /// Whether it is the user's own saved chat, a direct chat with nobody else
+  /// in it. The server marks it.
+  final bool saved;
+
+  /// What the user may do in it, where the server tells it with the chat;
+  /// null where it does not (it is asked for another way), and for a summary
+  /// stored before the server did.
+  final EncodedChatRights? rights;
+
   /// Its place in the chat list.
   final ChatOrder order;
 
@@ -292,6 +310,8 @@ final class ChatSummary {
     bool? muted,
     bool? contact,
     bool? bot,
+    bool? saved,
+    EncodedChatRights? Function()? rights,
   }) => ChatSummary(
     chat: chat,
     title: title ?? this.title,
@@ -305,12 +325,23 @@ final class ChatSummary {
     readInboxMaxId: readInboxMaxId ?? this.readInboxMaxId,
     readOutboxMaxId: readOutboxMaxId ?? this.readOutboxMaxId,
     markedUnread: markedUnread ?? this.markedUnread,
-    pinnedRank: pinnedRank == null ? this.pinnedRank : pinnedRank(),
+    pinnedRank: switch (pinnedRank) {
+      final pinnedRank? => pinnedRank(),
+      null => this.pinnedRank,
+    },
     folder: folder ?? this.folder,
-    draft: draft == null ? this.draft : draft(),
+    draft: switch (draft) {
+      final draft? => draft(),
+      null => this.draft,
+    },
     muted: muted ?? this.muted,
     contact: contact ?? this.contact,
     bot: bot ?? this.bot,
+    saved: saved ?? this.saved,
+    rights: switch (rights) {
+      final rights? => rights(),
+      null => this.rights,
+    },
   );
 
   static DateTime? _latest(DateTime? a, DateTime? b) => switch ((a, b)) {
@@ -339,7 +370,9 @@ final class ChatSummary {
       other.draft == draft &&
       other.muted == muted &&
       other.contact == contact &&
-      other.bot == bot;
+      other.bot == bot &&
+      other.saved == saved &&
+      other.rights == rights;
 
   @override
   int get hashCode => Object.hashAll([
@@ -361,6 +394,8 @@ final class ChatSummary {
     muted,
     contact,
     bot,
+    saved,
+    rights,
   ]);
 
   // The title is user content: it stays out of logs.

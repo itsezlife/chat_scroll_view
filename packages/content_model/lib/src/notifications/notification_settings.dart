@@ -1,3 +1,4 @@
+import 'package:content_model/src/notifications/notice_sound.dart';
 import 'package:content_model/src/sync/chat_mute.dart';
 import 'package:content_model/src/sync/chat_summary.dart';
 import 'package:meta/meta.dart';
@@ -158,8 +159,9 @@ final class AccountNotifySettings {
 ///
 /// Split by where it lives: [account] is the account's (on the server,
 /// followed through the update log); [inApp], [inChatSound] and [badge]
-/// are the device's. A per-chat mute is the chat's own
-/// ([ChatSummary.muted]), not here.
+/// are the device's. The [sounds] are the device's too unless the host keeps
+/// them elsewhere: the account's update does not carry them. A per-chat mute
+/// is the chat's own ([ChatSummary.muted]), not here.
 @immutable
 final class NotificationSettings {
   /// Settings with these values; each defaults to the reference's.
@@ -168,6 +170,7 @@ final class NotificationSettings {
     this.inApp = const InAppNotifySettings(),
     this.inChatSound = true,
     this.badge = const BadgeSettings(),
+    this.sounds = const NoticeSounds(),
   });
 
   /// The account's, per kind of chat.
@@ -182,6 +185,10 @@ final class NotificationSettings {
   /// What the badge counts.
   final BadgeSettings badge;
 
+  /// How notices sound, per kind of chat and per chat. Whether they sound at
+  /// all is [inApp]'s and the policy's.
+  final NoticeSounds sounds;
+
   /// The account's settings of [kind].
   KindNotifySettings forKind(ChatKind kind) => account.forKind(kind);
 
@@ -192,6 +199,7 @@ final class NotificationSettings {
         inApp: inApp,
         inChatSound: inChatSound,
         badge: badge,
+        sounds: sounds,
       );
 
   /// These settings with the device's part replaced where given.
@@ -199,11 +207,13 @@ final class NotificationSettings {
     InAppNotifySettings? inApp,
     bool? inChatSound,
     BadgeSettings? badge,
+    NoticeSounds? sounds,
   }) => NotificationSettings(
     account: account,
     inApp: inApp ?? this.inApp,
     inChatSound: inChatSound ?? this.inChatSound,
     badge: badge ?? this.badge,
+    sounds: sounds ?? this.sounds,
   );
 
   @override
@@ -212,13 +222,14 @@ final class NotificationSettings {
       other.account == account &&
       other.inApp == inApp &&
       other.inChatSound == inChatSound &&
-      other.badge == badge;
+      other.badge == badge &&
+      other.sounds == sounds;
 
   @override
-  int get hashCode => Object.hash(account, inApp, inChatSound, badge);
+  int get hashCode => Object.hash(account, inApp, inChatSound, badge, sounds);
 
   @override
   String toString() =>
       'NotificationSettings($account, $inApp, '
-      'inChatSound: $inChatSound, $badge)';
+      'inChatSound: $inChatSound, $badge, $sounds)';
 }

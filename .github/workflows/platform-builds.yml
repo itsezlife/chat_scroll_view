@@ -1,9 +1,9 @@
 name: Platform builds
 
 # Builds the example for Windows and Linux, which have native code (the
-# rich_clipboard plugin) that no local machine of the team runs, and runs the
-# RichClipboard contract against each one's real clipboard (Linux under a
-# virtual display). The other gates are in check.yml. Runs when the native
+# rich_clipboard plugin, the runners) that no local machine of the team runs,
+# and runs the RichClipboard contract against each one's real clipboard (Linux
+# under a virtual display) and the window's capture block. The other gates are in check.yml. Runs when the native
 # code or the example changes.
 on:
   pull_request:
@@ -69,3 +69,13 @@ jobs:
         if: matrix.platform == 'windows'
         working-directory: chat_scroll_view/example
         run: flutter test integration_test/rich_clipboard_test.dart -d windows
+      # Windows is asked back whether its window is out of captures; Linux
+      # says that it cannot.
+      - name: Capture block (Linux)
+        if: matrix.platform == 'linux'
+        working-directory: chat_scroll_view/example
+        run: xvfb-run -a flutter test integration_test/capture_block_test.dart -d linux
+      - name: Capture block (Windows)
+        if: matrix.platform == 'windows'
+        working-directory: chat_scroll_view/example
+        run: flutter test integration_test/capture_block_test.dart -d windows

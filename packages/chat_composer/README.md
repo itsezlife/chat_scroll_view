@@ -23,7 +23,7 @@ are Flutter foundation `ValueListenable`s) and `content_assets` (inline content 
 | --- | --- | --- |
 | **Header** | The strip above the row: reply, edit, forward, link preview or a host-built suggestion. Reveals and hides with the `headerReveal` motion role. | `ComposerSpec.header`; several candidates are ranked by `ComposerHeader.prioritised` (edit, reply, forward, link preview, suggestion). |
 | **Panel** | What occupies the row between the actions: the text field by default. | A `ComposerPanelId` in the spec; every id but `ComposerPanelId.text` is built by the host's `ComposerPanelResolver` (recording, recorded preview, restricted, join). |
-| **Actions** | Buttons before and after the panel, mirrored in right-to-left text. | `ActionDescriptor`s: id, semantic icon id, placement, enabled, visible, `primary`, `active`, tap handler, an optional `wrap` and a required semantic label. |
+| **Actions** | Buttons before and after the panel, mirrored in right-to-left text. | `ActionDescriptor`s: id, semantic icon id, placement, enabled, visible, `primary`, `active`, tap or raw pointer handler, an optional `wrap` and a required semantic label. |
 
 The view holds no mode. Replying is a header the host sets, restricted is a
 panel it names, send-or-voice is one action id whose icon it swaps (the glyph
@@ -35,7 +35,7 @@ morphs in place).
 | --- | --- |
 | `ComposerSpec` | The host's declarative description: `header`, `panel`, `actions`, `enabled`, `busy`, `messageLengthLimit`. Rebuilt from chat state, never mutated. |
 | `ComposerView` | The island: glass surface, header reveal, row with field-height animation, action slots, panel resolver, shortcuts. Publishes `ComposerController.extent`. |
-| `ComposerHeader` | Sealed: `reply`, `edit`, `forward`, `linkPreview`, `suggestion`. Reply and edit titles come from `ChromeStrings.composer`. |
+| `ComposerHeader` | Sealed: `reply`, `edit`, `forward`, `linkPreview`, `suggestion`. Reply and edit titles come from `ChromeStrings.composer`. `edit` also takes the edited media's `actions` (buttons in place of its lines), `onOpen` and a `timeLeft` countdown; with a `style` (`ComposerEditBarStyle`, a desktop's) it is a bar with the media's picture (`media`) and a menu (`onMenu`). |
 | `ComposerHeader.linkPreview` | The link preview strip: a `LinkPreview` drawn compactly (site name, title, the host's `thumbnail`), pending while the page is null; `onOpen` gets the strip's global rect. Its open action and cross take one tap per `ComposerHeaderStrip.tapGuard`. |
 | `LinkPreviewDismissal`, `LinkPreviewDismissalPolicy`, `LinkPreviewDismissalState` | The strip's cross as a headless state machine: `fieldUntilBigEdit` (Android), `perUrl` (iOS), `untilNoLinks` (desktop), `forPlatform` picks; the host's watcher feeds `edited`, `linksRead`, `dismiss`, `sent` and asks `searchEnabled` / `allows`. The state's JSON form goes into the draft and is never sent. |
 | `DraftOptionsEntry` | The one owner a host binds the link preview strip to: `open` (the strip's open action) and `hoverOf` (its hover, the web's only) open the overlay or the web's menu by the policy; `page` and `linkPreviewsAllowed` reach whichever is up. Without a given policy it takes the platform's at each open, from the window it opens in (the iPad form once a window is regular width). |
@@ -49,7 +49,7 @@ morphs in place).
 | `DraftOptionsSpringView`, `DraftOptionsSpringSurface`, `DraftOptionsSpringMotion` | The iOS presentation (`DraftOptionsPolicy$IOS.surface`, `.iPad` for a regular-width window): the preview in a rounded content rect that springs out of the strip and back, with the rows as an action list under it and a haptic on open. |
 | `ComposerKeyboardIntent`, `DraftOptionsKeyboard` | The keyboard intent on `ComposerController` (`keep`, `hold`, `hide`) that the overlay states and the host carries out through the panel presentation. While `hold`, `requestKeyboard` does nothing until `reopenKeyboard`. Android holds a raised keyboard, iOS, desktop and the web keep it; `remove` ends the hold with `hide`. |
 | `OverlayOp` | The `overlay` diagnostics events. Scrim, with `owner` `draftOptions`: `scrimCaptured`, `scrimStillReady`, `scrimStillSkipped`, `scrimDismissed`, `scrimCancelled`, `scrimDisposed`, `scrimCaptureFailed`. Overlay: `opened`, `openRefused`, `openDropped`, `closed`, `editReported`, `editsDiscarded`, `rowInertTouch`, `rowDropped`, `removeApplied`, `linkTapped`, `linkTapIgnored` (`why`, a `DraftLinkTapIgnored`), `openRefused` (`why`, a `DraftOptionsOpenRefusal`), `linkState`, `motion`, `keyboardIntent`, `announced`. Web menu: `webMenuOpened`, `webMenuClosed`. Events carry link indexes and counts, never text or URLs. |
-| `ActionDescriptor`, `ActionPlacement`, `ActionWrap` | One action as data. `active` draws the glyph in the accent colour and announces the button as selected (a toggle that is on keeps its one glyph). `wrap` is a widget the composer builds around the rendered button, for whatever the host needs around it (a hover region, a tooltip, a measuring probe); the composer knows none of them. |
+| `ActionDescriptor`, `ActionPlacement`, `ActionWrap` | One action as data. `active` draws the glyph in the accent colour and announces the button as selected (a toggle that is on keeps its one glyph). `wrap` is a widget the composer builds around the rendered button, for whatever the host needs around it (a hover region, a tooltip, a measuring probe); the composer knows none of them. An action takes `onTap`, or `onPointer`: the raw down, moves and one up or cancel of a press, for a control that holds and slides; the composer draws the button and its press (`showsPress`) and makes nothing of the events. |
 | `ComposerPanelId`, `ComposerPanelResolver` | An open set of panel names and the host function that builds the non-default ones. The write access's ids (`readOnly`, `join`, `requestToJoin`, `restricted`, `writeAccessCustom`) have default panels the composer builds when the resolver returns null. |
 | `ComposerPanelAction`, `ComposerDeniedForms` | The host's action on a default write-access panel; how a denied action, the locked field and slow mode are drawn, per platform. |
 | `ComposerSlowModeForms`, `ComposerCountdownPlacement`, `ComposerPendingSend` | Slow mode's chrome per platform: where the countdown shows, its redraw period, the send while a message is still sending, whether send-starting actions are held. |
@@ -58,6 +58,7 @@ morphs in place).
 | `ComposerFormField` | The same field in a host's form: a `FormField<RichText>` under the host's `InputDecoration`, with the selection menu, lists and formatting keys of the island, `formatting`, `linkPrompt`, `backPriority`, focus through the controller, Flutter's validation and reset, and a `maxLength` counted in code points that is never enforced. |
 | `ComposerBottomFade` | The soft fade under the composer. Mounts under the island, outside the glass source. |
 | `ComposerShortcutPolicy`, `SubmitComposerIntent`, `DismissComposerHeaderIntent`, `ToggleStyleIntent`, `ToggleCodeBlockIntent`, `ApplyLinkIntent`, `ClearFormattingIntent`, `ToggleListIntent` | Intents and the `$Mobile` / `$Desktop` default key maps (formatting keys follow the desktop set). |
+| `ComposerIslandStyle` | The measures of one island (`ComposerView.island`): the chat's by default, a host's for a caption. |
 | `ComposerMetrics` | The island geometry, documented as component constants. |
 | `ComposerController` | Input only: the text, focus, selection, field scroll, height and extent, the `softKeyboard` option, the input query and its commands (`insertText`, `insertContent`, `backspace`, `clear`, `restore`, `replaceQuery`), the code-point `length`, `sendableText` and `onPaste`. No mode state, no reply or edit ids. |
 | `ComposerPaste` | What `onPaste` reports: the range the pasted text landed in, its plain text and whether the clipboard's rich form was used. |
@@ -247,7 +248,13 @@ The view imports no inset type.
   `suppressed` the field declares `TextInputType.none`, so focus, caret,
   selection and hardware keys work and the platform keeps its keyboard down.
   No platform channel is involved; the hand-off with a panel is the host's
-  presentation's job.
+  presentation's job. `requestFocus(raisesKeyboard: false)` gives the caret
+  alone.
+- **A panel for a moment** (a recording) may leave the field under it:
+  `ComposerSpec.keepsField`. The field is neither drawn, pressed nor spoken,
+  and keeps its text, focus, caret and keyboard; the row is as tall as the
+  panel. `ComposerController.holdsInput` drops what is typed meanwhile.
+  `ComposerView.wrapField` puts a widget of the host's around the field.
 - **Submit** (desktop policy: Enter; Shift+Enter is a newline) invokes the
   `primary` action, and does nothing while the input method composes, the spec
   is busy or disabled, or no primary action can be tapped, so it never eats

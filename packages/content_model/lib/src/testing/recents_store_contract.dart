@@ -75,6 +75,14 @@ abstract final class RecentsStoreContract {
           expect(store.recents(emoji), [thumbs]);
         });
 
+        test('keeps the reactions apart from the emoji typed', () async {
+          await pick(thumbs, kind: SemanticKind.reaction);
+          await pick(heart);
+
+          expect(store.recents(SemanticKind.reaction), [thumbs]);
+          expect(store.recents(emoji), [heart]);
+        });
+
         test('hands out a list that cannot be changed', () async {
           await pick(thumbs);
 

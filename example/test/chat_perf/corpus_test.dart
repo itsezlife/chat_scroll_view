@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../integration_test/chat_perf/corpus.dart';
+import '../support/perf_library.dart';
 
 void main() {
   test('the same id yields the same content on every launch', () {

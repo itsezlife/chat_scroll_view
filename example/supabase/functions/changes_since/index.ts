@@ -1,10 +1,12 @@
 /**
  * changes_since Edge Function entrypoint.
- * POST only; delegates to handleChangesSince with service-role Supabase client.
+ * POST only; delegates to handleChangesSince with service-role Supabase
+ * client, and the caller's own for their reactions.
  */
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { errorResponse } from "../_shared/errors.ts";
+import { callerClient } from "../_shared/user_rpc.ts";
 import { handleChangesSince } from "./handler.ts";
 
 Deno.serve(async (req) => {
@@ -33,5 +35,5 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
 
-  return handleChangesSince(supabase, body);
+  return handleChangesSince(supabase, body, callerClient(req));
 });

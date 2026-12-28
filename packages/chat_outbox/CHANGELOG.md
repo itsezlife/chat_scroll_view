@@ -6,6 +6,118 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a send while the chat opens)
+
+- `ahead` on `ChatOutbox.send` and `sendTake`, and on `OutboxChatBinding.send`,
+  `sendTake` and `sendInTurn`: a message sent before its chat is restored. Its
+  row and its sender call follow at the restore, after an earlier run's.
+
+### Changed (a send from above the end)
+
+- `OutgoingAppearancePolicy.follow`: how the list goes to its end, for
+  `ChatScrollView.selfInsertFollow`. On Android a row sent from there comes with
+  the list, without a fade of its own.
+
+### Changed (content that stays for some seconds)
+
+- **Breaking**: `OutboxOpenedListener` is told when each message was opened.
+
+### Added (content opened)
+
+- `OutboxChatBinding.addOpenedListener`: the messages, by server id, whose
+  content account sync says was opened, on this device or another.
+
+### Added (recordings)
+
+- `ChatOutbox.sendTake` and `OutboxChatBinding.sendTake`: a recorded voice
+  message or round video (`OutgoingTake`) as one job and one row. The host's
+  payload is built around the take's `MediaItem`. `origin` is its send origin.
+- `OutgoingTakeFile.growing`: a file still being written goes to the sender in
+  `OutgoingSendRequest.growing`. `RecordingOutgoingSender` reads one in tests.
+
+### Added (every chat's outgoing messages)
+
+- `ChatOutbox.watchOutgoing()`: the outgoing messages of every chat from the
+  send on, restored or not, for a chat list's previews.
+
+### Changed (edited items)
+
+- A send of an edited item is held against the chat's file size limit by the
+  size the edit gives it, and refused as the kind it is sent as (a muted video
+  is an animation).
+
+### Added (edits that carry media)
+
+- `ChatEdits.edit(items:)`: an edit brings new media, prepared and uploaded in
+  its own job and applied together with the text. The sender reads the uploads
+  in `OutgoingEditRequest.items`, and may answer
+  `OutgoingEditAnswer.applied(serverKeys:)` or the new
+  `OutgoingEditAnswer.reuploadItems`. **Breaking**: a `switch` over the answers
+  gains that case.
+- `ChatOutbox.edits(onLetGo:)` with `EditLetGo`: which version of a message
+  nothing needs any more, so the host deletes its files.
+- `ChatOutbox.acceptsEditItem`: the chat's file size limit for an item an
+  edit brings, by the rule of a send.
+- A text edit made behind an edit with media whose call went out depends on
+  it (`PendingActionRecord.after`, record version 5): refused, both go.
+
+### Fixed (edits)
+
+- A refused edit after a restart goes back to the last version the server
+  applied, not to the one before it.
+- Cancel editing takes every edit of the message with no call out. An earlier
+  one waiting for the network used to stay and be applied later.
+
+### Added (one chat's binding)
+
+- `OutboxChatBinding<M, E>`: one chat's `ChatDataSource` bound to the
+  outbox, its edits, its action log, its receipts and its clock. It builds
+  and settles the outgoing rows, shows pending edits and hides rows under a
+  pending delete, places the server's messages without a twin, restores the
+  chat after a restart, and answers what a row shows (`deliveryOf`,
+  `isSendingAt`, `isFailedAt`, `appearanceAt`). Headless; an open screen
+  listens (`addSendPhaseListener`, `addDeniedListener`,
+  `addEditSettledListener`, `addReadElsewhereListener`,
+  `addHistoryStaleListener`) and gives its capabilities through
+  `followCapabilities`.
+- Its seams: `OutboxRowAdapter`, `OutboxNumbering` (`server`, `local`),
+  `OutboxHistory` with `OutboxStoredMessage`, and `OutboxIdStore`; and
+  `OutboxStagedSend` for `sendInTurn`.
+- `OutboxChatBinding.delivery` can be set, for a host that learns the kind
+  of chat after it made the binding; `sendInTurn`'s `atBottom` may answer
+  null when no list is open by a message's turn; `deliver` places a message
+  at once when no restore is under way.
+- `OutboxOp.storedPlaced`, `historyReadFailed`, `idsReadFailed` and
+  `idsWriteFailed`.
+- Edits that carry media, on the binding: `edit(items:)`, `pendingEditAt`,
+  `acceptsEditItem`, and `whenSettled`, which tells when nothing on its way
+  reads a file any more. `OutboxRowAdapter.showing` gets the `base` of the
+  edit, so a row keeps what the edit does not change.
+- `retry` and `retryAt` take `sourcesFor`, one call for the bytes of all lost
+  items (`OutboxLostSources`), in place of one question for each item.
+- `testing.dart`: `OutboxHistory$Fake` and `OutboxIdStore$Fake`.
+
+### Added (message reactions in the action log)
+
+- `ChatAction.reactions(message, reactions)`: the user's whole set on a
+  message, `ReactionSetCodec`'s bytes. The rule is unchanged: latest wins,
+  waits for its send, a refusal goes back to the base. **Breaking**:
+  `ChatAction.state` of `reaction` throws (no host wrote one).
+- `ChatAction.readReactions(messages)` and `ChatAction.readAllReactions()`
+  (`PendingActionKind.readReactions`, `readAllReactions`), chat-level,
+  dropped when refused. Queued `readReactions` of a chat go out as one, the
+  union of their messages (`ActionCoalescing.union`,
+  `ChatActionPolicy.replacing`); `readAllReactions` drops them. A record of
+  either is version 6 (`PendingActionRecordCodec.reactionsReadVersion`).
+- `OutboxChatBinding.addReactedListener`: the messages whose reactions account
+  sync changed, by server id, once they are placed; `rowOfServer`, a server
+  message's row; `replaceRow`, a row the host changed shown as the same
+  message.
+- `ChatActions.reactionReadsOf(chatId)`: the reads of a chat's reactions not
+  confirmed yet (`PendingReactionReads`), of every call; `pendingOf` answers
+  the newest alone. A message read again while its read is out goes again: a
+  new reaction may have come after that call.
+
 ### Added (a folder's pinned order)
 
 - `PendingActionKind.pinnedOrder` and `ChatAction.pinnedOrder(folder,

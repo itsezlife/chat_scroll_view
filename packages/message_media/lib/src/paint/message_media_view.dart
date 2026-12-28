@@ -5,6 +5,7 @@ import 'package:chrome_foundation/chrome_foundation.dart'
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/src/chrome/media_cell_chrome.dart';
+import 'package:message_media/src/chrome/media_countdown_ring.dart';
 import 'package:message_media/src/chrome/media_options_affordance.dart';
 import 'package:message_media/src/diagnostics/media_build_guard.dart';
 import 'package:message_media/src/diagnostics/media_op.dart';
@@ -128,6 +129,11 @@ class MessageMediaView extends StatelessWidget {
     this.sendState = MediaSendState.none,
     this.onItemCancelled,
     this.chromeHitAt,
+    this.isOutgoing = false,
+    this.contentOpened = true,
+    this.countdown,
+    this.onPlaybackRefused,
+    this.onSpeedMenu,
     super.key,
   }) : assert(
          selection == null || messageId != null,
@@ -224,6 +230,26 @@ class MessageMediaView extends StatelessWidget {
   /// its taps within the media's one registration; null has none.
   final MediaChromeHitTest? chromeHitAt;
 
+  /// Whether the message is the user's own, as in the layout's input.
+  final bool isOutgoing;
+
+  /// Whether the message's media was listened to or seen (the message's
+  /// content opened state): a voice message that was not has a mark.
+  final bool contentOpened;
+
+  /// The time what stays some seconds has left, once it was opened
+  /// (`MediaVeilDisc`); null while none runs.
+  final MediaRunningCountdown? countdown;
+
+  /// Called when an item the user asked to play did not start, with why:
+  /// the host words it on its denial feedback, on the surface on top. Null
+  /// tells no one.
+  final MediaPlaybackRefused? onPlaybackRefused;
+
+  /// Opens the host's menu of speeds for an item, from its speed button's
+  /// global rect, where the policy's tap does (`MediaSpeedTap.menu`).
+  final void Function(MediaItemId id, Rect rect)? onSpeedMenu;
+
   @override
   Widget build(BuildContext context) => SizedBox.fromSize(
     size: layout.size,
@@ -255,6 +281,7 @@ class MessageMediaView extends StatelessWidget {
       onItemMenu: onItemMenu,
       onLinkPreview: onLinkPreview,
       linkPreviewColors: linkPreviewColors,
+      fileRowColors: fileRowColors,
       cardOpacity: cardOpacity,
       leavingCard: leavingCard,
       leavingCardOpacity: leavingCardOpacity,
@@ -263,6 +290,9 @@ class MessageMediaView extends StatelessWidget {
       sendState: sendState,
       onItemCancelled: onItemCancelled,
       chromeHitAt: chromeHitAt,
+      contentOpened: contentOpened,
+      onPlaybackRefused: onPlaybackRefused,
+      onSpeedMenu: onSpeedMenu,
     );
   }
 
@@ -298,16 +328,20 @@ class MessageMediaView extends StatelessWidget {
     MediaBlock block,
     MediaCell cell,
     Widget child,
-  ) => MediaSendFlight(
-    itemId: cell.itemId,
-    size: cell.rect.size,
-    state: state,
-    policy: policy.sendFlight,
-    family: policy.family,
-    correlation: correlation,
-    flying: (context) => _cell(context, block, cell),
-    child: child,
-  );
+  ) => switch (cell.kind) {
+    // A recording flies from its control, which asks for the origin itself.
+    MediaItemKind.voice || MediaItemKind.round => child,
+    _ => MediaSendFlight(
+      itemId: cell.itemId,
+      size: cell.rect.size,
+      state: state,
+      policy: policy.sendFlight,
+      family: policy.family,
+      correlation: correlation,
+      flying: (context) => _cell(context, block, cell),
+      child: child,
+    ),
+  };
 
   Widget _chromed(
     BuildContext context,
@@ -362,6 +396,24 @@ class MessageMediaView extends StatelessWidget {
     );
   }
 
+  bool _autoplays(MediaItem item, MediaCell cell, MediaBlock block) {
+    final plays = policy.autoplay.plays(cell, block);
+    return item.kind == MediaItemKind.round
+        ? policy.rows.round.loops(autoplay: plays, lifetime: item.lifetime)
+        : plays && !item.isVeiled;
+  }
+
+  /// What the cell of [id] is built from, or null when the layout has none:
+  /// for a surface that takes the cell's own parts along (`MediaRoundRest`).
+  MediaCellData? dataOf(MediaItemId id) {
+    for (final block in layout.blocks) {
+      for (final cell in block.cells) {
+        if (cell.itemId == id) return _dataOf(block, cell);
+      }
+    }
+    return null;
+  }
+
   MediaCellData? _dataOf(MediaBlock block, MediaCell cell) {
     final item = items[cell.itemId];
     if (item == null) return null;
@@ -371,17 +423,22 @@ class MessageMediaView extends StatelessWidget {
       item: item,
       block: block,
       family: policy.family,
-      autoplay: policy.autoplay.plays(cell, block),
+      autoplay: _autoplays(item, cell, block),
       downloadContext: downloadContext,
-      fileRow: switch (block) {
-        MediaBlock$FileStack() => block.rowOf(cell.itemId),
-        _ => null,
+      fileRow: block.rowOf(cell.itemId),
+      fileStack: isRow ? policy.fileRows : null,
+      rows: policy.rows,
+      pressable: switch (selection) {
+        final selection? => !selection.isSelectionMode,
+        null => false,
       },
-      fileStack: isRow ? policy.fileStack : null,
       chrome: policy.chrome,
       correlation: correlation,
       sendState: sendState,
       fileRowColors: isRow ? fileRowColors : null,
+      isOutgoing: isOutgoing,
+      contentOpened: contentOpened,
+      countdown: countdown,
     );
   }
 }

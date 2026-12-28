@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'package:chat_scroll_view/src/chat_scroll/chat_inline_hit.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_non_text_body.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_policy.dart';
+import 'package:chat_scroll_view/src/chat_scroll/chat_text_body.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_code_block_painter.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_smooth_contour.dart';
 import 'package:flutter/rendering.dart';
@@ -62,7 +63,9 @@ final class ChatTextSelection {
   final bool _disposeMarkdown;
   final bool _disposeSpoilers;
 
-  final Map<int, _BodyEntry> _bodies = <int, _BodyEntry>{};
+  /// By document (`ChatTextBodyDocument.of`): a message has one entry for
+  /// each of its text bodies.
+  final Map<Object, _BodyEntry> _bodies = <Object, _BodyEntry>{};
 
   /// Bodies that paint no text (`ChatNonTextBody`), per message, in mount
   /// order: the last is the one a query asks.
@@ -71,7 +74,7 @@ final class ChatTextSelection {
 
   /// Mounted body paint boxes — resolved to global rects at hit time so
   /// scroll does not stale a cached [Rect].
-  final Map<int, RenderBox> _bodyPaintBoxes = <int, RenderBox>{};
+  final Map<Object, RenderBox> _bodyPaintBoxes = <Object, RenderBox>{};
 
   /// Mounted message-surface (bubble) boxes — same live-resolve contract.
   final Map<int, RenderBox> _messageSurfaceBoxes = <int, RenderBox>{};
@@ -80,7 +83,7 @@ final class ChatTextSelection {
   /// host reported none.
   final Map<int, ShapeBorder> _messageSurfaceShapes = <int, ShapeBorder>{};
 
-  int? _subjectId;
+  Object? _subject;
   var _active = false;
   var _disposed = false;
 
@@ -88,7 +91,10 @@ final class ChatTextSelection {
   bool get isActive => _active;
 
   /// Message ID of the active text selection, or null when inactive.
-  int? get subjectId => _subjectId;
+  int? get subjectId => ChatTextBodyDocument.read(_subject)?.$1;
+
+  /// The body of [subjectId] the range is in, or null when inactive.
+  ChatTextBody? get subjectBody => ChatTextBodyDocument.read(_subject)?.$2;
 
   /// Character range on the markdown model, or null when none.
   MarkdownSelection? get range => markdownSelection.selection;
@@ -100,24 +106,50 @@ final class ChatTextSelection {
   ///
   /// With several concurrent registered owners for the same message, this is
   /// the last-registered owner’s model among those still mounted.
-  Markdown? bodyOf(int messageId) => _bodies[messageId]?.model;
+  Markdown? bodyOf(int messageId, {ChatTextBody body = ChatTextBody.message}) =>
+      _bodies[ChatTextBodyDocument.of(messageId, body)]?.model;
 
-  /// Whether [messageId] has at least one registered markdown body owner.
-  bool hasBody(int messageId) => _bodies.containsKey(messageId);
+  /// Whether [messageId] has a registered markdown body, [body] or any.
+  bool hasBody(int messageId, {ChatTextBody? body}) => switch (body) {
+    final body? => _bodies.containsKey(
+      ChatTextBodyDocument.of(messageId, body),
+    ),
+    null => firstBodyOf(messageId) != null,
+  };
 
-  /// Whether [messageId] is currently the armed text-selection subject.
-  bool isDocumentArmed(int messageId) => _active && _subjectId == messageId;
-
-  /// Returns the mounted [MarkdownSelectionSurface] for [messageId], if any.
-  MarkdownSelectionSurface? surfaceFor(int messageId) {
-    if (_disposed) return null;
-    for (final s in markdownSelection.mountedSurfaces) {
-      if (s.documentId == messageId) return s;
+  /// The first body [messageId] has, or null when it has none.
+  ChatTextBody? firstBodyOf(int messageId) {
+    for (final body in ChatTextBody.values) {
+      if (hasBody(messageId, body: body)) return body;
     }
     return null;
   }
 
-  /// Whether [globalOffset] hits the registered body of [messageId]
+  /// The body of [messageId] under [globalOffset], or null for none.
+  ChatTextBody? bodyAt(int messageId, Offset globalOffset) {
+    for (final body in ChatTextBody.values) {
+      if (_bodyContains(messageId, body, globalOffset)) return body;
+    }
+    return null;
+  }
+
+  /// Whether [messageId] is currently the armed text-selection subject.
+  bool isDocumentArmed(int messageId) => _active && subjectId == messageId;
+
+  /// Returns the mounted [MarkdownSelectionSurface] for [messageId], if any.
+  MarkdownSelectionSurface? surfaceFor(
+    int messageId, {
+    ChatTextBody body = ChatTextBody.message,
+  }) {
+    if (_disposed) return null;
+    final document = ChatTextBodyDocument.of(messageId, body);
+    for (final s in markdownSelection.mountedSurfaces) {
+      if (s.documentId == document) return s;
+    }
+    return null;
+  }
+
+  /// Whether [globalOffset] hits a registered body of [messageId]
   /// (document bounds — padding and empty gutter included).
   ///
   /// Prefer the mounted selection surface. When the surface is unmounted
@@ -129,16 +161,20 @@ final class ChatTextSelection {
   /// (`hitsSelectableGlyphs` / [resolveInlineHit]). This is the text-body
   /// surface for gesture routing — not the message-menu bubble surface
   /// ([containsMessageSurface]).
-  bool containsGlobal(int messageId, Offset globalOffset) {
+  bool containsGlobal(int messageId, Offset globalOffset) =>
+      bodyAt(messageId, globalOffset) != null;
+
+  bool _bodyContains(int messageId, ChatTextBody body, Offset globalOffset) {
     if (_disposed) return false;
-    if (!_bodies.containsKey(messageId)) return false;
-    final surface = surfaceFor(messageId);
+    final document = ChatTextBodyDocument.of(messageId, body);
+    if (!_bodies.containsKey(document)) return false;
+    final surface = surfaceFor(messageId, body: body);
     if (surface != null) {
       final bounds = surface.globalBounds;
       return !bounds.isEmpty && bounds.contains(globalOffset);
     }
     final reported = _liveGlobalBounds(
-      _bodyPaintBoxes[messageId],
+      _bodyPaintBoxes[document],
       _bodyPaintBoxes,
     );
     return reported != null && reported.contains(globalOffset);
@@ -187,7 +223,7 @@ final class ChatTextSelection {
 
   /// Current global paint rect for a registered [box], or null when the box
   /// is missing, detached, or unsized (and drops the stale [owner] entry).
-  Rect? _liveGlobalBounds(RenderBox? box, Map<int, RenderBox> owner) {
+  Rect? _liveGlobalBounds(RenderBox? box, Map<Object, RenderBox> owner) {
     if (box == null) return null;
     if (!box.attached || !box.hasSize) {
       owner.removeWhere((_, b) => identical(b, box));
@@ -201,13 +237,18 @@ final class ChatTextSelection {
   /// Pass `null` on dispose / unmount. Hit-tests resolve
   /// [RenderBox.localToGlobal] at query time — do not cache a global [Rect]
   /// across scroll. Silent after [dispose].
-  void reportBodyPaintBounds(int messageId, RenderBox? box) {
+  void reportBodyPaintBounds(
+    int messageId,
+    RenderBox? box, {
+    ChatTextBody body = ChatTextBody.message,
+  }) {
     if (_disposed) return;
+    final document = ChatTextBodyDocument.of(messageId, body);
     if (box == null || !box.hasSize) {
-      _bodyPaintBoxes.remove(messageId);
+      _bodyPaintBoxes.remove(document);
       return;
     }
-    _bodyPaintBoxes[messageId] = box;
+    _bodyPaintBoxes[document] = box;
   }
 
   /// Records the message surface (bubble) [RenderBox] for menu Inside/Outside,
@@ -239,7 +280,7 @@ final class ChatTextSelection {
   /// Whether the live text-selection highlight contains [globalOffset] on
   /// [messageId] (glyph/box upon — not merely subject membership).
   bool textSelectionContainsGlobal(int messageId, Offset globalOffset) {
-    if (_disposed || !_active || _subjectId != messageId) return false;
+    if (_disposed || !_active || subjectId != messageId) return false;
     final sel = markdownSelection.selection;
     if (sel == null || sel.isCollapsed) return false;
     for (final rect in markdownSelection.globalSelectionRects()) {
@@ -629,9 +670,16 @@ final class ChatTextSelection {
   ///
   /// [order] is the reading-order key when the document is armed.
   /// Silent after [dispose].
-  Object? putBody(int messageId, Markdown model, {int? order, Object? token}) {
+  Object? putBody(
+    int messageId,
+    Markdown model, {
+    int? order,
+    Object? token,
+    ChatTextBody body = ChatTextBody.message,
+  }) {
     if (_disposed) return null;
-    final existing = _bodies[messageId];
+    final document = ChatTextBodyDocument.of(messageId, body);
+    final existing = _bodies[document];
     final assigned = order ?? existing?.order ?? _bodies.length;
 
     if (token != null &&
@@ -646,7 +694,7 @@ final class ChatTextSelection {
         ..order = assigned
         ..models.remove(token)
         ..models[token] = model;
-      if (_active && _subjectId == messageId) {
+      if (_active && _subject == document) {
         _syncArmedDocument();
       }
       return token;
@@ -658,14 +706,14 @@ final class ChatTextSelection {
         ..order = assigned
         ..models[next] = model;
     } else {
-      _bodies[messageId] = _BodyEntry(
+      _bodies[document] = _BodyEntry(
         order: assigned,
         models: LinkedHashMap<Object, Markdown>.fromEntries([
           MapEntry(next, model),
         ]),
       );
     }
-    if (_active && _subjectId == messageId) {
+    if (_active && _subject == document) {
       _syncArmedDocument();
     }
     return next;
@@ -678,28 +726,36 @@ final class ChatTextSelection {
   /// the entry is fully removed, disarms text selection.
   ///
   /// Returns whether text selection was cleared as a result.
-  bool removeBody(int messageId, {Object? token}) {
+  bool removeBody(
+    int messageId, {
+    Object? token,
+    ChatTextBody body = ChatTextBody.message,
+  }) {
     if (_disposed) return false;
-    final entry = _bodies[messageId];
+    final document = ChatTextBodyDocument.of(messageId, body);
+    final entry = _bodies[document];
     if (entry == null) return false;
     if (token != null) {
       if (entry.models.remove(token) == null) return false;
       if (entry.models.isNotEmpty) {
-        if (_active && _subjectId == messageId) {
+        if (_active && _subject == document) {
           _syncArmedDocument();
         }
         return false;
       }
     }
     var cleared = false;
-    if (_active && _subjectId == messageId) {
+    if (_active && _subject == document) {
       disarm();
       cleared = true;
     }
-    _bodies.remove(messageId);
-    _bodyPaintBoxes.remove(messageId);
-    _messageSurfaceBoxes.remove(messageId);
-    _messageSurfaceShapes.remove(messageId);
+    _bodies.remove(document);
+    _bodyPaintBoxes.remove(document);
+    // The surface is the message's: it outlives a transcript that closes.
+    if (body == ChatTextBody.message) {
+      _messageSurfaceBoxes.remove(messageId);
+      _messageSurfaceShapes.remove(messageId);
+    }
     return cleared;
   }
 
@@ -728,34 +784,34 @@ final class ChatTextSelection {
     if (owners.isEmpty) _nonTextBodies.remove(messageId);
   }
 
-  /// Arms [messageId] as the sole document. Returns `false` when disposed
+  /// Arms [body] of [messageId] as the sole document. Returns `false` when disposed
   /// or no body is registered. Pre-arm failures leave prior state unchanged.
   ///
   /// Clears any existing markdown range so a following programmatic word /
   /// select-all commit starts clean.
-  bool arm(int messageId) {
+  bool arm(int messageId, {ChatTextBody body = ChatTextBody.message}) {
     if (_disposed) return false;
-    final entry = _bodies[messageId];
-    if (entry == null) return false;
+    final document = ChatTextBodyDocument.of(messageId, body);
+    if (!_bodies.containsKey(document)) return false;
     markdownSelection.clear();
-    _subjectId = messageId;
+    _subject = document;
     _active = true;
     _syncArmedDocument();
     return true;
   }
 
-  /// Adopts [messageId] as the **text selection subject** without clearing an
-  /// existing markdown range.
+  /// Adopts [messageId], and [body] of it, as the **text selection subject**
+  /// without clearing an existing markdown range.
   ///
   /// Used when the per-body selection scope creates a non-collapsed range and
   /// the facade must claim that subject (ADR 015). Collapses the document
-  /// registry to [messageId] only. Returns `false` when disposed or no body
+  /// registry to that body only. Returns `false` when disposed or no body
   /// is registered.
-  bool adopt(int messageId) {
+  bool adopt(int messageId, {ChatTextBody body = ChatTextBody.message}) {
     if (_disposed) return false;
-    final entry = _bodies[messageId];
-    if (entry == null) return false;
-    _subjectId = messageId;
+    final document = ChatTextBodyDocument.of(messageId, body);
+    if (!_bodies.containsKey(document)) return false;
+    _subject = document;
     _active = true;
     _syncArmedDocument();
     return true;
@@ -769,7 +825,7 @@ final class ChatTextSelection {
     if (_disposed) return false;
     if (!_active && markdownSelection.selection == null) return false;
     _active = false;
-    _subjectId = null;
+    _subject = null;
     markdownSelection
       ..clear()
       ..setDocuments(const <MarkdownDocumentRef>[]);
@@ -810,7 +866,7 @@ final class ChatTextSelection {
   }
 
   void _syncArmedDocument() {
-    final id = _subjectId;
+    final id = _subject;
     if (!_active || id == null) {
       markdownSelection.setDocuments(const <MarkdownDocumentRef>[]);
       return;
@@ -833,7 +889,7 @@ final class ChatTextSelection {
   /// disposed, or already subject-only.
   bool pruneToArmedSubject() {
     if (_disposed || !_active) return false;
-    final id = _subjectId;
+    final id = _subject;
     if (id == null) return false;
     final docs = markdownSelection.documents;
     if (docs.length == 1 && docs.first.id == id) return false;
@@ -847,7 +903,7 @@ final class ChatTextSelection {
     if (_disposed) return;
     _disposed = true;
     _active = false;
-    _subjectId = null;
+    _subject = null;
     _bodies.clear();
     _nonTextBodies.clear();
     _bodyPaintBoxes.clear();

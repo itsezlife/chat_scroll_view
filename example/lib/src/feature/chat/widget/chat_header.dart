@@ -1,0 +1,913 @@
+import 'dart:async';
+import 'dart:ui' show lerpDouble;
+
+import 'package:chat_scroll_view_example/src/common/l10n/l10n_context.dart';
+import 'package:chat_scroll_view_example/src/common/theme/glass_header_metrics.dart';
+import 'package:chat_scroll_view_example/src/common/widget/glass_header.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/model/chat_moments.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_header_commands.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/model/chat_header_action.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/cap_hit_shake.dart';
+import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_header_motion.dart';
+import 'package:chat_ui/chat_ui.dart'
+    show
+        ChatAvatar,
+        ChatHeaderController,
+        ChatHeaderMode,
+        ChatHeaderState,
+        ConnectionStatusLine;
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:content_model/content_model.dart' show ConnectionStatus;
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/widgets.dart';
+
+/// The chat's header: three floating glass pills over the top of the chat,
+/// back, the middle one and the end one, in each of its modes
+/// ([ChatHeaderMode]).
+///
+/// - **Chat**: the back, the chat's avatar with its title and subtitle (the
+///   subtitle gives way to the connection's status while the app is not
+///   online, [ConnectionStatusLine]) in a pill that takes all the room
+///   between the back and the end pill, and search and more options at the
+///   end. The more-options button opens
+///   [menu] growing out of the end pill ([ChromeMenuAnchor]), on a tap or a
+///   held press that then slides over the rows.
+/// - **Search**: the title fades to 0.95 of its size as the
+///   middle pill stretches over the end pill's room as it narrows away;
+///   [searchField] fades in over the middle pill.
+/// - **Selection**: the back arrow turns into an X, the title fades out as
+///   the count fades in over the middle pill, and the end pill takes the
+///   selection's actions, rising into place, its width following them. An action that comes or goes with the
+///   selection fades, and the others move over it. Leaving, the count and
+///   the actions stay as they were while they fade.
+///
+/// [controller] says which mode shows; the header moves between them.
+///
+/// The back button calls [ChatHeaderCommands.back] in every mode: the host decides what a
+/// back from the header does (ends the selection, ends the search, leaves).
+/// A burst of taps on it acts once, and a back that left the page keeps it
+/// shut ([ChatHeaderController.back]).
+class ChatHeader extends StatefulWidget {
+  /// The header of the chat [title].
+  const ChatHeader({
+    required ChatHeaderController<ChatHeaderAction> this.controller,
+    required this.title,
+    required this.status,
+    required this.chat,
+    this.subtitle,
+    this.subtitleLine,
+    this.commands,
+    this.backInChat = true,
+    this.searchField,
+    this.menu = const [],
+    this.selectionCapHits,
+    this.underStatusBar = true,
+    super.key,
+  }) : preview = false;
+
+  /// The header of a chat shown as a preview: no back, the avatar and the
+  /// title from the start edge, no search and no more options, not under
+  /// the status bar (the card sits below it); a press on the avatar and
+  /// the title opens the chat fully as it lifts (`PeekExpandsOnLift`).
+  const ChatHeader.preview({
+    required this.title,
+    required this.status,
+    required this.chat,
+    this.subtitle,
+    this.subtitleLine,
+    super.key,
+  }) : preview = true,
+       controller = null,
+       commands = null,
+       backInChat = false,
+       searchField = null,
+       menu = const [],
+       selectionCapHits = null,
+       underStatusBar = false;
+
+  /// Key of the avatar and the title, for a test to tap.
+  static const ValueKey<String> titleKey = ValueKey<String>(
+    'chat-header-title',
+  );
+
+  /// Key of the back button, for a test to tap.
+  static const ValueKey<String> backKey = ValueKey<String>('chat-header-back');
+
+  /// The back's glyph: the arrow that turns into the selection's X over
+  /// [ChatHeaderMotion.backMorph].
+  static const ChromeBackGlyph backGlyph = ChromeBackGlyph(
+    motion: ChatHeaderMotion.backMorph,
+  );
+
+  /// Key of the search button.
+  static const ValueKey<String> searchKey = ValueKey<String>(
+    'chat-header-search',
+  );
+
+  /// Key of the more-options button.
+  static const ValueKey<String> menuKey = ValueKey<String>('chat-header-menu');
+
+  /// What the more-options menu's rows measure: the glass menu's, 5 above
+  /// the first row and below the last.
+  static const ChromeMenuStyle menuStyle = ChromeMenuStyle.glass;
+
+  /// Key of the selection's count.
+  static const ValueKey<String> countKey = ValueKey<String>(
+    'chat-header-count',
+  );
+
+  /// Key of the button of the selection's action [id].
+  static ValueKey<String> actionKey(String id) =>
+      ValueKey<String>('chat-header-action-$id');
+
+  /// The mode, the selection shown and the guard on the back; null in a
+  /// preview, which only shows the chat.
+  final ChatHeaderController<ChatHeaderAction>? controller;
+
+  /// The chat's name.
+  final String title;
+
+  /// What the chat says under its name while online (members, presence);
+  /// null for none.
+  final String? subtitle;
+
+  /// The whole subtitle line, the connection status included (a presence
+  /// line), under the header's text style ([DefaultTextStyle]); over
+  /// [subtitle] when given.
+  final Widget? subtitleLine;
+
+  /// The connection status shown (after the platform's grace).
+  final ValueListenable<ConnectionStatus> status;
+
+  /// The chat's id: its avatar is the one its list row shows
+  /// (`ChatAvatar`): its initials on the gradient its id picks, the host's
+  /// picture over them, the bookmark when the host says it is the saved
+  /// chat (`ChatIdentityScope`).
+  final String chat;
+
+  /// What the header's buttons do; no back and no search button when null.
+  final ChatHeaderCommands? commands;
+
+  /// Whether the back button shows in the chat mode (a pushed chat); the
+  /// search and the selection always show theirs.
+  final bool backInChat;
+
+  /// The search field, shown while the search is open; no search button when
+  /// null.
+  final Widget? searchField;
+
+  /// The rows of the more-options menu; no button when empty.
+  final List<ChromeMenuEntry> menu;
+
+  /// Each tick is a selection that could not grow: the count shakes.
+  final ValueListenable<int>? selectionCapHits;
+
+  /// Whether the bar sits under the status bar (its top inset added).
+  final bool underStatusBar;
+
+  /// Whether it is a preview's header ([ChatHeader.preview]).
+  final bool preview;
+
+  @override
+  State<ChatHeader> createState() => _ChatHeaderState();
+}
+
+class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
+  late final AnimationController _$search = _controller(_state.searchOpen);
+  late final AnimationController _$field = _controller(_state.searchOpen);
+  late final AnimationController _$selection = _controller(_state.selecting);
+  late final AnimationController _$rise = _controller(true);
+  late final AnimationController _$end = _controller(true);
+  late double _endFrom = _endTarget;
+  late double _endTo = _endFrom;
+
+  ChatHeaderState<ChatHeaderAction> get _state => _stateOf(widget);
+
+  static ChatHeaderState<ChatHeaderAction> _stateOf(ChatHeader header) =>
+      header.controller?.value ?? const ChatHeaderState();
+
+  AnimationController _controller(bool on) =>
+      AnimationController(vsync: this, value: on ? 1 : 0);
+
+  // What the search button calls; null without one.
+  ChatHeaderCommands? get _searches =>
+      widget.searchField == null ? null : widget.commands;
+
+  int get _chatActionCount =>
+      (_searches == null ? 0 : 1) + (widget.menu.isEmpty ? 0 : 1);
+
+  static double _pillWidthOf(int buttons) => switch (buttons) {
+    0 => 0,
+    1 => GlassHeaderMetrics.pillHeight,
+    _ =>
+      GlassHeaderMetrics.actionExtent * buttons +
+          (GlassHeaderMetrics.pillHeight - GlassHeaderMetrics.actionExtent),
+  };
+
+  double get _endTarget => switch (_state.mode) {
+    ChatHeaderMode.chat => _pillWidthOf(_chatActionCount),
+    ChatHeaderMode.search => 0,
+    ChatHeaderMode.selection => _pillWidthOf(_state.selection.actions.length),
+  };
+
+  double get _endWidth => lerpDouble(
+    _endFrom,
+    _endTo,
+    ChatHeaderMotion.endPillWidth.curve.transform(_$end.value),
+  )!;
+
+  Duration _scaled(MotionSpec spec) =>
+      ChromeMotionScope.of(context).speed.scale(spec.duration);
+
+  void _play(AnimationController controller, MotionSpec spec, bool on) {
+    controller.duration = _scaled(spec);
+    if (on) {
+      unawaited(controller.forward());
+    } else {
+      unawaited(controller.reverse());
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _listenTo(widget.controller);
+  }
+
+  @override
+  void didUpdateWidget(ChatHeader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A preview that became the chat has a controller now.
+    if (!identical(oldWidget.controller, widget.controller)) {
+      _stopListeningTo(oldWidget.controller);
+      _listenTo(widget.controller);
+      _onTransition(_stateOf(oldWidget), _state);
+    }
+    _fitEndPill();
+  }
+
+  void _listenTo(ChatHeaderController<ChatHeaderAction>? controller) =>
+      controller
+        ?..addListener(_onChanged)
+        ..addTransitionListener(_onTransition);
+
+  void _stopListeningTo(ChatHeaderController<ChatHeaderAction>? controller) =>
+      controller
+        ?..removeListener(_onChanged)
+        ..removeTransitionListener(_onTransition);
+
+  void _onChanged() => setState(_fitEndPill);
+
+  void _onTransition(
+    ChatHeaderState<ChatHeaderAction> from,
+    ChatHeaderState<ChatHeaderAction> to,
+  ) {
+    if (from.selecting != to.selecting) {
+      _play(_$selection, ChatHeaderMotion.selection, to.selecting);
+      if (to.selecting) {
+        _$rise.duration = _scaled(ChatHeaderMotion.actionsRise);
+        unawaited(_$rise.forward(from: 0));
+      }
+    }
+    if (from.searchOpen != to.searchOpen) {
+      _play(_$search, ChatHeaderMotion.search, to.searchOpen);
+      _play(_$field, ChatHeaderMotion.searchField, to.searchOpen);
+    }
+  }
+
+  // The end pill's width follows its buttons.
+  void _fitEndPill() {
+    final target = _endTarget;
+    if (target == _endTo) return;
+    _endFrom = _endWidth;
+    _endTo = target;
+    _$end.duration = _scaled(ChatHeaderMotion.endPillWidth);
+    unawaited(_$end.forward(from: 0));
+  }
+
+  @override
+  void dispose() {
+    _stopListeningTo(widget.controller);
+    for (final controller in [_$search, _$field, _$selection, _$rise, _$end]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  void _back() {
+    if (widget.commands case final commands?) {
+      widget.controller?.back(commands.back);
+    }
+  }
+
+  double get _searchFactor =>
+      ChatHeaderMotion.search.curve.transform(_$search.value);
+
+  double get _fieldFactor =>
+      ChatHeaderMotion.searchField.curve.transform(_$field.value);
+
+  double get _selectionFactor =>
+      ChatHeaderMotion.selection.curve.transform(_$selection.value);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(
+      top: widget.underStatusBar ? MediaQuery.viewPaddingOf(context).top : 0,
+    ),
+    child: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: GlassHeaderMetrics.maxTextScale,
+      child: SizedBox(
+        height: GlassHeaderMetrics.barHeight,
+        child: AnimatedBuilder(
+          animation: Listenable.merge([
+            _$search,
+            _$field,
+            _$selection,
+            _$rise,
+            _$end,
+          ]),
+          builder: (context, _) => _bar(context),
+        ),
+      ),
+    ),
+  );
+
+  Widget _bar(BuildContext context) {
+    final l10n = context.l10n;
+    final ChatHeaderState(:mode, :selecting, :searchOpen) = _state;
+    final s = _searchFactor;
+    final a = _selectionFactor;
+    final field = _fieldFactor;
+    final hasBack = widget.commands != null;
+    final backPresence = !hasBack
+        ? 0.0
+        : widget.backInChat
+        ? 1.0
+        : (s > a ? s : a);
+    final titleShown = (1 - s) * (1 - a);
+    return CustomMultiChildLayout(
+      delegate: _ChatHeaderLayout(
+        backPresence: backPresence,
+        endWidth: _endWidth,
+        textDirection: Directionality.of(context),
+      ),
+      children: [
+        LayoutId(
+          id: _Slot.back,
+          child: hasBack && backPresence > 0
+              ? GlassSurface(
+                  material: GlassMaterial.header,
+                  cornerRadius: GlassHeaderMetrics.pillHeight / 2,
+                  opacity: backPresence,
+                  child: IgnorePointer(
+                    ignoring: backPresence < 0.5,
+                    child: GlassHeaderButton(
+                      key: ChatHeader.backKey,
+                      label: switch (mode) {
+                        ChatHeaderMode.selection => l10n.actionClearSelection,
+                        ChatHeaderMode.search => l10n.actionCloseSearch,
+                        ChatHeaderMode.chat => l10n.actionBack,
+                      },
+                      lone: true,
+                      icon: AnimatedChromeGlyph(
+                        glyph: ChatHeader.backGlyph,
+                        state: selecting
+                            ? ChromeBackGlyphState.close
+                            : ChromeBackGlyphState.back,
+                      ),
+                      onPressed: _back,
+                    ),
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
+        LayoutId(
+          id: _Slot.middle,
+          child: const GlassSurface(
+            material: GlassMaterial.header,
+            cornerRadius: GlassHeaderMetrics.pillHeight / 2,
+            child: SizedBox.expand(),
+          ),
+        ),
+        LayoutId(
+          id: _Slot.title,
+          child: IgnorePointer(
+            ignoring: mode != ChatHeaderMode.chat,
+            child: Opacity(
+              opacity: titleShown,
+              child: Transform.scale(
+                scale: lerpDouble(
+                  ChatHeaderMotion.titleFadeScale,
+                  1,
+                  titleShown,
+                ),
+                alignment: AlignmentDirectional.centerStart,
+                // In a preview a press on the title opens the chat fully
+                // as it lifts, held or moved, and is not the title's.
+                child: PeekExpandsOnLift(
+                  enabled: widget.preview,
+                  // Opaque: the gaps around the title are the pill's too, so
+                  // a press on one is not the messages' below it.
+                  child: Listener(
+                    key: ChatHeader.titleKey,
+                    behavior: HitTestBehavior.opaque,
+                    child: _ChatTitle(
+                      title: widget.title,
+                      subtitle: widget.subtitle,
+                      subtitleLine: widget.subtitleLine,
+                      status: widget.status,
+                      chat: widget.chat,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        LayoutId(
+          id: _Slot.count,
+          child: a == 0 ? const SizedBox.shrink() : _countOf(context, a),
+        ),
+        LayoutId(
+          id: _Slot.field,
+          child: switch (widget.searchField) {
+            final searchField? when field > 0 || searchOpen => IgnorePointer(
+              ignoring: mode != ChatHeaderMode.search,
+              child: Opacity(opacity: field, child: searchField),
+            ),
+            _ => const SizedBox.shrink(),
+          },
+        ),
+        LayoutId(id: _Slot.end, child: _endPill(context, mode, a, field)),
+      ],
+    );
+  }
+
+  Widget _countOf(BuildContext context, double shown) {
+    final palette = ChromeThemeScope.paletteOf(context);
+    final text = context.l10n.chatMessagesSelected(_state.selection.count);
+    final count = ChromeRollingText(
+      key: ChatHeader.countKey,
+      text: text,
+      motion: ChatHeaderMotion.countRoll,
+      split: ChromeRollingSplit.words,
+      // Laid out at a fixed width and faded where the room ends, so a long
+      // count fades out rather than showing an ellipsis at the edge.
+      layoutWidth: ChatHeaderMotion.countLayoutWidth,
+      fadeOverflow: true,
+      style: ChromeTypography.of(context).copyWith(
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        color: palette.onSurface,
+      ),
+    );
+    return Opacity(
+      opacity: shown,
+      child: switch (widget.selectionCapHits) {
+        final hits? => CapHitShake(
+          hits: hits,
+          onHit: () => ChromeCues.play(ChatMoments.selectionFull),
+          child: count,
+        ),
+        null => count,
+      },
+    );
+  }
+
+  Widget _chatActions({required bool interactive}) {
+    final count = _chatActionCount;
+    final lone = count == 1;
+    final buttons = [
+      if (_searches case final commands?)
+        GlassHeaderButton(
+          key: interactive ? ChatHeader.searchKey : null,
+          label: context.l10n.actionSearch,
+          lone: lone,
+          icon: const ChromeIcon(ChromeIconId.search),
+          onPressed: commands.openSearch,
+        ),
+      if (widget.menu.isNotEmpty)
+        ChromeMenuTrigger(
+          child: Builder(
+            builder: (context) => GlassHeaderButton(
+              key: interactive ? ChatHeader.menuKey : null,
+              label: context.l10n.actionMoreOptions,
+              lone: lone,
+              icon: const ChromeIcon(ChromeIconId.more),
+              onPressed: () => unawaited(ChromeMenuAnchor.of(context).open()),
+            ),
+          ),
+        ),
+    ];
+    return _EndRow(children: buttons);
+  }
+
+  Widget _endPill(
+    BuildContext context,
+    ChatHeaderMode mode,
+    double selection,
+    double field,
+  ) {
+    final width = _endWidth;
+    final presence = (width / GlassHeaderMetrics.pillHeight).clamp(0.0, 1.0);
+    final rise = lerpDouble(
+      ChatHeaderMotion.actionsRiseFrom,
+      1,
+      ChatHeaderMotion.actionsRise.curve.transform(_$rise.value),
+    )!;
+    final chatShown = (1 - selection) * (1 - field);
+    final pill = GlassSurface(
+      material: GlassMaterial.header,
+      cornerRadius: GlassHeaderMetrics.pillHeight / 2,
+      opacity: presence,
+      child: ClipRect(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (chatShown > 0)
+              IgnorePointer(
+                ignoring: mode != ChatHeaderMode.chat,
+                child: Opacity(
+                  opacity: chatShown,
+                  child: _chatActions(interactive: true),
+                ),
+              ),
+            if (selection > 0)
+              IgnorePointer(
+                ignoring: mode != ChatHeaderMode.selection,
+                child: Opacity(
+                  opacity: selection,
+                  child: Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.diagonal3Values(1, rise, 1),
+                    child: _SelectionActions(
+                      key: ValueKey<int>(_state.selection.run),
+                      actions: _state.selection.actions,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (widget.menu.isEmpty) return pill;
+    return ChromeMenuAnchor(
+      entries: () => widget.menu,
+      onOpenChanged: (open) => widget.commands?.onMenu(open: open),
+      dismissLabel: context.l10n.actionCloseMenu,
+      look: GlassMenuLook(
+        // The menu grows out of the end pill in the header's colours,
+        // keeping the menu's own shape and frost.
+        anchorMaterial: GlassMaterial.header,
+        material: GlassMaterial.menu.copyWith(colorRole: GlassColorRole.header),
+        style: ChatHeader.menuStyle,
+        content: SizedBox(
+          width: width,
+          height: GlassHeaderMetrics.pillHeight,
+          child: _chatActions(interactive: false),
+        ),
+      ),
+      child: pill,
+    );
+  }
+}
+
+enum _Slot { back, middle, title, count, field, end }
+
+/// The bar's pills: the back at the start edge, the end pill at the other,
+/// [endWidth] wide (round below a pill's height, fading), and the middle
+/// one between, over all the room left. The count and the search field sit over the middle pill.
+class _ChatHeaderLayout extends MultiChildLayoutDelegate {
+  _ChatHeaderLayout({
+    required this.backPresence,
+    required this.endWidth,
+    required this.textDirection,
+  });
+
+  final TextDirection textDirection;
+  final double backPresence;
+  final double endWidth;
+
+  /// The count's start inside the middle pill.
+  static const double countInset = 17;
+
+  /// The search field's start inside the middle pill.
+  static const double fieldInset = 16;
+
+  @override
+  void performLayout(Size size) {
+    const edge = GlassHeaderMetrics.edgeInset;
+    const gap = GlassHeaderMetrics.pillGap;
+    const pill = GlassHeaderMetrics.pillHeight;
+    final top = (size.height - pill) / 2;
+    final rtl = textDirection == TextDirection.rtl;
+    double x(double start, double width) =>
+        rtl ? size.width - start - width : start;
+
+    layoutChild(_Slot.back, BoxConstraints.tight(const Size(pill, pill)));
+    positionChild(_Slot.back, Offset(x(edge, pill), top));
+
+    final endPresence = (endWidth / pill).clamp(0.0, 1.0);
+    final endPainted = endWidth < pill ? pill : endWidth;
+    final start = edge + (pill + gap) * backPresence;
+    final end = size.width - edge - endWidth - gap * endPresence;
+    final room = (end - start).clamp(0.0, double.infinity);
+
+    final title = layoutChild(
+      _Slot.title,
+      BoxConstraints(minWidth: room, maxWidth: room, maxHeight: pill),
+    );
+    positionChild(
+      _Slot.title,
+      Offset(x(start, title.width), top + (pill - title.height) / 2),
+    );
+
+    layoutChild(_Slot.middle, BoxConstraints.tight(Size(room, pill)));
+    positionChild(_Slot.middle, Offset(x(start, room), top));
+
+    final count = layoutChild(
+      _Slot.count,
+      BoxConstraints(
+        maxWidth: (room - countInset - 8).clamp(0.0, double.infinity),
+        maxHeight: pill,
+      ),
+    );
+    positionChild(
+      _Slot.count,
+      Offset(
+        x(start + countInset, count.width),
+        top + (pill - count.height) / 2,
+      ),
+    );
+
+    final fieldWidth = (room - fieldInset).clamp(0.0, double.infinity);
+    layoutChild(_Slot.field, BoxConstraints.tight(Size(fieldWidth, pill)));
+    positionChild(_Slot.field, Offset(x(start + fieldInset, fieldWidth), top));
+
+    layoutChild(_Slot.end, BoxConstraints.tight(Size(endPainted, pill)));
+    positionChild(
+      _Slot.end,
+      Offset(x(size.width - edge - endPainted, endPainted), top),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_ChatHeaderLayout oldDelegate) =>
+      oldDelegate.textDirection != textDirection ||
+      oldDelegate.backPresence != backPresence ||
+      oldDelegate.endWidth != endWidth;
+}
+
+/// The end pill's buttons, against its end edge: one is centred in the
+/// round pill, several sit [GlassHeaderMetrics.actionExtent] apart, inset by
+/// what makes the end ones as round as the lone one.
+class _EndRow extends StatelessWidget {
+  const _EndRow({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  // Unconstrained across: while the pill narrows (into the search, or for
+  // an action that goes) the row keeps its width and the pill clips it.
+  Widget build(BuildContext context) => OverflowBox(
+    alignment: AlignmentDirectional.centerEnd,
+    minWidth: 0,
+    maxWidth: double.infinity,
+    child: Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: children.length <= 1
+            ? 0
+            : (GlassHeaderMetrics.pillHeight -
+                      GlassHeaderMetrics.actionExtent) /
+                  2,
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: children),
+    ),
+  );
+}
+
+/// The selection's actions, against the end pill's end edge. Those given
+/// first show at once; an action that comes later moves the others aside,
+/// then fades in, and one that goes fades out, then the others close up
+/// over it ([ChatHeaderActionChange]).
+class _SelectionActions extends StatefulWidget {
+  const _SelectionActions({required this.actions, super.key});
+
+  final List<ChatHeaderAction> actions;
+
+  @override
+  State<_SelectionActions> createState() => _SelectionActionsState();
+}
+
+final class _Slotted {
+  _Slotted(this.action, this.change, {required this.coming});
+
+  ChatHeaderAction action;
+  final AnimationController change;
+  bool coming;
+}
+
+class _SelectionActionsState extends State<_SelectionActions>
+    with TickerProviderStateMixin {
+  late final List<_Slotted> _$slots = [
+    for (final action in widget.actions)
+      _Slotted(
+        action,
+        AnimationController(vsync: this, value: 1),
+        coming: true,
+      ),
+  ];
+
+  @override
+  void didUpdateWidget(_SelectionActions oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final ids = {for (final action in widget.actions) action.id};
+    final span = ChromeMotionScope.of(
+      context,
+    ).speed.scale(ChatHeaderActionChange.span);
+    // Going: in place, until their change ends.
+    for (final slot in _$slots) {
+      if (!ids.contains(slot.action.id) && slot.coming) {
+        slot.coming = false;
+        _run(slot, span);
+      }
+    }
+    // Staying (with their latest callbacks) and coming, in the new order,
+    // each after the slot of the action before it.
+    var at = 0;
+    for (final action in widget.actions) {
+      final index = _$slots.indexWhere((slot) => slot.action.id == action.id);
+      if (index >= 0) {
+        final slot = _$slots[index]..action = action;
+        if (!slot.coming) {
+          slot.coming = true;
+          _run(slot, span);
+        }
+        at = index + 1;
+      } else {
+        final slot = _Slotted(
+          action,
+          AnimationController(vsync: this),
+          coming: true,
+        );
+        _$slots.insert(at, slot);
+        at++;
+        _run(slot, span);
+      }
+    }
+  }
+
+  void _run(_Slotted slot, Duration span) {
+    slot.change
+      ..duration = span
+      ..stop();
+    unawaited(
+      slot.change.forward(from: 0).whenComplete(() {
+        if (!mounted || slot.coming) return;
+        setState(() {
+          _$slots.remove(slot);
+          slot.change.dispose();
+        });
+      }),
+    );
+  }
+
+  @override
+  void dispose() {
+    for (final slot in _$slots) {
+      slot.change.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: Listenable.merge([for (final slot in _$slots) slot.change]),
+    builder: (context, _) => _EndRow(
+      children: [
+        for (final slot in _$slots)
+          _slot(
+            slot,
+            slot.coming
+                ? ChatHeaderActionChange.coming(slot.change.value)
+                : ChatHeaderActionChange.going(slot.change.value),
+          ),
+      ],
+    ),
+  );
+
+  Widget _slot(_Slotted slot, ChatHeaderActionChange change) => SizedBox(
+    width: GlassHeaderMetrics.actionExtent * change.room,
+    child: OverflowBox(
+      minWidth: GlassHeaderMetrics.actionExtent,
+      maxWidth: GlassHeaderMetrics.actionExtent,
+      child: IgnorePointer(
+        ignoring: !slot.coming,
+        child: Opacity(
+          opacity: change.opacity,
+          child: GlassHeaderButton(
+            key: ChatHeader.actionKey(slot.action.id),
+            label: slot.action.label,
+            icon: slot.action.icon,
+            onPressed: slot.action.onPressed,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The avatar, the title and the subtitle in the middle pill.
+class _ChatTitle extends StatelessWidget {
+  const _ChatTitle({
+    required this.title,
+    required this.subtitle,
+    required this.subtitleLine,
+    required this.status,
+    required this.chat,
+  });
+
+  /// The avatar's diameter, 2 in from the pill's edge.
+  static const double avatarSize = 42;
+
+  /// From the avatar's end to the title.
+  static const double titleGap = 8;
+
+  /// After the title, to the pill's end.
+  static const double endInset = 16;
+
+  static const double titleSize = 17.5;
+  static const double subtitleSize = 13.5;
+
+  final String title;
+  final String? subtitle;
+  final Widget? subtitleLine;
+  final ValueListenable<ConnectionStatus> status;
+  final String chat;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ChromeThemeScope.paletteOf(context);
+    final base = ChromeTypography.of(context);
+    final subtitleStyle = base.copyWith(
+      fontSize: subtitleSize,
+      color: palette.onSurfaceMuted,
+      height: 1.2,
+    );
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 2, end: endInset),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ExcludeSemantics(
+            child: ChatAvatar(
+              chat: chat,
+              title: title,
+              size: avatarSize,
+              savedIconSize: ChatAvatar.headerSavedIconSize,
+            ),
+          ),
+          const SizedBox(width: titleGap),
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: base.copyWith(
+                    fontSize: titleSize,
+                    fontWeight: FontWeight.w600,
+                    color: palette.onSurface,
+                    height: 1.2,
+                  ),
+                ),
+                if (subtitleLine case final line?)
+                  DefaultTextStyle(style: subtitleStyle, child: line)
+                else
+                  ConnectionStatusLine(
+                    status: status,
+                    style: subtitleStyle,
+                    child: switch (subtitle) {
+                      final text? => Text(
+                        text,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: subtitleStyle,
+                      ),
+                      null => const SizedBox.shrink(),
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

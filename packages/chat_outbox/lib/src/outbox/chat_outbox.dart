@@ -26,6 +26,7 @@ import 'package:chat_outbox/src/outbox/outgoing_position_store.dart';
 import 'package:chat_outbox/src/outbox/outgoing_retry.dart';
 import 'package:chat_outbox/src/send/outgoing_message_sender.dart';
 import 'package:chat_outbox/src/send/outgoing_send_item.dart';
+import 'package:chat_outbox/src/send/outgoing_take.dart';
 import 'package:chat_outbox/src/send/send_check.dart';
 import 'package:chat_outbox/src/transfers/outbox_transfers.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
@@ -235,7 +236,9 @@ final class ChatOutbox<M> {
       '${tagPrefixOf(chatId)}$clientMessageId';
 
   /// The tag prefix every publish job of [chatId] starts with.
-  static String tagPrefixOf(ChatId chatId) => 'chat:$chatId:';
+  static String tagPrefixOf(ChatId chatId) => '$_tagRoot$chatId:';
+
+  static const String _tagRoot = 'chat:';
 
   /// Whether a message whose job the system's end of the transfer envelope
   /// paused is deleted rather than kept sending; see [ChatOutbox.new].
@@ -391,6 +394,13 @@ final class ChatOutbox<M> {
   /// not show. The outbox keys them by the items' `MediaItemId`s and hands
   /// each out once through [takeSendOrigin].
   ///
+  /// With [ahead] the chat may still be on its way in: until its restore
+  /// ([pendingFor]) is through, the send makes its job and no row, and the
+  /// answered message stands at position 0. The restore places it, after what
+  /// an earlier run left and in the order sent, and its sender call waits for
+  /// that. Once the chat is restored [ahead] changes nothing. Without it a
+  /// send needs the chat's id strategy, and so its messages.
+  ///
   /// Reports `refusedBeforeJob`, or `accepted`, `jobCreated`,
   /// `positionAllocated` and, with [origins], `sendOriginStored`. Throws an [ArgumentError] when
   /// [itemIds] or [origins] does not give one entry per item, whatever the
@@ -404,6 +414,7 @@ final class ChatOutbox<M> {
     List<MediaItemId>? itemIds,
     List<Rect?>? origins,
     OutgoingSendItemResolver? itemOf,
+    bool ahead = false,
   }) {
     _checkNotDisposed();
     _projection.origins.expire(_now());
@@ -426,6 +437,124 @@ final class ChatOutbox<M> {
         'One origin (or null) per item: the send has ${items.length}.',
       );
     }
+    final clientMessageId = _nextClientMessageId(chatId);
+    if (_refusalOf(
+          chatId,
+          (capabilities, {required now, required inFlight}) =>
+              SendCheck.of(send, capabilities, now: now, inFlight: inFlight),
+        )
+        case final refusal?) {
+      _refuse(
+        chatId,
+        refusal,
+        ChatCorrelation(chatId: chatId, clientMessageId: clientMessageId),
+      );
+      return null;
+    }
+    final form = switch (send) {
+      PlannedSend$Single(:final form) || PlannedSend$Group(:final form) => form,
+      PlannedSend$Text() => SendForm.media,
+    };
+    final resolve = itemOf ?? _itemOf;
+    return _accept(
+      chatId,
+      clientMessageId,
+      kind: switch (send) {
+        PlannedSend$Text() => 'text',
+        PlannedSend$Single() => 'single',
+        PlannedSend$Group() => 'group',
+      },
+      sendItems: [for (final item in items) resolve(item, form)],
+      itemIds: itemIds,
+      payload: (_) => payload,
+      hasText: _hasTextOf(send),
+      origins: origins,
+      ahead: ahead,
+    );
+  }
+
+  /// Sends the recording [take] to [chatId] as one message: one publish job
+  /// with one item, and one row.
+  ///
+  /// [payload] makes the host's model around the take's media item, which
+  /// has the id and the local key the job and the row's cells know it by.
+  /// [itemOf] answers its keys and its source, as the outbox's resolver does
+  /// for an attach item. [itemId] is the item's id when the host gives its
+  /// own.
+  ///
+  /// Slow mode and the chat's file size limit are checked as for [send];
+  /// answers null when they refuse the take. Whether the chat takes voice
+  /// messages or round videos at all is asked before the recording starts.
+  ///
+  /// A take whose file still grows ([OutgoingTakeFile.growing]) uploads
+  /// nothing through the engine: the host's sender gets the file in
+  /// [OutgoingSendRequest.growing] and answers once it has sent all of it.
+  /// The chat's later messages wait for that answer.
+  ///
+  /// [origin] is the take's send origin: where in the window the control that
+  /// recorded it lets it go. The row asks for it as for an attach item's, with
+  /// [takeSendOrigin]. [ahead] is [send]'s.
+  OutgoingMessage? sendTake(
+    ChatId chatId,
+    OutgoingTake take, {
+    required M Function(MediaItem item) payload,
+    required OutgoingTakeResolver itemOf,
+    MediaItemId? itemId,
+    Rect? origin,
+    bool ahead = false,
+  }) {
+    _checkNotDisposed();
+    _projection.origins.expire(_now());
+    final clientMessageId = _nextClientMessageId(chatId);
+    if (_refusalOf(
+          chatId,
+          (capabilities, {required now, required inFlight}) => SendCheck.ofTake(
+            take,
+            capabilities,
+            now: now,
+            inFlight: inFlight,
+          ),
+        )
+        case final refusal?) {
+      _refuse(
+        chatId,
+        refusal,
+        ChatCorrelation(chatId: chatId, clientMessageId: clientMessageId),
+      );
+      return null;
+    }
+    final item = itemOf(take);
+    final growing = switch (take.file) {
+      final OutgoingTakeFile$Growing file => file,
+      OutgoingTakeFile$Finished() => null,
+    };
+    return _accept(
+      chatId,
+      clientMessageId,
+      kind: take.kind.value,
+      sendItems: [
+        if (growing == null)
+          item
+        else
+          // Nothing for the engine to upload: the sender reads the file.
+          OutgoingSendItem(
+            localKey: item.localKey,
+            mediaKey: item.mediaKey,
+            source: const PublishSource.remote(),
+            fileName: item.fileName,
+          ),
+      ],
+      itemIds: itemId == null ? null : [itemId],
+      payload: (ids) => payload(take.itemOf(ids.single, item.localKey)),
+      hasText: false,
+      growing: growing,
+      origins: origin == null ? null : [origin],
+      ahead: ahead,
+    );
+  }
+
+  /// A new client message id for a message of [chatId].
+  ClientMessageId _nextClientMessageId(ChatId chatId) {
     final clientMessageId = _issueClientMessageId();
     if (_$cancelsAccepted.containsKey(((chatId, clientMessageId), null))) {
       // A cancelled message's id stays its own: reusing it would match the
@@ -435,41 +564,49 @@ final class ChatOutbox<M> {
         'message cancelled; an id is never reused.',
       );
     }
+    return clientMessageId;
+  }
+
+  /// Makes the one job and the one row of an accepted message; the row waits
+  /// for the chat's restore when sent [ahead] of it. [growing] is the file of
+  /// its only item, when it is still being written.
+  OutgoingMessage _accept(
+    ChatId chatId,
+    ClientMessageId clientMessageId, {
+    required String kind,
+    required List<OutgoingSendItem> sendItems,
+    required List<MediaItemId>? itemIds,
+    required M Function(List<MediaItemId> ids) payload,
+    required bool hasText,
+    List<Rect?>? origins,
+    OutgoingTakeFile$Growing? growing,
+    bool ahead = false,
+  }) {
+    final waits = ahead && !_$restoredChats.contains(chatId);
     final correlation = ChatCorrelation(
       chatId: chatId,
       clientMessageId: clientMessageId,
     );
-    if (_refusalOf(chatId, send) case final refusal?) {
-      _refuse(chatId, refusal, correlation);
-      return null;
-    }
     final ids =
         itemIds ??
         [
-          for (var index = 0; index < items.length; index++)
+          for (var index = 0; index < sendItems.length; index++)
             MediaItemId('$clientMessageId:$index'),
         ];
-    final form = switch (send) {
-      PlannedSend$Single(:final form) || PlannedSend$Group(:final form) => form,
-      PlannedSend$Text() => SendForm.media,
-    };
-    final resolve = itemOf ?? _itemOf;
-    final sendItems = [for (final item in items) resolve(item, form)];
-    final strategy = idStrategy(chatId);
+    final model = payload(ids);
+    // Before the job: a strategy that cannot be made leaves no job behind.
+    final strategy = waits ? null : idStrategy(chatId);
     ChatDiagnostics.current.emit(
       ChatEventLevel.info,
       ChatEventCategory.outbox,
       OutboxOp.accepted,
       correlation: correlation,
       fields: () => {
-        'kind': switch (send) {
-          PlannedSend$Text() => 'text',
-          PlannedSend$Single() => 'single',
-          PlannedSend$Group() => 'group',
-        },
-        'items': items.length,
+        'kind': kind,
+        'items': sendItems.length,
+        if (growing != null) 'growing': true,
         'idsIssuedBy': itemIds == null ? 'outbox' : 'host',
-        'strategy': strategy.name,
+        'strategy': strategy?.name ?? 'waits',
       },
     );
     final request = PublishRequest(
@@ -484,51 +621,86 @@ final class ChatOutbox<M> {
             fileName: item.fileName,
           ),
       ],
-      payload: _codec.encode(payload),
+      payload: _codec.encode(model),
       publisher: publisherId,
       idempotencyKey: clientMessageId,
       // No ordering group: a message publishes once it is ready, so a text
       // does not wait for an earlier message's uploads. The chat publisher
       // keeps the sender calls of a chat in that order, one at a time.
     );
-    final jobId = _transfers.publish(request);
+    if (growing != null) {
+      _projection.putGrowing(chatId, clientMessageId, {ids.single: growing});
+    }
+    final PublishJobId jobId;
+    try {
+      jobId = _transfers.publish(request);
+    } on Object {
+      _projection.dropGrowing(chatId, clientMessageId);
+      rethrow;
+    }
     _reportJobCreated(request, correlation, jobId);
-    OutgoingMessage at(int position) => OutgoingMessage(
-      chatId: chatId,
-      clientMessageId: clientMessageId,
-      position: position,
-      status: _firstStatusOf(request),
-      payload: request.payload,
-      items: [
-        for (final (index, item) in sendItems.indexed)
-          OutgoingItem(id: ids[index], localKey: item.localKey),
-      ],
+    final accepted = _Accepted<M>(
+      message: OutgoingMessage(
+        chatId: chatId,
+        clientMessageId: clientMessageId,
+        position: 0,
+        status: _firstStatusOf(request),
+        payload: request.payload,
+        items: [
+          for (final (index, item) in sendItems.indexed)
+            OutgoingItem(id: ids[index], localKey: item.localKey),
+        ],
+      ),
+      model: model,
+      jobId: jobId,
+      hasText: hasText,
+      mediaKeys: [for (final item in sendItems) item.mediaKey],
+      // A row placed later is no flight's end.
+      origins: waits ? null : origins,
     );
+    _$accepted++;
+    if (waits) {
+      (_$ahead[chatId] ??= []).add(accepted);
+      _syncInFlight(chatId);
+      return accepted.message;
+    }
+    final message = _placeRow(accepted, fresh: true);
+    _watch(chatId);
+    _syncInFlight(chatId);
+    return message;
+  }
+
+  /// The messages sent ahead of their chat's restore, in the order sent,
+  /// until it places their rows.
+  final Map<ChatId, List<_Accepted<M>>> _$ahead = {};
+
+  /// Puts the row of an [accepted] message at the end of its chat.
+  OutgoingMessage _placeRow(_Accepted<M> accepted, {required bool fresh}) {
+    final _Accepted(:model, :jobId, :origins) = accepted;
+    final OutgoingMessage(:chatId, :clientMessageId) = accepted.message;
     final int position;
     try {
-      position = strategy.allocate(
+      position = idStrategy(chatId).allocate(
         clientMessageId,
-        (position) => _rowOf(at(position), payload),
+        (position) => _rowOf(accepted.message.withPosition(position), model),
       );
     } on Object {
       // The host's row builder (or its data source) threw, so no row holds
       // the message: a job left behind would wait at publish for a message
       // that never comes, holding the chat's line of sender calls behind it.
       _transfers.cancel(jobId);
+      _projection.dropGrowing(chatId, clientMessageId);
       rethrow;
     }
-    final message = at(position);
+    final message = accepted.message.withPosition(position);
     _projection
-      ..put(message, fresh: true, job: OutboxJobView(jobId))
+      ..put(message, fresh: fresh, job: OutboxJobView(jobId))
       ..putSendFacts(
         message,
-        hasText: _hasTextOf(send),
-        mediaKeys: [for (final item in sendItems) item.mediaKey],
+        hasText: accepted.hasText,
+        mediaKeys: accepted.mediaKeys,
       );
     if (origins != null) _storeOrigins(message, origins);
-    _$accepted++;
-    _watch(chatId);
-    _syncInFlight(chatId);
     return message;
   }
 
@@ -622,15 +794,40 @@ final class ChatOutbox<M> {
   OutgoingIdStrategy idStrategy(ChatId chatId) =>
       _$strategies.putIfAbsent(chatId, () => _makeIdStrategy(chatId));
 
-  SendRefusal? _refusalOf(ChatId chatId, PlannedSend send) {
+  SendRefusal? _refusalOf(
+    ChatId chatId,
+    SendRefusal? Function(
+      ChatCapabilities capabilities, {
+      required DateTime now,
+      required bool inFlight,
+    })
+    check,
+  ) {
     final capabilities = _capabilitiesOf?.call(chatId)?.value;
     if (capabilities == null) return null;
-    return SendCheck.of(
-      send,
-      capabilities,
-      now: _now(),
-      inFlight: _projection.hasInFlight(chatId),
-    );
+    return check(capabilities, now: _now(), inFlight: _hasInFlight(chatId));
+  }
+
+  // A message sent ahead is on its way, with no row to say so yet.
+  bool _hasInFlight(ChatId chatId) =>
+      _$ahead.containsKey(chatId) || _projection.hasInFlight(chatId);
+
+  /// Whether an edit of a message of [chatId] may bring [item], sent in
+  /// [form]: a refusal by the chat's limits (an item over the file size)
+  /// is reported and heard by `onDenied`, as a send's is. Slow mode does not
+  /// count edits. The host asks it before `ChatEdits.edit`, which asks
+  /// nothing.
+  bool acceptsEditItem(
+    ChatId chatId,
+    AttachItem item, {
+    SendForm form = SendForm.media,
+  }) {
+    final capabilities = _capabilitiesOf?.call(chatId)?.value;
+    if (capabilities == null) return true;
+    final refusal = SendCheck.ofEdit(item, form, capabilities);
+    if (refusal == null) return true;
+    _refuse(chatId, refusal, ChatCorrelation(chatId: chatId));
+    return false;
   }
 
   /// Refuses a send, or a [retry] of a failed message, for [refusal]:
@@ -1353,12 +1550,14 @@ final class ChatOutbox<M> {
   /// [codec] turns the host's edit model [E] into bytes, and [fold] applies
   /// an edit to a message model, for an edit of a message the server has
   /// not heard of yet ([rewrite]). [onSettled] hears how each pending edit
-  /// ended. Call once per host; register the host's edit sender on the
-  /// answer.
+  /// ended, and [onLetGo] which version of a message nothing needs any more,
+  /// so the host lets go of its files. Call once per host; register the
+  /// host's edit sender on the answer.
   ChatEdits<E> edits<E>({
     required OutgoingPayloadCodec<E> codec,
     required M Function(M payload, E edit) fold,
     required void Function(EditSettlement<E> settlement) onSettled,
+    void Function(EditLetGo<E> letGo)? onLetGo,
     EditId Function()? editIds,
   }) {
     _checkNotDisposed();
@@ -1366,6 +1565,7 @@ final class ChatOutbox<M> {
       transfers: _transfers,
       codec: codec,
       onSettled: onSettled,
+      onLetGo: onLetGo,
       editIds: editIds,
       rewrite: (chatId, clientMessageId, edit) =>
           rewrite(chatId, clientMessageId, (payload) => fold(payload, edit)),
@@ -1445,7 +1645,8 @@ final class ChatOutbox<M> {
   /// client message id is left alone.
   ///
   /// The host's duty: call it for a chat before the chat's first send in
-  /// this run, so the restored rows sit above the new ones; and for every
+  /// this run (but for one sent `ahead`, which it places after the restored
+  /// ones), so the restored rows sit above the new ones; and for every
   /// chat it may hold messages of, since a job whose chat is not restored
   /// waits at its publish stage until it is. Reports `restored`,
   /// `positionAllocated` per message, `payloadDecodeFailed` and
@@ -1477,6 +1678,55 @@ final class ChatOutbox<M> {
     OutgoingStatus$Failed() => true,
     OutgoingStatus$Sent() || OutgoingStatus$Cancelled() => false,
   };
+
+  /// The outgoing messages of every chat as they stand now and at each
+  /// change, in creation order: from the send on, and after a restart before
+  /// [pendingFor] ran for their chats.
+  ///
+  /// | A message | Here |
+  /// | --- | --- |
+  /// | sent, its job waiting, moving on, failed or retried | with that status |
+  /// | the server accepted it | `sent`, while the engine keeps its job |
+  /// | cancelled or deleted | gone |
+  ///
+  /// It is what a chat list follows to show a chat's newest message before
+  /// the server has it; [ChatOutbox.new]'s `onStatusChanged` hears neither of
+  /// a send nor of a cancel. A message of a chat not restored yet stands at
+  /// position 0, and its items are left out: only [pendingFor] places it.
+  Stream<List<OutgoingMessage>> watchOutgoing() => _transfers
+      .watchJobs(
+        const PublishJobFilter(tagPrefix: _tagRoot, publisher: publisherId),
+      )
+      .map(
+        (jobs) => [
+          for (final job in [...jobs]..sort(_byCreation)) ?_outgoingOf(job),
+        ],
+      );
+
+  OutgoingMessage? _outgoingOf(PublishJobSnapshot job) {
+    final tag = job.tag;
+    if (tag == null) return null;
+    // A client message id never holds `:`; a chat's id may.
+    final end = tag.lastIndexOf(':');
+    if (end <= _tagRoot.length || end == tag.length - 1) return null;
+    final chatId = ChatId(tag.substring(_tagRoot.length, end));
+    final clientMessageId = ClientMessageId(tag.substring(end + 1));
+    if (_projection.lookup(chatId, clientMessageId) case final held?) {
+      return held.status is OutgoingStatus$Sent ||
+              _projection.isUndecodable(chatId, clientMessageId)
+          ? held
+          : held.withStatus(JobProjection.of(job, held.status).status);
+    }
+    final payload = _transfers.payloadOf(job.id);
+    if (payload == null) return null;
+    return OutgoingMessage(
+      chatId: chatId,
+      clientMessageId: clientMessageId,
+      position: 0,
+      status: JobProjection.of(job, const OutgoingStatus.publishing()).status,
+      payload: payload,
+    );
+  }
 
   Future<void> _restore(ChatId chatId) async {
     final jobs = await _transfers
@@ -1510,8 +1760,14 @@ final class ChatOutbox<M> {
         continue;
       }
       if (job.state case PublishJobState$Completed()) continue;
-      // A message this run sent is already here.
-      if (_projection.lookup(chatId, clientMessageId) != null) continue;
+      // A message this run sent is already here, or waits below.
+      if (_projection.lookup(chatId, clientMessageId) != null ||
+          (_$ahead[chatId]?.any(
+                (sent) => sent.message.clientMessageId == clientMessageId,
+              ) ??
+              false)) {
+        continue;
+      }
       final restored = _restoredOf(chatId, clientMessageId, job);
       if (restored == null) continue;
       rows.add(restored);
@@ -1576,17 +1832,32 @@ final class ChatOutbox<M> {
         'awaitingPublisher': awaitingPublisher,
       },
     );
+    final placed = [
+      for (final restored in rows) restored.message.clientMessageId,
+    ];
+    // From here on nothing waits: a send made meanwhile is among these.
+    for (final sent in [...?_$ahead[chatId]]) {
+      _takeAhead(chatId);
+      _placeRow(sent, fresh: false);
+      placed.add(sent.message.clientMessageId);
+    }
     _persistHeld(chatId);
     _watch(chatId);
     _syncInFlight(chatId);
-    for (final restored in rows) {
-      final clientMessageId = restored.message.clientMessageId;
+    for (final clientMessageId in placed) {
       _$restoreWaiters
           .remove(clientMessageId)
           ?.complete(_projection.lookup(chatId, clientMessageId));
     }
     _$restoredChats.add(chatId);
     _$chatRestoreWaiters.remove(chatId)?.complete();
+  }
+
+  // The oldest message sent ahead leaves the line: its row is placed now, or
+  // it failed to be, and is not tried again by the next restore.
+  void _takeAhead(ChatId chatId) {
+    final waiting = _$ahead[chatId]?..removeAt(0);
+    if (waiting?.isEmpty ?? false) _$ahead.remove(chatId);
   }
 
   /// The chats whose restore finished in this run.
@@ -1994,7 +2265,7 @@ final class ChatOutbox<M> {
   }
 
   void _syncInFlight(ChatId chatId) {
-    final inFlight = _projection.hasInFlight(chatId);
+    final inFlight = _hasInFlight(chatId);
     if ((_$inFlight[chatId] ?? false) == inFlight) return;
     _$inFlight[chatId] = inFlight;
     _$inFlightNotifiers[chatId]?.value = inFlight;
@@ -2311,6 +2582,26 @@ final class _Restored<M> {
   final OutgoingMessage message;
   final (M,)? model;
   final OutboxJobView job;
+}
+
+/// One message accepted now, its job made: what its row is placed from.
+final class _Accepted<M> {
+  _Accepted({
+    required this.message,
+    required this.model,
+    required this.jobId,
+    required this.hasText,
+    required this.mediaKeys,
+    required this.origins,
+  });
+
+  /// At position 0, a stand-in until the strategy places the row.
+  final OutgoingMessage message;
+  final M model;
+  final PublishJobId jobId;
+  final bool hasText;
+  final List<MediaKey> mediaKeys;
+  final List<Rect?>? origins;
 }
 
 /// Builds the host's row for an accepted outgoing [message], at

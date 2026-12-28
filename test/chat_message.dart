@@ -30,9 +30,9 @@ sealed class ChatMessage implements IChatMessage {
 
 /// A system-authored message — service notifications, join/leave notices,
 /// channel events. `sealed`-pattern leaf of [ChatMessage].
-class SystemChatMessage extends ChatMessage {
+class ChatMessage$System extends ChatMessage {
   /// Creates a system-authored row (join notices, channel events, …).
-  const SystemChatMessage({
+  const ChatMessage$System({
     required super.id,
     required super.sender,
     required super.createdAt,
@@ -45,9 +45,9 @@ class SystemChatMessage extends ChatMessage {
 }
 
 /// A user-authored message. `sealed`-pattern leaf of [ChatMessage].
-class UserChatMessage extends ChatMessage {
+class ChatMessage$User extends ChatMessage {
   /// Creates a user-authored row with [content] body text.
-  const UserChatMessage({
+  const ChatMessage$User({
     required super.id,
     required super.sender,
     required super.createdAt,

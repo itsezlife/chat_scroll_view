@@ -1,10 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../integration_test/chat_perf/metrics.dart';
-import '../../integration_test/chat_perf/report_document.dart';
-import '../../integration_test/chat_perf/scale.dart';
-import '../../integration_test/chat_perf/scenarios/scroll_scenarios.dart';
-import '../../integration_test/chat_perf/table.dart';
+import '../support/perf_library.dart';
 
 Metric _share(double v) =>
     Metric(v, kind: MetricKind.share, role: MetricRole.headline);

@@ -165,22 +165,22 @@ Widget chatListHost(
   double height = 700,
   double textScale = 1,
 }) => MaterialApp(
-  home: ChromeThemeScope(
-    palette: const ChromePalette.light(),
-    child: ChromeStringsScope(
-      strings: strings ?? ChromeStringsPresets.english,
-      child: ChromeTextRoot(
-        child: Builder(
-          builder: (context) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              size: Size(width, height),
-              textScaler: TextScaler.linear(textScale),
-              alwaysUse24HourFormat: true,
-            ),
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: SizedBox(width: width, height: height, child: child),
-            ),
+  // Over the navigator: a menu's overlay entry reads it too.
+  builder: (context, child) =>
+      ChromeThemeScope(palette: const ChromePalette.light(), child: child!),
+  home: ChromeStringsScope(
+    strings: strings ?? ChromeStringsPresets.english,
+    child: ChromeTextRoot(
+      child: Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            size: Size(width, height),
+            textScaler: TextScaler.linear(textScale),
+            alwaysUse24HourFormat: true,
+          ),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(width: width, height: height, child: child),
           ),
         ),
       ),

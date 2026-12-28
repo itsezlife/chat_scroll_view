@@ -14,7 +14,7 @@ import '../chat_message.dart';
 /// Messages per calendar day for day-chrome stitch fixtures.
 const int _perDay = 8;
 
-IChatMessage _msg(int i) => UserChatMessage(
+IChatMessage _msg(int i) => ChatMessage$User(
   id: i,
   sender: 'User',
   createdAt: DateTime(2026),
@@ -24,7 +24,7 @@ IChatMessage _msg(int i) => UserChatMessage(
 
 /// Same as [_msg] but spaced across calendar days for separator / floating-date
 /// assertions (`i ~/ _perDay` maps to day-of-month starting at 1).
-IChatMessage _dayMsg(int i) => UserChatMessage(
+IChatMessage _dayMsg(int i) => ChatMessage$User(
   id: i,
   sender: 'User',
   createdAt: DateTime(2026, 1, 1 + i ~/ _perDay, 9, i % _perDay),

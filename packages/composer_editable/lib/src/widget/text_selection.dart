@@ -12,6 +12,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:composer_editable/src/widget/editable_text.dart';
+import 'package:composer_editable/src/widget/field_cue.dart';
 import 'package:composer_editable/src/widget/finger_tracked_handle.dart';
 import 'package:composer_editable/src/widget/render_editable.dart';
 import 'package:composer_editable/src/widget/secondary_click.dart';
@@ -2490,7 +2491,7 @@ class ExtendedSelectionOverlay {
       if (_isDraggingEndHandle || _isDraggingStartHandle) {
         switch (defaultTargetPlatform) {
           case TargetPlatform.android:
-            HapticFeedback.selectionClick();
+            ExtendedFieldCues.play(context, ExtendedFieldCue.handleMoved);
           case TargetPlatform.fuchsia:
           case TargetPlatform.iOS:
           case TargetPlatform.linux:
@@ -3934,7 +3935,7 @@ class ExtendedTextSelectionGestureDetectorBuilder {
     if (_usesTouchUniversalGestures && !_longPressMovesCaret) {
       renderEditable.selectWord(cause: SelectionChangedCause.longPress);
       if (editableText.context.mounted) {
-        Feedback.forLongPress(editableText.context);
+        ExtendedFieldCues.play(editableText.context, ExtendedFieldCue.held);
       }
       _beginOneTouchSelectionIfNeeded();
     } else {
@@ -3955,7 +3956,7 @@ class ExtendedTextSelectionGestureDetectorBuilder {
       case TargetPlatform.windows:
         renderEditable.selectWord(cause: SelectionChangedCause.longPress);
         if (editableText.context.mounted) {
-          Feedback.forLongPress(editableText.context);
+          ExtendedFieldCues.play(editableText.context, ExtendedFieldCue.held);
         }
       case TargetPlatform.android:
       case TargetPlatform.fuchsia:
@@ -3972,7 +3973,7 @@ class ExtendedTextSelectionGestureDetectorBuilder {
     if (renderEditable.readOnly) {
       renderEditable.selectWord(cause: SelectionChangedCause.longPress);
       if (editableText.context.mounted) {
-        Feedback.forLongPress(editableText.context);
+        ExtendedFieldCues.play(editableText.context, ExtendedFieldCue.held);
       }
       return;
     }
@@ -4726,6 +4727,7 @@ class ExtendedTextSelectionGestureDetectorBuilder {
     onDragSelectionUpdate: onDragSelectionUpdate,
     onDragSelectionEnd: onDragSelectionEnd,
     onUserTapAlwaysCalled: onUserTapAlwaysCalled,
+    claimsTouchDrag: () => !(renderEditable.selection?.isCollapsed ?? true),
     behavior: behavior,
     child: child,
   );
@@ -4770,6 +4772,7 @@ class ExtendedTextSelectionGestureDetector extends StatefulWidget {
     this.onDragSelectionUpdate,
     this.onDragSelectionEnd,
     this.onUserTapAlwaysCalled = false,
+    this.claimsTouchDrag,
     this.behavior,
   });
 
@@ -4861,6 +4864,18 @@ class ExtendedTextSelectionGestureDetector extends StatefulWidget {
   ///
   /// Defaults to false, so [onUserTap] is only called for each distinct tap.
   final bool onUserTapAlwaysCalled;
+
+  /// Whether a touch drag that starts now is the field's at once, asked on
+  /// each pointer down on a touch platform.
+  ///
+  /// Stock claims a horizontal touch drag at the touch slop on Android (to
+  /// move the caret) and never early on iOS. A platform text field leaves a
+  /// horizontal drag over a caret to what holds it (a page's back swipe)
+  /// and keeps a drag over a selection; so the field claims early only
+  /// while this answers true (the builder: a selection is up), and
+  /// otherwise wins a drag only when nothing around it takes it. Null
+  /// keeps stock.
+  final ValueGetter<bool>? claimsTouchDrag;
 
   /// How this gesture detector should behave during hit testing.
   ///
@@ -5029,16 +5044,15 @@ class _TextSelectionGestureDetectorState
         case TargetPlatform.android:
         case TargetPlatform.fuchsia:
         case TargetPlatform.iOS:
-          gestures[TapAndHorizontalDragGestureRecognizer] =
+          gestures[_TouchDragRecognizer] =
               GestureRecognizerFactoryWithHandlers<
-                TapAndHorizontalDragGestureRecognizer
-              >(() => TapAndHorizontalDragGestureRecognizer(debugOwner: this), (
-                instance,
-              ) {
+                _TouchDragRecognizer
+              >(() => _TouchDragRecognizer(debugOwner: this), (instance) {
                 instance
                   // Text selection should start from the position of the first pointer
                   // down event.
                   ..dragStartBehavior = DragStartBehavior.down
+                  ..claims = widget.claimsTouchDrag
                   ..eagerVictoryOnDrag =
                       defaultTargetPlatform != TargetPlatform.iOS
                   ..onTapTrackStart = _handleTapTrackStart
@@ -5239,4 +5253,19 @@ mixin ExtendedTextSelectionHandleControls on ExtendedTextSelectionControls {
 
   @override
   void handleSelectAll(TextSelectionDelegate delegate) {}
+}
+
+/// The touch drag recognizer of [ExtendedTextSelectionGestureDetector]: it
+/// asks [claims] on each pointer down whether this drag is the field's at
+/// once (see [ExtendedTextSelectionGestureDetector.claimsTouchDrag]).
+class _TouchDragRecognizer extends TapAndHorizontalDragGestureRecognizer {
+  _TouchDragRecognizer({super.debugOwner});
+
+  ValueGetter<bool>? claims;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    if (claims case final claims?) eagerVictoryOnDrag = claims();
+    super.addAllowedPointer(event);
+  }
 }

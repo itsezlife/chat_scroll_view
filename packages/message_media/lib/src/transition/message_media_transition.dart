@@ -3,6 +3,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:content_model/content_model.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+import 'package:message_media/src/chrome/media_countdown_ring.dart';
 import 'package:message_media/src/chrome/media_options_affordance.dart';
 import 'package:message_media/src/diagnostics/media_op.dart';
 import 'package:message_media/src/gesture/media_viewer_request.dart';
@@ -12,7 +13,7 @@ import 'package:message_media/src/outgoing/media_send_state.dart';
 import 'package:message_media/src/paint/link_preview_card_view.dart';
 import 'package:message_media/src/paint/media_row_cell.dart';
 import 'package:message_media/src/paint/message_media_body.dart'
-    show LinkPreviewActivated, MediaChromeHitTest;
+    show LinkPreviewActivated, MediaChromeHitTest, MediaPlaybackRefused;
 import 'package:message_media/src/paint/message_media_view.dart';
 import 'package:message_media/src/policy/message_media_policy.dart';
 import 'package:message_media/src/transition/media_layout_transition.dart';
@@ -80,6 +81,11 @@ class MessageMediaTransition extends StatefulWidget {
     this.sendState = MediaSendState.none,
     this.onItemCancelled,
     this.chromeHitAt,
+    this.isOutgoing = false,
+    this.contentOpened = true,
+    this.countdown,
+    this.onPlaybackRefused,
+    this.onSpeedMenu,
     super.key,
   });
 
@@ -151,6 +157,21 @@ class MessageMediaTransition extends StatefulWidget {
 
   /// See `MessageMediaView.chromeHitAt`.
   final MediaChromeHitTest? chromeHitAt;
+
+  /// See `MessageMediaView.isOutgoing`.
+  final bool isOutgoing;
+
+  /// See `MessageMediaView.contentOpened`.
+  final bool contentOpened;
+
+  /// See `MessageMediaView.countdown`.
+  final MediaRunningCountdown? countdown;
+
+  /// See `MessageMediaView.onPlaybackRefused`.
+  final MediaPlaybackRefused? onPlaybackRefused;
+
+  /// See `MessageMediaView.onSpeedMenu`.
+  final void Function(MediaItemId id, Rect rect)? onSpeedMenu;
 
   @override
   State<MessageMediaTransition> createState() => _MessageMediaTransitionState();
@@ -305,6 +326,11 @@ class _MessageMediaTransitionState extends State<MessageMediaTransition>
       sendState: widget.sendState,
       onItemCancelled: widget.onItemCancelled,
       chromeHitAt: widget.chromeHitAt,
+      isOutgoing: widget.isOutgoing,
+      contentOpened: widget.contentOpened,
+      countdown: widget.countdown,
+      onPlaybackRefused: widget.onPlaybackRefused,
+      onSpeedMenu: widget.onSpeedMenu,
       cardOpacity: frame.cardOpacity,
       leavingCard: frame.leavingCard,
       leavingCardOpacity: frame.leavingCardOpacity,

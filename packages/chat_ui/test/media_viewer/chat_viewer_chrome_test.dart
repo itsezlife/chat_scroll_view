@@ -36,7 +36,7 @@ void main() {
           onAction: on ?? (_, _) {},
         );
 
-    test('the rows, their place and their icons, in the reference order', () {
+    test('the rows, their place and their icons, in order', () {
       expect(
         [
           for (final action in all())
@@ -70,6 +70,38 @@ void main() {
         onAction: (_, _) {},
       );
       expect(actions, isEmpty);
+    });
+
+    test('Edit stands where the item may be edited, after Reply, and reaches '
+        'the host with the open viewer', () async {
+      final log = <String>[];
+      final actions = ChatViewerChrome.actionsFor(
+        photo('1.0'),
+        allowed: {MediaItemAction.share},
+        canForward: false,
+        canDelete: false,
+        canReply: true,
+        editLabel: 'Edit photo',
+        onEdit: (item, request) async {
+          log.add('${item.id}');
+          await request.closeViewer();
+        },
+        onAction: (_, action) => log.add(action.name),
+      );
+      expect(
+        [for (final action in actions) action.label],
+        ['Reply', 'Edit photo', 'Share'],
+      );
+      await actions[1].onSelected(
+        ViewerActionRequest(
+          index: 0,
+          item: const GalleryItem(MediaKey.remote('photo')),
+          openFile: () async => null,
+          captureFrame: () async => null,
+          closeViewer: () async => log.add('close'),
+        ),
+      );
+      expect(log, ['${photo('1.0').id}', 'close']);
     });
 
     test('Show in chat and Reply close the viewer before the host acts; the '

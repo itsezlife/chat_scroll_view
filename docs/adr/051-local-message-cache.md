@@ -12,6 +12,7 @@ filled again.
 migration rules were decided by the maintainer the same day)  
 **Date**: 2026-12-01  
 **Amended**: 2026-12-07 — the cache's tables join the **account cache** with the sync state and the chat summaries, and the catch-up becomes the chat-box tier ([ADR 053](053-account-sync.md)); see the amendment at the end  
+**Amended**: 2026-12-26 (audio, proposed) — a cached message carries **content opened**; the account cache's message table gains the column in one migration step ([ADR 063](063-audio-in-the-chat.md), [ADR 053](053-account-sync.md) amendment); see the amendment at the end  
 **Relates to**: [ADR 001](001-message-id-scheme.md) / [ADR 002](002-position-model.md)
 (sequential ids per chat, full-chunk fetches, absent marking),
 [ADR 020](020-package-topology.md) (amended below: `message_cache_drift`),
@@ -257,7 +258,7 @@ appear for a chat that only has a cursor).
 ## Amendment (2026-12-01): the app-owned database
 
 The cache's tables move into the host's own database, which the example
-owns (`example/lib/src/common/database/`), shaped after a reference app the
+owns (`example/lib/src/common/storage/`), shaped after a reference app the
 maintainer chose (an SQL-first drift database with a key-value table and an
 app migrator).
 
@@ -347,3 +348,120 @@ second version beside drift's, for tables the host already versions).
   too long, and later for a big chat with its own box (S12). Its cursor
   table and `changes_since` stay. The open chat's own realtime channel and
   its reconnect re-read retire when the engine is wired (S9).
+
+## Amendment (2026-12-25, proposed): one history for every server
+
+- **One source.** The example's chats open through one `ChatHistory` over
+  the account's `ChatHistoryRemote` and the message cache, whichever server
+  the account is on. The in-process server's bundled messages are what its
+  chats start with, so those chats open from the cache first too.
+- **Rows the device numbers.** Where the outbox numbers the sent messages
+  itself (`OutboxNumbering.local`), an id past the last message the server
+  shares means one thing in the log's rows and another in the chat. The
+  history then reads and writes the cache up to that message only, and
+  serves the rows past it from those the outbox placed. Where the server
+  numbers them the whole cache is the chat's.
+- **Reads beside the viewport's.** A search or a media list takes a span the
+  cache holds whole (`cachedSpan`) and hands the server's answer back to it
+  otherwise (`rememberSpan`; `askSpan` since 2026-12-26, which asks too, so
+  that a change made meanwhile wins over the answer).
+
+## Amendment (2026-12-26, audio, proposed): content opened
+
+A message can be **content opened**: its media was played or viewed
+([ADR 063](063-audio-in-the-chat.md)). The flag arrives three ways, and the
+cache holds it outside the body so that all three can write it:
+
+| Writer | How |
+| --- | --- |
+| The server's span | `write(chat, fromId, toId, rows)`: each row carries the flag as the wire gave it |
+| Account sync | The content opened update for a list of message ids, applied with the rest of the batch in the store's one transaction ([ADR 053](053-account-sync.md) amendment). The engine has no codec for the body, so the flag cannot live in it |
+| A local play | Set at once, where the platform's policy says so (the listened policy, V-24), then reported through the content opened report seam of `content_model` |
+
+| Area | Decision |
+| --- | --- |
+| `CachedMessage` | Gains the field. `read` returns it; `write` and `put` store it |
+| The table | `cached_messages` gains the column. A tombstone keeps no meaning for it |
+| Migration | One step of the account cache's tables, run in `AccountCacheMigration.step` with its snapshot and migration test. A failed or missing step drops the whole group and the cache refills, as for every step of the group. The host's database moves one schema version |
+| Readers | The row's listened dot, a queue's "unlistened only" rule and a view-once item's "already played", all through the host's mapping of the cached row |
+| Fake and contract | `FakeMessageCache` and `MessageCacheContract` gain the field: it survives `write`, `put` and a restart, and a row is not otherwise changed by setting it |
+
+The cache stays disposable. A dropped cache loses nothing the server does
+not hold: the flag comes back with each span, and an opened id the report
+had not yet sent is the report seam's to keep, not the cache's.
+
+In *The seam*, a row gains this field beside those the cache can query by, as
+it gained the message's reactions ([ADR 061](061-message-reactions.md)); in
+the drift implementation `cached_messages` gains one column. "One column per
+message field" stays rejected: this is one flag the store must change without
+the host's codec.
+
+### Consequences
+
+- `content_model`: `CachedMessage`, the fake and the contract suite change.
+- `account_cache_drift`: the column, the step, a schema snapshot, a
+  migration test. The example's database gains one version.
+- A host's row codec does not change for the flag; its mapping reads the
+  field beside the body.
+
+### Open
+
+- The column's value for rows written before the step. Taken: not opened,
+  until the span's next refresh writes the server's value.
+- How a local play writes the flag. Settled: `SyncStore.markOpened(chat,
+  ids)`, by id and without reading the rows, reached through
+  `SyncEngine.openedHere`, which also tells the open chat. Not a `put`: a row
+  read and put back would undo a write of account sync in between. Not a
+  member of `MessageCache`: only the account store marks, and `put` and
+  `write` already carry the field. A span or an edit the server sent before
+  it knew of the play still writes its older flag, until the update comes.
+- Whether the refresh's comparison of a served span with the server's
+  (`CachedChatHistory`) counts a changed flag as a changed row. Taken: yes,
+  the row is what was served.
+
+## Amendment (2026-12-26): deletes, arrivals and answers on their way
+
+- **A deleted row is removed, by `removeMessages`.** A refetch writes the rows
+  it is answered and leaves the others in place, so a row deleted on the
+  server stayed on the screen until its chunk was evicted: "a deleted id goes
+  absent" above was never true of a loaded row. Such a row now leaves the
+  loaded window by one `RemoveBatchMutation`, whose `reason` says how the
+  delete became known:
+
+  | `CachedChatRemoval` | Known from | The unread boundary (`UnreadBoundaryController`) |
+  | --- | --- | --- |
+  | `reported` | account sync, a catch-up: the server says the message was deleted | cleared, as for any delete |
+  | `missing` | a refresh whose answer lacks a row the cache served | stays; one whose own row is gone moves to the next unread message |
+
+  Every other listener treats both as a delete: an edit of the message ends,
+  the media viewer's list loses its media, the viewport keeps its anchor. The
+  cache is not written again for them. A row at an id the outbox holds
+  (provisional, or held) is not removed. Edits keep the refetch: the rejected
+  alternative above stands for them.
+- **Only the server's word removes a row.** A row the cache lacks is not
+  deleted: a row that did not encode or was not stored is on the screen and
+  not in the cache.
+- **A new message refetches the loaded chunk it falls in.** The places past
+  the chat's end were marked absent when that chunk was fetched, and moving
+  the end alone never filled them. The first message of an empty chat is both
+  of its ends.
+- **A change wins over an answer made before it.** Rows changed since the
+  server was asked (account sync, a catch-up, `rememberMessages`, a removal in
+  the chat) are put into its answer: a changed row as the cache has it, a
+  deleted one left out. A row the cache does not return keeps the answer's.
+  When the cache cannot be read, or returns a changed row that does not
+  decode, the answer is shown and the span is not written; it is asked for
+  again. So it is when a row changes while the span is being written.
+
+Not taken for the first point: **a fetch's landing clears the confirmed rows
+its answer lacks**. It is one path for provisional rows, held rows and absent
+marks, which is what the rejected alternative above asks for, and it needs no
+mutation. It was tried and left:
+
+| | Removal by `removeMessages` (taken) | Landing clears |
+| --- | --- | --- |
+| What removes a row | the server's word for that id | any answer without the id, the cache's too: a row the cache failed to keep leaves the screen, and a refresh that cannot write does not bring it back |
+| Who hears | every mutation listener | nobody: an edit of a deleted message stays open, the media viewer keeps its photo |
+| Which chats change | those over the message cache | every data source; one that does not serve the confirmed rows its host placed loses them at the next `invalidate` (a test of `chat_outbox` does) |
+| A chunk not in view | changes at once | changes when it is next fetched |
+| Costs | a second path, with its own filter of the outbox's rows; an id removed so stays removed for the open (removal staging), even if the server has it again | a contract change of the package |

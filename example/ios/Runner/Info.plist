@@ -14,6 +14,11 @@
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>ru</string>
+	</array>
 	<key>CFBundleName</key>
 	<string>chat_scroll_view_example</string>
 	<key>CFBundlePackageType</key>
@@ -75,15 +80,16 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Lets you take a photo or a video to send.</string>
+	<string>Lets you take a photo, a video or a round video message to send.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Records the sound of the videos you take.</string>
+	<string>Records your voice messages and the sound of the videos you take.</string>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>$(PRODUCT_BUNDLE_IDENTIFIER).mpx.transfer.*</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>audio</string>
 		<string>processing</string>
 	</array>
 </dict>

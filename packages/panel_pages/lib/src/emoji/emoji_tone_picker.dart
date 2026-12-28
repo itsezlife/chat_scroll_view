@@ -1,10 +1,8 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:panel_pages/src/policy/catalog_page_policy.dart';
 import 'package:panel_shell/panel_shell.dart';
@@ -475,7 +473,7 @@ final class EmojiToneSession implements CatalogLongPressSession {
       ),
     );
     overlay.insert(session._entry!);
-    unawaited(HapticFeedback.vibrate());
+    ChromeCues.play(ChromeMoment.tonePickerOpened);
     return session;
   }
 
@@ -527,14 +525,14 @@ final class EmojiToneSession implements CatalogLongPressSession {
     if (index == _target) return;
     _target = index.toDouble();
     _changed.value++;
-    unawaited(HapticFeedback.selectionClick());
+    ChromeCues.play(ChromeMoment.toneHovered);
   }
 
   @override
   void end(LongPressEndDetails details) {
     if (_closing || _compound) return;
     final chosen = options[_target.round()];
-    unawaited(HapticFeedback.mediumImpact());
+    ChromeCues.play(ChromeMoment.toneChosen);
     _close();
     onChosen(chosen);
   }
@@ -558,7 +556,7 @@ final class EmojiToneSession implements CatalogLongPressSession {
   void _chooseIndex(int index) {
     if (_closing || _compound) return;
     _target = index.toDouble();
-    unawaited(HapticFeedback.mediumImpact());
+    ChromeCues.play(ChromeMoment.toneChosen);
     _close();
     onChosen(options[index]);
   }
@@ -580,7 +578,7 @@ final class EmojiToneSession implements CatalogLongPressSession {
     final other = 1 - row;
     if (tone < 0 || _rows[other] < 0) _rows[other] = tone;
     _changed.value++;
-    unawaited(HapticFeedback.selectionClick());
+    ChromeCues.play(ChromeMoment.toneHovered);
     onCompound?.call(List<int>.unmodifiable(_rows));
   }
 

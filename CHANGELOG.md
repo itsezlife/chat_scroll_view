@@ -1,5 +1,199 @@
 ## Unreleased
 
+- **FIXED**: entering and leaving message selection built every row in view anew
+  and laid it out narrower on each frame. A row is laid out once and stays the
+  same element: the check's slide only moves what is painted.
+- **ADDED**: `ChatSelectionAllowed.stays`: a row that makes no room for the check
+  (the user's own, at the end of its line); any other moves by the check's slot,
+  whatever it holds. `ChatSelectionChromeState.staysInPlace` has it for a chrome
+  of the host's.
+- **ADDED**: `ChatMarkdownBody.widthOf`: the width a body's text takes, for what
+  is laid out beside it.
+- **ADDED**: `ChatScrollView.selfInsertFollow` (`ChatSelfInsertFollow`): how a
+  list that is scrolled up goes to the user's own new message, by default the
+  farther the longer.
+- **ADDED**: `ChatScrollController.travelLeft`: how far the rows still have to
+  come. `animateTo(keepsTiming: true)` takes the time it is given.
+- **FIXED**: a second own message sent while the list was on its way to the
+  first one stayed below the edge.
+- **FIXED**: a row tells its place as it is drawn while the list goes to one far
+  away.
+- **FIXED**: a message's change on its way (a reaction taking its place) keeps
+  its pace when the message is told again: it started over with its whole
+  duration, and slowed down at the end.
+- **ADDED**: `ChatMetaPacking`: whether a message's meta stands on the last line
+  of a text, the rule of the message's body for a text beside it.
+- **ADDED**: `ChatDataSource.loadedMessages`: the messages held now.
+- **ADDED**: `ChatDataSource.isConfirmedAbsent`: whether there is certainly no
+  message at an id, as against one not read yet.
+
+### Body parts: a press, and a press that stays
+- **ADDED**: `ChatBodyPartHold`, a body part's claim on a press that stays on
+  it, carried by its hit (`ChatInlineHit.bodyPart(hold:)`). It goes before the
+  message's long press; a claim that declines leaves it. Not offered in
+  message selection.
+- **ADDED**: `ChatBodyPartDrag.startsAtPress`: every pointer's press on the
+  part is the drag at once, in any direction. **Breaking** for a class that
+  implements the claim.
+- **ADDED**: `ChatBodyPartOutcome.hold`. **Breaking** for an exhaustive switch.
+
+### Body parts: a horizontal drag
+- **FIXED**: a part whose slop is longer than the device's lost its drag to a
+  page that closes by one. The pointer is the part's from the device's slop on.
+- **ADDED**: `ChatBodyPartDrag`, a body part's claim on the horizontal drag
+  that starts on it, carried by its hit (`ChatInlineHit.bodyPart(drag:)`).
+  Past the slop the drag is the body's: no scroll, span, drag selection, tap
+  or long press comes of the pointer. Not offered in message selection.
+- **ADDED**: `ChatBodyPartGesture.drag` and `ChatBodyPartOutcome.drag` in the
+  hit's diagnostics event. **Breaking** for an exhaustive switch over either.
+
+### Text selection: a second text body
+- **ADDED**: `ChatTextBody`. A message may register a transcript beside its
+  own text (`ChatSelectionController.putBody(body:)`, and the same argument on
+  the other body members). The subject is still the message; a range never
+  crosses from one body to the other. `textSelectionBody` and
+  `ChatTextCopy.body` say which one it is in.
+- **ADDED**: `ChatPlainTextBody`, plain text laid out by the text engine that
+  registers itself; `ChatTextUnderlay`, a tint drawn under the text of a body
+  (`ChatMarkdownBody.underlay`).
+- **ADDED**: `ChatBodyPartRole.text`, for a part that is text of the message.
+  **Breaking** for an exhaustive switch over the role.
+- **FIXED**: a text drag that passed back over its start lost its range and
+  could begin another in the next text it reached.
+
+### Haptics: one hook
+- **ADDED**: `ChatViewportCues.play`, what plays a held message and the
+  message menu's reaction strip (`ChatViewportCue`). The default is the
+  system's haptics, as before; a host points it at its own door.
+
+### Message cache: content opened
+- **ADDED**: `CachedChatHistory.applyUpdates` refetches a loaded row whose
+  content was opened (`SyncChatChanges.opened`), so its message brings the
+  flag.
+
+### Chunk loading: a failed first load
+- **FIXED**: a chunk whose first load failed is asked for again when its
+  backoff ends and not before: the fetch poll ran without a pause until then.
+
+### Message cache: an open chat on account sync
+- **FIXED**: `CachedChatHistory` removes a loaded row the server deleted; it
+  stayed on the screen. The mutation's `reason` is a `CachedChatRemoval`:
+  `reported` (the server told of the delete) or `missing` (a refresh found the
+  row gone).
+- **FIXED**: a new message shows in a chat whose last chunk is loaded, and in
+  an empty chat; only the chat's end moved.
+- **FIXED**: a message that arrives while a span is being read from the server
+  is no longer lost when the answer is written, and one deleted meanwhile does
+  not come back with it.
+- **FIXED**: a row changed while its span is being read no longer disappears
+  when the cache does not hold it, cannot be read or could not store it.
+- **CHANGED**: `CachedChatHistory.askSpan` takes the place of `rememberSpan`:
+  it is given the request, not its answer, so a change made while the server
+  is asked wins there too.
+- **FIXED**: a history too long to list refreshes every loaded span, those a
+  change had just refetched too.
+
+### Chat list: files dragged over the rows
+- **ADDED**: `ChatListController.dropTarget` (`lightDropTarget`, its
+  listeners), the one row lit for a drag, and `chatAt`, the chat whose row is
+  at a position on the screen (a skin gives its rows with `attachRows`).
+
+### Message cache: reads beside the viewport's
+- **ADDED**: `CachedChatHistory.cachedSpan` answers a span the cache holds
+  whole, else null, and `rememberSpan` keeps the server's answer for one: a
+  search or a media list reads through the same copy the chat does.
+
+### Message reactions
+- **ADDED**: `ChatMessageMenuReturn`: a full picker says as it is `hidden` which
+  pictures it gives back to the strip and how their content is decoded; a
+  slot's picture reads it from its context in the frame the picker goes.
+- **CHANGED (breaking)**: `ChatMessageMenuStripControl` says how far the strip
+  was pulled (`pull`) and its `picture` is built for one. A strip pulled open
+  gets its control back as the disc it is at rest; it came back stretched and
+  jumped.
+- **CHANGED**: a phone's strip draws what `ChatMessageMenuStripFrame` says for
+  the pull: 8 in at either end, pictures painted 29, an even pitch that
+  shrinks evenly, the next picture growing from a dot, the control's disc
+  growing with the surface. `ChatMessageMenuStripPull` has `slotRoom`,
+  `nextInset` and `nextRoom` in place of `endInset`.
+- **CHANGED (breaking)**: a menu with a `surfaceBuilder` has it fade its own
+  surfaces: `ChatMessageMenuSurface.shown` is how opaque one is, on every
+  frame (a phone's card goes as the full picker comes). The menu puts no
+  opacity over a host's glass any more. `ChatMessageMenuFade` says it to a
+  menu builder's own cards.
+- **FIXED**: a tall sheet menu stood 8 too low.
+- **CHANGED (breaking)**: the message menu's strip takes `Reaction`s
+  (`content_model`) in place of strings: `ChatMessageMenu.show`,
+  `ChatMessageMenuPresentConfig`, `ChatMessageMenuSlots` and
+  `ChatMessageMenuReactions`. A choice also reports where its slot was on
+  the screen: `ChatMessageMenuResult.reaction(reaction, slot:)`,
+  `ChatMessageMenuReactionSelect`. A custom emoji shows only through the
+  host's `reactionBuilder`.
+- **ADDED**: `ChatMessageMenuReactions.guardWindow`: a press within 300 ms
+  of a choice is dropped, whichever slot it lands on.
+- **CHANGED**: a phone's message menu stays for 50 ms after a reaction is
+  chosen (`ChatMessageMenuReactions.stay`), for the picture to leave its slot;
+  the choice is still reported at the press.
+- **ADDED**: `ChatScrollView.onDoublePress`, `hasDoublePress`: a double
+  press on a message by the platform's `ChatDoublePressPolicy`. Where the
+  host says one does something, a phone's single press waits 220 ms for the
+  second; everywhere else it is reported at once, as before. A press that
+  the row takes itself, a selection, and on a desktop a click over text are
+  none.
+- **CHANGED (breaking)**: the menu's strip is measured by
+  `ChatMessageMenuStripLayout` (`$Sheet`, `$Popup`), in place of the
+  constants of `ChatMessageMenuReactions`. A phone's slot is 36 × 48 with a
+  picture of 34; a popup's strip is 40 high over its card, 21 before it and
+  39 past it, its slots grow under the pointer, and the popup's card, not
+  the strip, opens at the pointer.
+- **ADDED**: the full reaction picker's side of the message menu.
+  `ChatMessageMenu.show(pickerBuilder:)` ends the strip in a control
+  the host draws (`expandBuilder`, a `ChatMessageMenuExpandSlot`; a menu
+  with a picker needs one) that opens it: by a press,
+  and on a phone by pulling the strip. The picker gets a
+  `ChatMessageMenuPicker`: the strip's slots it grows out of, its place in
+  the menu's session (one `ChatMessageMenuPickerPhase`), its own answer to
+  Back (`answerBack`), and `choose`, which ends the menu with where the
+  picture was and how it was found (`ChatMessageMenuResult.reaction`'s
+  `picture` and `source`).
+- **CHANGED**: pulling a phone's strip brings the next reaction in by the
+  control and grows the strip by the pull (`ChatMessageMenuStripPull`); a lift
+  near its end opens the picker, an earlier one lets it back.
+- **ADDED**: `ChatMessageMenu.show(stripLayout:)`: a host's own measures of
+  the strip, every one a field of `ChatMessageMenuStripLayout`.
+  `ChatMessageMenuPicker.origin` is a `ChatMessageMenuStripSlots`: the
+  strip, its slots and its control, and the same at rest. The host's piece
+  under the action card is `ChatMessageMenuColumn.below`.
+- **ADDED**: `chosenReactions` marks the user's own in a phone's strip.
+- **ADDED**: `rootBuilder`, the host's layer around the menu and its picker:
+  where feedback raised over either shows.
+- **CHANGED**: the strip shows the slots its width holds, a phone's at most
+  seven beside the control; a phone's slots come in one after another.
+- **FIXED**: `ChatListLocalChange.read` and `readUpTo` leave a chat's unread
+  reactions: they are read apart from the messages.
+- **ADDED**: `ChatMessageLastLine`: a render box in a message's content that
+  says where its last line ends, for the meta to pack after; one with no
+  line (null) is passed over.
+- **CHANGED**: while only a bubble's bounds change (its reactions came or
+  went) the body is cut at the painted bottom alone, not 4 inside every
+  edge, and at rest not at all (`ChatMessageChangeParams.bodyClipRect`).
+- **ADDED**: the rules of a message's reaction chips, without widgets:
+  `ReactionChipForm` (a count, or the pictures of who reacted, by the chat's
+  kind), `ReactionChipLayout` (each chip's place, the lines, the time) and
+  `ReactionChipPolicy` (`$Mobile`, `$Desktop`; the web by width and input
+  class). A host gives a family other measures
+  (`ReactionChipPolicy.mobile(metrics:)`, `ReactionChipMetrics.copyWith`);
+  a phone's row starts 2 before the text and 5 under it.
+- **ADDED**: `ChatMessageChangeTransition.boundsIdentity`: a message that
+  changes size with its text the same (its reactions) moves its bubble and
+  its time to their new place, with no crossfade.
+- **ADDED**: `ChatMessageMenuItem.page`: a row whose page takes the menu's
+  place inside the same card. The page slides in over the leaving rows while
+  the card goes to its size; back, Escape or a swipe returns to the rows. The
+  page gets a `ChatMessageMenuPageHandle` (`back`, `close`).
+- **ADDED**: `CachedChatHistory.applyUpdates` refetches the loaded rows of
+  `SyncChatChanges.reacted` from the cache.
+
 ### Chat list: the archive pull's clock
 - **CHANGED**: `ChatListArchivePull` times a pull with one clock from the
   moment the row is `holdFrom` into view; it stops only once the row is

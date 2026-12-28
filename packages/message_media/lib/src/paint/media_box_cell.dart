@@ -1,10 +1,13 @@
-import 'dart:ui' as ui;
-
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/src/chrome/media_cell_chrome.dart';
 import 'package:message_media/src/chrome/media_chrome_slots.dart';
+import 'package:message_media/src/chrome/media_countdown_ring.dart';
+import 'package:message_media/src/chrome/media_spoiler_cover.dart';
+import 'package:message_media/src/chrome/media_spoiler_reveal.dart';
+import 'package:message_media/src/chrome/media_veil.dart';
 import 'package:message_media/src/diagnostics/media_build_guard.dart';
 import 'package:message_media/src/diagnostics/media_op.dart';
 import 'package:message_media/src/layout/media_corner_radii.dart';
@@ -12,6 +15,8 @@ import 'package:message_media/src/layout/media_layout.dart';
 import 'package:message_media/src/outgoing/media_send_state.dart';
 import 'package:message_media/src/outgoing/media_sent_check.dart';
 import 'package:message_media/src/paint/media_cell_builders.dart';
+import 'package:message_media/src/paint/media_stillness_view.dart';
+import 'package:message_media/src/policy/row/media_round_row_policy.dart';
 import 'package:mpx_core/mpx_core.dart';
 
 /// The default box cell: a photo, video or animation drawn through the
@@ -50,6 +55,13 @@ import 'package:mpx_core/mpx_core.dart';
 /// control fades with the cell's `MediaControlsScope` (a spoiler's reveal)
 /// and takes no pointer: its taps are the view's body part hits.
 ///
+/// ## Veiled
+///
+/// An item that goes after it is opened (`MediaItem.isVeiled`) draws the
+/// spoiler slot's cover between its picture and its controls, for good: a
+/// flame in the status control's place once it is here, and its corner
+/// (`MediaChromeSlots.veil`). It never plays inline.
+///
 /// ## Uploads
 ///
 /// The status control attaches as a surface that tracks its transfer, so
@@ -81,19 +93,33 @@ class MediaBoxCell extends StatelessWidget {
     this.downloadContext,
     this.barsBlurSigma = 24,
     this.skin,
+    this.stands = false,
+    this.veil,
+    this.running,
     super.key,
   });
 
   /// The [MediaCellBuilder] of the default box.
   static Widget builder(BuildContext context, MediaCellData data) =>
-      MediaBoxCell(
+      MediaStillnessView(
         item: data.item,
-        size: data.cell.rect.size,
-        radii: data.cell.radii,
-        fit: data.cell.fit ?? const MediaFit.crop(),
-        autoplay: data.autoplay,
-        downloadContext: data.downloadContext,
-        skin: skinOf(data),
+        stills: data.autoplay
+            ? data.rows?.round.stills ?? MediaStillness.none
+            : MediaStillness.none,
+        builder: (context, {required stands}) => MediaBoxCell(
+          item: data.item,
+          size: data.cell.rect.size,
+          radii: data.cell.radii,
+          fit: data.cell.fit ?? const MediaFit.crop(),
+          autoplay: data.autoplay,
+          downloadContext: data.downloadContext,
+          skin: skinOf(data),
+          stands: stands,
+          veil: data.item.isVeiled && data.sendState != MediaSendState.failed
+              ? data.chrome?.veil ?? const MediaVeilLook()
+              : null,
+          running: data.countdown,
+        ),
       );
 
   /// The asset view skin of [data]'s chrome slots: the info badge and the
@@ -102,7 +128,10 @@ class MediaBoxCell extends StatelessWidget {
   /// the sent check in the control's place, and a failed send no control.
   /// A slot that throws is reported (`media` / `cellFailed`) and the stock
   /// part shows.
-  static AssetViewSkin skinOf(MediaCellData data) {
+  ///
+  /// [keepsFailed] shows the control of a failed send too: a row that plays
+  /// plays what is on the device, sent or not.
+  static AssetViewSkin skinOf(MediaCellData data, {bool keepsFailed = false}) {
     final chrome = MediaChromeData(
       cell: data.cell,
       item: data.item,
@@ -127,7 +156,16 @@ class MediaBoxCell extends StatelessWidget {
       null => stock,
     };
 
+    final veiled = data.item.isVeiled;
     return AssetViewSkin(
+      // Under the badge and the control, over the picture: what it covers is
+      // never seen in the row.
+      reveal: veiled
+          ? (context, state, picture) => Stack(
+              fit: StackFit.expand,
+              children: [picture, veilOf(context, data)],
+            )
+          : null,
       badge: (context, state, stock) => guarded(
         MediaBuilder.infoBadge,
         slots?.infoBadge,
@@ -135,29 +173,65 @@ class MediaBoxCell extends StatelessWidget {
         state,
         stock,
       ),
-      status: (context, state, stock) =>
-          switch ((data.sendState, state.transfer)) {
-            (MediaSendState.failed, _) => const SizedBox.shrink(),
-            (_, AssetTransfer$Sent()) when MediaSentCheck.shownIn(data.block) =>
-              _ControlsFade(
-                child: guarded(
-                  MediaBuilder.sentCheck,
-                  slots?.sentCheck ?? MediaSentCheck.builder,
-                  context,
-                  state,
-                  stock,
-                ),
-              ),
-            _ => _ControlsFade(
-              child: guarded(
-                MediaBuilder.statusControl,
-                slots?.statusControl,
-                context,
-                state,
-                stock,
-              ),
+      status: (context, state, stock) => switch ((
+        data.sendState,
+        state.transfer,
+      )) {
+        (MediaSendState.failed, _) when !keepsFailed => const SizedBox.shrink(),
+        _ when veiled && state.status().icon == MediaStatusIcon.none =>
+          _ControlsFade(child: MediaPictureRest._discOf(data)),
+        (_, AssetTransfer$Sent()) when MediaSentCheck.shownIn(data.block) =>
+          _ControlsFade(
+            child: guarded(
+              MediaBuilder.sentCheck,
+              slots?.sentCheck ?? MediaSentCheck.builder,
+              context,
+              state,
+              stock,
             ),
-          },
+          ),
+        _ => _ControlsFade(
+          child: guarded(
+            MediaBuilder.statusControl,
+            slots?.statusControl,
+            context,
+            state,
+            stock,
+          ),
+        ),
+      },
+    );
+  }
+
+  /// The cover of [data]'s item, one that goes after it is opened, over
+  /// [cell], or over [data]'s own: the slots' spoiler, which nothing takes off.
+  /// One that fails is opaque.
+  static Widget veilOf(
+    BuildContext context,
+    MediaCellData data, {
+    MediaCell? cell,
+  }) {
+    final covered = cell ?? data.cell;
+    final slots = data.chrome;
+    return MediaBuildGuard.run(
+      MediaBuilder.spoiler,
+      item: data.item,
+      correlation: data.correlation,
+      build: () => (slots?.spoiler ?? MediaSpoilerCover.builder)(
+        context,
+        MediaSpoilerData(
+          chrome: MediaChromeData(
+            cell: covered,
+            item: data.item,
+            family: data.family,
+            downloadContext: data.downloadContext,
+          ),
+          reveal: kAlwaysDismissedAnimation,
+          origin: covered.rect.size.center(Offset.zero),
+          form: slots?.reveal ?? const MediaSpoilerReveal.circle(),
+        ),
+      ),
+      fallback: const ColoredBox(color: Color(0xFF000000)),
     );
   }
 
@@ -210,6 +284,16 @@ class MediaBoxCell extends StatelessWidget {
   /// closest loading style's.
   final AssetViewSkin? skin;
 
+  /// Whether a video that plays by itself stands on its frame for now.
+  final bool stands;
+
+  /// The look of the corner of an item that goes after it is opened, or null
+  /// for no corner.
+  final MediaVeilLook? veil;
+
+  /// The time such an item has left once it was opened; null before.
+  final MediaRunningCountdown? running;
+
   /// The picture's own size, when its descriptor knows it.
   Size? get pictureSize => switch (item.descriptor.size) {
     ContentSize(:final width, :final height) => Size(
@@ -255,19 +339,24 @@ class MediaBoxCell extends StatelessWidget {
     final draw = fit.drawIn(size, pictureSize);
     final key = item.descriptor.key;
     final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
-    final picture = ContentAssetView(
-      content: key,
-      preset: presetOf(
-        _assetFit,
-        animate: _animates,
-        devicePixelRatio: devicePixelRatio,
+    final picture = TickerMode(
+      enabled: !stands,
+      child: ContentAssetView(
+        content: key,
+        preset: presetOf(
+          _assetFit,
+          animate: _animates,
+          devicePixelRatio: devicePixelRatio,
+        ),
+        status: MediaStatusMode.control(
+          playAction:
+              item.kind == MediaItemKind.video && !autoplay && !item.isVeiled,
+        ),
+        badge: _plays && !item.isVeiled,
+        downloadContext: downloadContext,
+        holdsWhileTickersOff: stands,
+        skin: skin,
       ),
-      status: MediaStatusMode.control(
-        playAction: item.kind == MediaItemKind.video && !autoplay,
-      ),
-      badge: _plays,
-      downloadContext: downloadContext,
-      skin: skin,
     );
     return ClipRRect(
       borderRadius: BorderRadius.only(
@@ -286,12 +375,8 @@ class MediaBoxCell extends StatelessWidget {
             if (draw == MediaFitDraw.blurredBars)
               KeyedSubtree(
                 key: const ValueKey('bars'),
-                child: ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(
-                    sigmaX: barsBlurSigma,
-                    sigmaY: barsBlurSigma,
-                    tileMode: TileMode.mirror,
-                  ),
+                child: MediaBakedBlur(
+                  sigma: barsBlurSigma,
                   child: ContentAssetView(
                     content: key,
                     preset: presetOf(
@@ -304,7 +389,99 @@ class MediaBoxCell extends StatelessWidget {
                 ),
               ),
             KeyedSubtree(key: const ValueKey('picture'), child: picture),
+            if (veil case final look?)
+              _ControlsFade(
+                child: _VeilCorner(
+                  lifetime: item.lifetime,
+                  look: look,
+                  running: running,
+                ),
+              ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The parts of a veiled item's cell as it stands at rest, each alone in a box
+/// as large as the cell: for a surface that takes the item out of its row and
+/// gives it back, so that it leaves with, and lands in, what the row draws.
+@immutable
+final class MediaPictureRest {
+  const MediaPictureRest._(this._data);
+
+  /// The parts of the cell of [data]; null for an item that is not veiled, or
+  /// no picture.
+  static MediaPictureRest? of(MediaCellData? data) => switch (data) {
+    final data? when data.item.isVeiled && data.cell.kind.isPicture =>
+      MediaPictureRest._(data),
+    _ => null,
+  };
+
+  final MediaCellData _data;
+
+  /// How large the cell is.
+  Size get size => _data.cell.rect.size;
+
+  /// The cover over its picture, without the cell's corners: the surface has
+  /// its own.
+  Widget get veil => Builder(
+    builder: (context) => switch (MediaBoxCell.veilOf(
+      context,
+      _data,
+      cell: _data.cell.copyWith(radii: MediaCornerRadii.zero),
+    )) {
+      final MediaSpoilerCover cover => MediaSpoilerCover.fading(cover),
+      // One of the host's is the surface's to fade.
+      final cover => cover,
+    },
+  );
+
+  /// The flame, or the time it has left, in the middle. It takes no touch.
+  Widget get control => IgnorePointer(child: _discOf(_data));
+
+  /// The mark in the corner. It takes no touch.
+  Widget get corner => IgnorePointer(
+    child: _VeilCorner(
+      lifetime: _data.item.lifetime,
+      look: _data.chrome?.veil ?? const MediaVeilLook(),
+      running: _data.countdown,
+    ),
+  );
+
+  static Widget _discOf(MediaCellData data) => Center(
+    child: MediaVeilDisc(
+      lifetime: data.item.lifetime,
+      look: data.chrome?.veil ?? const MediaVeilLook(),
+      running: data.countdown,
+    ),
+  );
+}
+
+/// The corner of a veiled item, where the badge of another would be.
+class _VeilCorner extends StatelessWidget {
+  const _VeilCorner({
+    required this.lifetime,
+    required this.look,
+    required this.running,
+  });
+
+  final MediaLifetime lifetime;
+  final MediaVeilLook look;
+  final MediaRunningCountdown? running;
+
+  @override
+  Widget build(BuildContext context) {
+    final offset = MediaLoadingStyleScope.resolve(context).badge.offset;
+    return Align(
+      alignment: Alignment.topLeft,
+      child: Padding(
+        padding: EdgeInsets.only(left: offset.dx, top: offset.dy),
+        child: MediaVeilCorner(
+          lifetime: lifetime,
+          look: look,
+          running: running,
         ),
       ),
     );

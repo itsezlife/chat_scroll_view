@@ -53,6 +53,17 @@ void main() {
     expect(shown.markedUnread, isFalse);
   });
 
+  test('no read of messages reads a reaction: the heart stays', () {
+    final server = chat(a, unread: 4).copyWith(unreadReactions: 2);
+    for (final read in const [
+      ChatListLocalChange.read(),
+      ChatListLocalChange.readUpTo(20),
+    ]) {
+      final local = ChatListLocalChanges()..put(a, read);
+      expect(of(local.apply([server]), a)!.unreadReactions, 2);
+    }
+  });
+
   group('read up to, from inside the chat', () {
     // The server's summary: [unread] incoming past [mark], top at [top].
     ChatSummary server({required int unread, int mark = 10, int top = 20}) =>

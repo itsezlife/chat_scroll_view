@@ -28,6 +28,7 @@ final class GalleryCaptures {
     required this.release,
     this.onRefused,
     this.keepPoster,
+    this.onRemoved,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
@@ -36,6 +37,10 @@ final class GalleryCaptures {
   /// recording then lands with it as its thumbnail
   /// (`PickerCapture.thumbnail`), so the grid draws its first frame.
   final Future<MediaKey$Local?> Function(CameraShot shot)? keepPoster;
+
+  /// Told each capture that is gone while the sheet stays (removed, or
+  /// taken back).
+  final ValueChanged<MediaKey$Local>? onRemoved;
 
   /// The open's attach selection.
   final AttachSelection selection;
@@ -153,6 +158,35 @@ final class GalleryCaptures {
     );
   }
 
+  /// Lists the captures the selection holds already (a restored draft's), in
+  /// the order taken. They are the open's own from then on: released with the
+  /// others when it ends without sending them.
+  void restore() {
+    final restored = [
+      for (final item in selection.items)
+        if (item.source case AttachSource$Captured(:final localKey))
+          if (MediaKey.tryParse(localKey) case final MediaKey$Local key
+              when captureOf(key) == null)
+            PickerCapture(
+              key: key,
+              kind: item.kind == AttachKind.video
+                  ? LibraryAssetKind.video
+                  : LibraryAssetKind.photo,
+              dimensions: switch (item.facts.dimensions) {
+                final d? => MediaDimensions(d.width, d.height),
+                null => null,
+              },
+              duration: item.facts.duration,
+              byteSize: item.facts.byteSize,
+              created: item.facts.modified,
+            ),
+    ];
+    if (restored.isEmpty) return;
+    final first = DateTime.fromMillisecondsSinceEpoch(0);
+    restored.sort((a, b) => (a.created ?? first).compareTo(b.created ?? first));
+    list.value = [...restored, ...list.value];
+  }
+
   /// The capture under [key], or null.
   PickerCapture? captureOf(MediaKey$Local key) {
     for (final capture in list.value) {
@@ -267,6 +301,7 @@ final class GalleryCaptures {
     _hidden.removeWhere((s) => s.key == key);
     _session.removeWhere((s) => s.key == key);
     selection.remove(idOf(key));
+    onRemoved?.call(key);
     _release(key, why);
     if (_posters.remove(key) case final poster?) release(poster);
   }

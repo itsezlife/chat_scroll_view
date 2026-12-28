@@ -29,6 +29,11 @@ enum SemanticKind {
   /// An animated image or short video clip sent as a message.
   gif('gif'),
 
+  /// A reaction to a message: names a list of picks (the recents store
+  /// keeps the reactions apart from the emoji typed). The content itself is
+  /// a [unicodeEmoji] or a [customEmoji].
+  reaction('reaction'),
+
   /// A kind this package does not know. The safe default: consumers treat it
   /// as the most conservative option rather than guessing one.
   unknown('unknown');

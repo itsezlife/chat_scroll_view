@@ -13,7 +13,7 @@ import '../chat_message.dart';
 // Test data source: messages preloaded + counts grow via `appendOne`.
 // ---------------------------------------------------------------------------
 
-IChatMessage _msg(int i) => UserChatMessage(
+IChatMessage _msg(int i) => ChatMessage$User(
   id: i,
   sender: 'User',
   createdAt: DateTime(2026),
@@ -450,7 +450,7 @@ void main() {
 
       // Multi-device self send while reading history.
       ds.insertMessage(
-        UserChatMessage(
+        ChatMessage$User(
           id: 40,
           sender: 'me',
           createdAt: DateTime(2026),
@@ -491,7 +491,7 @@ void main() {
 
       // A row of the user's placed again after a restart, not just sent.
       ds.insertMessage(
-        UserChatMessage(
+        ChatMessage$User(
           id: 40,
           sender: 'me',
           createdAt: DateTime(2026),
@@ -530,7 +530,7 @@ void main() {
       expect(controller.isAtTail.value, isTrue);
 
       ds.insertMessage(
-        UserChatMessage(
+        ChatMessage$User(
           id: 40,
           sender: 'me',
           createdAt: DateTime(2026),

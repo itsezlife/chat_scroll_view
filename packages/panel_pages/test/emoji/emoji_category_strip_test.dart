@@ -164,6 +164,75 @@ void main() {
     );
   });
 
+  group('with tabs of the host and packs only', () {
+    const tabs = [
+      EmojiCategoryTab(
+        id: 'top',
+        icon: ChromeIconId('emoji.recents'),
+        groupIds: ['first', 'popular'],
+        recents: true,
+      ),
+    ];
+    const first = CollectionId.category('first');
+    const popular = CollectionId.category('popular');
+    const cats = CollectionId.set('cats');
+
+    Future<void> pumpTabs(WidgetTester tester) => tester.pumpWidget(
+      PanelShellTestScope(
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 300,
+            child: EmojiCategoryStrip(
+              handle: handle,
+              tabs: tabs,
+              inset: 5,
+              pillRadius: 8,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('has one tab for the groups it names, then the packs', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      handle.setIds([first, popular, cats]);
+      await pumpTabs(tester);
+
+      expect(find.byKey(EmojiCategoryStrip.groupKey), findsNothing);
+      final tab = find.bySemanticsLabel('Recently used');
+      expect(tester.getRect(tab), const Rect.fromLTWH(5, 3, 30, 30));
+      expect(selected(tester, 'Recently used'), isTrue);
+
+      handle.enter('$cats', 2);
+      await tester.pumpAndSettle();
+      expect(selected(tester, 'Recently used'), isFalse);
+      handle.enter('$popular', 1);
+      await tester.pumpAndSettle();
+      expect(selected(tester, 'Recently used'), isTrue);
+      semantics.dispose();
+    });
+
+    testWidgets('a burst of taps on a pack is one jump, shown by ink', (
+      tester,
+    ) async {
+      handle.setIds([first, popular, cats]);
+      await pumpTabs(tester);
+      final pack =
+          tester.getTopLeft(find.byType(EmojiCategoryStrip)) +
+          const Offset(5 + 33 + 15, 18);
+      for (var i = 0; i < 5; i++) {
+        await tester.tapAt(pack);
+      }
+      expect(handle.jumps, ['$cats']);
+      expect(find.byType(ChromeInk), findsNWidgets(2));
+      handle.pending!.complete();
+      await tester.pumpAndSettle();
+    });
+  });
+
   group('the tabs', () {
     testWidgets('are one per category, with no tab '
         'of their own for flags or people', (tester) async {

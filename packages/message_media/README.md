@@ -78,7 +78,8 @@ A layout with a caption carries `MediaWidthMetrics` from the step's
 `MediaCaptionWidthPolicy`: `widenMedia` on Android (the caption wraps at
 the bubble's max content width) and desktop (up to 430), `wrapAtMedia` on
 iOS (at the media's max width). A host that passes the caption's measured
-width (`captionWidth`) gets media widened to it, up to the policy's limit.
+width (`captionWidth`) gets media widened to it, up to the policy's limit; a
+link preview's card goes to the end of a wider text the same way.
 
 ## File stack
 
@@ -106,7 +107,9 @@ values.
 `MessageMediaView` paints a layout: each cell at its rect, keyed by its
 `MediaItemId`, so a cell keeps its element and binding across any
 re-layout. A cell is built by the policy's builder for its shape: `box`
-(photo, video, animation; default `MediaBoxCell`) or `row` (file and
+(photo, video, animation; default `MediaBoxCell`), `audio` (default
+`MediaAudioRowCell`, see Rows that play), `voice` (default `MediaVoiceRowCell`),
+`round` (default `MediaRoundCell`) or `row` (file and
 custom kinds; default `MediaRowCell`, which draws a `MediaFileRow`: the
 control, or the thumbnail with the control centred on it, the name cut in
 the middle (`MiddleElidedText`; a tooltip with the full name on desktop),
@@ -131,7 +134,7 @@ the cells; each slot is replaced on its own with `copyWith`:
 | --- | --- |
 | `timePill` (`MediaTimePillPlacement`) | The pill is the host's chrome. When the time sits on the media (no caption below, no card, boxes last), `MessageMediaPolicy.layout` reports its rect as `MediaLayout.timePill`, at the bottom-right per platform. |
 | `infoBadge`, `statusControl` | The loading stages' badge and the media core's status control, given to the slot as the stock part. |
-| `spoiler`, `reveal` | `MediaSpoilerCover`: a blurred copy of the picture (the same cache entry) under drifting particles, clipped to the cell. `MediaSpoilerReveal` uncovers it: a circle from the touch point (`circle`), a spot after a short delay (`spot`), or a fade (`crossFade`). |
+| `spoiler`, `reveal` | `MediaSpoilerCover`: a blurred copy of the picture (the same cache entry) under drifting particles, clipped to the cell. See [What a cover costs](#what-a-cover-costs). `MediaSpoilerReveal` uncovers it: a circle from the touch point (`circle`), a spot after a short delay (`spot`), or a fade (`crossFade`). |
 | `options`, `optionsAffordance` | `MediaOptionsDots` where `MediaOptionsPlacement` puts them: Android videos, animations (GIFs) and a file stack's first row; none on iOS and desktop. Hidden in compact mode (`MediaChromeContext`), on a preview, under a hidden spoiler and on a small image; fading out as the view's `selectionProgress` rises. |
 
 The revealed fact is the chat's `MessageMediaState`
@@ -141,6 +144,28 @@ status control fades in with the reveal; it never takes a pointer of its
 own (its taps are body part hits, below).
 `MediaChromeSlots.spoilerRectOf` and `MediaOptionsPlacement.affordanceOf`
 give the `spoiler` and `options` hit parts' rects.
+
+### What a cover costs
+
+The cover is `chrome_foundation`'s `MediaSpoilerVeil`: the copy is blurred once,
+into a small image, and all particles are one draw. A host's own hidden picture
+takes the same veil with `ContentSpoilerClock.of(context)`. Every cover moves by the
+content scope's clock, so they share one ticker and stand still while the host
+pauses it: hold the clock (`PlaybackActivity.holdOverlay`) under what covers the
+chat. A cover fades itself, on a reveal and on the way to a viewer
+(`MediaCoverFade`), so no layer as large as the screen is blended.
+
+`MediaSpoilerQuality` bounds the particles and how often they move: `high()`
+(the default), `average()` and `low()`. The package does not guess the device; a
+host that knows it says so:
+
+```dart
+policy.copyWith(
+  chrome: policy.chrome.copyWith(
+    spoiler: MediaSpoilerCover.builderOf(const MediaSpoilerQuality.low()),
+  ),
+);
+```
 
 ## Gestures and semantics
 
@@ -161,6 +186,10 @@ In normal mode the view performs the part's action
 | --- | --- | --- | --- | --- |
 | content | opens the viewer (`onOpenViewer`) | the same; a loading item cancels | the same; a loading item cancels | the same; a loading item cancels |
 | status | downloads, cancels, retries | the same | the same | the same |
+| an audio or voice row's control, or the rest of the row | plays, pauses; downloads first where the policy needs the whole file | the same | the same | the same |
+| an audio row's seek line | moves the position, by a drag too | no line | no line | as on Android; a mouse holds it from its press |
+| a voice row's waveform | a tap plays or pauses; a drag moves the position by as much as the finger went, in any state, once at the end | the same, for the item that plays or is paused | a press holds it under the mouse, the item is silent until the release and plays on; the clock tells the held or hovered time | a mouse holds it from its press and the player follows; a finger taps or drags while it plays |
+| a round video | plays, pauses; on a paused one's ring a finger moves the position from its press on; a held side of a playing one runs it back or forward | plays, pauses; a tap or a drag on the ring moves the position | plays, pauses; the ring of a paused one | plays, pauses |
 | hidden spoiler | reveals only | the same | the same | the same |
 | cursor, hover | none | none | click cursor over a part, a 200 ms highlight on the item; plain in selection | as on desktop for a mouse; none for a touch screen or a stylus, read from each event's pointer kind |
 
@@ -215,6 +244,195 @@ cell built for the first time asks the chat's
 over 300 ms, in the overlay, re-reading its rect every frame; reduce
 motion shows it in place. The row's own appearance is the host's.
 
+A `SendFlightScope` around the chat's list says from how far each kind flies,
+and whether to the row as it moves or to where it comes to rest:
+
+```dart
+SendFlightScope(
+  scroll: scroll,
+  rowSlide: rowSlide,
+  policy: const SendFlightPolicy.android().copyWith(
+    voice: const SendFlightRule(SendFlightReach.atEnd()),
+  ),
+  child: ChatScrollView(controller: scroll, rowSlide: rowSlide, ...),
+)
+```
+
+Without `policy` it is the platform's; without a scope all that has a flight
+flies. A flight of the host's own reads it with `SendFlightCourse.of`.
+
+## Rows that play
+
+A row shows playback, it never owns it. `MediaItemPlayback` is the seam it
+reads: `stateOf(id)` is a listenable per media item, so a position tick
+reaches only the row that plays, and the user's intents (`toggle`, `seek`,
+`beginScrub`, `endScrub`, `setSpeed`, `openTranscript`) go back through it.
+Bind it to your player and put it above the chats:
+
+```dart
+MediaItemPlaybackScope(playback: myPlayback, child: app);
+```
+
+`MessageMediaPolicy.rows` (`MediaRowPolicy`) is what varies per platform:
+clocks, bars, seeks, the speed button, a round's growth, where a transcript
+stands. Its documentation has the table of the presets; change a part with
+`copyWith`:
+
+```dart
+policy.copyWith(
+  rows: policy.rows.copyWith(
+    voice: policy.rows.voice.copyWith(
+      speed: policy.rows.voice.speed.copyWith(onRow: true),
+    ),
+  ),
+);
+```
+
+An `audio` item is a file row that plays (`MediaAudioRowCell`): the control
+over the disc or the track's cover, its title and performer, a clock, and a
+seek line where the policy has one. A tap on the control, or on the rest of
+the row, starts and pauses it; a tap on the seek line moves it. What it says
+and shows is `MediaAudioRowPolicy`, its geometry and type `MediaAudioRowLook`,
+its colours `MediaFileRowColors`, and `MediaCellBuilders.audio` replaces the
+cell. Give your words for a track without a title or a performer:
+
+```dart
+policy.copyWith(
+  rows: policy.rows.copyWith(
+    audio: policy.rows.audio.copyWith(
+      words: MediaAudioWords(
+        unknownTitle: l10n.unknownTitle,
+        unknownPerformer: l10n.unknownArtist,
+      ),
+    ),
+  ),
+);
+```
+
+A `voice` item is a row of its own (`MediaVoiceRowCell`): the play control
+with the sound's level behind it, the waveform, the time, and a dot until the
+message was listened to. Tell the view what the message knows, and hear what
+the row cannot do:
+
+```dart
+MessageMediaView(
+  // ...
+  isOutgoing: message.isOwn,
+  contentOpened: message.contentOpened,
+  onPlaybackRefused: (id, refusal) => denials.show(refusal),
+);
+```
+
+An item heard once (`MediaItem.lifetime`) never plays in the row: a tap opens
+your viewer, or is refused where the policy plays it elsewhere. Call
+`MessageMediaState.noteSent` when a recording is sent, and its bars come in
+from the start.
+
+`MediaVoiceRowPolicy` has the bars, the clock and the speed button;
+`look` (`MediaVoiceRowLook`) the geometry, the width rule, the level and the
+motion; `slots` (`MediaVoiceRowSlots`) a builder for each part:
+
+```dart
+voice: policy.rows.voice.copyWith(
+  bars: policy.rows.voice.bars.copyWith(width: 3, gap: 2),
+  slots: MediaVoiceRowSlots(dot: (context, data, stock) => const NewBadge()),
+);
+```
+
+#### Round videos
+
+A `round` item is a circle that loops silently (`MediaRoundCell`). While a
+slot has it the loop stands on its last frame until the player gives a picture
+(`MediaItemPlayback.pictureOf`), the ring and the time run, and on a phone the
+circle grows. Its layout depends on that, so build a message that has a round
+with what plays, and animate it with `MessageMediaTransition`:
+
+```dart
+MediaPlayingBuilder(
+  items: items,
+  builder: (context, playing) => MessageMediaTransition(
+    layout: policy.layout(
+      MediaLayoutInput(
+        items: items,
+        playing: playing,
+        keyboardUp: keyboardUp,
+        // ...
+      ),
+    ),
+    // ...
+  ),
+);
+```
+
+With its transcript open it is a voice row with the picture in its disc. One of
+`MediaLifetime.once` does not play in its row and is covered
+(`MediaRoundRowPolicy.veilsViewOnce`).
+
+`MediaRoundRowPolicy` has the clock, the ring's seek, the growth, the hold on
+a side (`scan`) and what stands still in the chat meanwhile (`stills`; the
+stickers and emoji are yours to hold, from `MediaItemPlayback.playingRound`).
+`look` (`MediaRoundRowLook`) has every size, colour and time; `slots`
+(`MediaRoundRowSlots`) a builder for each part. The motion is values with no
+widget: `MediaRoundGeometry`, `MediaRoundMotion`, `MediaRoundWait`.
+
+- **A second surface** (a float above your screens). Put one
+  `MediaRowPictures` over the chats with `MediaRowPicturesScope`. While
+  `canShow(id)` is true the row has the picture; otherwise show it yourself
+  with `MediaPictureView`, which keeps its stand-in until the picture is
+  there. `rectOf(id)` is where the row has it, for a picture that flies.
+- **Volume keys.** Hear the key, then toggle what
+  `policy.rows.round.volumeStart` chooses of
+  `MessageMediaState.startCandidates()`.
+
+#### The seek
+
+`MediaRowSeek` (`voice.seek`, `voice.touchSeek`, `audio.seekLine`) says when a
+position can be moved, by a tap or a drag, where a drag takes it (`grip`),
+whether a mouse holds it from its press, and whether the player follows
+(`live`, `interval`) or hears of it once at the end. The viewport gives the
+drag to the row past the slop and never in message selection.
+
+While it is held the row shows the held place, not the player's. A cell or a
+slot of your own reads it the same way:
+
+```dart
+final bar = MediaRowHoldScope.barOf(context, id, total: length);
+final clock = MediaRowHoldScope.clockOf(context, id, total: length);
+```
+
+#### Transcripts
+
+Back `Transcription` (`content_model`) with your recogniser, make one
+`MediaTranscripts` per chat and put it over the list. Each message then builds
+with its transcripts, which its layout needs:
+
+```dart
+MediaTranscriptsScope(transcripts: transcripts, child: chatList);
+
+MediaTranscriptsBuilder(
+  items: items,
+  message: messageId,
+  traits: {if (isSecret) TranscriptionBar.secret},
+  builder: (context, transcripts) => MessageMediaView(
+    layout: policy.layout(
+      MediaLayoutInput(transcripts: transcripts, listHeight: listHeight, ...),
+    ),
+    ...
+  ),
+);
+```
+
+`accessTo` decides who sees the button, who sees it locked, and whose tap ends
+in `onRefused`. An open transcript is a text body of the message
+(`ChatTextBody.transcript`); `MediaTranscriptLook` says where it is selected,
+its type and motion, and `copyOf` what the message's Copy takes. Dispose
+`MediaTranscripts` with the chat. The message's time stands on the
+transcript's last line where that has room for it, else under it: give its whole
+size there, the status with it, as `MediaLayoutChrome.timeLine`.
+
+Tests use `FakeMediaItemPlayback` from `testing.dart`, and an implementation
+runs the cases of `MediaItemPlaybackContract`.
+
 ## Transitions
 
 `MediaLayout.lerp(a, b, t)` interpolates two layouts cell by cell, matched
@@ -260,6 +478,13 @@ the caption to its other side and a caption edit (`captionRevision`)
 cross-fades the old caption into the new, both on the media's clock, with
 the `invertMedia` and `caption` triggers. The host keeps the bubble's fill
 and tail around it.
+
+`MessageMediaPolicy.bubbleOf` says before the layout whether the media has a
+bubble and where the header goes: a round video alone has none, and its header
+is hidden or on a plate beside it (`MediaRoundRowPolicy.header`). Draw the
+bubble with `MediaBubbleBox`, which fades as a transcript opens. Media that
+grows may take the avatar's gutter: wrap the row's content in `MediaRowRoom`
+and give the input its `gutter` and `growthWidth`.
 
 ## Link preview card
 
@@ -316,7 +541,7 @@ on the right and, on desktop, the thumbnail on the left.
 | `GroupedMessagePosition`, `GroupedPositionFlags` | One cell's grid bounds, abstract size and outer edges. |
 | `MosaicLayout`, `MosaicCellLayout` | The positions projected into pixels (`cellOf(id)`), rows by the width or by a given row height unit. |
 | `MediaLayoutMetrics` | The mosaic's constants. |
-| `MessageMediaHitPart`: `MediaHitPart`, `LinkPreviewHitPart` | The part a body part hit (`ChatInlineHit.bodyPart`) is on: a media item's content, status control, spoiler or options affordance, or a link preview card's body or button. The host reads it back from the activation and from the message menu request's `partId`. |
+| `MessageMediaHitPart`: `MediaHitPart`, `LinkPreviewHitPart` | The part a body part hit (`ChatInlineHit.bodyPart`) is on: a media item's content, status control, spoiler, options affordance, play control, seek, speed button, transcript button or transcript text, or a link preview card's body or button. The host reads it back from the activation and from the message menu request's `partId`. |
 
 ## Diagnostics
 

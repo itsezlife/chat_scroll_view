@@ -261,7 +261,7 @@ final List<_Row> _table = [
     toFetch: {},
   ),
   (
-    name: 'readInbox to the end: reactions and the manual mark cleared',
+    name: 'readInbox to the end: the manual mark cleared, the reactions stay',
     before: [
       _summary(
         _a,
@@ -273,7 +273,7 @@ final List<_Row> _table = [
       ),
     ],
     update: const SyncUpdate.readInbox(_a, maxId: 9, stillUnread: 0),
-    after: [_summary(_a, top: _top(9), readInbox: 9)],
+    after: [_summary(_a, top: _top(9), reactions: 1, readInbox: 9)],
     upserted: {_a},
     removed: {},
     toFetch: {},
@@ -414,6 +414,50 @@ final List<_Row> _table = [
     toFetch: {_absent},
   ),
   (
+    name: 'messageReactions, present: nothing, not fetched',
+    before: [_summary(_a, top: _top(5))],
+    update: SyncUpdate.messageReactions(
+      _a,
+      5,
+      MessageReactions(const [ReactionCount(Reaction.emoji('👍'), count: 1)]),
+    ),
+    after: [_summary(_a, top: _top(5))],
+    upserted: {},
+    removed: {},
+    toFetch: {},
+  ),
+  (
+    name: 'messageReactions, absent: nothing, not fetched',
+    before: [],
+    update: SyncUpdate.messageReactions(
+      _absent,
+      5,
+      MessageReactions(const [ReactionCount(Reaction.emoji('👍'), count: 1)]),
+    ),
+    after: [],
+    upserted: {},
+    removed: {},
+    toFetch: {},
+  ),
+  (
+    name: 'contentOpened, present: nothing, not fetched',
+    before: [_summary(_a, top: _top(5))],
+    update: const SyncUpdate.contentOpened(_a, [5]),
+    after: [_summary(_a, top: _top(5))],
+    upserted: {},
+    removed: {},
+    toFetch: {},
+  ),
+  (
+    name: 'contentOpened, absent: nothing, not fetched',
+    before: [],
+    update: const SyncUpdate.contentOpened(_absent, [5]),
+    after: [],
+    upserted: {},
+    removed: {},
+    toFetch: {},
+  ),
+  (
     name: 'unknown: nothing',
     before: [_summary(_a)],
     update: const SyncUpdate.unknown('future.kind'),
@@ -491,6 +535,70 @@ void main() {
       ];
       expect(order, [_a, _b]);
     });
+
+    test('a top message whose content went once opened is not told by it '
+        'any more', () {
+      final once = MessagePreview.of(
+        const RichText.plain('listen'),
+        media: [
+          MediaItem(
+            id: const MediaItemId('5.0'),
+            descriptor: const ContentDescriptor(
+              key: ContentKey.document('voice'),
+            ),
+            kind: MediaItemKind.voice,
+            lifetime: MediaLifetime.once,
+          ),
+        ],
+      );
+      final patch = ChatListPatch({
+        _a: _summary(
+          _a,
+          top: ChatTopMessage(
+            id: 5,
+            sender: 'peer',
+            date: _at(5),
+            preview: once,
+            outgoing: false,
+          ),
+        ),
+      });
+
+      patch.apply(const SyncUpdate.contentOpened(_a, [4]));
+      expect(patch.chats[_a]!.topMessage!.preview, once);
+      patch.apply(const SyncUpdate.contentOpened(_a, [5]));
+      expect(patch.chats[_a]!.topMessage!.preview, isNot(once));
+      expect(patch.chats[_a]!.topMessage!.preview.text.plain, isEmpty);
+      expect([for (final s in patch.upserted) s.chat], [_a]);
+    });
+
+    test(
+      'a top message that stays for some seconds goes when they are over',
+      () {
+        const timed = MessagePreview(
+          kind: MessagePreviewKind.photo,
+          viewOnce: true,
+          staysFor: Duration(seconds: 3),
+        );
+        final patch = ChatListPatch({
+          _a: _summary(
+            _a,
+            top: ChatTopMessage(
+              id: 5,
+              sender: 'peer',
+              date: _at(5),
+              preview: timed,
+              outgoing: false,
+            ),
+          ),
+        })..apply(SyncUpdate.contentOpened(_a, const [5], at: _at(6)));
+
+        final preview = patch.chats[_a]!.topMessage!.preview;
+        expect(preview.spent, isFalse);
+        expect(preview.goesAt, _at(6).add(const Duration(seconds: 3)));
+        expect([for (final s in patch.upserted) s.chat], [_a]);
+      },
+    );
 
     test('removed then added again in one write: upserted, not removed', () {
       final patch = ChatListPatch({_a: _summary(_a)})

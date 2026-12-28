@@ -13,9 +13,9 @@ dependencies:
   content_model:
     path: ../content_model
   # Pinned with drift_dev: drift_dev 2.34.0 is the last release on the
-  # analyzer the workspace resolves (freezed in the example holds it below
-  # 13), and its `make-migrations` does not compile against later drift
-  # 2.34 releases. Raise both together once the analyzer moves.
+  # analyzer the workspace resolves (below 13), and its `make-migrations`
+  # does not compile against later drift 2.34 releases. Raise both together
+  # once the analyzer moves.
   drift: 2.34.0
 
 dev_dependencies:

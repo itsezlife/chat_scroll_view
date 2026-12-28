@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatMetaPacking;
 import 'package:chrome_foundation/chrome_foundation.dart' show MediaStrings;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/painting.dart';
@@ -8,7 +9,16 @@ import 'package:message_media/src/layout/media_file_row.dart';
 import 'package:message_media/src/layout/media_layout.dart';
 import 'package:message_media/src/layout/media_layout_input.dart';
 import 'package:message_media/src/layout/media_layout_text.dart';
+import 'package:message_media/src/layout/media_round_geometry.dart';
+import 'package:message_media/src/layout/media_transcript.dart';
+import 'package:message_media/src/layout/media_voice_parts.dart';
+import 'package:message_media/src/playback/media_playback_state.dart';
 import 'package:message_media/src/policy/media_file_text.dart';
+import 'package:message_media/src/policy/row/media_audio_row_policy.dart';
+import 'package:message_media/src/policy/row/media_round_row_policy.dart';
+import 'package:message_media/src/policy/row/media_row_clock.dart';
+import 'package:message_media/src/policy/row/media_transcript_look.dart';
+import 'package:message_media/src/policy/row/media_voice_row_policy.dart';
 import 'package:meta/meta.dart';
 
 // --- Row metrics ---
@@ -299,6 +309,9 @@ sealed class MediaFileStackWidth {
     required bool single,
     required double need,
   });
+
+  /// The width a file alone in its message needs for its caption.
+  double captionNeedOf(MediaLayoutInput input) => input.captionWidth ?? 0;
 }
 
 /// [MediaFileStackWidth.android].
@@ -352,15 +365,17 @@ final class MediaFileStackWidth$Android extends MediaFileStackWidth {
           (input.hasSideButton ? sideButtonInset : 0);
       return math.max(0, math.min(math.min(room, stackMaxWidth), most));
     }
-    final caption = switch (input.captionWidth) {
-      final width? => width + captionPadding,
-      null => 0.0,
-    };
     return math.min(
       most,
-      math.max(input.contentWidth, math.max(need, caption)),
+      math.max(input.contentWidth, math.max(need, captionNeedOf(input))),
     );
   }
+
+  @override
+  double captionNeedOf(MediaLayoutInput input) => switch (input.captionWidth) {
+    final width? => width + captionPadding,
+    null => 0.0,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -518,6 +533,28 @@ enum MediaFileRowBox {
   };
 }
 
+/// One item of a stack with what its row says and how, before it is placed.
+typedef _PreparedRow = ({
+  MediaItem item,
+  bool thumbnail,
+  String name,
+  String info,
+  TextStyle nameStyle,
+  TextStyle infoStyle,
+  TextStyle timeStyle,
+  MediaAudioRowPolicy? audio,
+  double clock,
+});
+
+/// An open transcript put under its row: its text, the line of the message's
+/// time after it (0 for none), and the time's room on the last line.
+typedef _PutTranscript = ({
+  Rect rect,
+  double timeLine,
+  Size? time,
+  bool keepsTop,
+});
+
 // --- Policy ---
 
 /// How a platform lays files out: one row per file in a vertical stack,
@@ -573,6 +610,10 @@ final class MediaFileStackPolicy {
     this.namesUnnamedByKind = false,
     this.reservesProgressWidth = false,
     this.reservesTimeWidth = false,
+    this.audio,
+    this.voice,
+    this.round,
+    this.transcript,
   });
 
   /// The Android family's file rows.
@@ -818,6 +859,23 @@ final class MediaFileStackPolicy {
   /// the time sits there, at the thumbnail's bottom, where the text would.
   final bool reservesTimeWidth;
 
+  /// The form of an `audio` item's row, or null to lay it out as any file.
+  /// A `MessageMediaPolicy` puts its own rows' here
+  /// (`MessageMediaPolicy.rows`).
+  final MediaAudioRowPolicy? audio;
+
+  /// The form of a `voice` item's row, or null to lay it out as any file; a
+  /// `MessageMediaPolicy` puts its own rows' here.
+  final MediaVoiceRowPolicy? voice;
+
+  /// The form of a `round` item, or null to lay it out as any file; a
+  /// `MessageMediaPolicy` puts its own rows' here.
+  final MediaRoundRowPolicy? round;
+
+  /// The transcribe button of the items that have one
+  /// (`MediaLayoutInput.transcripts`), or null for none.
+  final MediaTranscriptLook? transcript;
+
   /// The size the widest progress line is measured at: three digits, a
   /// decimal and the unit, as the widest size a file row shows.
   static const int progressMeasure = 999 * 1024 * 1024 + 512 * 1024;
@@ -879,10 +937,21 @@ final class MediaFileStackPolicy {
     required bool thumbnail,
     required int index,
     required int count,
+  }) => _stacked(
+    metricsOf(thumbnail: thumbnail, grouped: false),
+    metricsOf(thumbnail: thumbnail, grouped: true),
+    index: index,
+    count: count,
+  );
+
+  static MediaFileRowMetrics _stacked(
+    MediaFileRowMetrics alone,
+    MediaFileRowMetrics grouped, {
+    required int index,
+    required int count,
   }) {
-    final alone = metricsOf(thumbnail: thumbnail, grouped: false);
     if (count < 2) return alone;
-    var metrics = metricsOf(thumbnail: thumbnail, grouped: true);
+    var metrics = grouped;
     if (index == 0) {
       final above = alone.leading.top - metrics.leading.top;
       metrics = metrics.copyWith(
@@ -905,6 +974,148 @@ final class MediaFileStackPolicy {
     return metrics;
   }
 
+  /// The metrics of [audio]'s rows, alone or [grouped].
+  MediaFileRowMetrics _audioMetricsOf(
+    MediaAudioRowPolicy audio, {
+    required bool grouped,
+  }) {
+    final look = audio.look;
+    return grouped
+        ? look.groupedMetrics ??
+              look.metrics ??
+              metricsOf(thumbnail: false, grouped: true)
+        : look.metrics ?? metricsOf(thumbnail: false, grouped: false);
+  }
+
+  /// The width of [audio]'s clock at its widest over [item]: played to the
+  /// end.
+  static double _clockWidthOf(
+    MediaAudioRowPolicy audio,
+    MediaItem item,
+    MediaLayoutText type,
+    TextStyle style,
+  ) {
+    final clock = audio.clock;
+    if (clock == null) return 0;
+    final total = item.descriptor.duration ?? Duration.zero;
+    return type
+        .measureOf(
+          TextSpan(
+            text: clock.textOf(
+              MediaPlaybackState.active(
+                MediaPlaybackPhase.paused,
+                position: total,
+                duration: total,
+              ),
+            ),
+            style: style,
+          ),
+        )
+        .width;
+  }
+
+  /// The block of [items], a run of the layout: a round video's where this
+  /// has a form of it ([round]), else a stack ([layout]).
+  MediaBlock blockOf(
+    List<MediaItem> items,
+    MediaLayoutInput input, {
+    required double top,
+    required MediaNeighbour topSide,
+    required MediaNeighbour bottomSide,
+    required bool isLastBlock,
+  }) {
+    final round = this.round;
+    final item = items.first;
+    MediaBlock$FileStack stack() => layout(
+      items,
+      input,
+      top: top,
+      topSide: topSide,
+      bottomSide: bottomSide,
+      isLastBlock: isLastBlock,
+    );
+    if (round == null || item.kind != MediaItemKind.round) return stack();
+    final open = _openOf(item, input) != null;
+    final geometry = _roundOf(round, item, input);
+    final hasButton = geometry.hasButton;
+    final neighbours = MediaNeighbours(
+      top: topSide,
+      bottom: bottomSide,
+      left: MediaNeighbour.bubbleEdge,
+      right: MediaNeighbour.bubbleEdge,
+    );
+    if (open) {
+      final MediaBlock$FileStack(:rect, :cells, :rows) = stack();
+      return MediaBlock.round(
+        rect: rect,
+        cell: cells.single,
+        geometry: geometry,
+        row: rows.single,
+        disc: rows.single.control.shift(cells.single.rect.topLeft),
+        isOpen: true,
+        transcript: hasButton ? input.transcripts[item.id] : null,
+      );
+    }
+    return MediaBlock.round(
+      rect: Offset(0, top) & geometry.size,
+      cell: MediaCell(
+        itemId: item.id,
+        kind: item.kind,
+        rect: geometry.circle.translate(0, top),
+        neighbours: neighbours,
+        radii: MediaCornerRadii.all(geometry.diameter / 2),
+      ),
+      geometry: geometry,
+      transcript: hasButton ? input.transcripts[item.id] : null,
+    );
+  }
+
+  /// Whether [item] stands in the row as a circle with nothing around it: a
+  /// round video whose transcript is not open.
+  bool isBare(MediaItem item, MediaLayoutInput input) =>
+      round != null &&
+      item.kind == MediaItemKind.round &&
+      _openOf(item, input) == null;
+
+  MediaRoundGeometry _roundOf(
+    MediaRoundRowPolicy round,
+    MediaItem item,
+    MediaLayoutInput input,
+  ) {
+    final hasButton = _transcriptOf(item, input) != null;
+    final window =
+        input.displaySize ?? Size(input.availableWidth, input.availableWidth);
+    final side = input.tabletMinSide ?? window.shortestSide;
+    final idle = round.look.size.sizeOf(
+      windowSide: side,
+      widthClass: input.windowWidthClass,
+      // The button may come later, and the circle stays as large.
+      available: input.availableWidth - round.look.button.room,
+    );
+    final playing = input.playing.contains(item.id);
+    final grown = switch (round.growth) {
+      final growth? => growth.sizeOf(
+        idle,
+        window: window.width > window.height ? window : Size(side, side),
+        rowWidth: input.availableWidth,
+        keyboardUp: input.keyboardUp,
+      ),
+      null => idle,
+    };
+    final widest = input.growthWidth ?? input.availableWidth;
+    return MediaRoundGeometry(
+      look: round.look,
+      idle: idle,
+      grown: math.max(idle, math.min(grown, widest)),
+      gutter: round.growth?.takesGutter ?? false ? input.gutter : 0,
+      timeShift: round.growth?.timeShift ?? 0,
+      growth: playing ? 1 : 0,
+      standsRight:
+          input.isOutgoing == (input.textDirection == TextDirection.ltr),
+      hasButton: hasButton,
+    );
+  }
+
   /// Lays [items] out as one stack whose top is at [top], its outer top and
   /// bottom sides touching [topSide] and [bottomSide]; [isLastBlock] when
   /// nothing follows it in the layout (the time may sit on its last row).
@@ -920,14 +1131,33 @@ final class MediaFileStackPolicy {
     final type = input.text;
     final nameStyle = text.nameOver(type.style);
     final infoStyle = text.infoOver(type.style);
-    final prepared = [
+    final prepared = <_PreparedRow>[
       for (final item in items)
-        (
-          item: item,
-          thumbnail: box.boxes(item),
-          name: nameOf(item, type.strings),
-          info: infoTextOf(item, type.strings),
-        ),
+        switch (item.kind == MediaItemKind.audio ? audio : null) {
+          null when _voiceOf(item) != null => (
+            item: item,
+            thumbnail: false,
+            name: '',
+            info: '',
+            nameStyle: nameStyle,
+            infoStyle: infoStyle,
+            timeStyle: infoStyle,
+            audio: null,
+            clock: 0.0,
+          ),
+          null => (
+            item: item,
+            thumbnail: box.boxes(item),
+            name: nameOf(item, type.strings),
+            info: infoTextOf(item, type.strings),
+            nameStyle: nameStyle,
+            infoStyle: infoStyle,
+            timeStyle: infoStyle,
+            audio: null,
+            clock: 0.0,
+          ),
+          final audio => _preparedAudio(audio, item, type),
+        },
     ];
     // The widest progress line, which a row with a known size keeps room
     // for where the policy says so.
@@ -949,12 +1179,37 @@ final class MediaFileStackPolicy {
     var need = 0.0;
     final last = items.length - 1;
     for (final (index, row) in prepared.indexed) {
-      final metrics = metricsOf(thumbnail: row.thumbnail, grouped: grouped);
-      final name = type.measureOf(TextSpan(text: row.name, style: nameStyle));
-      final info = type.measureOf(TextSpan(text: row.info, style: infoStyle));
-      final infoWidth = row.item.descriptor.byteSize == null
-          ? info.width
-          : math.max(info.width, progress);
+      if (_voiceOf(row.item) case final voice?) {
+        need = math.max(need, _voiceWidthOf(voice, row.item, input));
+        if (_openOf(row.item, input) case (final look, final shown)?) {
+          final most = math.min(input.availableWidth, input.contentWidth);
+          final sides = look.type.insets.horizontal;
+          final text = type.measureOf(
+            shown,
+            maxWidth: most - sides,
+            maxLines: _anyLines,
+          );
+          need = math.max(need, text.width.ceilToDouble() + sides);
+        }
+        continue;
+      }
+      final audio = row.audio;
+      final metrics = audio == null
+          ? metricsOf(thumbnail: row.thumbnail, grouped: grouped)
+          : _audioMetricsOf(audio, grouped: grouped);
+      final name = type.measureOf(
+        TextSpan(text: row.name, style: row.nameStyle),
+      );
+      final info = type.measureOf(
+        TextSpan(text: row.info, style: row.infoStyle),
+      );
+      final tellsBytes =
+          row.item.descriptor.byteSize != null &&
+          (audio?.infoTellsSize(row.item) ?? true);
+      final infoWidth = math.max(
+        tellsBytes ? math.max(info.width, progress) : info.width,
+        row.clock,
+      );
       final captionBelow =
           input.fileCaptionHeights.containsKey(row.item.id) ||
           (index == last &&
@@ -974,17 +1229,38 @@ final class MediaFileStackPolicy {
             metrics.trailingPadding,
       );
     }
-    final stackWidth = width.widthOf(input, single: !grouped, need: need);
+    final lone = grouped ? null : prepared.first;
+    final stackWidth = switch (lone?.audio?.look.minWidth) {
+      _ when lone != null && _voiceOf(lone.item) != null => math.min(
+        math.min(input.availableWidth, input.contentWidth),
+        math.max(need, width.captionNeedOf(input)),
+      ),
+      final minWidth? => math.min(
+        math.min(input.availableWidth, input.contentWidth),
+        math.max(minWidth, math.max(need, width.captionNeedOf(input))),
+      ),
+      null => width.widthOf(input, single: !grouped, need: need),
+    };
 
     final cells = <MediaCell>[];
-    final rows = <MediaFileRow>[];
+    // Each of a stack that ends at a bottom known after the last of them.
+    final rows = <MediaFileRow Function(double bottom)>[];
     var y = top;
     for (final (index, row) in prepared.indexed) {
-      final metrics = stackedMetricsOf(
-        thumbnail: row.thumbnail,
-        index: index,
-        count: items.length,
-      );
+      final voice = _voiceOf(row.item);
+      final audio = row.audio;
+      final metrics = audio == null
+          ? stackedMetricsOf(
+              thumbnail: row.thumbnail,
+              index: index,
+              count: items.length,
+            )
+          : _stacked(
+              _audioMetricsOf(audio, grouped: false),
+              _audioMetricsOf(audio, grouped: true),
+              index: index,
+              count: items.length,
+            );
       // Rows meet, or overlap where the policy pulls them up; a row under the caption of the row above
       // starts at the caption's bottom.
       if (index > 0 &&
@@ -1000,24 +1276,32 @@ final class MediaFileStackPolicy {
         stackWidth - metrics.textLeft - metrics.trailingPadding,
       );
       final name = type.measureOf(
-        TextSpan(text: row.name, style: nameStyle),
+        TextSpan(text: row.name, style: row.nameStyle),
         maxWidth: textWidth,
-        maxLines: row.thumbnail ? nameMaxLinesWithThumbnail : nameMaxLines,
+        maxLines:
+            audio?.look.nameMaxLines ??
+            (row.thumbnail ? nameMaxLinesWithThumbnail : nameMaxLines),
       );
-      final info = type.measureOf(TextSpan(text: row.info, style: infoStyle));
+      final info = type.measureOf(
+        TextSpan(text: row.info, style: row.infoStyle),
+      );
       final extra = (name.lines - 1) * metrics.extraNameLineHeight;
       final ownCaption = input.fileCaptionHeights[row.item.id];
       final captionBelow =
           ownCaption != null ||
           (index == last &&
               input.captionPosition == MediaCaptionPosition.below);
-      final carriesTime = index == last && isLastBlock && !captionBelow;
+      final opened = _openOf(row.item, input);
+      final endsStack = index == last && isLastBlock && !captionBelow;
+      // Under an open transcript the time is the transcript's.
+      final carriesTime = endsStack && opened == null;
       var height =
           metrics.height + (metrics.heightGrowsWithNameLines ? extra : 0);
-      if (timeGrowth case final growth? when carriesTime && !row.thumbnail) {
+      if (audio?.look.timeGrowth ?? timeGrowth case final growth?
+          when carriesTime && !row.thumbnail) {
         height += growth.growthOf(
           width: stackWidth,
-          infoWidth: info.width,
+          infoWidth: audio == null || !audio.timeLine ? info.width : row.clock,
           timeWidth: input.chrome.timeWidth,
         );
       }
@@ -1043,6 +1327,52 @@ final class MediaFileStackPolicy {
           info,
         ),
       };
+      final parts = voice == null
+          ? null
+          : _voicePartsOf(voice, row.item, input, width: stackWidth);
+      if (voice != null && parts != null) {
+        height = voice.look.metrics.height;
+        if (voice.look.timeGrowth case final growth? when carriesTime) {
+          height += growth.growthOf(
+            width: stackWidth,
+            infoWidth: parts.clock.width,
+            timeWidth: input.chrome.timeWidth,
+          );
+        }
+      }
+      Rect? time;
+      if (audio != null && audio.timeLine && audio.clock != null) {
+        time = Rect.fromLTWH(
+          metrics.textLeft,
+          switch (metrics.linkTop) {
+            final top? => top + extra,
+            null => infoRect.bottom,
+          },
+          textWidth,
+          type.measureOf(TextSpan(text: '0', style: row.timeStyle)).height,
+        );
+        height = math.max(height, time.bottom);
+      }
+      final seek = switch (audio?.seekLine) {
+        _ when voice != null && parts != null => Rect.fromLTRB(
+          parts.waveform.left,
+          parts.waveform.top - voice.look.metrics.seekOutset,
+          parts.waveform.right,
+          parts.waveform.bottom + voice.look.metrics.seekOutset,
+        ),
+        final line? => () {
+          final start = line.besideClock
+              ? math.min(row.clock + line.clockGap, textWidth)
+              : 0.0;
+          return Rect.fromLTWH(
+            metrics.textLeft + start,
+            infoRect.center.dy - line.touchHeight / 2,
+            textWidth - start,
+            line.touchHeight,
+          );
+        }(),
+        null => null,
+      };
       final rect = Rect.fromLTWH(0, y, stackWidth, height);
       cells.add(
         MediaCell(
@@ -1058,30 +1388,56 @@ final class MediaFileStackPolicy {
         ),
       );
       y = rect.bottom;
+      _PutTranscript? put;
+      void putTranscript() {
+        if (opened case (final look, final shown)?) {
+          final text = _putTranscriptOf(
+            look,
+            shown,
+            input,
+            top: y,
+            width: stackWidth,
+            endsBubble: endsStack && input.mediaIsBottom,
+          );
+          put = text;
+          y = text.rect.bottom + look.type.insets.bottom + text.timeLine;
+        }
+      }
+
+      final afterCaption = opened?.$1.place == MediaTranscriptPlace.afterRow;
+      if (!afterCaption) putTranscript();
       Rect? captionSlot;
       if (ownCaption case final captionHeight?) {
         captionSlot = Rect.fromLTWH(0, y, stackWidth, captionHeight);
         y += captionHeight;
       }
+      if (afterCaption) putTranscript();
       rows.add(
-        MediaFileRow(
+        (bottom) => MediaFileRow(
           itemId: row.item.id,
           hasThumbnail: row.thumbnail,
-          leading: metrics.leading,
-          control: row.thumbnail
+          leading: voice?.look.metrics.control ?? metrics.leading,
+          control: voice != null
+              ? voice.look.metrics.control
+              : row.thumbnail
               ? Rect.fromCenter(
                   center: metrics.leading.center,
                   width: controlExtent,
                   height: controlExtent,
                 )
               : metrics.leading,
-          name: nameRect,
+          name: parts == null ? nameRect : parts.clock.topLeft & Size.zero,
           nameLines: name.lines,
-          info: infoRect,
-          infoText: row.info,
+          info: parts?.clock ?? infoRect,
+          infoText:
+              voice?.clock.textOf(
+                const MediaPlaybackState.idle(),
+                total: row.item.descriptor.duration,
+              ) ??
+              row.info,
           nameText: row.name,
           link: switch (metrics.linkTop) {
-            final linkTop? when row.thumbnail => Rect.fromLTWH(
+            final linkTop? when row.thumbnail && audio == null => Rect.fromLTWH(
               metrics.textLeft,
               linkTop + extra,
               textWidth,
@@ -1089,7 +1445,23 @@ final class MediaFileStackPolicy {
             ),
             _ => null,
           },
+          time: parts?.clock ?? time,
+          seek: seek,
+          voice: parts,
           captionSlot: captionSlot,
+          transcript: parts?.transcriptButton == null
+              ? null
+              : input.transcripts[row.item.id],
+          transcriptBox: switch (put) {
+            final text? => MediaTranscriptBox(
+              rect: text.rect,
+              across: stackWidth,
+              below: bottom - text.rect.bottom,
+              time: text.time,
+              keepsTop: text.keepsTop,
+            ),
+            null => null,
+          },
           carriesTime: carriesTime,
           mirrorsInRtl: mirrorsInRtl,
         ),
@@ -1110,10 +1482,227 @@ final class MediaFileStackPolicy {
     return MediaBlock$FileStack(
       rect: Rect.fromLTWH(0, top, stackWidth, y - top),
       cells: cells,
-      rows: rows,
+      rows: [for (final row in rows) row(y)],
       footer: footer,
     );
   }
+
+  // A round is laid out as a row only once its transcript is open, and then
+  // as a voice message is.
+  MediaVoiceRowPolicy? _voiceOf(MediaItem item) => switch (item.kind) {
+    MediaItemKind.voice => voice,
+    MediaItemKind.round when round != null => voice,
+    _ => null,
+  };
+
+  /// The style of a voice row's time over [base].
+  TextStyle voiceTimeOver(TextStyle base) =>
+      text.infoOver(base).copyWith(fontSize: voice?.look.clockSize);
+
+  // The transcribe button of [item], or null where it has none.
+  MediaTranscriptLook? _transcriptOf(MediaItem item, MediaLayoutInput input) =>
+      input.transcripts.containsKey(item.id) ? transcript : null;
+
+  // A transcript has as many lines as it takes.
+  static const int _anyLines = 1 << 20;
+
+  // The open transcript of [item] as it is drawn, or null.
+  (MediaTranscriptLook, TextSpan)? _openOf(
+    MediaItem item,
+    MediaLayoutInput input,
+  ) {
+    final look = _voiceOf(item) == null ? null : _transcriptOf(item, input);
+    final text = input.transcripts[item.id]?.text;
+    final shown = text?.shownIn(input.text.strings);
+    if (look == null || text == null || shown == null) return null;
+    return (
+      look,
+      TextSpan(
+        text: shown,
+        style: look.type.over(input.text.style, notice: text.isNotice),
+      ),
+    );
+  }
+
+  // The text of [shown] at [top], and the room it keeps for the message's time
+  // when it [endsBubble].
+  static _PutTranscript _putTranscriptOf(
+    MediaTranscriptLook look,
+    TextSpan shown,
+    MediaLayoutInput input, {
+    required double top,
+    required double width,
+    required bool endsBubble,
+  }) {
+    final insets = look.type.insets;
+    final room = math.max<double>(0, width - insets.horizontal);
+    final text = input.text.measureOf(
+      shown,
+      maxWidth: room,
+      maxLines: _anyLines,
+    );
+    final Size(width: time, height: timeHeight) = endsBubble
+        ? input.chrome.timeLine
+        : Size.zero;
+    final line = time > 0
+        ? math.max(timeHeight, input.text.measureOf(shown).height)
+        : 0.0;
+    final besideLast = ChatMetaPacking.fitsLastLine(
+      lineEnd: text.lastWidth ?? room,
+      spacing: look.type.timeGap,
+      meta: time,
+      available: room,
+    );
+    return (
+      rect: Rect.fromLTWH(insets.left, top + insets.top, room, text.height),
+      timeLine: besideLast ? 0.0 : line,
+      time: time > 0 && besideLast
+          ? Size(time + look.type.timeGap, line)
+          : null,
+      keepsTop: look.keepsTop(
+        text.height,
+        listHeight: input.listHeight ?? input.displayHeight,
+      ),
+    );
+  }
+
+  static bool _showsSpeed(MediaVoiceRowPolicy voice, MediaItem item) =>
+      voice.speed.onRow && !item.lifetime.isLimited;
+
+  double _voiceButtonsOf(
+    MediaVoiceRowPolicy voice,
+    MediaItem item,
+    MediaLayoutInput input,
+  ) =>
+      (_transcriptOf(item, input)?.room ?? 0) +
+      (_showsSpeed(voice, item) ? voice.look.speed.room : 0);
+
+  // The time line at its widest: at rest, or played to the end.
+  MediaTextSize _voiceClockOf(
+    MediaVoiceRowPolicy voice,
+    MediaItem item,
+    MediaLayoutText type,
+  ) {
+    final total = item.descriptor.duration ?? Duration.zero;
+    final style = voiceTimeOver(type.style);
+    MediaTextSize sizeOf(MediaPlaybackState state) => type.measureOf(
+      TextSpan(
+        text: voice.clock.textOf(state, total: item.descriptor.duration),
+        style: style,
+      ),
+    );
+    final rest = sizeOf(const MediaPlaybackState.idle());
+    final end = sizeOf(
+      MediaPlaybackState.active(
+        MediaPlaybackPhase.paused,
+        position: voice.clock.active == MediaClockForm.remaining
+            ? Duration.zero
+            : total,
+      ),
+    );
+    return rest.width > end.width ? rest : end;
+  }
+
+  double _voiceWidthOf(
+    MediaVoiceRowPolicy voice,
+    MediaItem item,
+    MediaLayoutInput input,
+  ) {
+    final metrics = voice.look.metrics;
+    final bars = voice.bars;
+    final length = item.descriptor.duration ?? Duration.zero;
+    final buttons = _voiceButtonsOf(voice, item, input);
+    final own =
+        bars.widthOf(length, input.windowWidthClass) ??
+        switch (bars.maxCount) {
+          final most? => most * bars.step,
+          null => null,
+        };
+    return voice.look.width.widthOf((
+      available: math.min(input.availableWidth, input.contentWidth),
+      length: length,
+      clock: _voiceClockOf(voice, item, input.text).width,
+      status: input.chrome.timeWidth,
+      outgoing: input.isOutgoing,
+      buttons: buttons,
+      full: own == null
+          ? null
+          : metrics.waveformLeft + own + metrics.waveformTrailing + buttons,
+    ));
+  }
+
+  MediaVoiceParts _voicePartsOf(
+    MediaVoiceRowPolicy voice,
+    MediaItem item,
+    MediaLayoutInput input, {
+    required double width,
+  }) {
+    final look = voice.look;
+    final metrics = look.metrics;
+    final room = math.max<double>(
+      0,
+      width -
+          metrics.waveformLeft -
+          metrics.waveformTrailing -
+          _voiceButtonsOf(voice, item, input),
+    );
+    final own = voice.bars.widthOf(
+      item.descriptor.duration ?? Duration.zero,
+      input.windowWidthClass,
+    );
+    final clock = _voiceClockOf(voice, item, input.text);
+    final transcript = _transcriptOf(item, input);
+    final end = width - metrics.buttonTrailing;
+    return MediaVoiceParts(
+      waveform: Rect.fromLTWH(
+        metrics.waveformLeft,
+        metrics.waveformTop,
+        own == null ? room : math.min(own, room),
+        voice.bars.maxHeight,
+      ),
+      clock: metrics.clock & Size(clock.width, clock.height),
+      mark: look.dot,
+      once: item.lifetime.isLimited,
+      speed: _showsSpeed(voice, item)
+          ? Offset(
+                  end - (transcript?.room ?? 0) - look.speed.size.width,
+                  metrics.buttonTop,
+                ) &
+                look.speed.size
+          : null,
+      transcriptButton: transcript == null
+          ? null
+          : Offset(end - transcript.button.width, metrics.buttonTop) &
+                transcript.button,
+    );
+  }
+
+  _PreparedRow _preparedAudio(
+    MediaAudioRowPolicy audio,
+    MediaItem item,
+    MediaLayoutText type,
+  ) {
+    final info = audioText.infoOver(type.style);
+    final time = audioTimeOver(type.style);
+    return (
+      item: item,
+      thumbnail: false,
+      name: audio.nameOf(item, type.strings),
+      info: audio.infoOf(item, type.strings),
+      nameStyle: audioText.nameOver(type.style),
+      infoStyle: info,
+      timeStyle: time,
+      audio: audio,
+      clock: _clockWidthOf(audio, item, type, audio.timeLine ? time : info),
+    );
+  }
+
+  /// The type of an audio row's name and info line.
+  MediaFileText get audioText => audio?.look.text ?? text;
+
+  /// The style of an audio row's time line over [base].
+  TextStyle audioTimeOver(TextStyle base) =>
+      audioText.infoOver(base).copyWith(fontSize: audio?.look.timeSize);
 
   static (Rect, Rect) _centred(
     MediaFileRowMetrics metrics,
@@ -1161,6 +1750,10 @@ final class MediaFileStackPolicy {
     bool? namesUnnamedByKind,
     bool? reservesProgressWidth,
     bool? reservesTimeWidth,
+    MediaAudioRowPolicy? audio,
+    MediaVoiceRowPolicy? voice,
+    MediaRoundRowPolicy? round,
+    MediaTranscriptLook? transcript,
   }) => MediaFileStackPolicy(
     width: width ?? this.width,
     plain: plain ?? this.plain,
@@ -1187,6 +1780,10 @@ final class MediaFileStackPolicy {
     namesUnnamedByKind: namesUnnamedByKind ?? this.namesUnnamedByKind,
     reservesProgressWidth: reservesProgressWidth ?? this.reservesProgressWidth,
     reservesTimeWidth: reservesTimeWidth ?? this.reservesTimeWidth,
+    audio: audio ?? this.audio,
+    voice: voice ?? this.voice,
+    round: round ?? this.round,
+    transcript: transcript ?? this.transcript,
   );
 
   @override
@@ -1214,7 +1811,11 @@ final class MediaFileStackPolicy {
       other.box == box &&
       other.namesUnnamedByKind == namesUnnamedByKind &&
       other.reservesProgressWidth == reservesProgressWidth &&
-      other.reservesTimeWidth == reservesTimeWidth;
+      other.reservesTimeWidth == reservesTimeWidth &&
+      other.audio == audio &&
+      other.voice == voice &&
+      other.round == round &&
+      other.transcript == transcript;
 
   @override
   int get hashCode => Object.hashAll([
@@ -1241,5 +1842,9 @@ final class MediaFileStackPolicy {
     namesUnnamedByKind,
     reservesProgressWidth,
     reservesTimeWidth,
+    audio,
+    voice,
+    round,
+    transcript,
   ]);
 }

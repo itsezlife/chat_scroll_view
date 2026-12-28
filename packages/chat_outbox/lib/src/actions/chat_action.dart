@@ -6,8 +6,8 @@ import 'package:chat_outbox/src/edits/pending_action_record.dart';
 import 'package:chat_outbox/src/edits/pending_edit.dart';
 import 'package:chat_outbox/src/message/outgoing_ids.dart';
 import 'package:content_model/content_model.dart'
-    show ChatDeletion, ChatFolder, ChatMute;
-import 'package:flutter/foundation.dart' show listEquals;
+    show ChatDeletion, ChatFolder, ChatMute, Reaction, ReactionSetCodec;
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:meta/meta.dart';
 
 /// A pending action's identity: issued when the action is made, the key
@@ -96,11 +96,12 @@ final class ActionTarget$Chat extends ActionTarget {
 /// One small change of the user's to a chat or a message, as the action
 /// log keeps it (`ChatActions`): its kind, its target and what it sets.
 ///
-/// A delete and a read mark have forms of their own, since the log
-/// coalesces and waits by what they hold; so do the chat list's commands
-/// (mark unread, mute, pin, archive, delete the chat), whose bytes every
-/// host reads alike. A reaction, a cleared history and a draft are a
-/// [ChatAction.state]: the whole new state, in the host's bytes.
+/// A delete, a read mark and the reactions read have forms of their own,
+/// since the log coalesces and waits by what they hold; so do the
+/// reactions on a message and the chat list's commands (mark unread, mute,
+/// pin, archive, delete the chat), whose bytes every host reads alike. A
+/// cleared history and a draft are a [ChatAction.state]: the whole new
+/// state, in the host's bytes.
 ///
 /// | Form | Kind | Payload |
 /// | --- | --- | --- |
@@ -112,7 +113,10 @@ final class ActionTarget$Chat extends ActionTarget {
 /// | [ChatAction.archive] | archive | 1 byte: 1 archived, 0 back to the main list |
 /// | [ChatAction.deleteChat] | delete chat | 1 byte: the `ChatDeletion` index |
 /// | [ChatAction.pinnedOrder] | pinned order | UTF-8 JSON `{"folder": int, "chats": [string]}` |
-/// | [ChatAction.state] | reaction, clear history, draft | the host's bytes |
+/// | [ChatAction.reactions] | reaction | the whole set, `ReactionSetCodec`'s bytes |
+/// | [ChatAction.readReactions] | read reactions | UTF-8 JSON `{"messages": [int]}`, ascending |
+/// | [ChatAction.readAllReactions] | read all reactions | none (0 bytes) |
+/// | [ChatAction.state] | clear history, draft | the host's bytes |
 @immutable
 sealed class ChatAction {
   const ChatAction._();
@@ -122,6 +126,22 @@ sealed class ChatAction {
     EditTarget message, {
     required bool forEveryone,
   }) = ChatAction$Delete;
+
+  /// The user's reactions on [message] are now [reactions], the whole set
+  /// in the order chosen; empty for none. Put with the set the server holds
+  /// as its base, which a refusal goes back to.
+  factory ChatAction.reactions(EditTarget message, List<Reaction> reactions) =
+      ChatAction$Reactions;
+
+  /// The user saw the reactions on [messages] (their server ids; not
+  /// empty). Names messages, not a mark: the reactions on an older message
+  /// not seen yet stay unread.
+  factory ChatAction.readReactions(Set<int> messages) =
+      ChatAction$ReadReactions;
+
+  /// The user marked every reaction in the chat as seen. Takes the place of
+  /// the [ChatAction.readReactions] of its chat that have not gone out.
+  const factory ChatAction.readAllReactions() = ChatAction$ReadAllReactions;
 
   /// The chat read up to the message [upTo] (by its server id).
   const factory ChatAction.readMark(int upTo) = ChatAction$ReadMark;
@@ -151,8 +171,8 @@ sealed class ChatAction {
       ChatAction$PinnedOrder;
 
   /// The new state [value] (the host's bytes, copied) of a [kind] that has
-  /// no form of its own ([PendingActionKind.reaction], `clearHistory`,
-  /// `draft`) on [target]. Throws an [ArgumentError] for another kind, or a
+  /// no form of its own ([PendingActionKind.clearHistory], `draft`) on
+  /// [target]. Throws an [ArgumentError] for another kind, or a
   /// target of the wrong form ([ChatActionPolicy.ruleOf]).
   factory ChatAction.state(
     PendingActionKind kind,
@@ -197,6 +217,13 @@ sealed class ChatAction {
       (PendingActionKind.archive, ActionTarget$Chat()) => ChatAction.archive(
         archived: _flag(payload, 'archive'),
       ),
+      (PendingActionKind.reaction, ActionTarget$Message(:final message)) =>
+        ChatAction.reactions(message, const ReactionSetCodec().decode(payload)),
+      (PendingActionKind.readReactions, ActionTarget$Chat()) =>
+        ChatAction$ReadReactions._decode(payload),
+      (PendingActionKind.readAllReactions, ActionTarget$Chat())
+          when payload.isEmpty =>
+        const ChatAction.readAllReactions(),
       (PendingActionKind.pinnedOrder, ActionTarget$Chat()) =>
         ChatAction$PinnedOrder._decode(payload),
       (PendingActionKind.deleteChat, ActionTarget$Chat()) => switch (payload) {
@@ -483,6 +510,117 @@ final class ChatAction$PinnedOrder extends ChatAction {
       'ChatAction.pinnedOrder(${folder.value}, ${chats.length} chats)';
 }
 
+/// [ChatAction.reactions].
+final class ChatAction$Reactions extends ChatAction {
+  /// See [ChatAction.reactions]. A repeated reaction keeps its first place.
+  ChatAction$Reactions(this.message, List<Reaction> reactions)
+    : reactions = List.unmodifiable({...reactions}),
+      super._();
+
+  /// The message.
+  final EditTarget message;
+
+  /// The user's reactions on it, in the order chosen; unmodifiable.
+  final List<Reaction> reactions;
+
+  @override
+  PendingActionKind get kind => PendingActionKind.reaction;
+
+  @override
+  ActionTarget get target => ActionTarget.message(message);
+
+  @override
+  Uint8List get payload => const ReactionSetCodec().encode(reactions);
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatAction$Reactions &&
+      other.message == message &&
+      listEquals(other.reactions, reactions);
+
+  @override
+  int get hashCode =>
+      Object.hash(ChatAction$Reactions, message, Object.hashAll(reactions));
+
+  // What the user chose is theirs.
+  @override
+  String toString() =>
+      'ChatAction.reactions($message, ${reactions.length} reactions)';
+}
+
+/// [ChatAction.readReactions].
+final class ChatAction$ReadReactions extends ChatAction {
+  /// See [ChatAction.readReactions]. Throws an [ArgumentError] for no
+  /// messages.
+  ChatAction$ReadReactions(Set<int> messages)
+    : messages = Set.unmodifiable(messages),
+      super._() {
+    if (messages.isEmpty) {
+      throw ArgumentError.value(messages, 'messages', 'names no message');
+    }
+  }
+
+  static ChatAction$ReadReactions _decode(Uint8List payload) =>
+      switch (jsonDecode(utf8.decode(payload))) {
+        {_messagesKey: final List<Object?> messages}
+            when messages.isNotEmpty && messages.every((id) => id is int) =>
+          ChatAction$ReadReactions(messages.cast<int>().toSet()),
+        _ => throw const FormatException(
+          'A read reactions payload is {"messages": [int]}, not empty',
+        ),
+      };
+
+  static const String _messagesKey = 'messages';
+
+  /// The server ids of the messages; unmodifiable, in no order.
+  final Set<int> messages;
+
+  @override
+  PendingActionKind get kind => PendingActionKind.readReactions;
+
+  @override
+  ActionTarget get target => const ActionTarget.chat();
+
+  @override
+  Uint8List get payload =>
+      utf8.encode(jsonEncode({_messagesKey: messages.toList()..sort()}));
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatAction$ReadReactions && setEquals(other.messages, messages);
+
+  @override
+  int get hashCode =>
+      Object.hash(ChatAction$ReadReactions, Object.hashAllUnordered(messages));
+
+  @override
+  String toString() => 'ChatAction.readReactions(${messages.length} messages)';
+}
+
+/// [ChatAction.readAllReactions].
+final class ChatAction$ReadAllReactions extends ChatAction {
+  /// See [ChatAction.readAllReactions].
+  const ChatAction$ReadAllReactions() : super._();
+
+  @override
+  PendingActionKind get kind => PendingActionKind.readAllReactions;
+
+  @override
+  ActionTarget get target => const ActionTarget.chat();
+
+  @override
+  Uint8List get payload => Uint8List(0);
+
+  @override
+  bool operator ==(Object other) => other is ChatAction$ReadAllReactions;
+
+  @override
+  int get hashCode => (ChatAction$ReadAllReactions).hashCode;
+
+  @override
+  String toString() => 'ChatAction.readAllReactions()';
+}
+
 /// [ChatAction.state].
 final class ChatAction$State extends ChatAction {
   /// See [ChatAction.state].
@@ -505,7 +643,11 @@ final class ChatAction$State extends ChatAction {
         PendingActionKind.pinChat ||
         PendingActionKind.archive ||
         PendingActionKind.deleteChat ||
-        PendingActionKind.pinnedOrder => '${kind.name} has a form of its own',
+        PendingActionKind.pinnedOrder ||
+        PendingActionKind.reaction ||
+        PendingActionKind.readReactions ||
+        PendingActionKind.readAllReactions =>
+          '${kind.name} has a form of its own',
         _ when const ChatActionPolicy().ruleOf(kind).target != target.form =>
           '$target is not a target of ${kind.name}',
         _ => null,

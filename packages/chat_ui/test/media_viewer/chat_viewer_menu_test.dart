@@ -141,6 +141,44 @@ void main() {
       expect(find.text('Share'), findsNothing);
     });
 
+    testWidgets('a back closes the menu alone, the next one the viewer', (
+      tester,
+    ) async {
+      await openViewer(tester);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(find.text('Share'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Share'), findsNothing);
+      expect(find.byType(MediaViewer), findsOneWidget);
+      expect(
+        tester.state<MediaViewerState>(find.byType(MediaViewer)).isOpen,
+        isTrue,
+      );
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(MediaViewer), findsNothing);
+      expect(chosen, isEmpty);
+    });
+
+    testWidgets('a second back while the menu still closes is the viewer\'s', (
+      tester,
+    ) async {
+      await openViewer(tester);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Share'), findsNothing);
+      expect(find.byType(MediaViewer), findsNothing);
+    });
+
     testWidgets('Delete is a row of the menu, not a button of the bar; a '
         'burst of taps on it deletes once', (tester) async {
       await openViewer(tester);

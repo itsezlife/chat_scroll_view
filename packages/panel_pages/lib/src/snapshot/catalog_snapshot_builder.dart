@@ -13,7 +13,7 @@ import 'package:panel_shell/panel_shell.dart';
 /// | --- | --- |
 /// | idle, loading | `loading`: skeleton cells, no leaves |
 /// | failed (first load) | `failed`: the same skeletons; a retry is the page's |
-/// | loaded, with items | `loaded`: one leaf per item, in order |
+/// | loaded, with items | `loaded`: one leaf per item, in order; a folded one its first, then one for the rest |
 /// | loaded, empty | `loaded`: the policy's empty message, or the header alone |
 ///
 /// Everything that depends on the kind of content (ids, titles, geometry, leaf
@@ -30,6 +30,12 @@ final class CatalogSnapshotBuilder {
   CatalogPagePolicy policy;
 
   var _collections = const <String, Collection>{};
+
+  // The folded sections the user opened.
+  final Set<String> _unfolded = {};
+
+  /// Shows all of section [sectionId] from the next build on.
+  void unfold(String sectionId) => _unfolded.add(sectionId);
 
   /// The snapshot of [collections], in order, in the language of [strings].
   CatalogSnapshot build(
@@ -66,9 +72,11 @@ final class CatalogSnapshotBuilder {
       id: id,
       title: policy.titleOf(collection, strings),
       leaves: switch (contents) {
-        CollectionContents$Loaded(:final items) => [
-          for (final item in items) policy.leafOf(item, collection),
-        ],
+        CollectionContents$Loaded(:final items) => _leavesOf(
+          items,
+          collection,
+          fold: _unfolded.contains(id) ? null : policy.foldOf(collection),
+        ),
         _ => const [],
       },
       layout: policy.layoutOf(collection, arrangement: arrangement),
@@ -84,5 +92,20 @@ final class CatalogSnapshotBuilder {
       action: policy.actionOf(collection, strings, arrangement: arrangement),
       titleAction: policy.titleActionOf(collection),
     );
+  }
+
+  List<CatalogLeaf> _leavesOf(
+    List<CollectionItem> items,
+    Collection collection, {
+    required int? fold,
+  }) {
+    final shown = fold != null && fold > 0 && items.length > fold
+        ? fold - 1
+        : items.length;
+    return [
+      for (final item in items.take(shown)) policy.leafOf(item, collection),
+      if (shown < items.length)
+        CatalogLeaf.more(items.length - shown, key: items[shown].key),
+    ];
   }
 }

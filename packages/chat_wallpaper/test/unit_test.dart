@@ -31,6 +31,7 @@ import 'src/widget/chat_wallpaper_view_test.dart' as chat_wallpaper_view_test;
 import 'src/widget/chat_wallpaper_warm_up_test.dart'
     as chat_wallpaper_warm_up_test;
 import 'src/widget/pattern_resize_test.dart' as pattern_resize_test;
+import 'src/widget/picture_wallpaper_test.dart' as picture_wallpaper_test;
 
 void main() {
   group(
@@ -84,4 +85,5 @@ void main() {
     chat_wallpaper_warm_up_test.main,
   );
   group('src/widget/pattern_resize_test.dart', pattern_resize_test.main);
+  group('src/widget/picture_wallpaper_test.dart', picture_wallpaper_test.main);
 }

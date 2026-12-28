@@ -9,11 +9,14 @@ final class SyncSourceHarness {
   /// A harness over [source]. The server's user must be in at least two
   /// chats and not in [unknownChat]; [change] makes the server append at
   /// least one update to the user's log (a message sent in one of the
-  /// user's chats); [close], when given, releases the source after the test.
+  /// user's chats); [openContent], when the server knows content opened,
+  /// opens one message of one of the user's chats and answers it;
+  /// [close], when given, releases the source after the test.
   const SyncSourceHarness({
     required this.source,
     required this.change,
     required this.unknownChat,
+    this.openContent,
     this.close,
   });
 
@@ -25,6 +28,10 @@ final class SyncSourceHarness {
 
   /// A chat id the user is not in.
   final CachedChatId unknownChat;
+
+  /// Opens one message of one of the user's chats, or null when the server
+  /// does not know content opened (its test is then skipped).
+  final Future<({CachedChatId chat, int message})> Function()? openContent;
 
   /// Releases the source after the test.
   final FutureOr<void> Function()? close;
@@ -97,6 +104,27 @@ abstract final class SyncSourceContract {
         expect(updates, isNotEmpty);
         expect(last.state.pts, greaterThanOrEqualTo(after.pts));
         expect(await source().difference(last.state), isA<Difference$Empty>());
+      });
+
+      test('an opened message is in the difference, by its id', () async {
+        final openContent = harness.openContent;
+        if (openContent == null) {
+          markTestSkipped('The server does not know content opened');
+          return;
+        }
+        final before = await source().state();
+        final (:chat, :message) = await openContent();
+
+        final (:updates, last: _) = await drain(before);
+
+        expect([
+          for (final update in updates)
+            if (update case SyncUpdate$ContentOpened(
+              chat: final of,
+              :final ids,
+            ) when of == chat)
+              ...ids,
+        ], contains(message));
       });
 
       test('a difference past its limit is too long', () async {

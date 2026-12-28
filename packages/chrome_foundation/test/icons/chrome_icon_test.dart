@@ -23,6 +23,9 @@ const Map<ChromeIconId, ChromeIconPainter> _fonts = {
   ChromeIconId.send: ChromeIconPainter.font(Icons.send_rounded),
 };
 
+void _fill(Canvas canvas, Size size, Color color) =>
+    canvas.drawRect(Offset.zero & size, Paint()..color = color);
+
 Widget _fontHost(Widget child, {ChromeMotionSpeed? speed}) => _host(
   ChromeIconScope(icons: _fonts, child: child),
   speed: speed,
@@ -266,6 +269,33 @@ void main() {
       expect(find.bySemanticsLabel('Send'), findsNothing);
     });
   });
+
+  // For a caller that paints and has no widget to put.
+  for (final (name, painter, scale) in [
+    ('a font glyph', const ChromeIconPainter.font(Icons.square), 1.0),
+    (
+      'a scaled one',
+      const ChromeIconPainter.font(Icons.square, scale: 0.5),
+      0.5,
+    ),
+    ('strokes', const ChromeIconPainter.stroke(LucideGlyphs.smile), 1.0),
+    ('a callback', const ChromeIconPainter.paint(_fill), 1.0),
+  ]) {
+    test('$name is drawn on a canvas, in its box', () {
+      final canvas = TestRecordingCanvas();
+      painter.draw(canvas, const Size(40, 40), const Color(0xFF00FF00));
+      final scales = [
+        for (final call in canvas.invocations)
+          if (call.invocation.memberName == #scale)
+            call.invocation.positionalArguments.first,
+      ];
+      expect(scales.firstOrNull ?? 1, scale);
+      expect(
+        canvas.invocations.map((call) => call.invocation.memberName),
+        anyElement(anyOf(#drawParagraph, #drawPath, #drawRect)),
+      );
+    });
+  }
 
   group('AnimatedChromeIcon', () {
     testWidgets('morphs between two font ids without remounting', (

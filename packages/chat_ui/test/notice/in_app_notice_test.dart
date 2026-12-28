@@ -289,6 +289,23 @@ void main() {
       ),
       strings.chatList.voice,
     );
+    expect(
+      [
+        for (final kind in [
+          MessagePreviewKind.photo,
+          MessagePreviewKind.video,
+          MessagePreviewKind.voice,
+          MessagePreviewKind.roundVideo,
+        ])
+          words.veiledWord(kind),
+      ],
+      [
+        'Self-destructing photo',
+        'Self-destructing video',
+        'One-time voice message',
+        'One-time video message',
+      ],
+    );
     expect(words.summary(5, 2), '5 new messages from 2 chats');
   });
 }

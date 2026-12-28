@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
+import 'package:message_media/src/bubble/media_bubble_composition.dart';
 import 'package:message_media/src/chrome/media_chrome_slots.dart';
 import 'package:message_media/src/diagnostics/media_op.dart';
 import 'package:message_media/src/diagnostics/media_trace.dart';
@@ -17,6 +19,7 @@ import 'package:message_media/src/policy/media_box_sizing.dart';
 import 'package:message_media/src/policy/media_corner_policy.dart';
 import 'package:message_media/src/policy/media_file_stack_policy.dart';
 import 'package:message_media/src/policy/media_layout_policy.dart';
+import 'package:message_media/src/policy/row/media_row_policy.dart';
 import 'package:message_media/src/transition/media_transition_policy.dart';
 
 /// The platform family a [MessageMediaPolicy]'s defaults come from.
@@ -28,7 +31,14 @@ enum MessageMediaPlatform {
   ios,
 
   /// macOS, Windows and Linux.
-  desktop,
+  desktop;
+
+  /// How its hidden pictures look.
+  MediaSpoilerLook get spoilerLook => switch (this) {
+    android => const MediaSpoilerLook.android(),
+    ios => const MediaSpoilerLook.ios(),
+    desktop => const MediaSpoilerLook.desktop(),
+  };
 }
 
 /// How a chat lays out and draws message media, with each platform's
@@ -44,7 +54,8 @@ enum MessageMediaPlatform {
 /// ([fileStack]) or the link preview card ([linkPreview]), which every step
 /// lays out by and the cells draw by, the corner
 /// values ([corners]), the autoplay flag ([autoplay]), or one cell builder
-/// ([cells], `MediaCellBuilders.copyWith`) leaving the other, the layout
+/// ([cells], `MediaCellBuilders.copyWith`) leaving the other, what varies on
+/// the rows that play ([rows], `MediaRowPolicy.copyWith`), the layout
 /// transition's timings ([transition]), or a sent item's flight from its
 /// send origin ([sendFlight]).
 ///
@@ -67,6 +78,7 @@ final class MessageMediaPolicy {
     this.transition = const MediaTransitionPolicy.none(),
     this.sendFlight = const MediaSendFlightPolicy.none(),
     this.gestures = const MediaGesturePolicy(),
+    this.rows = const MediaRowPolicy.android(),
   });
 
   /// The Android family's defaults.
@@ -76,6 +88,7 @@ final class MessageMediaPolicy {
         layoutStep: const MediaLayoutPolicy.android(),
         fileStack: const MediaFileStackPolicy.android(),
         linkPreview: const LinkPreviewCardPolicy.android(),
+        rows: const MediaRowPolicy.android(),
         corners: const MediaCornerPolicy.android(),
         autoplay: const MediaAutoplayPolicy.android(),
         chrome: const MediaChromeSlots.android(),
@@ -90,6 +103,7 @@ final class MessageMediaPolicy {
         layoutStep: const MediaLayoutPolicy.ios(),
         fileStack: const MediaFileStackPolicy.ios(),
         linkPreview: const LinkPreviewCardPolicy.ios(),
+        rows: const MediaRowPolicy.ios(),
         corners: const MediaCornerPolicy.ios(),
         autoplay: const MediaAutoplayPolicy.ios(),
         chrome: const MediaChromeSlots.ios(),
@@ -105,6 +119,7 @@ final class MessageMediaPolicy {
         layoutStep: const MediaLayoutPolicy.desktop(),
         fileStack: const MediaFileStackPolicy.desktop(),
         linkPreview: const LinkPreviewCardPolicy.desktop(),
+        rows: const MediaRowPolicy.desktop(),
         corners: const MediaCornerPolicy.desktop(),
         autoplay: const MediaAutoplayPolicy.desktop(),
         chrome: const MediaChromeSlots.desktop(),
@@ -139,6 +154,7 @@ final class MessageMediaPolicy {
   /// | [layoutStep] | the family's `MediaLayoutPolicy` with `MediaBoxSizing$Web`: 340 boxes on a compact window, 420 otherwise |
   /// | [linkPreview] | the family's card, fitting its media (`LinkPreviewCardWidth.fitMedia`), so large media takes the web's preview box |
   /// | [gestures] | `MediaGesturePolicy.web` |
+  /// | [rows] | `MediaRowPolicy.web` |
   /// | [transition] | none: a resize, or any other change, re-lays out at once |
   /// | [chrome] | the family's slots without the watch bar (`MediaChromeSlots.watchBar`): a video's cell draws no watch progress |
   ///
@@ -160,6 +176,7 @@ final class MessageMediaPolicy {
         width: LinkPreviewCardWidth.fitMedia,
       ),
       gestures: const MediaGesturePolicy.web(),
+      rows: const MediaRowPolicy.web(),
       transition: const MediaTransitionPolicy.none(),
       chrome: base.chrome.copyWith(replaceWatchBar: true),
     );
@@ -211,13 +228,51 @@ final class MessageMediaPolicy {
   /// normal mode (`MessageMediaView` with a selection facade).
   final MediaGesturePolicy gestures;
 
+  /// The rows that play: voice, audio and round.
+  final MediaRowPolicy rows;
+
   /// The file rows: the layout step lays file stacks out by it and the row
   /// cells draw by it, whichever step the policy holds.
   final MediaFileStackPolicy fileStack;
 
+  /// [fileStack] with [rows]' audio, voice and round forms: what the layout step lays file
+  /// stacks out by and the row cells draw by.
+  MediaFileStackPolicy get fileRows => fileStack.copyWith(
+    audio: rows.audio,
+    voice: rows.voice,
+    round: rows.round,
+    transcript: rows.transcript,
+  );
+
   /// The link preview card: the layout step lays the card out by it and
   /// the card draws by it, whichever step the policy holds.
   final LinkPreviewCardPolicy linkPreview;
+
+  /// What is around the media of [input] in its row, with a caption
+  /// ([hasCaption]) or not. Asked before the layout: a header or reactions
+  /// that are not in the bubble do not touch the media either.
+  MediaBubbleChrome bubbleOf(
+    MediaLayoutInput input, {
+    required bool hasCaption,
+  }) {
+    if (hasCaption ||
+        input.linkPreview != null ||
+        input.items.isEmpty ||
+        fileRows.round == null ||
+        input.items.any((item) => item.kind != MediaItemKind.round)) {
+      return MediaBubbleChrome.bubble;
+    }
+    final isBare = input.items.every((item) => fileRows.isBare(item, input));
+    final header = rows.round.header;
+    return MediaBubbleChrome(
+      hasBubble: !isBare,
+      header: !header.isShown || input.isOutgoing
+          ? MediaHeaderPlace.hidden
+          : isBare
+          ? MediaHeaderPlace.beside
+          : MediaHeaderPlace.inBubble,
+    );
+  }
 
   /// Lays [input] out with [layoutStep], resolves each cell's corner radii
   /// with [corners] and reports the time pill's rect ([chrome]'s
@@ -262,7 +317,7 @@ final class MessageMediaPolicy {
     final laid = corners.resolve(
       layoutStep.layout(
         _frameOf(input),
-        fileStack: fileStack,
+        fileStack: fileRows,
         linkPreview: linkPreview,
       ),
       input,
@@ -277,10 +332,23 @@ final class MessageMediaPolicy {
   // the bubble's trailing edge: the media gets the width the inset leaves.
   // A card-only layout always does (its card fills the budget); pictures
   // and file rows do under a host's cap, and lay out as before without one.
+  // The card is as wide as the text beside it less that inset too; a text
+  // alone has none.
   MediaLayoutInput _frameOf(MediaLayoutInput input) {
     if (corners.bubbleInset == 0) return input;
     if (input.items.isNotEmpty && input.maxContentWidth == null) return input;
+    final cardOnly = input.items.isEmpty;
+    if (cardOnly && !LinkPreviewCardPolicy.shows(input.linkPreview)) {
+      return input;
+    }
     return input.copyWith(
+      captionWidth: switch (input.captionWidth) {
+        final text? when cardOnly => math.max(
+          0,
+          text - 2 * corners.bubbleInset,
+        ),
+        _ => null,
+      },
       maxContentWidth: math.max(
         0,
         input.contentWidth - 2 * corners.bubbleInset,
@@ -301,6 +369,7 @@ final class MessageMediaPolicy {
     MediaTransitionPolicy? transition,
     MediaSendFlightPolicy? sendFlight,
     MediaGesturePolicy? gestures,
+    MediaRowPolicy? rows,
   }) => MessageMediaPolicy(
     family: family ?? this.family,
     layoutStep: layoutStep ?? this.layoutStep,
@@ -313,5 +382,6 @@ final class MessageMediaPolicy {
     transition: transition ?? this.transition,
     sendFlight: sendFlight ?? this.sendFlight,
     gestures: gestures ?? this.gestures,
+    rows: rows ?? this.rows,
   );
 }

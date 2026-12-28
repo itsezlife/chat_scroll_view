@@ -3,7 +3,11 @@ import 'package:content_model/testing.dart';
 import 'package:test/test.dart';
 
 void main() {
-  SyncStoreContract.run(FakeSyncStore.new);
+  SyncStoreContract.run(
+    FakeSyncStore.new,
+    refuseWrites: (store) =>
+        (store as FakeSyncStore).failure = Exception('refused'),
+  );
 
   group('FakeSyncStore', () {
     final state = SyncState(pts: 1, date: DateTime.utc(2026));

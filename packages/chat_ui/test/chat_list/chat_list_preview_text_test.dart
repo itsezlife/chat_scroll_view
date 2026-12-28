@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_ui/chat_ui.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_md/flutter_md.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart' show PlaybackClock;
 import 'package:mpx_core/testing.dart';
 
@@ -196,7 +196,7 @@ void main() {
         ChatListPreviewText.thumbSpoilerLook.particleColor,
         const Color(0xFFFFFFFF).withAlpha(0x53),
       );
-      expect(find.byType(ImageFiltered), findsNWidgets(2));
+      expect(find.byType(MediaBakedBlur), findsNWidgets(2));
       // One play glyph: the clip that is not hidden.
       final glyphs = find.descendant(
         of: find.byType(ChatListPreviewText),

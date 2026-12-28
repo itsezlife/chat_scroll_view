@@ -2,6 +2,8 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/src/diagnostics/media_op.dart';
 import 'package:message_media/src/outgoing/media_send_flight_policy.dart';
+import 'package:message_media/src/outgoing/send_flight_policy.dart';
+import 'package:message_media/src/outgoing/send_flight_scope.dart';
 import 'package:message_media/src/policy/message_media_policy.dart';
 import 'package:message_media/src/state/message_media_state.dart';
 import 'package:meta/meta.dart';
@@ -12,10 +14,11 @@ import 'package:meta/meta.dart';
 /// Where the policy flies it asks [state] for the origin once, before its
 /// first frame, so the cell never shows in place first. With an origin it
 /// hides [child] and draws [flying] in the overlay at a rect moving from
-/// the origin to the cell's current rect, read again every frame: the row
-/// may move under the flight (a tail rebase, the list following the
-/// bottom) and the flight lands where the cell is. Under reduce motion, or
-/// without an overlay, the cell shows in place. Each origin handed out
+/// the origin to where the [SendFlightScope] has it go, read again every
+/// frame: the row may move under the flight (a tail rebase, the list on its
+/// way to its end) and the flight lands where the cell is. Under reduce
+/// motion, without an overlay, or where the scope's policy has the row too
+/// far, the cell shows in place. Each origin handed out
 /// reports `media` / `sendOriginFlight`.
 @internal
 class MediaSendFlight extends StatefulWidget {
@@ -66,6 +69,7 @@ class _MediaSendFlightState extends State<MediaSendFlight>
   AnimationController? _controller;
   Rect? _origin;
   Rect? _lastTarget;
+  late final SendFlightCourse _course;
   bool _asked = false;
 
   // Whether this element carries the overlay portal. Decided once, before
@@ -87,7 +91,29 @@ class _MediaSendFlightState extends State<MediaSendFlight>
     if (origin == null) return;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final overlay = Overlay.maybeOf(context) != null;
-    final flies = !reduceMotion && overlay;
+    if (reduceMotion || !overlay) {
+      return _tell(
+        MediaFlightOutcome.skipped,
+        reduceMotion: reduceMotion,
+        reason: overlay ? null : MediaFlightSkip.noOverlay,
+      );
+    }
+    _portalled = true;
+    _origin = origin;
+    _course = SendFlightCourse.of(context, SendFlightKind.media);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _judge());
+    _controller =
+        AnimationController(vsync: this, duration: widget.policy.duration)
+          ..addStatusListener(_onStatus)
+          ..forward();
+    _portal.show();
+  }
+
+  void _tell(
+    MediaFlightOutcome outcome, {
+    bool reduceMotion = false,
+    MediaFlightSkip? reason,
+  }) {
     ChatDiagnostics.current.emit(
       ChatEventLevel.debug,
       ChatEventCategory.media,
@@ -101,25 +127,27 @@ class _MediaSendFlightState extends State<MediaSendFlight>
       fields: () => {
         'platform': widget.family,
         'originPresent': true,
-        'outcome': flies
-            ? MediaFlightOutcome.flown
-            : MediaFlightOutcome.skipped,
+        'outcome': outcome,
         'reduceMotion': reduceMotion,
-        if (!overlay) 'reason': MediaFlightSkip.noOverlay,
+        'reason': ?reason,
       },
     );
-    if (!flies) return;
-    _portalled = true;
-    _origin = origin;
-    _controller =
-        AnimationController(vsync: this, duration: widget.policy.duration)
-          ..addStatusListener(_onStatus)
-          ..forward();
-    _portal.show();
+  }
+
+  // How far the row has to come is known once it is laid out.
+  void _judge() {
+    if (!mounted || _origin == null) return;
+    if (_course.reaches(context)) return _tell(MediaFlightOutcome.flown);
+    _tell(MediaFlightOutcome.skipped, reason: MediaFlightSkip.tooFar);
+    _controller?.stop();
+    _land();
   }
 
   void _onStatus(AnimationStatus status) {
-    if (!status.isCompleted || !mounted) return;
+    if (status.isCompleted && mounted) _land();
+  }
+
+  void _land() {
     _portal.hide();
     setState(() => _origin = null);
   }
@@ -130,14 +158,16 @@ class _MediaSendFlightState extends State<MediaSendFlight>
     super.dispose();
   }
 
-  // The cell's rect now, global; the last one read while the cell is not
+  // Where the cell is flown to, global; the last one read while the cell is not
   // laid out (its first frame).
   Rect? _target() {
     if (context.findRenderObject() case final RenderBox box
         when box.hasSize && box.attached) {
-      _lastTarget = MatrixUtils.transformRect(
-        box.getTransformTo(null),
-        Offset.zero & box.size,
+      _lastTarget = _course.aimAt(
+        MatrixUtils.transformRect(
+          box.getTransformTo(null),
+          Offset.zero & box.size,
+        ),
       );
     }
     return _lastTarget;

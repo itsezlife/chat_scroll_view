@@ -264,14 +264,55 @@ void main() {
       }
     });
 
-    test('an edited video whose output is muted ungroups the batch on iOS', () {
+    // A muted video is an animation on every platform: it leaves its album,
+    // in its place, and the captions stay where they are.
+    group('a muted video', () {
       final muted = AttachItems.video(
         'v',
-        derived: const DerivedOutput(localKey: 'local:v', muted: true),
-      );
-      final items = [..._photos(2), muted];
-      expect(_plan(_ios, items), ['S(p0)', 'S(p1)', 'S(v)']);
-      expect(_plan(_android, items), ['G(p0,p1,v)']);
+        derived: const DerivedOutput(muted: true),
+      ).copyWith(caption: const RichText.plain('own'));
+      final items = [..._photos(2), muted, ..._photos(2, 'q')];
+      const alone = ['S(p0*)', 'S(p1)', 'S(v)', 'S(q0)', 'S(q1)'];
+      final cases =
+          <
+            (AttachPolicy, {List<String> own, List<String> shared, String file})
+          >[
+            (
+              _android,
+              own: ['G(p0,p1)', 'S(v"own")', 'G(q0,q1)'],
+              shared: ['G(p0*,p1)', 'S(v"own")', 'G(q0,q1)'],
+              file: 'FG(p0,p1,v"own",q0,q1)',
+            ),
+            (
+              _ios,
+              own: ['S(p0)', 'S(p1)', 'S(v"own")', 'S(q0)', 'S(q1)'],
+              shared: ['S(p0)', 'S(p1)', 'S(v)', 'S(q0)', 'S(q1*)'],
+              file: 'FG(p0,p1,v"own",q0,q1)',
+            ),
+            (
+              _desktop,
+              own: ['G(p0,p1)', 'S(v)', 'G(q0,q1)'],
+              shared: ['G(p0,p1)', 'S(v)', 'G(q0*,q1)'],
+              file: 'FG(p0,p1,v"own",q0,q1)',
+            ),
+            (
+              _web,
+              own: ['S(p0)', 'S(p1)', 'S(v)', 'S(q0)', 'S(q1)'],
+              shared: ['T*', ...alone.map((send) => send.replaceAll('*', ''))],
+              file: 'FG(p0,p1,v,q0,q1)',
+            ),
+          ];
+      for (final (policy, :own, :shared, :file) in cases) {
+        test('$policy', () {
+          expect(muted.effectiveKind, AttachKind.animation);
+          expect(_plan(policy, items), own);
+          expect(_plan(policy, items, caption: _caption), shared);
+          expect(
+            _plan(policy, items, options: const SendOptions(asFiles: true)),
+            [file],
+          );
+        });
+      }
     });
 
     test('as files, timers are cleared and the batch groups', () {
@@ -401,6 +442,22 @@ void main() {
           own('b', 'bee'),
         ], options: const SendOptions(asFiles: true)),
         ['FG(a"aye",b"bee")'],
+      );
+    });
+
+    test('desktop: each file its own, the last the shared one; media none', () {
+      final items = [
+        AttachItems.photo('p').copyWith(caption: const RichText.plain('pic')),
+        AttachItems.file('f').copyWith(caption: const RichText.plain('eff')),
+        AttachItems.file('g').copyWith(caption: const RichText.plain('gee')),
+      ];
+      expect(_plan(_desktop, items, caption: const RichText.plain('all')), [
+        'S(p)',
+        'FG(f"eff",g*)',
+      ]);
+      expect(
+        _plan(_desktop, items, options: const SendOptions(asFiles: true)),
+        ['FG(p"pic",f"eff",g"gee")'],
       );
     });
 
@@ -635,6 +692,28 @@ void main() {
         );
         expect(captions.length, caption.isEmpty ? 0 : 1);
       }
+    }
+  });
+
+  group('an item is planned as what its edit made of it', () {
+    AttachItem edited(AttachKind kind) =>
+        AttachItems.photo('e').copyWith(derived: DerivedOutput(kind: kind));
+    final others = _photos(2);
+
+    for (final policy in _all) {
+      test('an animation goes alone (${policy.runtimeType})', () {
+        expect(
+          _plan(policy, [others[0], edited(AttachKind.animation), others[1]]),
+          ['S(p0)', 'S(e)', 'S(p1)'],
+        );
+      });
+
+      test('a video stays in the album (${policy.runtimeType})', () {
+        expect(
+          _plan(policy, [others[0], edited(AttachKind.video), others[1]]),
+          ['G(p0,e,p1)'],
+        );
+      });
     }
   });
 }

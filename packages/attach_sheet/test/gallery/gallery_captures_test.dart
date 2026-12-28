@@ -72,6 +72,42 @@ void main() {
     expect(captures.list.value.first.duration, isNull);
   });
 
+  test('the captures of a restored draft are listed in the order taken, keep '
+      'their numbers, and one removed is told', () {
+    final first = GalleryCaptures.itemOf(
+      PickerCapture(
+        key: _key(1),
+        kind: LibraryAssetKind.photo,
+        created: DateTime(2026, 11, 20),
+      ),
+    );
+    final second = GalleryCaptures.itemOf(
+      PickerCapture(
+        key: _key(2),
+        kind: LibraryAssetKind.video,
+        created: DateTime(2026, 11, 21),
+      ),
+    );
+    selection
+      ..toggle(second)
+      ..toggle(AttachItems.photo('picked'))
+      ..toggle(first);
+    final removed = <MediaKey$Local>[];
+    captures = GalleryCaptures(
+      selection: selection,
+      release: released.add,
+      onRemoved: removed.add,
+    )..restore();
+    expect(captures.list.value.map((c) => (c.key, c.kind)), [
+      (_key(1), LibraryAssetKind.photo),
+      (_key(2), LibraryAssetKind.video),
+    ]);
+    expect(selection.orderOf(second.id), 1);
+    captures.remove(_shot(2, video: true));
+    expect(removed, [_key(2)]);
+    expect(released, [_key(2)]);
+  });
+
   test('a shot is selected last, as local media by its key', () {
     selection.toggle(AttachItems.photo('picked'));
     captures.add(_shot(1, video: true));

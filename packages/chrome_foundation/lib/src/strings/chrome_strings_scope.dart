@@ -6,12 +6,19 @@ import 'package:chrome_foundation/src/strings/composer_strings.dart';
 import 'package:chrome_foundation/src/strings/connection_strings.dart';
 import 'package:chrome_foundation/src/strings/edit_menu_strings.dart';
 import 'package:chrome_foundation/src/strings/formatting_strings.dart';
+import 'package:chrome_foundation/src/strings/full_player_strings.dart';
 import 'package:chrome_foundation/src/strings/media_strings.dart';
 import 'package:chrome_foundation/src/strings/notification_strings.dart';
 import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
 import 'package:chrome_foundation/src/strings/panel_strings.dart';
+import 'package:chrome_foundation/src/strings/player_control_strings.dart';
+import 'package:chrome_foundation/src/strings/player_strings.dart';
 import 'package:chrome_foundation/src/strings/presence_strings.dart';
+import 'package:chrome_foundation/src/strings/reaction_strings.dart';
+import 'package:chrome_foundation/src/strings/record_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
+import 'package:chrome_foundation/src/strings/sound_picker_strings.dart';
+import 'package:chrome_foundation/src/strings/view_once_strings.dart';
 import 'package:flutter/widgets.dart';
 
 /// The **chrome strings scope**: supplies [ChromeStrings] to the subtree.
@@ -102,6 +109,78 @@ class ChromeStringsScope extends InheritedWidget {
   /// The notification strings at [context]; see [of].
   static NotificationStrings notificationOf(BuildContext context) =>
       of(context).notification;
+
+  /// The strings of who reacted at [context]; see [of].
+  static ReactionStrings reactionOf(BuildContext context) =>
+      of(context).reaction;
+
+  /// The record control's strings at [context]; see [of]. A host that records
+  /// supplies `ChromeStrings.record`.
+  static RecordStrings recordOf(BuildContext context) {
+    final record = of(context).record;
+    assert(
+      record != null,
+      'The record control needs its words: supply ChromeStrings.record.',
+    );
+    return record!;
+  }
+
+  /// The player bar's strings at [context]; see [of]. A host with the bar
+  /// supplies `ChromeStrings.player`.
+  static PlayerStrings playerOf(BuildContext context) {
+    final player = of(context).player;
+    assert(
+      player != null,
+      'The player bar needs its words: supply ChromeStrings.player.',
+    );
+    return player!;
+  }
+
+  /// The strings of a player's controls at [context]; see [of]. A host that
+  /// shows them supplies `ChromeStrings.playerControls`.
+  static PlayerControlStrings playerControlsOf(BuildContext context) {
+    final controls = of(context).playerControls;
+    assert(
+      controls != null,
+      "A player's controls need their words: supply "
+      'ChromeStrings.playerControls.',
+    );
+    return controls!;
+  }
+
+  /// The full player's strings at [context]; see [of]. A host with one supplies
+  /// `ChromeStrings.fullPlayer`.
+  static FullPlayerStrings fullPlayerOf(BuildContext context) {
+    final fullPlayer = of(context).fullPlayer;
+    assert(
+      fullPlayer != null,
+      'The full player needs its words: supply ChromeStrings.fullPlayer.',
+    );
+    return fullPlayer!;
+  }
+
+  /// The strings of a message that plays once at [context]; see [of]. A host
+  /// that opens them supplies `ChromeStrings.viewOnce`.
+  static ViewOnceStrings viewOnceOf(BuildContext context) {
+    final viewOnce = of(context).viewOnce;
+    assert(
+      viewOnce != null,
+      'A message that plays once needs its words: supply '
+      'ChromeStrings.viewOnce.',
+    );
+    return viewOnce!;
+  }
+
+  /// The strings of choosing the sound of notices at [context]; see [of]. A
+  /// host that offers it supplies `ChromeStrings.soundPicker`.
+  static SoundPickerStrings soundPickerOf(BuildContext context) {
+    final soundPicker = of(context).soundPicker;
+    assert(
+      soundPicker != null,
+      'Choosing a sound needs its words: supply ChromeStrings.soundPicker.',
+    );
+    return soundPicker!;
+  }
 
   /// The semantics strings at [context]; see [of].
   static SemanticsStrings semanticsOf(BuildContext context) =>

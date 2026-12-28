@@ -1,7 +1,7 @@
 # Scroll lab
 
 Device scripts for judging scroll smoothness and the chat open by what reaches
-the screen. The app side is `lib/src/common/scroll_lab.dart`: switches and
+the screen. The app side is `lib/src/feature/lab/controller/scroll_lab.dart`: switches and
 commands over `adb shell am broadcast -a lab.SET`, a frame log in logcat
 (`LAB` lines), a content-position mark per frame, and the pointer tape. It is
 compiled in only with `--dart-define=SCROLL_LAB=true`.
@@ -67,7 +67,7 @@ adb shell am broadcast -a lab.SET --es key glass --ez value false
 
 ## The media path
 
-`lib/src/common/lab_media_trace.dart` follows what reaches the GPU as a page
+`lib/src/feature/lab/controller/lab_media_trace.dart` follows what reaches the GPU as a page
 upload (`decodeImageFromPixelsSync`, whose raster half is the trace's
 `SnapshotImage`), whose content it is, and the texture pool around the
 panel's show and hide. The chat's content is every key its message bodies

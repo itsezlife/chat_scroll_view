@@ -18,8 +18,12 @@ import 'package:panel_catalog/src/viewport/catalog_slot_projection.dart';
 /// a painter reads it while painting and does not keep it, the same rule the
 /// binding's own paintable and sprite follow.
 final class CatalogBoundLeaf {
-  CatalogBoundLeaf._(this.key, this.binding, this.spec)
-    : _instant = binding.readiness.stage.index >= AssetStage.firstFrame.index;
+  CatalogBoundLeaf._(
+    this.key,
+    this.binding,
+    this.spec, {
+    required this.animated,
+  }) : _instant = binding.readiness.stage.index >= AssetStage.firstFrame.index;
 
   /// How long content takes to fade in over its placeholder when it was not
   /// there at attach.
@@ -33,6 +37,10 @@ final class CatalogBoundLeaf {
 
   /// What was asked of the cache.
   final AssetSpec spec;
+
+  /// Whether it plays. A still leaf and a playing one of the same content and
+  /// size are two attaches.
+  final bool animated;
 
   // Whether the content was already there at attach (a memory hit): such a
   // leaf is never faded, so scrolling back over loaded content does not
@@ -99,7 +107,8 @@ final class CatalogBoundLeaf {
 ///   [devicePixelRatio], a template decode when the leaf is tintable. So a
 ///   playing leaf of at most 90 logical px plays at half rate and decodes at
 ///   most 160 px, as every small cell of a content panel does. The same
-///   content at a size another section's cells need is a second attach. The
+///   content at a size another section's cells need is a second attach, and
+///   so is a still leaf beside a playing one. The
 ///   preset shows the content's raster preview only for a leaf whose kind is
 ///   in [rasterPreviewKinds] (a GIF by default): a sticker or an emoji
 ///   rises over its outline or its placeholder, never over a blurred square;
@@ -350,7 +359,10 @@ final class CatalogLeafBindingPool {
     if (group.length == 1) return group[0];
     final pixels = _presetFor(slot.leaf, slot.contentExtent).spec.pixelWidth;
     for (final bound in group) {
-      if (bound.spec.pixelWidth == pixels) return bound;
+      if (bound.spec.pixelWidth == pixels &&
+          bound.animated == slot.leaf.animated) {
+        return bound;
+      }
     }
     return group[0];
   }
@@ -385,7 +397,7 @@ final class CatalogLeafBindingPool {
     final group = _byKey[leaf.key];
     if (group != null) {
       for (final bound in group) {
-        if (bound.spec == spec) return bound;
+        if (bound.spec == spec && bound.animated == leaf.animated) return bound;
       }
     }
     final binding = _scope.attach(
@@ -395,7 +407,12 @@ final class CatalogLeafBindingPool {
       downloadContext: _downloadContext,
     )..held = _held;
     binding.addListener(_onChanged);
-    final bound = CatalogBoundLeaf._(leaf.key, binding, spec);
+    final bound = CatalogBoundLeaf._(
+      leaf.key,
+      binding,
+      spec,
+      animated: leaf.animated,
+    );
     (_byKey[leaf.key] ??= []).add(bound);
     _all.add(bound);
     return bound;

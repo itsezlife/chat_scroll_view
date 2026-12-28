@@ -1,5 +1,6 @@
 import 'package:attach_model/attach_model.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chat_outbox/src/send/outgoing_take.dart';
 import 'package:content_model/content_model.dart';
 import 'package:meta/meta.dart';
 
@@ -43,6 +44,29 @@ abstract final class SendCheck {
       _slowMode(capabilities.slowMode, now: now, inFlight: inFlight) ??
       _limits(send, capabilities.limits);
 
+  /// The refusal of [take] under [capabilities] at [now], or null when it
+  /// may go: slow mode, then the file size once the file has one.
+  static SendRefusal? ofTake(
+    OutgoingTake take,
+    ChatCapabilities capabilities, {
+    required DateTime now,
+    required bool inFlight,
+  }) {
+    final slow = _slowMode(capabilities.slowMode, now: now, inFlight: inFlight);
+    if (slow != null) return slow;
+    return switch ((take.file.byteSize, capabilities.limits.fileSize)) {
+      (final size?, final limit?) when size > limit => (
+        action: take.kind == MediaItemKind.round
+            ? CapabilityAction.sendRoundVideo
+            : CapabilityAction.sendVoice,
+        reason: const DenialReason.other(_fileSize),
+        rule: _fileSize,
+        remaining: null,
+      ),
+      _ => null,
+    };
+  }
+
   /// The refusal of a retry under [capabilities] at [now], or null when it
   /// may go: slow mode alone, since a retried message passed the limits
   /// when it was sent, and a retry is one more send unit.
@@ -51,6 +75,15 @@ abstract final class SendCheck {
     required DateTime now,
     required bool inFlight,
   }) => _slowMode(capabilities.slowMode, now: now, inFlight: inFlight);
+
+  /// The refusal of an edit that brings [item] in [form] under
+  /// [capabilities], or null when it may: the limits alone, since an edit is
+  /// no send unit.
+  static SendRefusal? ofEdit(
+    AttachItem item,
+    SendForm form,
+    ChatCapabilities capabilities,
+  ) => _limits(PlannedSend.single(item, form: form), capabilities.limits);
 
   static SendRefusal? _slowMode(
     SlowMode slowMode, {
@@ -117,12 +150,12 @@ abstract final class SendCheck {
   }
 
   /// The action of sending [item] in [form]: a file or audio send by its
-  /// form, a media send by the item's kind.
+  /// form, a media send by the kind the item is sent as.
   static CapabilityAction actionOf(AttachItem item, SendForm form) =>
       switch (form) {
         SendForm.file => CapabilityAction.sendFile,
         SendForm.audio => CapabilityAction.sendAudio,
-        SendForm.media => switch (item.kind) {
+        SendForm.media => switch (item.effectiveKind) {
           AttachKind.photo => CapabilityAction.sendPhoto,
           AttachKind.video => CapabilityAction.sendVideo,
           AttachKind.animation => CapabilityAction.sendAnimation,
@@ -138,7 +171,7 @@ abstract final class SendCheck {
   static const _albumSize = 'albumSize';
 
   static bool _tooLarge(AttachItem item, ChatLimits limits) =>
-      switch ((item.facts.byteSize, limits.fileSize)) {
+      switch ((item.effectiveByteSize, limits.fileSize)) {
         (final size?, final limit?) => size > limit,
         _ => false,
       };

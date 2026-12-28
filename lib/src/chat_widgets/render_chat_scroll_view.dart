@@ -23,9 +23,11 @@ import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_common.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_controller.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_events.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_controller.dart';
+import 'package:chat_scroll_view/src/chat_scroll/chat_self_insert_follow.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_sender_run_layout.dart';
 import 'package:chat_scroll_view/src/chat_scroll/navigation_placement.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_data_source_ext.dart';
+import 'package:chat_scroll_view/src/chat_widgets/chat_message_double_press.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_opacity_paint.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_row_chrome.dart'
     show RenderChatRowChrome;
@@ -225,7 +227,10 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     VoidCallback? onBackgroundTap,
     ChatMessageMenuRequestCallback? onSecondaryMessageTap,
     ChatMessageLongPressCallback? onMessageLongPress,
+    bool Function(int messageId)? hasDoublePress,
+    ValueChanged<ChatMessageDoublePress>? onDoublePress,
     bool Function(IChatMessage message)? isSelfMessage,
+    ChatSelfInsertFollow selfInsertFollow = const ChatSelfInsertFollow.scaled(),
     ViewportScrollPhysics physics = const ViewportScrollPhysics.stretch(),
   }) : _motion = ViewportScrollMotion(physics),
        _dataSource = dataSource,
@@ -235,7 +240,10 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
        _onBackgroundTap = onBackgroundTap,
        _onSecondaryMessageTap = onSecondaryMessageTap,
        _onMessageLongPress = onMessageLongPress,
+       _hasDoublePress = hasDoublePress,
+       _onDoublePress = onDoublePress,
        _isSelfMessage = isSelfMessage,
+       _selfInsertFollow = selfInsertFollow,
        _cacheExtent = cacheExtent,
        _extraBuildExtent = extraBuildExtent,
        _ticking = ticking,
@@ -277,6 +285,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
       },
       isDestinationReady: (id) => _dataSource.getMessage(id) != null,
       clampTarget: _clampJumpTarget,
+      stitchShiftOf: _stitchPaintDyIfActive,
       requestDestinationWindow: (id) {
         final prev = _chunkFetchScheduler.navigationDestinationChunk;
         _chunkFetchScheduler.setNavigationDestinationId(id);
@@ -494,12 +503,34 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
         : _dispatchMessageLongPress;
   }
 
+  bool Function(int messageId)? _hasDoublePress;
+  set hasDoublePress(bool Function(int messageId)? value) {
+    if (identical(_hasDoublePress, value)) return;
+    _hasDoublePress = value;
+    _selectionPointer?.hasDoublePress = value;
+  }
+
+  ValueChanged<ChatMessageDoublePress>? _onDoublePress;
+  set onDoublePress(ValueChanged<ChatMessageDoublePress>? value) {
+    if (identical(_onDoublePress, value)) return;
+    _onDoublePress = value;
+    _selectionPointer?.onDoublePress = value == null
+        ? null
+        : _dispatchDoublePress;
+  }
+
   /// See [ChatScrollView.isSelfMessage].
   bool Function(IChatMessage message)? _isSelfMessage;
   set isSelfMessage(bool Function(IChatMessage message)? value) {
     if (identical(_isSelfMessage, value)) return;
     _isSelfMessage = value;
   }
+
+  /// See [ChatScrollView.selfInsertFollow].
+  ChatSelfInsertFollow _selfInsertFollow;
+  // Read as a message is added; nothing is drawn by it.
+  // ignore: avoid_setters_without_getters
+  set selfInsertFollow(ChatSelfInsertFollow value) => _selfInsertFollow = value;
 
   /// Fling and edge-effect pairing for user-driven motion. See
   /// [ChatScrollView.physics].
@@ -1049,6 +1080,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     if (_gestureSettings == value) return;
     _gestureSettings = value;
     _drag?.gestureSettings = value;
+    _selectionPointer?.gestureSettings = value;
   }
 
   /// A press that catches a fling drags at once, as a platform list does:
@@ -1858,6 +1890,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
       ..messageIdAt = _presentMessageIdAt
       ..spanHitAt = _spanHitAt
       ..spanChain = _selectSpanChain
+      ..gestureSettings = _gestureSettings
       ..flingCancelSuppresses = () =>
           _controller.flingCancelSuppressesLongPress;
     _selectionPointer!
@@ -1872,7 +1905,9 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
           : _dispatchSecondaryMessageTap
       ..onMessageLongPress = _onMessageLongPress == null
           ? null
-          : _dispatchMessageLongPress;
+          : _dispatchMessageLongPress
+      ..hasDoublePress = _hasDoublePress
+      ..onDoublePress = _onDoublePress == null ? null : _dispatchDoublePress;
     _displayRefreshHz = _readDisplayRefreshHz();
     _seedTailNavigationOnAttach();
   }
@@ -2015,14 +2050,18 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
   }
 
   /// Message and chunk-error children sit under [_messageLayerTransform];
-  /// the floating header and the overlay do not.
+  /// the floating header and the overlay do not. A stitch draws a message off
+  /// its place, and that is where it is told to be.
   @override
   void applyPaintTransform(RenderObject child, Matrix4 transform) {
     final pd = child.parentData! as ChatMessageParentData;
     if (!identical(child, _floatingHeader) && !identical(child, _overlay)) {
       if (_messageLayerTransform case final edge?) transform.multiply(edge);
     }
-    transform.translateByDouble(0, pd.offset, 0, 1);
+    final shift = identical(_children[pd.id], child)
+        ? _stitchPaintDyIfActive(pd.id)
+        : 0.0;
+    transform.translateByDouble(0, pd.offset + shift, 0, 1);
   }
 
   // --- Typed listeners -------------------------------------------------------
@@ -2203,22 +2242,30 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     if (newest == null || !_dataSource.reachedNewest) return;
     _userPreemptedTailSettle = false;
 
-    // Already following the bottom — new row is layout-owned.
-    if (_wasAtTailLastLayout || _controller.isAtTail.value) {
+    // Already following the bottom — new row is layout-owned. A list still on
+    // its way there may be laid out at its end already, and goes on to the new
+    // row instead.
+    if (!_animator.isAnimating &&
+        (_wasAtTailLastLayout || _controller.isAtTail.value)) {
       markNeedsLayout();
       return;
     }
 
     final gen = ++_selfInsertFollowGen;
     _deferTailAdvancedRepin = true;
+    final follow = _selfInsertFollow;
     // Fire-and-forget from mutation/microtask. highlight:false — own send
     // should not flash highlight chrome.
     unawaited(
       _controller
           .animateTo(
             newest,
+            duration: follow.duration ?? const Duration(milliseconds: 300),
+            curve: follow.curve,
+            keepsTiming: follow.duration != null,
             highlight: false,
             loadPolicy: AnimateToLoadPolicy.preferBuilt,
+            busyPolicy: AnimateToBusyPolicy.replace,
           )
           .whenComplete(() {
             if (gen != _selfInsertFollowGen) return;
@@ -5796,6 +5843,10 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     if (request == null) return false;
     return callback(request);
   }
+
+  void _dispatchDoublePress(int id, Offset local) => _onDoublePress?.call(
+    ChatMessageDoublePress(messageId: id, global: localToGlobal(local)),
+  );
 
   /// Slot, surface, and band geometry + viewport-known menu context for [id]
   /// at [local].

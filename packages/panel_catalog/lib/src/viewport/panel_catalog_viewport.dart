@@ -15,6 +15,7 @@ import 'package:panel_catalog/src/theme/panel_catalog_theme.dart';
 import 'package:panel_catalog/src/viewport/catalog_grid_metrics.dart';
 import 'package:panel_catalog/src/viewport/catalog_leaf_paint_theme.dart';
 import 'package:panel_catalog/src/viewport/catalog_leaf_preview.dart';
+import 'package:panel_catalog/src/viewport/catalog_leaf_scale.dart';
 import 'package:panel_catalog/src/viewport/catalog_overscroll_sink.dart';
 import 'package:panel_catalog/src/viewport/panel_catalog_controller.dart';
 import 'package:panel_catalog/src/viewport/render_panel_catalog.dart';
@@ -164,6 +165,7 @@ class PanelCatalogViewport extends LeafRenderObjectWidget {
     this.leafLongPressDelay,
     this.pinnedLeaf,
     this.leafPreview,
+    this.leafScale,
     this.onSectionAction,
     this.sectionNearExtent,
     this.overscrollSink,
@@ -398,6 +400,10 @@ class PanelCatalogViewport extends LeafRenderObjectWidget {
   /// [CatalogLeafPreview].
   final CatalogLeafPreview? leafPreview;
 
+  /// How large each cell is drawn, for a grid that comes in cell by cell; null
+  /// draws every cell at its own size. See [CatalogLeafScale].
+  final CatalogLeafScale? leafScale;
+
   /// Shell reaction to a tapped section header action, with the id of the
   /// [CatalogSection] and the [CatalogSectionAction.id].
   ///
@@ -485,6 +491,7 @@ class PanelCatalogViewport extends LeafRenderObjectWidget {
         rasterPreviewKinds: rasterPreviewKinds,
       )
       ..leafPreview = leafPreview
+      ..leafScale = leafScale
       ..leafRemovable = leafRemovable
       ..onLeafRemove = onLeafRemove
       ..removeBadge = removeBadge
@@ -543,6 +550,7 @@ class PanelCatalogViewport extends LeafRenderObjectWidget {
       ..leafLongPressDelay = leafLongPressDelay
       ..pinnedLeaf = pinnedLeaf
       ..leafPreview = leafPreview
+      ..leafScale = leafScale
       ..onSectionAction = onSectionAction
       ..sectionNearExtent = sectionNearExtent
       ..overscrollSink = overscrollSink

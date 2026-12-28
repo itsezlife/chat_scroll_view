@@ -319,6 +319,39 @@ void main() {
     });
   });
 
+  group('a page of playing cells', () {
+    testWidgets('all in view play, those too whose content an earlier still '
+        'cell of the same size shows', (tester) async {
+      producer.onProduce = (attempt) => attempt.advance(
+        AssetStage.full,
+        tier: AssetTier.animated,
+        frames: List.filled(10, const Duration(milliseconds: 60)),
+      );
+      final playing = [for (var i = 0; i < 36; i++) _doc(i, animated: true)];
+      snapshots.replaceSections([
+        CatalogSection(
+          id: 'recent',
+          title: 'Recent',
+          leaves: [for (var i = 0; i < 4; i++) _doc(i)],
+        ),
+        _section(playing),
+      ]);
+      await pumpViewport(tester);
+      ticks.tick(Duration.zero);
+      paintOnce(tester);
+      ticks.tick(const Duration(milliseconds: 70));
+      paintOnce(tester);
+
+      for (final leaf in playing) {
+        final paintable = producer.attempts
+            .singleWhere((attempt) => attempt.request.key == leaf.key.mediaKey)
+            .paintables
+            .single;
+        expect(paintable.frameShown, 1, reason: '${leaf.key}');
+      }
+    });
+  });
+
   group('a small playing cell', () {
     testWidgets('plays at half rate and decodes at most 160 px, a still '
         'keeps its pixels and every frame', (tester) async {

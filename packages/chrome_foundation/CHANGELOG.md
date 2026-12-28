@@ -6,6 +6,279 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a hidden picture)
+
+- `MediaSpoilerVeil`: any picture blurred once under drifting particles, with a
+  look per platform (`MediaSpoilerLook`) and a budget (`MediaSpoilerQuality`).
+  All veils of a surface move by one clock the host gives (`MediaSpoilerClock`),
+  and one that is not seen asks for no frames. Its parts, `MediaBakedBlur` and
+  `MediaSpoilerParticles`, are there for a surface that lays them itself.
+
+### Added (the cards at the top of a list)
+
+- `GlassMaterial.topTabs` and `topPanel`, in the colours of
+  `GlassColorRole.topPanel`: in a dark theme they are lighter than the list
+  under them. `HeaderPanelStyle.iOSList`; the list's panels take these.
+  **Breaking**: `GlassMaterialTokens` requires `topPanel`.
+- `ChatListTokens.tabLine` and `tabPressed`. In a dark theme `onTabCounter` is
+  the list's colour.
+- `HeaderPanelController.rowsRoom`, the height of every row drawn, and
+  `ChromeFilterTabsTiming.keepVisibleEdge`.
+
+### Added (a spinner's colour)
+
+- `ChromeSpinner.color`, the palette's accent without one.
+
+### Added (content that goes once it is opened)
+
+- **Breaking**: `AttachTimerStrings` requires `custom` and `customSeconds`,
+  `VeiledMediaStrings` requires `voice` and `round`.
+
+### Added (photos and videos viewed once)
+
+- `VeiledMediaStrings` and `AttachTimerStrings`. **Breaking**:
+  `ViewOnceStrings` and `ChatListStrings` require `veiled`, `AttachStrings`
+  requires `timer`, and `ViewOnceStrings` has the hints of a photo and a video.
+
+### Added (view once)
+
+- `SpentMediaStrings`: the line in place of media that went once it was opened.
+  **Breaking**: `ViewOnceStrings` and `ChatListStrings` require it as `spent`.
+
+### Changed (the chat behind a round video)
+
+- `RecordRoundTokens.veil` is the palette's `contentFade`, not its `surface`.
+
+### Added (the words of a recording)
+
+- `RecordStrings.listening`, `noWords` and `sendAsText`. **Breaking** for a host
+  that makes its own `RecordStrings`.
+
+### Changed (audio, reviewed)
+
+- `HeaderPanelController`: a listener added twice hears once, and nothing is
+  told after `dispose`. **Breaking**: it implements `Listenable`, is `final`
+  and is no `ChangeNotifier`.
+- `FullPlayerTokens.shadow` and `panelShadow` (**breaking** for a group with
+  every colour given).
+- `SoundPickerStrings` has the words of the picker alone. **Breaking**:
+  `saveForNotices`, `saved` and `savedHint` are the host's own.
+
+### Added (the sound of notices)
+
+- `SoundPickerStrings` in `ChromeStrings.soundPicker`: optional, so a host
+  without a sound picker gives none; `ChromeStringsScope.soundPickerOf` asserts
+  them.
+- Icon `add`, one stroked path.
+- `ChromeCues.raise` takes a `sample`, a file played in place of the slot's, at
+  a `volume` of the row's, and a `pattern`, the vibration felt in place of the
+  kind's (`ChromeCue.sample`, `ChromeCue.pattern`, `ChromeHapticPattern`). A
+  sink that knows neither plays the slot and the kind.
+
+### Added (the full player)
+
+- `FullPlayerTokens` in the theme (`ChromeThemeScope.fullPlayerOf`): the colours
+  of the full player's sheet and panel, its line, controls and rows.
+- `FullPlayerStrings` in `ChromeStrings.fullPlayer`, optional: a host without a
+  full player gives none; `ChromeStringsScope.fullPlayerOf` asserts them.
+- Icon `cast`.
+- `ChromeMenuStyle.cards` (`ChromeMenuCards`): the groups of a classic popup on
+  cards of their own, the screen between them.
+- `ChromeMenuPlacement.inset`: how far inside its anchor's edge a menu stands.
+- `ChromeMenuSpeedSlider.writesLabel`: false for the speed alone, at the start.
+
+### Added (what plays once)
+
+- `ViewOnceStrings` in `ChromeStrings.viewOnce`: optional, so a host that opens
+  no such message gives none; `ChromeStringsScope.viewOnceOf` asserts them.
+- Icon `flame`, one stroked path.
+
+### Added (the player bar)
+
+- `PlayerStrings` in `ChromeStrings.player`: optional, so a host without a
+  player bar gives none; `ChromeStringsScope.playerOf` asserts them.
+- `PlayerControlStrings` in `ChromeStrings.playerControls`, optional too: the
+  names of a player's controls and the steps of its speed menu
+  (`ChromeStringsScope.playerControlsOf`).
+- `PlayerBarTokens` in the theme (`ChromeThemeScope.playerBarOf`).
+- Icons `skipPrevious`, `skipNext`, `repeat`, `repeatOne`, `shuffle`,
+  `reversed`, `volumeLow` and `volumeHigh`, each one stroked path.
+- `ChromeMenuSpeedRange`: a `ChromeMenuSpeedSlider` over other speeds and
+  stops than 0.2 to 3.
+- `ChromeTooltipArrow.pointsUp`: a hint under its control.
+- `ChromeMenuHandle.bounds`: where an open menu is.
+
+### Added (the chat's moments)
+
+- `ChromeMoment.noticeArrived` and `ChromeSoundSlot.notice`: a notice shown
+  inside the app, with a row on every platform. On iOS a message that arrives
+  in the open chat (`messageReceived`) has that sound too: it was silent.
+- `ChromeCueGate`: a host's switches in front of its sink, for the sounds and
+  for the haptics, by moment.
+- `ChromeCues.play` and `raise` take `sound` and `haptic`: false leaves that
+  half of the row out.
+
+### Added (voice messages)
+
+- `MediaStrings.voiceKind`, `speedAction` and `unlistened`, each optional:
+  what a screen reader hears of a voice message.
+- `MediaStrings.transcribeAction`, `closeTranscriptAction`,
+  `transcriptEmpty`, `transcriptFailed` and `transcriptTooLong`, each
+  optional: the transcribe button for a screen reader, and what stands in
+  place of a transcript.
+- `MediaStrings.roundKind` and `scanSeconds`, each optional: a round video's
+  name, and how far a held side has run it.
+
+### Added (the record control)
+
+- `RecordTokens`: the colours of the record control, in `ChromeThemeData.record`
+  and `ChromeThemeScope.recordOf`. The raw `ChromeThemeData` constructor now
+  requires them; `fromPalette` derives them.
+- `RecordStrings` in `ChromeStrings.record`: optional, so a host that does not
+  record gives none; `ChromeStringsScope.recordOf` asserts them.
+- `RecordTokens.round` (`RecordRoundTokens`): the colours of a round video's
+  picture, its ring, the camera's buttons and the trim line. `RecordStrings`
+  has the words of the kind hint, the camera's buttons and the trim line; both
+  are required where a host gives its own.
+- `RecordTokens.preview` (`RecordPreviewTokens`): the colours of a recorded
+  voice message that waits. `RecordStrings` has the words of its buttons, the
+  hints beside the lock and the questions; all are required where a host gives
+  its own.
+- `RecordTokens.pill` and `wave`: the tint and the bars of a recording that
+  runs in a bar. `RecordStrings.voiceKind` and `roundKind` name the kinds in
+  their menu, `discardVoiceTakeText` and `discardRoundTakeText` ask about a
+  take that waits; all are required where a host gives its own.
+- The icons `switchCamera`, `flash`, `flashOff` and `viewOnce`.
+- `ChromeTooltip.arrow` (`ChromeTooltipArrow`): the box points at a control
+  under it.
+
+### Added (the header panel stack)
+
+- `HeaderPanelController`: the rows under a screen's header with no widgets:
+  which show, where each is as they come, go and stand in for each other, and
+  one `height` for the list's inset. `HeaderPanelStack` draws them on one
+  card.
+- `HeaderPanelPolicy`: the order, the places several kinds share, the motion
+  and the padding, with presets per platform for a chat and a chat list;
+  `HeaderPanelMotion`, `HeaderPanelStyle` and the open `HeaderPanelKind`.
+
+### Added (the cue door)
+
+- `ChromeCues`: one door for haptics and short sounds. Code names a
+  `ChromeMoment`; the `ChromeCueTable` of the platform gives its haptic and its
+  sound; a host replaces rows, the table or the `ChromeCueSink`. The default
+  sink plays the system's haptics, as before, and no samples.
+- The menu and the peek play through it. `ChromeHaptics` is gone: name a
+  moment (`rowHeld`, `swipeArmed`, ...) to `ChromeCues.play`.
+- `testing.dart`: `RecordingChromeCueSink` and `ChromeCueSinkContract`.
+
+### Added (the attach overflow menu)
+
+- Stock icon ids `preview`, `openExternal`, `ungroup` and `highQuality` (the
+  Lucide glyphs `eye`, `external-link`, `ungroup`, `image-up`); the bundled
+  font is subset again with them.
+- `AttachStrings.showPreview` (required).
+- `ChromeMenuStyle.detailDrop`: how far a row's detail stands below its label.
+- `ChromePillButton.scale`: how the button shrinks under a press.
+
+### Added (the failed library read)
+
+- `AttachStrings.libraryFailed` and `libraryRetry` (required): the words and
+  the button of a photo library that could not be read.
+
+### Added (media and paging icons)
+
+- Stock icon ids `camera`, `video`, `audio`, `file`, `spoiler`, `next` and
+  `previous`, painted by the Lucide glyphs `camera`, `film`, `music`,
+  `file`, `sparkles`, `chevron-right` and `chevron-left`. The bundled font
+  is subset again with them, the stroke glyphs and font icons regenerated,
+  and the licence notice lists the ones from Feather.
+
+### Added (attach file browser)
+
+- `AttachStrings.files` (required): `AttachFilesStrings`, the words of the
+  attach sheet's file browser and the units of a file's size. A host's
+  `AttachStrings` must now supply them, `pickedElsewhere`,
+  `searchFailedTitle` and `searchFailedText` among them.
+- `AttachTokens.files` (required): `AttachFilesTokens`, its cards, root discs
+  and file badges; `fromPalette` derives them.
+
+### Fixed
+
+- A page that hears its own shortcuts hears them again once a route, box, sheet,
+  menu or peek over it closes: `SurfaceKeyboard` lets go of a field or a button
+  and leaves a scope its focus (`SurfaceKeyboard.letGo`), a menu gives it back.
+
+### Added (the send box)
+
+- `ChromeIconId.timer` and `hide` (an eye crossed out), with Lucide's glyphs.
+- `ChromeIconPainter.draw`: an icon on a canvas, for a painter that has no widget
+  to put.
+- `ChromeBoxLayer` takes a `transition`, a `barrierCurve` and a
+  `reverseTransitionDuration`.
+- `AttachStrings.box` (required): `AttachBoxStrings`, the words of the confirm
+  box's own controls: one document, rename, a file's caption, the edit hint,
+  several files brought to an edit.
+- `ChromeGlyphTiming.pictureAction`: an action's glyph over a small picture
+  under the pointer.
+
+### Changed (drop cards)
+
+- `AttachStrings.drop` (required): `AttachDropStrings`, the titles and second
+  lines of the cards files are dropped on, by what is dragged. It replaces
+  `dropAsFiles`, `dropAsMedia` and `dropAdd`.
+- `AttachTokens.dropCard`, `dropText`, `dropTextTarget` and `dropShadow`
+  (required; `fromPalette` maps them).
+- `ChatListTokens.dropTarget`: the row files are dragged over; `pressed` by
+  default.
+
+### Added (replacing media)
+
+- `AttachStrings.replacePhoto`, `replaceVideo`, `replaceFile` and `replaceGif`
+  (required): the confirm box's titles while it replaces a sent item.
+
+### Fixed (box layer)
+
+- A box of a `ChromeBoxLayer` that makes room for the keyboard itself (the
+  pack box) was lifted by it twice. The layer makes the room, and its boxes
+  read no keyboard in their `MediaQuery`.
+
+### Added (photo editor)
+
+- `AttachStrings.libraryEdited` (required): what a screen reader adds to an
+  edited photo.
+
+### Fixed (a box over a raised keyboard)
+
+- `ChromeBoxLayer` makes room for the keyboard once: its boxes read no keyboard inset. A box with a `ChromeSheetRoot` (the pack box) rose twice as high.
+
+### Fixed (back over a page that steps back by itself)
+
+- `ChromeBackClaim`: the back a chrome menu or a peek takes from the page under it. A page whose own `PopScope` acts asks `ChromeBackClaim.isHeldOn` first; it acted on the same press, and left with the menu still open. A menu or a peek gives the back up as it starts to close.
+
+### Added (reaction chips)
+
+- `ReactionChipTokens`: the colours of the chips under a message, a group of
+  the theme (`ChromeThemeScope.reactionChipOf`). A family for phones and one
+  for desktops, each by whose message it is and whether the chips are outside
+  its bubble; plain and chosen. On a dark palette a chosen chip in the
+  user's own bubble is white, its text in the accent.
+- `SemanticsStrings.reactionChip` (required): a chip's label, from the emoji
+  (null for a custom one), the count and whether it is the user's own.
+
+- `ChromeIconId.expand`: a chevron down, for what opens the rest of a row.
+- `ChromeIconId.nextReaction`: an outlined heart, the unread reactions
+  control's.
+- `ReactionStrings.unread` and `readAll` (required): the control of a chat's
+  unread reactions, and its menu's entry.
+- `ReactionStrings`, the group `ChromeStrings.reaction` (required): the
+  words of who reacted (the count, everyone, the way back, when) and of the
+  full picker (its name, the control that opens it, its titles, no results).
+- `ChromeCounterMotion.reactionChip`: the count of a reaction chip.
+- `ChromeCounterBadge.format`: how a count is written (`1.2K`), and
+  `ChromeCounterRoll`'s `change`, the number's change when its texts are not
+  plain digits.
+
 ### Changed (archive pull)
 
 - `ChatListTokens.fromPalette`: `archivePull` is opaque, the idle icon

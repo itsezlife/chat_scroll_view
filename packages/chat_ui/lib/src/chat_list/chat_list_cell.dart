@@ -79,6 +79,7 @@ class ChatListCell extends StatefulWidget {
     this.date,
     this.pinned = false,
     this.reordering = false,
+    this.dropTarget = false,
     this.delivery = ChatDeliveryMark.none,
     this.badges = ChatListBadges.none,
     this.subject,
@@ -120,6 +121,10 @@ class ChatListCell extends StatefulWidget {
   /// pinned chat while the list is selecting. The handle fades in over
   /// [reorderFade] as the badges fade out, and back.
   final bool reordering;
+
+  /// Whether the row is lit for the files dragged over it
+  /// (`ChatListTokens.dropTarget`).
+  final bool dropTarget;
 
   /// How long the reorder handle takes to fade in or out: 170 ms.
   static const Duration reorderFade = Duration(milliseconds: 170);
@@ -256,7 +261,9 @@ class _ChatListCellState extends State<ChatListCell>
       label: widget.semanticLabel,
       excludeSemantics: true,
       child: ColoredBox(
-        color: tokens.background,
+        color: widget.dropTarget
+            ? Color.alphaBlend(tokens.dropTarget, tokens.background)
+            : tokens.background,
         // The platform's press feedback, under the row's content; a long
         // press beside it, for selection.
         child: GestureDetector(

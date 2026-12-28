@@ -106,7 +106,8 @@ abstract base class AttachPolicy {
 
   /// How the shared caption and each item's own caption relate: the
   /// shared one is the first item's ([ItemCaptions.firstItem]), it is
-  /// forced over every item while set ([ItemCaptions.forced]), or it is
+  /// forced over every item while set ([ItemCaptions.forced]), it is the
+  /// last one's beside the other files' own ([ItemCaptions.files]), or it is
   /// the only one ([ItemCaptions.sharedOnly]).
   ItemCaptions get itemCaptions;
 
@@ -236,9 +237,10 @@ base class AttachPolicy$Desktop extends AttachPolicy {
   CaptionPlacement get captionPlacement =>
       CaptionPlacement.lastMediaGroupElseLastItem;
 
-  /// The confirm box has one caption for the batch.
+  /// The confirm box's field is the last item's caption; the other files may
+  /// have their own.
   @override
-  ItemCaptions get itemCaptions => ItemCaptions.sharedOnly;
+  ItemCaptions get itemCaptions => ItemCaptions.files;
 
   /// Any timer ungroups the batch.
   @override

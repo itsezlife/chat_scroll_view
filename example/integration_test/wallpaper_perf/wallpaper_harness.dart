@@ -1,13 +1,14 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
-import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/initialization_environment.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/initialize_dependencies.dart';
-import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
-import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_spec.dart';
-import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
-import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
-import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_account.dart';
+import 'package:chat_scroll_view_example/src/backend/fake/fixtures/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/app.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/message/widget/message_bubble.dart';
 import 'package:chat_wallpaper/chat_wallpaper.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
@@ -18,7 +19,7 @@ import '../panel_perf/scenario_support.dart' show settle;
 /// Long enough that no fling reaches an end of the chat.
 const int kWallpaperPerfMessages = 5000;
 
-/// The real [ChatDemoApp] (chat, composer, glass, panel, wallpaper scopes
+/// The real [App] (chat, composer, glass, panel, wallpaper scopes
 /// above the navigator) on generated messages, from clean storage.
 ///
 /// [start] decides whether the app opens on the chat or on the chat list, from
@@ -29,17 +30,19 @@ final class WallpaperHarness {
   final WidgetTester _tester;
   final Dependencies _services;
 
-  /// Mounts the app. With [DemoStart.chat] it returns once the first
+  /// Mounts the app. With [StartDestination.chat] it returns once the first
   /// messages are on screen and the frames have settled; with
-  /// [DemoStart.chatList], once the list is up.
+  /// [StartDestination.chatList], once the list is up.
   static Future<WallpaperHarness> start(
     WidgetTester tester, {
-    required DemoStart start,
+    required StartDestination start,
   }) async {
     final dependencies = await $initializeDependencies(
       // The platform's parts, everything in memory, and the process left as
       // the test binding set it up.
       environment: InitializationEnvironment(
+        // The build's defines, so a suite measures the arm it was built as.
+        config: AppConfig.fromEnvironment(),
         ownsProcess: false,
         cacheDirectory: null,
         glyphCache: () => (cache: null, artVersion: null),
@@ -48,18 +51,21 @@ final class WallpaperHarness {
     );
     await tester.pumpWidget(
       dependencies.inject(
-        ChatDemoApp(
+        App(
           start: start,
-          chatDataSourceLoader: () async =>
-              GeneratedChatDataSource(messageCount: kWallpaperPerfMessages),
+          chats: ChatRepository$Lab(
+            dependencies.chat,
+            source: () async =>
+                GeneratedChatDataSource(messageCount: kWallpaperPerfMessages),
+          ),
         ),
       ),
     );
     final harness = WallpaperHarness._(tester, dependencies);
     switch (start) {
-      case DemoStart.chat:
+      case StartDestination.chat:
         await harness.waitForMessages();
-      case DemoStart.chatList:
+      case StartDestination.chatList:
         await settle(tester);
     }
     return harness;
@@ -73,7 +79,7 @@ final class WallpaperHarness {
   /// Pumps until a message row shows, then lets the frames settle.
   Future<void> waitForMessages() async {
     final deadline = DateTime.now().add(const Duration(seconds: 30));
-    while (find.byType(DemoMessageBubble).evaluate().isEmpty) {
+    while (find.byType(MessageBubble).evaluate().isEmpty) {
       if (DateTime.now().isAfter(deadline)) {
         fail('the chat showed no message within 30 s');
       }
@@ -85,7 +91,9 @@ final class WallpaperHarness {
   /// Taps row [index] of the chat list and waits until the pushed chat shows
   /// messages: the transition, the chat's first frames and its first rows.
   Future<void> openChat({int index = 0}) async {
-    await _tester.tap(find.byKey(ChatListScreen.tileKey(index)));
+    await _tester.tap(
+      find.byKey(ValueKey<Object>(BundledAccount.chats[index].id)),
+    );
     await _tester.pump();
     await waitForMessages();
   }
@@ -95,7 +103,8 @@ final class WallpaperHarness {
   Future<void> closeChat() async {
     await _tester.binding.handlePopRoute();
     await _tester.pump();
-    await _tester.pump(ChatPageRoute.duration);
+    // Longer than any platform's close.
+    await _tester.pump(const Duration(milliseconds: 600));
     await settle(_tester);
   }
 

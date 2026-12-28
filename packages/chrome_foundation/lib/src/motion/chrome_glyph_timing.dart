@@ -45,6 +45,13 @@ abstract final class ChromeGlyphTiming {
     Curves.linear,
   );
 
+  /// An action's glyph and its cover coming over a small picture under the
+  /// pointer, and going: 160 ms, linear.
+  static const MotionSpec pictureAction = MotionSpec(
+    Duration(milliseconds: 160),
+    Curves.linear,
+  );
+
   /// The play triangle turning into the pause bars and back: 300 ms,
   /// linear (the glyph eases its own timeline: the lean, the turn and the
   /// shape each ease in and out over their part of it).

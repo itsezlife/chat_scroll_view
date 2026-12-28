@@ -269,6 +269,10 @@ _Avoid_: Message selection, SelectableRegion, cross-message character range (cha
 The single message that owns the active character-range text selection. Under mobile policy it is one of the message-selected members (message selection is preserved intact); under desktop/web policy it owns the range while the selected set is empty.
 _Avoid_: Gesture origin, document id, anchor, “the selected message” (as the only meaning)
 
+**Transcript body**:
+The transcript of a voice or round item laid out as a second text body of the same message: plain text, no entities, no **entity detection**. A message may hold two text bodies; the **text selection subject** is still the message, and a range never crosses from one body to the other. Selection and Copy follow the **selection policy**. A word range may be tinted while the item plays.
+_Avoid_: Transcript bubble, caption (a caption is the message's own text)
+
 **Text selection chrome**:
 The mobile handles and adaptive toolbar that present and act on the live **text selection** for the **text selection subject**. Owned with that selection (per-body scope + facade sync); not **message selection** chrome, not the **message menu**, and not overlay chrome. On desktop/web, Flutter’s built-in text context menu remains the default when the host does not handle **secondary message tap**; when the host does under `$Desktop`, text-range actions belong in the **message menu** instead of a second popup. Under `$Mobile`, the adaptive toolbar stays even when secondary is also wired (message menu entry is idle primary).
 _Avoid_: Context menu (alone), selection overlay (Flutter), floating toolbar (host), magnifier
@@ -414,7 +418,7 @@ _Avoid_: Sticker effect (the effect is the host's drawing), tap animation
 
 ### Message media
 
-A **media item** is a Content and Assets term ([docs/content/CONTEXT.md](docs/content/CONTEXT.md)).
+A **media item** is a Content and Assets term ([docs/content/CONTEXT.md](docs/content/CONTEXT.md)). Rows that play: [ADR 063](docs/adr/063-audio-in-the-chat.md) (proposed).
 
 **Message media policy**:
 The per-platform strategy that turns a list of **media items** into a **media layout** and paints it: box sizes, fit, corners by neighbour, cell builders per kind and chrome slots (time pill rect, badge, status control, spoiler, options affordance). A host overrides one step or one builder.
@@ -425,12 +429,40 @@ The value a **message media policy** lays out: ordered blocks (mosaic of boxes, 
 _Avoid_: Mosaic (for the whole result), grouped layout, album layout
 
 **Body part hit**:
-An **inline hit** on a non-text part of a message body (for media: which item, and whether its picture, status control, spoiler or options; for a link preview card: its body or its action button), named by a payload only the body understands, with a role the viewport does understand: activate (the body and host decide) or menu (opens the **message menu**, toggles in **message selection**). Media items and the link preview card answer with it; in message selection every tap on them toggles.
+An **inline hit** on a non-text part of a message body (for media: which item, and whether its picture, status control, spoiler or options; for a link preview card: its body or its action button), named by a payload only the body understands, with a role the viewport does understand: activate (the body and host decide) or menu (opens the **message menu**, toggles in **message selection**). Media items and the link preview card answer with it; in message selection every tap on them toggles. Rows that play answer with parts of their own: the control, the seek (a waveform, a seek line, a ring), the speed button, the transcript button and the transcript text.
 _Avoid_: Media hit, media tap, attachment gesture
 
 **Draft options overlay**:
 The composer's overlay for one part of the draft (the link preview now; reply and forward later), a page per part, with a live preview drawn as the real message bubble. Mobile applies changes at once; desktop applies them on save.
 _Avoid_: Link preview menu, preview settings sheet, link options popup
+
+**Item playback**:
+The seam in the media scope through which a row reads the playback state of one **media item** by its id (idle, queued, loading, playing, paused, with position, buffered range, speed, "in the other slot", or refused with a reason) and sends its intents (toggle, seek to a fraction, begin and end a scrub, set speed, open the transcript). A row is a view of playback and never owns it; the host binds the seam to its player. Position ticks reach only the row that plays.
+_Avoid_: Row player, audio controller, playback delegate
+
+**Voice row**:
+The row of a `voice` **media item**: a play control, a waveform, a time line, a listened dot, and by the **row policy** a speed button, a transcript button and a view-once mark. Its geometry is a pure layout value that hits, semantics and tests read.
+_Avoid_: Voice bubble, audio message cell
+
+**Audio row**:
+The audio form of the file row for an `audio` **media item**: the control as a cover or a disc, title and performer in the name and info lines, a seek line where the **row policy** has one. It groups with other audio as files do.
+_Avoid_: Music cell, track row (as a separate row type)
+
+**Round playing state**:
+The state of a round box while its item is the playing one: the silent loop stops and the box shows the player's **picture surface** with a progress ring, the time, a mute mark and, by policy, a larger size. When the item stops the box returns to the loop.
+_Avoid_: Round player, video note player
+
+**Picture surface**:
+The player's picture of a playing round item, handed over by **item playback**. One surface is drawn in one place at a time: in the row while the row can show it, otherwise in the **floating media host**. The receiving place holds the last frame until the picture arrives.
+_Avoid_: Texture (that is the engine's), video widget
+
+**Row policy**:
+The per-platform strategy for the variable parts of the voice, audio and round rows: the clock's form, the waveform's bar and gap, which buttons exist, where the transcript sits, when an idle row may seek, whether a seek is live or on release.
+_Avoid_: Row theme, row style
+
+**Waveform seek**:
+A horizontal drag on a voice row's waveform or an audio row's seek line that belongs to the row after the slop (for a mouse, where the policy says so, from the press); the viewport's span gesture and scroll yield to it, by the claim the **body part hit** carries (`ChatBodyPartDrag`). It is not offered while **message selection** is active. The row sends begin scrub, fractions and end scrub through **item playback**.
+_Avoid_: Scrub gesture (unqualified), slider drag
 
 ### Outgoing messages
 
@@ -461,6 +493,10 @@ _Avoid_: Ticks (in prose), read receipt, seen status (a per-member list is a dif
 **Send origin**:
 Where each sent media item was on screen when the user sent it (its thumbnail's rectangle in the picker), handed with the send, by the item's order in it, so the item can fly from there into its cell once on first paint. The **outbox** re-keys the rectangles by the items' ids and hands each out once. Without one, the platform's default appearance applies.
 _Avoid_: Hero tag, source frame, transition anchor (the viewer origin frame of a media hit is a different thing)
+
+**Growing file**:
+A file an outgoing job may be given while a recorder still writes it, with "written up to byte N" and "finished" reports. The job's input knows the shape; no recorder produces one yet, so every job today has a finished file.
+_Avoid_: Streaming upload, partial file
 
 ### Message menu
 
@@ -496,6 +532,10 @@ _Avoid_: Context menu event (as our term), right-click handler, onSecondaryTap a
 The exclusive lifetime of a **message menu** for one **message menu request** (id and slot rect captured at entry). IME visibility is frozen for that lifetime when an IME is in play. Ends without an action on dismiss, or when a host-provided presence signal says that id is absent. Does not retarget.
 _Avoid_: Overlay entry, popup lifetime, live tracking, context-menu route
 
+**Message menu policy**:
+The one table of what a **message menu** offers: which gesture opens it at a point, and for a message in a given state, a press, the live selections and the chat's rights, the ordered entries and whether the reaction row shows, per platform. It names entries, never labels, icons or commands, which are the host's.
+_Avoid_: Menu builder, action catalog, row list
+
 **Message menu presentation**:
 How a **message menu session** is drawn: mobile uses a dimmed scrim that leaves only the target's **message surface** undimmed, in the outline the host reported (one outline for a bubble; for a message without a bubble, the union of its painted parts, `ChatMessageSurfaceParts`, so the gaps between them stay dimmed) and clipped to the **scroll band** (the whole slot when no surface is reported), with the action column anchored to that slot; desktop/web uses a light popup at the pointer with no viewport dim and no message outline lift. Defaults from **selection policy** (`$Mobile` → scrim sheet, `$Desktop` → pointer popup); the host may override for a given present. Same session contract; not a second product concept.
 _Avoid_: Two menu products, ContextMenu vs ActionSheet split, host-only desktop shell
@@ -513,8 +553,28 @@ A host-defined row in the message menu. The viewport has no catalog of actions.
 _Avoid_: MessageAction enum, PopupMenuItem, context-menu item
 
 **Message menu reaction**:
-A host-defined emoji in the message menu reaction strip (optional on any **message menu presentation**). Choosing one ends the session the same way an action does. Host may omit the strip on a given presentation without making reactions a separate product.
+One **reaction** (see the Content glossary) in the message menu reaction strip (optional on any **message menu presentation**); which ones and in what order is the host's list. Choosing one ends the session the same way an action does, and reports where on the screen its slot was. Host may omit the strip on a given presentation without making reactions a separate product.
 _Avoid_: Emoji picker, reaction sheet, desktop-only reaction product
+
+**Reaction chip**:
+One **reaction** drawn on a message with its count or its few reactors' pictures, marked when it is the user's own. A message's chips are its **effective reactions**, in an order the client works out (the server's order is not the drawn one).
+_Avoid_: Reaction button, reaction bubble, reaction badge (that is the chat list's heart)
+
+**Double press**:
+Two presses on a message so close that they are one gesture. The viewport says when it is one, by the platform; the host says whether it does anything and what (a **quick reaction**, a reply). Where it does something, a phone's single press waits for the second. Over text a desktop's double click selects a word and is not one.
+_Avoid_: Double tap (a pointer clicks), double click reaction
+
+**Quick reaction control**:
+The button at a message's corner under a pointer that sets the **quick reaction**, and grows into a list of others while the pointer is on it. None on a phone.
+_Avoid_: Corner button, hover menu, reaction bar
+
+**Reactors list**:
+Who chose a message's **reactions**, the newest first, read in pages. Shown as a page inside the **message menu** (everyone, with tabs by reaction when there are many) or in a popup from one **reaction chip** (that reaction alone). Offered only where the user may read it.
+_Avoid_: Likers, reaction viewers, seen by
+
+**Reaction flight**:
+One run of a chosen **reaction** from where it was picked to its **reaction chip**: the picture goes there in one move (straight on a phone, an arc on a desktop) and lands as the chip's own, with an effect around it. The chip is there from the start with its picture hidden until the landing. A flight with no origin plays in place on the chip. Its landing place follows the chip while the chat scrolls; it ends at once when its chip is gone. See [ADR 061](docs/adr/061-message-reactions.md).
+_Avoid_: Reaction animation (too wide), send animation, fly-in
 
 **Asset cache**:
 The host-created, app-wide cache of paintable assets for document-backed emoji, stickers, and GIFs, provided through a scope and shared with the Panel Catalog Viewport so chat leaves and panel leaves bind the same assets. Defined in the [Content and Assets glossary](docs/content/CONTEXT.md).

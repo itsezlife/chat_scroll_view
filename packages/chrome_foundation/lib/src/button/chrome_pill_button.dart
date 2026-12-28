@@ -1,5 +1,6 @@
 import 'package:chrome_foundation/src/button/chrome_button_inks.dart';
 import 'package:chrome_foundation/src/motion/chrome_ink.dart';
+import 'package:chrome_foundation/src/motion/chrome_ink_scale.dart';
 import 'package:chrome_foundation/src/theme/chrome_theme_scope.dart';
 import 'package:flutter/widgets.dart';
 
@@ -20,6 +21,7 @@ class ChromePillButton extends StatelessWidget {
     this.fill,
     this.enabled = true,
     this.height = defaultHeight,
+    this.scale,
     super.key,
   });
 
@@ -41,6 +43,9 @@ class ChromePillButton extends StatelessWidget {
   /// The height of the band; the pill's corners are half of it.
   final double height;
 
+  /// How the pill scales under a press; null for not at all.
+  final ChromeInkScale? scale;
+
   /// What the pill shows, usually its words.
   final Widget child;
 
@@ -60,6 +65,7 @@ class ChromePillButton extends StatelessWidget {
           },
           hoverColor: ChromeButtonInks.hoverOf(palette),
           borderRadius: radius,
+          scale: scale,
           onTap: onPressed,
           child: Container(
             height: height,

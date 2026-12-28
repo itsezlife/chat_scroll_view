@@ -1,13 +1,15 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:chrome_foundation/src/cue/chrome_cues.dart';
+import 'package:chrome_foundation/src/cue/chrome_moment.dart';
+import 'package:chrome_foundation/src/menu/chrome_back_claim.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_entry.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_fit.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_gesture.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_look.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_pages.dart';
 import 'package:chrome_foundation/src/menu/overlay_back_button_listener.dart';
-import 'package:chrome_foundation/src/motion/chrome_haptics.dart';
 import 'package:chrome_foundation/src/motion/chrome_menu_timing.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
 import 'package:chrome_foundation/src/sheet/chrome_sheet_route.dart'
@@ -25,8 +27,9 @@ import 'package:flutter/widgets.dart';
 /// A menu is an overlay entry in the page's overlay, not a route: a pushed
 /// route makes the navigator cancel every pointer down in it, which would
 /// end the held press that opened the menu before it could slide over the
-/// rows. It claims the page's back with a pop entry (a back closes a page of
-/// the menu, then the menu, before the page's own pop scopes act), listens
+/// rows. It claims the page's back until it closes ([ChromeBackClaim]: a back
+/// closes a page of the menu, then the menu; the page's own pop scope asks
+/// the claim before it acts), listens
 /// to a root back dispatcher where there is one, takes Escape, and closes on
 /// a press outside, which it swallows. Closing, it takes no input: a press
 /// goes to what is under it. Opening, it closes the keyboard and gives none
@@ -57,13 +60,14 @@ abstract final class ChromeMenu {
     String? dismissLabel,
   }) {
     final handle = ChromeMenuHandle._();
-    if (byHold) unawaited(ChromeHaptics.longPress());
+    if (byHold) ChromeCues.play(ChromeMoment.menuHeld);
     // A menu closes the keyboard and gives none back (dart-flutter §10.2):
     // nothing keeps a focused field to restore on the menu's pop.
-    FocusManager.instance.primaryFocus?.unfocus();
+    // A page's own scope lets go too, or the menu would not hear Escape; it
+    // has its keys again once the menu has gone.
+    final focus = FocusManager.instance.primaryFocus;
+    focus?.unfocus();
     final page = ModalRoute.of(context);
-    final pop = _MenuPopEntry(handle);
-    page?.registerPopEntry(pop);
     final session = _MenuSession(
       handle: handle,
       anchor: anchor,
@@ -78,15 +82,28 @@ abstract final class ChromeMenu {
           context.mounted && (ModalRoute.isCurrentOf(context) ?? true),
     );
     handle._session = session;
-    session.insert(Overlay.of(context));
-    unawaited(
-      handle.closed.then((_) {
-        page?.unregisterPopEntry(pop);
-        pop.dispose();
-      }),
-    );
+    session
+      .._claim = ChromeBackClaim.hold(
+        page,
+        onBack: () => session.dispatch(const ChromeMenuEvent.back()),
+      )
+      ..insert(Overlay.of(context));
+    if (focus case final FocusScopeNode scope) {
+      unawaited(handle.closed.then((_) => _giveBack(scope, page)));
+    }
     return handle;
   }
+
+  /// Gives [scope] its focus back once the menu is out of the tree, unless
+  /// what was chosen put it elsewhere: in a field, or on another route.
+  static void _giveBack(FocusScopeNode scope, ModalRoute<Object?>? page) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!(page?.isCurrent ?? true)) return;
+        final manager = FocusManager.instance..applyFocusChangesIfNeeded();
+        if (scope.ancestors.contains(manager.primaryFocus)) {
+          scope.requestFocus();
+        }
+      });
 }
 
 /// An open chrome menu: drives the press that opened it, closes it, and says
@@ -112,6 +129,14 @@ final class ChromeMenuHandle {
   /// How far the menu had grown when its close began (1 open, less when it
   /// closed during its open), for an anchor that settles after it.
   double get closedFrom => _session?.stage.closedFrom ?? 1;
+
+  /// Where the menu is, in its overlay's coordinates: for a host that closes
+  /// a menu a resting pointer opened once the pointer has left it. Empty once
+  /// the menu has gone.
+  Rect get bounds => switch (_session) {
+    final session? when isOpen => session.stage.menu,
+    _ => Rect.zero,
+  };
 
   /// Closes the menu, if it is up.
   void close() => _session?.dispatch(const ChromeMenuEvent.close());
@@ -140,25 +165,6 @@ final class ChromeMenuHandle {
     _closed.complete();
     _$phase.dispose();
   }
-}
-
-/// The menu's claim on its page's back: while the menu is up the page may
-/// not pop, and a back steps the menu back.
-final class _MenuPopEntry extends PopEntry<Object?> {
-  _MenuPopEntry(this.handle);
-
-  final ChromeMenuHandle handle;
-  final ValueNotifier<bool> _$canPop = ValueNotifier<bool>(false);
-
-  @override
-  ValueListenable<bool> get canPopNotifier => _$canPop;
-
-  @override
-  void onPopInvokedWithResult(bool didPop, Object? result) {
-    if (!didPop) handle._session?.dispatch(const ChromeMenuEvent.back());
-  }
-
-  void dispose() => _$canPop.dispose();
 }
 
 // --- The session ---------------------------------------------------------------
@@ -205,6 +211,7 @@ final class _MenuSession implements ChromeMenuRowHandle {
   final GlobalKey<_MenuViewState> view = GlobalKey();
 
   OverlayEntry? _entry;
+  ChromeBackClaim? _claim;
   Stopwatch? _sinceOpen;
 
   ChromeMenuPhase get phase => handle._$phase.value;
@@ -275,7 +282,15 @@ final class _MenuSession implements ChromeMenuRowHandle {
         pager.marked.value = const ChromeMenuHit.none();
         stage._close();
     }
-    if (step.phase case ChromeMenuPhase$Closed()) discard();
+    switch (step.phase) {
+      case ChromeMenuPhase$Closed():
+        discard();
+      case ChromeMenuPhase$Closing():
+        // On its way out it takes no input: the next back is the page's.
+        _claim?.release();
+      case ChromeMenuPhase$Open():
+        break;
+    }
   }
 
   /// Puts [entries] in place of the root page's rows. On the root page a
@@ -292,6 +307,7 @@ final class _MenuSession implements ChromeMenuRowHandle {
   /// Takes the menu away at once.
   void discard() {
     if (handle._closed.isCompleted) return;
+    _claim?.release();
     _entry?.remove();
     _entry?.dispose();
     _entry = null;

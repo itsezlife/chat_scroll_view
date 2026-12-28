@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:message_media/src/diagnostics/media_op.dart';
 import 'package:message_media/src/layout/media_corner_radii.dart';
+import 'package:message_media/src/policy/row/media_volume_start.dart';
 
 /// A rect of one media item in global coordinates, or null where there is
 /// none: the one-shot send origin an outgoing item was picked from (null
@@ -63,6 +64,11 @@ final class MediaItemPlace {
 /// one it does not show.
 typedef MediaItemPlaceLookup = MediaItemPlace? Function(MediaItemId id);
 
+/// A mounted view's rounds and videos, each with its top on screen.
+@internal
+typedef MediaStartLookup =
+    Iterable<({double top, MediaStartCandidate candidate})> Function();
+
 /// How far a video was watched: where its player stood as the viewer left
 /// it, out of its running time.
 @immutable
@@ -103,7 +109,9 @@ final class MediaItemState {
     this.spoilerRevealed = false,
     this.viewerHidden = false,
     this.viewerCovered = false,
+    this.overlaysLanded = false,
     this.watched,
+    this.transcriptOpen = false,
   });
 
   /// Whether the viewer revealed the item's spoiler.
@@ -119,10 +127,17 @@ final class MediaItemState {
   /// may stay.
   final bool viewerCovered;
 
+  /// Whether the viewer that covered the item last brought its overlays back
+  /// with the picture: they stand at once, and do not fade in.
+  final bool overlaysLanded;
+
   /// How far the item was watched in the viewer, or null when it was not
   /// (or is no video); a video's cell draws it along its bottom edge where
   /// the platform does (`MediaChromeSlots.watchBar`).
   final MediaWatchPosition? watched;
+
+  /// Whether the item's transcript is open under its row.
+  final bool transcriptOpen;
 
   /// Whether the cell's overlays show: the item is neither hidden nor
   /// covered by the viewer.
@@ -133,11 +148,15 @@ final class MediaItemState {
     bool? spoilerRevealed,
     bool? viewerHidden,
     bool? viewerCovered,
+    bool? overlaysLanded,
+    bool? transcriptOpen,
   }) => MediaItemState(
     spoilerRevealed: spoilerRevealed ?? this.spoilerRevealed,
     viewerHidden: viewerHidden ?? this.viewerHidden,
     viewerCovered: viewerCovered ?? this.viewerCovered,
+    overlaysLanded: overlaysLanded ?? this.overlaysLanded,
     watched: watched,
+    transcriptOpen: transcriptOpen ?? this.transcriptOpen,
   );
 
   @override
@@ -146,7 +165,9 @@ final class MediaItemState {
       other.spoilerRevealed == spoilerRevealed &&
       other.viewerHidden == viewerHidden &&
       other.viewerCovered == viewerCovered &&
-      other.watched == watched;
+      other.overlaysLanded == overlaysLanded &&
+      other.watched == watched &&
+      other.transcriptOpen == transcriptOpen;
 
   @override
   int get hashCode => Object.hash(
@@ -154,13 +175,15 @@ final class MediaItemState {
     spoilerRevealed,
     viewerHidden,
     viewerCovered,
+    overlaysLanded,
     watched,
+    transcriptOpen,
   );
 }
 
 /// What a chat's media items remember while it is open: `MediaItemId` to
 /// [MediaItemState] (a spoiler revealed, the viewer over an item, how far a
-/// video was watched).
+/// video was watched, a transcript open).
 ///
 /// Headless and not persisted: a new state starts with every spoiler hidden,
 /// so re-entering a chat hides them again. The host owns one per chat and
@@ -176,7 +199,9 @@ final class MessageMediaState {
   final MediaItemRect? _sendOrigin;
   final Map<MediaItemId, ValueNotifier<MediaItemState>> _items = {};
   final Map<MediaItemId, Offset> _revealOrigins = {};
+  final Set<MediaItemId> _sent = {};
   final List<MediaItemPlaceLookup> _origins = [];
+  final List<MediaStartLookup> _starts = [];
   bool _disposed = false;
   ({ChromeWidthClass width, ChromeInputClass input})? _$webClasses;
 
@@ -230,11 +255,19 @@ final class MessageMediaState {
 
   /// Marks [id] as the item the media viewer shows ([covered]) or no longer
   /// shows: the cell's overlays are gone while it is covered and fade back
-  /// in after. On a disposed state it does nothing, as [setViewerHidden].
-  void setViewerCovered(MediaItemId id, {required bool covered}) {
+  /// in after, or stand at once when the viewer [landed] them with the picture.
+  /// On a disposed state it does nothing, as [setViewerHidden].
+  void setViewerCovered(
+    MediaItemId id, {
+    required bool covered,
+    bool landed = false,
+  }) {
     if (_disposed) return;
     final notifier = _notifier(id);
-    notifier.value = notifier.value.copyWith(viewerCovered: covered);
+    notifier.value = notifier.value.copyWith(
+      viewerCovered: covered,
+      overlaysLanded: !covered && landed,
+    );
   }
 
   /// How far [id] was watched, or null when it was not.
@@ -255,14 +288,44 @@ final class MessageMediaState {
       spoilerRevealed: value.spoilerRevealed,
       viewerHidden: value.viewerHidden,
       viewerCovered: value.viewerCovered,
+      overlaysLanded: value.overlaysLanded,
       watched: watched,
+      transcriptOpen: value.transcriptOpen,
     );
+  }
+
+  /// Whether the transcript of [id] is open.
+  bool isTranscriptOpen(MediaItemId id) {
+    _assertAlive();
+    return _items[id]?.value.transcriptOpen ?? false;
+  }
+
+  /// Opens or closes the transcript of [id]. Kept while the chat is open; a
+  /// host that keeps it longer (`TranscriptionPolicy.keepsOpen`) sets it
+  /// again when it builds the chat's state.
+  void setTranscriptOpen(MediaItemId id, {required bool open}) {
+    if (_disposed) return;
+    final notifier = _notifier(id);
+    notifier.value = notifier.value.copyWith(transcriptOpen: open);
   }
 
   /// Hands out the origin [revealSpoiler] was given for [id] once, or null.
   Offset? takeRevealOrigin(MediaItemId id) {
     _assertAlive();
     return _revealOrigins.remove(id);
+  }
+
+  /// The user just sent [id], a voice message: its bars come in when its
+  /// row is first drawn.
+  void noteSent(MediaItemId id) {
+    _assertAlive();
+    _sent.add(id);
+  }
+
+  /// Whether [noteSent] told of [id], once.
+  bool takeSent(MediaItemId id) {
+    _assertAlive();
+    return _sent.remove(id);
   }
 
   /// Hands out the send origin of [id] once, or null when there is none.
@@ -293,6 +356,27 @@ final class MessageMediaState {
     }
     return null;
   }
+
+  /// The rounds and videos of this chat that are on screen or near it, from
+  /// the top down, for `MediaVolumeStart.choose`.
+  Iterable<MediaStartCandidate> startCandidates() {
+    _assertAlive();
+    final found = [for (final lookup in _starts) ...lookup()]
+      ..sort((a, b) => a.top.compareTo(b.top));
+    return [for (final it in found) it.candidate];
+  }
+
+  /// Adds a mounted view's answer to [startCandidates]; [detachStarts]
+  /// removes it.
+  @internal
+  void attachStarts(MediaStartLookup lookup) {
+    if (_disposed || _starts.contains(lookup)) return;
+    _starts.add(lookup);
+  }
+
+  /// Removes a lookup [attachStarts] added.
+  @internal
+  void detachStarts(MediaStartLookup lookup) => _starts.remove(lookup);
 
   /// Adds a mounted view's lookup to [placeOf]; [detachOrigins] removes it.
   @internal
@@ -350,6 +434,7 @@ final class MessageMediaState {
     _items.clear();
     _revealOrigins.clear();
     _origins.clear();
+    _starts.clear();
   }
 
   ValueNotifier<MediaItemState> _notifier(MediaItemId id) =>

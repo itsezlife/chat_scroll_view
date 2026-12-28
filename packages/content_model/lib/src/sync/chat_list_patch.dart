@@ -11,7 +11,9 @@ import 'package:content_model/src/sync/sync_update.dart';
 /// | `newMessage`, outgoing | top = it when newer; unread untouched; draft cleared | fetched |
 /// | `editMessage` | the top's preview when it is the top | fetched |
 /// | `deleteMessages` | top = the server's new one when the top went; the server's counts when given | fetched |
-/// | `readInbox` | read mark raised; unread = the server's count; mentions no more than that; reactions and the manual unread mark cleared when nothing is unread | fetched |
+/// | `messageReactions` | nothing: a reaction is no top message and moves no chat | nothing |
+/// | `contentOpened` | the top's preview is opened when it is among them: gone, or counted down, when it goes once opened | nothing |
+/// | `readInbox` | read mark raised; unread = the server's count; mentions no more than that; the manual unread mark cleared when nothing is unread; the unread reactions stay (they are read by message, not by a mark) | fetched |
 /// | `readOutbox` | read outbox mark raised | fetched |
 /// | `chatSummary` | replaced | added |
 /// | `chatRemoved` | removed | nothing |
@@ -102,7 +104,6 @@ final class ChatListPatch {
             unreadMentions: summary.unreadMentions < stillUnread
                 ? summary.unreadMentions
                 : stillUnread,
-            unreadReactions: nothingUnread ? 0 : null,
             markedUnread: nothingUnread ? false : null,
           );
         });
@@ -136,13 +137,41 @@ final class ChatListPatch {
         _patch(chat, (summary) => _copy(summary, draft: () => draft));
       case SyncUpdate$ChatTooLong(:final chat):
         _$toFetch.add(chat);
-      // Not a chat's: the engine writes the filters as they come; the
-      // notification settings go to their own store.
-      case SyncUpdate$Filters() ||
+      case SyncUpdate$ContentOpened(:final chat, :final ids, :final at):
+        if (_$chats[chat] case final summary?) {
+          final spent = _opened(summary, ids, at);
+          if (spent != summary) _put(spent);
+        }
+      // Not the list's: the engine writes a message's reactions to its row
+      // and the filters as they come; the notification settings go to their
+      // own store.
+      case SyncUpdate$MessageReactions() ||
+          SyncUpdate$Filters() ||
           SyncUpdate$NotifySettings() ||
           SyncUpdate$Unknown():
         break;
     }
+  }
+
+  static ChatSummary _opened(
+    ChatSummary summary,
+    Iterable<int> ids,
+    DateTime? at,
+  ) {
+    final top = summary.topMessage;
+    if (top == null || !ids.contains(top.id)) return summary;
+    final preview = top.preview.toOpened(at: at);
+    if (identical(preview, top.preview)) return summary;
+    return _copy(
+      summary,
+      topMessage: () => ChatTopMessage(
+        id: top.id,
+        sender: top.sender,
+        date: top.date,
+        preview: preview,
+        outgoing: top.outgoing,
+      ),
+    );
   }
 
   ChatSummary _newMessage(ChatSummary summary, SyncUpdate$NewMessage update) {
@@ -189,7 +218,6 @@ final class ChatListPatch {
     ChatTopMessage? Function()? topMessage,
     int? unreadCount,
     int? unreadMentions,
-    int? unreadReactions,
     int? readInboxMaxId,
     int? readOutboxMaxId,
     bool? markedUnread,
@@ -199,7 +227,6 @@ final class ChatListPatch {
     topMessage: topMessage,
     unreadCount: unreadCount,
     unreadMentions: unreadMentions,
-    unreadReactions: unreadReactions,
     readInboxMaxId: readInboxMaxId,
     readOutboxMaxId: readOutboxMaxId,
     markedUnread: markedUnread,

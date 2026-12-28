@@ -173,6 +173,7 @@ final class ComposerController {
   // Whether the hold under way has reopened the keyboard: requests pass.
   var _reopenedInHold = false;
   final _caretReveals = _Signal();
+  final _quietFocuses = _Signal();
   final _selectionUiHides = _Signal();
   final _kinds = <ComposerQueryKind>[];
   final _resolvedMentions = <String>{};
@@ -246,7 +247,7 @@ final class ComposerController {
 
   /// Replaces the selection with the plain [value].
   void insertText(String value) {
-    if (_disposed) return;
+    if (_disposed || holdsInput) return;
     text.insertText(value);
     _caretReveals.signal();
   }
@@ -254,7 +255,7 @@ final class ComposerController {
   /// Replaces the selection with [reference], an atomic inline content
   /// entity over its alternative text.
   void insertContent(InlineContentRef reference) {
-    if (_disposed) return;
+    if (_disposed || holdsInput) return;
     text.insertContent(reference);
     _caretReveals.signal();
   }
@@ -262,7 +263,7 @@ final class ComposerController {
   /// Deletes the selection, or the unit behind the caret: a whole inline
   /// reference or mention, else one grapheme cluster.
   void backspace() {
-    if (_disposed) return;
+    if (_disposed || holdsInput) return;
     text.deleteBackward();
     _caretReveals.signal();
   }
@@ -379,7 +380,8 @@ final class ComposerController {
   /// [copySelection]. The text is left as it was when the copy fails.
   Future<bool> cutSelection() async {
     final selection = text.selection;
-    if (_disposed || !selection.isValid || selection.isCollapsed) return false;
+    if (_disposed || holdsInput) return false;
+    if (!selection.isValid || selection.isCollapsed) return false;
     final cut = richText.slice(selection.start, selection.end);
     if (!await _write(cut) || _disposed) return false;
     // Cut what was copied: the text may have moved on while the clipboard
@@ -417,7 +419,7 @@ final class ComposerController {
   /// clipboard failed (reported to [FlutterError.reportError]).
   Future<bool> paste({bool plain = false}) async {
     final source = clipboard;
-    if (_disposed || source == null) return false;
+    if (_disposed || holdsInput || source == null) return false;
     final before = (rich: richText, selection: text.selection);
     final withMedia = !plain && onPastedMedia != null;
     final ClipboardContents contents;
@@ -544,12 +546,29 @@ final class ComposerController {
   /// Whether the field has focus.
   bool get hasFocus => focusNode.hasFocus;
 
+  /// Whether what the user puts into the field is dropped: what they type, and
+  /// what [insertText], [insertContent], [backspace], [cutSelection] and
+  /// [paste] would do. The field keeps its focus and the keyboard. A text the
+  /// host sets itself ([restore], [clear]) is taken.
+  ///
+  /// For a field that is out of sight for a moment (`ComposerSpec.keepsField`).
+  bool holdsInput = false;
+
   /// Asks for focus. Whether the on-screen keyboard shows follows
-  /// [softKeyboard].
-  void requestFocus() {
+  /// [softKeyboard]; without [raisesKeyboard] one that is down stays down and
+  /// only the caret shows, until a tap on the field or [requestKeyboard].
+  void requestFocus({bool raisesKeyboard = true}) {
     if (_disposed) return;
-    focusNode.requestFocus();
+    if (raisesKeyboard) {
+      focusNode.requestFocus();
+    } else if (!focusNode.hasFocus) {
+      _quietFocuses.signal();
+    }
   }
+
+  /// Signals each [requestFocus] without the keyboard; the field answers it.
+  /// For the view.
+  Listenable get quietFocuses => _quietFocuses;
 
   /// Drops focus.
   void unfocus() {
@@ -1079,6 +1098,7 @@ final class ComposerController {
     _keyboardRequests.dispose();
     _keyboardIntent.dispose();
     _caretReveals.dispose();
+    _quietFocuses.dispose();
     _selectionUiHides.dispose();
     _fieldHeight.dispose();
     _extent.dispose();
@@ -1109,6 +1129,7 @@ final class _ClipboardField implements RichClipboardField {
 
   @override
   RichText? cutSelection() {
+    if (_composer.holdsInput) return null;
     final copied = copySelection();
     if (copied == null) return null;
     final selection = _composer.selection;
@@ -1120,6 +1141,7 @@ final class _ClipboardField implements RichClipboardField {
   @override
   void paste(ClipboardContents contents) {
     final composer = _composer;
+    if (composer.holdsInput) return;
     unawaited(
       composer._insertPasted(
         contents,

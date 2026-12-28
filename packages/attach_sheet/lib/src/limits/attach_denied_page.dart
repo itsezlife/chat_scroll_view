@@ -1,3 +1,4 @@
+import 'package:attach_sheet/src/limits/attach_state_view.dart';
 import 'package:attach_sheet/src/policy/attach_sheet_policy.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -9,7 +10,7 @@ import 'package:flutter/widgets.dart';
 /// and it starts on the reading side (it mirrors in a right-to-left chat).
 /// A null [text] is the silent form: the page stays empty. The content
 /// scrolls on [controller] (the page's), so a drag on it still moves the
-/// sheet.
+/// sheet, and stands where the sheet at rest shows it, clear of its bar.
 class AttachDeniedPage extends StatelessWidget {
   /// The denied page of [text] in [form].
   const AttachDeniedPage({
@@ -70,29 +71,19 @@ class AttachDeniedPage extends StatelessWidget {
       ),
       null => null,
     };
-    return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
+    return switch (form) {
+      AttachDeniedForm.text => AttachStateView(
         controller: controller,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minWidth: constraints.maxWidth,
-            minHeight: constraints.maxHeight,
-          ),
-          child: switch (form) {
-            AttachDeniedForm.text => Padding(
-              padding: textPadding,
-              child: Align(
-                alignment: AlignmentDirectional.topStart,
-                child: label,
-              ),
-            ),
-            AttachDeniedForm.emptyState => Padding(
-              padding: emptyStatePadding,
-              child: Center(child: label),
-            ),
-          },
-        ),
+        centred: false,
+        padding: textPadding.resolve(Directionality.of(context)),
+        // The whole width, so the words start on the reading side.
+        content: SizedBox(width: double.infinity, child: label),
       ),
-    );
+      AttachDeniedForm.emptyState => AttachStateView(
+        controller: controller,
+        padding: emptyStatePadding,
+        content: label ?? const SizedBox.shrink(),
+      ),
+    };
   }
 }

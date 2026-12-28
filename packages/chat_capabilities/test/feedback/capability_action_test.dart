@@ -20,6 +20,9 @@ void main() {
       'copy',
       'forward',
       'save',
+      'editText',
+      'editMedia',
+      'react',
     ]);
   });
 
@@ -53,5 +56,9 @@ void main() {
       'unlockable(boost)',
     );
     expect(const DenialReason.other('paid').diagnosticForm, 'other(paid)');
+    expect(
+      const DenialReason.notEditable(EditObstacle.windowPassed).diagnosticForm,
+      'notEditable(windowPassed)',
+    );
   });
 }

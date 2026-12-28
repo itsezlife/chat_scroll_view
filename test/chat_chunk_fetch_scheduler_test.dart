@@ -39,6 +39,19 @@ class _HangingFetchDataSource extends ChatDataSource {
   }) => pending.future;
 }
 
+class _FailingFetchDataSource extends ChatDataSource {
+  int asked = 0;
+
+  @override
+  Future<List<IChatMessage>> fetchRange({
+    required int fromId,
+    required int toId,
+  }) async {
+    asked++;
+    throw StateError('refused');
+  }
+}
+
 void _flushPostFrameCallbacks() {
   SchedulerBinding.instance
     ..scheduleFrame()
@@ -170,6 +183,37 @@ void main() {
         expect(requested, isEmpty);
         scheduler.dispose();
       });
+    });
+  });
+
+  test('a chunk whose first fetch failed is left to its retry', () {
+    fakeAsync((async) {
+      final dataSource = _FailingFetchDataSource();
+      var polls = 0;
+      final scheduler = ChatChunkFetchScheduler(
+        dataSource: dataSource,
+        requestRange: (min, max, {allowWiden = true}) {
+          // A poll without a pause would not let the clock move.
+          if (++polls > 50) throw StateError('polled without a pause');
+          dataSource.requestChunks(min, max, allowWiden: allowWiden);
+        },
+        anchorChunkIndex: () => 0,
+      )..onLayoutComplete(1, 3);
+
+      async.elapse(const Duration(milliseconds: 400));
+      expect(dataSource.chunkAt(2)!.status.isError, isTrue);
+      expect(dataSource.asked, 1);
+      expect(polls, 1);
+      // The failure is laid out: its tile takes the rows' place.
+      scheduler.onLayoutComplete(1, 3);
+
+      // The backoff's own retries go on: half a second, then a second, up to
+      // twice as long each.
+      async.elapse(const Duration(seconds: 5));
+      expect(dataSource.asked, greaterThan(2));
+      expect(polls, 1);
+      scheduler.dispose();
+      dataSource.dispose();
     });
   });
 

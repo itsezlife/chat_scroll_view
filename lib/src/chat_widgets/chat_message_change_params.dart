@@ -88,6 +88,7 @@ class ChatMessageChangeParams {
     required this.animateEditedEnter,
     required this.editedWidthDiff,
     this.holdPaintedBackground,
+    this.runsTo,
     this.animateFromMetaOffset,
     this.animateFromMetaWidth,
     this.shouldAnimateMetaX = false,
@@ -175,6 +176,26 @@ class ChatMessageChangeParams {
   /// the final layout size is never painted early.
   final Rect? holdPaintedBackground;
 
+  /// The final rect a change already on its way goes to, while the message
+  /// is told again. Laid out at it once more, the message is not held
+  /// ([heldAt]): the change goes on at its pace.
+  final Rect? runsTo;
+
+  /// What is painted in place of the deltas for a message laid out at
+  /// [finalRect]; null while nothing is held.
+  Rect? heldAt(Rect finalRect) =>
+      finalRect == runsTo ? null : holdPaintedBackground;
+
+  /// These params while the message is laid out anew: [painted] is held
+  /// unless the change on its way still goes [to] where it went.
+  ChatMessageChangeParams toldAgain({
+    required Rect painted,
+    required Rect to,
+  }) => _with(progress, hold: painted, runsTo: to);
+
+  /// These params with nothing held.
+  ChatMessageChangeParams released() => _with(progress);
+
   /// Meta top-left before the change.
   ///
   /// When non-null and [shouldAnimateMetaX], X lerps from here to the settled
@@ -198,7 +219,7 @@ class ChatMessageChangeParams {
 
   /// Edge deltas effective at the current progress (or full while holding).
   ChatMessageChangeDeltas effectiveDeltas(Rect finalRect) {
-    final hold = holdPaintedBackground;
+    final hold = heldAt(finalRect);
     if (hold != null) {
       return ChatMessageChangeDeltas.between(oldRect: hold, newRect: finalRect);
     }
@@ -210,7 +231,7 @@ class ChatMessageChangeParams {
 
   /// Painted bubble rect: final layout rect plus scaled deltas.
   Rect paintedBackground(Rect finalRect) {
-    final hold = holdPaintedBackground;
+    final hold = heldAt(finalRect);
     if (hold != null) return hold;
     if (!animateBackgroundBounds || progress >= 1) return finalRect;
     final d = deltas.scaled(oneMinusProgress);
@@ -234,16 +255,47 @@ class ChatMessageChangeParams {
     );
   }
 
+  // Past any body, on the sides that are not cut.
+  static const double _uncut = 100000;
+
+  /// What of the body shows at this progress; null for all of it, at rest.
+  ///
+  /// While the text crossfades it is [textClipRect]. While only the bounds
+  /// move (reactions came or went) the body is cut at the painted
+  /// background's bottom alone: a row there is uncovered as the bubble grows.
+  /// While the background is held it is that background.
+  Rect? bodyClipRect(Rect finalRect) => switch (heldAt(finalRect)) {
+    final hold? => hold,
+    null when animateMessageText && progress < 1 => textClipRect(finalRect),
+    null when animateBackgroundBounds && progress < 1 => () {
+      final bg = paintedBackground(finalRect);
+      return Rect.fromLTRB(
+        bg.left - _uncut,
+        bg.top - _uncut,
+        bg.right + _uncut,
+        bg.bottom,
+      );
+    }(),
+    null => null,
+  };
+
   /// Copies these params with an updated [progress] (same deltas / flags).
-  ChatMessageChangeParams atProgress(double progress) =>
+  ChatMessageChangeParams atProgress(double progress) => _with(
+    progress.clamp(0.0, 1.0),
+    hold: holdPaintedBackground,
+    runsTo: runsTo,
+  );
+
+  ChatMessageChangeParams _with(double progress, {Rect? hold, Rect? runsTo}) =>
       ChatMessageChangeParams(
-        progress: progress.clamp(0.0, 1.0),
+        progress: progress,
         deltas: deltas,
         animateMessageText: animateMessageText,
         animateBackgroundBounds: animateBackgroundBounds,
         animateEditedEnter: animateEditedEnter,
         editedWidthDiff: editedWidthDiff,
-        holdPaintedBackground: holdPaintedBackground,
+        holdPaintedBackground: hold,
+        runsTo: runsTo,
         animateFromMetaOffset: animateFromMetaOffset,
         animateFromMetaWidth: animateFromMetaWidth,
         shouldAnimateMetaX: shouldAnimateMetaX,
@@ -276,7 +328,7 @@ class ChatMessageChangeParams {
     double? currentMetaWidth,
   }) {
     final from = animateFromMetaOffset;
-    if (holdPaintedBackground != null && from != null) {
+    if (heldAt(finalRect) != null && from != null) {
       // Hold paints at the pre-change meta origin before deltas install.
       // Edited width may already be reserved while editedWidthDiff is still 0 —
       // shift by the live width delta so meta does not clip the held bubble.
@@ -316,6 +368,7 @@ class ChatMessageChangeParams {
       animateEditedEnter == other.animateEditedEnter &&
       editedWidthDiff == other.editedWidthDiff &&
       holdPaintedBackground == other.holdPaintedBackground &&
+      runsTo == other.runsTo &&
       animateFromMetaOffset == other.animateFromMetaOffset &&
       animateFromMetaWidth == other.animateFromMetaWidth &&
       shouldAnimateMetaX == other.shouldAnimateMetaX;
@@ -329,6 +382,7 @@ class ChatMessageChangeParams {
     animateEditedEnter,
     editedWidthDiff,
     holdPaintedBackground,
+    runsTo,
     animateFromMetaOffset,
     animateFromMetaWidth,
     shouldAnimateMetaX,

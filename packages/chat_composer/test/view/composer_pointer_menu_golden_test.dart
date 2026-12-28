@@ -63,6 +63,7 @@ final _baselineStrings = ChromeStrings(
   chatList: _english.chatList,
   presence: _english.presence,
   notification: _english.notification,
+  reaction: _english.reaction,
   semantics: _english.semantics,
   editMenu: EditMenuStrings(
     undoAction: _english.editMenu.undoAction,

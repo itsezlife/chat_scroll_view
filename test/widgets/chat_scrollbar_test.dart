@@ -32,7 +32,7 @@ const _factorSettled = Duration(milliseconds: 300);
 const _viewportWidth = 400.0;
 const _viewportHeight = 600.0;
 
-IChatMessage _msg(int i) => UserChatMessage(
+IChatMessage _msg(int i) => ChatMessage$User(
   id: i,
   sender: 'User',
   createdAt: DateTime(2026),

@@ -4,6 +4,7 @@ import 'package:message_media/src/chrome/media_options_affordance.dart';
 import 'package:message_media/src/chrome/media_spoiler_cover.dart';
 import 'package:message_media/src/chrome/media_spoiler_reveal.dart';
 import 'package:message_media/src/chrome/media_time_pill.dart';
+import 'package:message_media/src/chrome/media_veil.dart';
 import 'package:message_media/src/chrome/media_watch_bar.dart';
 import 'package:message_media/src/layout/media_layout.dart';
 import 'package:message_media/src/outgoing/media_sent_check.dart';
@@ -115,6 +116,7 @@ typedef MediaOptionsBuilder =
 /// | [sentCheck] | [MediaSentCheck], while an album item's upload is done and its album not yet published |
 /// | [spoiler] | [MediaSpoilerCover]: a blurred copy under moving particles, revealed as [reveal] says |
 /// | [optionsAffordance] | [MediaOptionsDots], where [options] places them |
+/// | [veil] | the flame and the corner of an item that goes after it is opened, under [spoiler]'s cover |
 /// | [watchBar] | how far a video was watched, along its bottom edge ([MediaWatchBarStyle]); on the desktop only for a video alone in its message |
 ///
 /// The status control fades in with a spoiler's reveal and takes no taps
@@ -137,6 +139,7 @@ final class MediaChromeSlots {
     this.spoiler = MediaSpoilerCover.builder,
     this.optionsAffordance = defaultOptions,
     this.watchBar,
+    this.veil = const MediaVeilLook(),
   });
 
   /// Android: the pill's rect bottom-right, a circle reveal from the touch
@@ -158,6 +161,7 @@ final class MediaChromeSlots {
         reveal: const MediaSpoilerReveal.spot(),
         spoilerBlocksPinch: true,
         watchBar: MediaWatchBarStyle.$IOS,
+        veil: const MediaVeilLook.ios(),
       );
 
   /// Desktop: the pill's rect inset 4, a cross-fade reveal, no options
@@ -167,6 +171,7 @@ final class MediaChromeSlots {
         timePill: const MediaTimePillPlacement.desktop(),
         reveal: const MediaSpoilerReveal.crossFade(),
         watchBar: MediaWatchBarStyle.$Desktop,
+        veil: const MediaVeilLook.desktop(),
       );
 
   /// The defaults of [family].
@@ -212,6 +217,9 @@ final class MediaChromeSlots {
   /// all.
   final MediaWatchBarStyle? watchBar;
 
+  /// How a photo or a video that goes after it is opened looks before that.
+  final MediaVeilLook veil;
+
   /// The [MediaLoadSlotBuilder] that keeps the stock part.
   static Widget stockPart(
     BuildContext context,
@@ -225,9 +233,11 @@ final class MediaChromeSlots {
       const MediaOptionsDots();
 
   /// Whether [item] is behind a spoiler its cell draws: a box (photo, video,
-  /// animation) marked so. A file row has no picture to cover.
+  /// animation) marked so. A file row has no picture to cover, and an item
+  /// that goes after it is opened (`MediaItem.isVeiled`) keeps its cover,
+  /// which its cell draws under the controls ([veil]).
   static bool coversSpoiler(MediaItem item, MediaCell cell) =>
-      item.spoiler && cell.kind.isPicture;
+      item.spoiler && !item.isVeiled && cell.kind.isPicture;
 
   /// The `spoiler` hit part's rect of [cell] (layout coordinates): the
   /// cell's rect while its item's spoiler is hidden, null otherwise.
@@ -251,6 +261,7 @@ final class MediaChromeSlots {
     MediaOptionsBuilder? optionsAffordance,
     MediaWatchBarStyle? watchBar,
     bool replaceWatchBar = false,
+    MediaVeilLook? veil,
   }) => MediaChromeSlots(
     timePill: timePill ?? this.timePill,
     reveal: reveal ?? this.reveal,
@@ -262,6 +273,7 @@ final class MediaChromeSlots {
     spoiler: spoiler ?? this.spoiler,
     optionsAffordance: optionsAffordance ?? this.optionsAffordance,
     watchBar: replaceWatchBar || watchBar != null ? watchBar : this.watchBar,
+    veil: veil ?? this.veil,
   );
 
   @override
@@ -276,7 +288,8 @@ final class MediaChromeSlots {
       other.sentCheck == sentCheck &&
       other.spoiler == spoiler &&
       other.optionsAffordance == optionsAffordance &&
-      other.watchBar == watchBar;
+      other.watchBar == watchBar &&
+      other.veil == veil;
 
   @override
   int get hashCode => Object.hash(
@@ -290,5 +303,6 @@ final class MediaChromeSlots {
     spoiler,
     optionsAffordance,
     watchBar,
+    veil,
   );
 }

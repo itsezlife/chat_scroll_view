@@ -1,7 +1,7 @@
 name: chat_wallpaper
 description: >
   Declarative chat wallpapers: solid, linear and freeform gradient fills with
-  an optional pattern, a deterministic renderer, motion and the view.
+  an optional pattern, the user's own picture, motion and the view.
 version: 0.1.0
 publish_to: none
 

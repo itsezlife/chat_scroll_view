@@ -15,7 +15,7 @@ class _PreloadedDataSource extends ChatDataSource {
     if (count <= 0) return;
     upsertMessages(<IChatMessage>[
       for (var i = 0; i < count; i++)
-        UserChatMessage(
+        ChatMessage$User(
           id: i,
           sender: 'User',
           createdAt: DateTime(2026),
@@ -43,7 +43,7 @@ class _PreloadedDataSource extends ChatDataSource {
     final hi = toId.clamp(0, count - 1);
     return <IChatMessage>[
       for (var i = lo; i <= hi; i++)
-        UserChatMessage(
+        ChatMessage$User(
           id: i,
           sender: 'User',
           createdAt: DateTime(2026),

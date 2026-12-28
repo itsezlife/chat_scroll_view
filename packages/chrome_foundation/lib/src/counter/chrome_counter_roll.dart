@@ -137,24 +137,32 @@ final class ChromeCounterFrame {
 /// whole number rolls. A rise (or every change, [ChromeCounterMotion.upOnly])
 /// brings the new digits from below and sends the old ones up; a fall the
 /// other way. The pill bumps at the middle ([ChromeCounterMotion.bumpAt]).
+///
+/// Texts that are not plain digits (a count shortened to `1.2K`) come with
+/// the number's change, which says a rise from a fall and how far it is.
 @immutable
 final class ChromeCounterRoll {
-  /// The roll from [from] to [to] under [motion].
+  /// The roll from [from] to [to] under [motion]; [change] is by how much
+  /// the number changed, read from the texts when null.
   factory ChromeCounterRoll(
     String? from,
     String? to, {
     ChromeCounterMotion motion = ChromeCounterMotion.dialogRow,
+    int? change,
   }) {
+    final delta =
+        change ??
+        (int.tryParse(to ?? '') ?? 0) - (int.tryParse(from ?? '') ?? 0);
     final phase = switch ((from, to)) {
       _ when from == to => ChromeCounterPhase.rest,
       (_, null) => ChromeCounterPhase.disappear,
       (null, _) || ('', _) || (_, '') => ChromeCounterPhase.appear,
-      (final a?, final b?) when _skips(a, b, motion) => ChromeCounterPhase.rest,
+      _ when _skips(delta, motion) => ChromeCounterPhase.rest,
       _ => ChromeCounterPhase.replace,
     };
     final rise = switch ((from, to)) {
       _ when motion.upOnly => true,
-      (final a?, final b?) => (int.tryParse(b) ?? 0) > (int.tryParse(a) ?? 0),
+      (_?, _?) => delta > 0,
       _ => true,
     };
     return ChromeCounterRoll._(
@@ -194,12 +202,11 @@ final class ChromeCounterRoll {
     _ => null,
   };
 
-  static bool _skips(String a, String b, ChromeCounterMotion motion) {
-    final limit = motion.skipBeyond;
-    if (limit == null) return false;
-    final delta = (int.tryParse(b) ?? 0) - (int.tryParse(a) ?? 0);
-    return delta.abs() > limit;
-  }
+  static bool _skips(int delta, ChromeCounterMotion motion) =>
+      switch (motion.skipBeyond) {
+        final limit? => delta.abs() > limit,
+        null => false,
+      };
 
   /// The text the roll leaves.
   final String? from;

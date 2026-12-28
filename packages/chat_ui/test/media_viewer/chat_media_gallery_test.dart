@@ -373,8 +373,26 @@ void main() {
       expect(ChatMediaViewer.shows(tapOn(2), items), isFalse);
     });
 
+    test('an item opened once is in no list, and the viewer that pages '
+        'the chat does not show it', () {
+      for (final item in [
+        MediaItemFixtures.photo(id: 'p', lifetime: MediaLifetime.once),
+        MediaItemFixtures.video(id: 'v', lifetime: MediaLifetime.once),
+      ]) {
+        expect(ChatMediaFilter.of(item), isNull);
+        final request = MediaViewerRequest(
+          messageId: 1,
+          items: [item.id],
+          index: 0,
+          originRect: Rect.zero,
+          rectOf: (_) => null,
+        );
+        expect(ChatMediaViewer.shows(request, [item]), isFalse);
+      }
+    });
+
     test('a picture sent as a file is in the chat\'s files list, the one '
-        'the reference opens a document in; any other file, and every '
+        'a document opens in; any other file, and every '
         'photo, video and GIF, are not', () {
       expect(ChatMediaFilter.of(still), ChatMediaFilter.files);
       expect(ChatMediaFilter.of(video), ChatMediaFilter.files);

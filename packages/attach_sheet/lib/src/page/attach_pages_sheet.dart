@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:attach_model/attach_model.dart';
+import 'package:attach_sheet/src/edit/attach_editor.dart';
 import 'package:attach_sheet/src/header/attach_selection_header_view.dart';
 import 'package:attach_sheet/src/host/attach_sheet_host.dart';
 import 'package:attach_sheet/src/limits/attach_capabilities.dart';
@@ -35,6 +36,7 @@ class AttachPagesSheet extends StatefulWidget {
     this.initialCaption = RichText.empty,
     this.optionStore,
     this.capabilities,
+    this.editor,
     super.key,
   });
 
@@ -47,6 +49,9 @@ class AttachPagesSheet extends StatefulWidget {
   /// The chat's rights over this open; null for the selection's limits
   /// alone.
   final AttachCapabilities? capabilities;
+
+  /// The open's photo editor; null for none.
+  final AttachEditor? editor;
 
   /// The sheet's policy.
   final AttachSheetPolicy policy;
@@ -78,6 +83,7 @@ class _AttachPagesSheetState extends State<AttachPagesSheet> {
     initialCaption: widget.initialCaption,
     store: widget.optionStore,
     capabilities: widget.capabilities,
+    editor: widget.editor,
     onSend: (request) => unawaited(
       _$model.sheet.close(
         AttachOutcome.send(request, origins: _$send.sentOrigins),
@@ -119,16 +125,18 @@ class _AttachPagesSheetState extends State<AttachPagesSheet> {
     host: widget.host,
     opening: widget.opening,
     onClosed: _closed,
-    header: ValueListenableBuilder<Widget?>(
+    header: ValueListenableBuilder(
       valueListenable: _$model.header,
       builder: (context, header, _) =>
           widget.policy.selectionHeader.closeInPinnedBar
           ? AttachPinnedBar(
               style: widget.policy.selectionHeader,
+              height: widget.policy.pinnedBarHeight(MediaQuery.sizeOf(context)),
               onClose: _$model.closeFromPinnedBar,
-              items: header,
+              items: header.items,
+              itemsLead: header.leads,
             )
-          : header ?? const SizedBox.shrink(),
+          : header.items ?? const SizedBox.shrink(),
     ),
     bottomBarHoldsKeyboard: _$send.captionDock != null,
     bottomBar: Stack(
@@ -138,10 +146,12 @@ class _AttachPagesSheetState extends State<AttachPagesSheet> {
           child: AttachBottomFade(
             selection: widget.selection,
             policy: widget.policy,
+            slot: _$model.bottomSlot,
+            tabBarHidden: _$model.tabBarHidden,
           ),
         ),
         AttachTabBar(model: _$model),
-        AttachPanelReveal(controller: _$send),
+        AttachPanelReveal(controller: _$send, slot: _$model.bottomSlot),
       ],
     ),
     builder: (context, _) => _AttachPageArea(model: _$model),
@@ -175,11 +185,20 @@ final class AttachPagesModel {
   /// The page shown.
   final ValueNotifier<AttachPageId> active;
 
-  /// The shown page's header items.
-  final ValueNotifier<Widget?> header = ValueNotifier(null);
+  /// The shown page's header items, and whether they lead with a back button.
+  final ValueNotifier<({Widget? items, bool leads})> header = ValueNotifier((
+    items: null,
+    leads: false,
+  ));
 
   /// The shown page's main button.
   final ValueNotifier<AttachMainButton?> mainButton = ValueNotifier(null);
+
+  /// The shown page's bottom slot.
+  final ValueNotifier<Widget?> bottomSlot = ValueNotifier(null);
+
+  /// Whether the shown page hides the tab bar.
+  final ValueNotifier<bool> tabBarHidden = ValueNotifier(false);
 
   /// Whether the shown page hides the panel.
   final ValueNotifier<bool> panelHidden = ValueNotifier(false);
@@ -258,10 +277,15 @@ final class AttachPagesModel {
       // Back closes the caption's panel before anything of the page's.
       ..dismissGuard = () async {
         if (send.captionDock?.handleBack() ?? false) return false;
+        // An accepted edit still becoming a file is part of what the
+        // discard question asks about.
+        await send.editor?.settled;
         return guard == null || await guard();
       };
-    header.value = slot._headerItems;
+    header.value = (items: slot._headerItems, leads: slot._headerLeads);
     mainButton.value = slot._mainButton;
+    bottomSlot.value = slot._bottomSlot;
+    tabBarHidden.value = slot._tabBarHidden;
     panelHidden.value = slot._panelHidden;
   }
 
@@ -278,6 +302,8 @@ final class AttachPagesModel {
     active.dispose();
     header.dispose();
     mainButton.dispose();
+    bottomSlot.dispose();
+    tabBarHidden.dispose();
     panelHidden.dispose();
   }
 }
@@ -300,9 +326,12 @@ final class PageSlot implements AttachPageScope {
   bool _panEnabled = true;
   double? _topOffset;
   Widget? _headerItems;
+  bool _headerLeads = false;
   Future<bool> Function()? _dismissGuard;
   VoidCallback? _onScrollToTop;
   AttachMainButton? _mainButton;
+  Widget? _bottomSlot;
+  bool _tabBarHidden = false;
   bool _panelHidden = false;
 
   /// The page's content, built once.
@@ -348,6 +377,12 @@ final class PageSlot implements AttachPageScope {
   }
 
   @override
+  set headerLeads(bool value) {
+    _headerLeads = value;
+    _model._changed(this);
+  }
+
+  @override
   set dismissGuard(Future<bool> Function()? value) {
     _dismissGuard = value;
     _model._changed(this);
@@ -359,6 +394,18 @@ final class PageSlot implements AttachPageScope {
   @override
   set mainButton(AttachMainButton? value) {
     _mainButton = value;
+    _model._changed(this);
+  }
+
+  @override
+  set bottomSlot(Widget? value) {
+    _bottomSlot = value;
+    _model._changed(this);
+  }
+
+  @override
+  set tabBarHidden(bool value) {
+    _tabBarHidden = value;
     _model._changed(this);
   }
 
@@ -660,15 +707,24 @@ extension on _AttachPageAreaState {
 /// toward the bar, whichever bar is up (the tab bar or the caption).
 ///
 /// It drops [zone] out of sight while no bar is up (the tab bar gone at the
-/// sheet's top on a policy that hides it there, and no caption), on the
-/// tab bar's pinned motion.
+/// sheet's top on a policy that hides it there, or hidden by the shown page,
+/// and no caption and no bottom slot), on the tab bar's pinned motion, or
+/// its hide motion where it has none.
 class AttachBottomFade extends StatefulWidget {
   /// The fade under the bar of a sheet over [selection].
   const AttachBottomFade({
     required this.selection,
     required this.policy,
+    required this.slot,
+    required this.tabBarHidden,
     super.key,
   });
+
+  /// The shown page's bottom slot.
+  final ValueListenable<Widget?> slot;
+
+  /// Whether the shown page hides the tab bar.
+  final ValueListenable<bool> tabBarHidden;
 
   /// The open's selection: the caption is up while it is not empty.
   final AttachSelection selection;
@@ -695,6 +751,8 @@ class _AttachBottomFadeState extends State<AttachBottomFade>
   void initState() {
     super.initState();
     widget.selection.changes.addListener(_update);
+    widget.slot.addListener(_update);
+    widget.tabBarHidden.addListener(_update);
   }
 
   @override
@@ -710,6 +768,8 @@ class _AttachBottomFadeState extends State<AttachBottomFade>
   @override
   void dispose() {
     widget.selection.changes.removeListener(_update);
+    widget.slot.removeListener(_update);
+    widget.tabBarHidden.removeListener(_update);
     _sheet?.top.removeListener(_update);
     _$shown.dispose();
     super.dispose();
@@ -718,7 +778,8 @@ class _AttachBottomFadeState extends State<AttachBottomFade>
   bool get _barUp {
     final hidesTabs = widget.policy.tabBar.pinnedHide != null;
     final pinned = _sheet?.isExpanded ?? false;
-    return widget.selection.isNotEmpty || !(hidesTabs && pinned);
+    final tabsUp = !widget.tabBarHidden.value && !(hidesTabs && pinned);
+    return widget.selection.isNotEmpty || widget.slot.value != null || tabsUp;
   }
 
   double _target = 1;
@@ -732,8 +793,7 @@ class _AttachBottomFadeState extends State<AttachBottomFade>
 
   void _animate(double target) {
     final motion =
-        widget.policy.tabBar.pinnedHide ??
-        const MotionSpec(Duration.zero, Curves.linear);
+        widget.policy.tabBar.pinnedHide ?? widget.policy.tabBar.hideMotion;
     final spec = motion.withSpeed(ChromeMotionScope.of(context).speed);
     unawaited(
       _$shown.animateTo(target, duration: spec.duration, curve: spec.curve),

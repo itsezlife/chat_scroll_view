@@ -4,6 +4,7 @@ import 'package:chrome_foundation/chrome_foundation.dart' show ChromeWidthClass;
 import 'package:content_model/content_model.dart';
 import 'package:message_media/src/layout/media_corner_radii.dart';
 import 'package:message_media/src/layout/media_layout_text.dart';
+import 'package:message_media/src/layout/media_transcript.dart';
 import 'package:meta/meta.dart';
 
 /// Where a message's text sits against its media blocks.
@@ -31,6 +32,7 @@ final class MediaLayoutChrome {
   /// Chrome widths; each defaults to not shown.
   const MediaLayoutChrome({
     this.timeWidth = 0,
+    Size? timeLine,
     this.timeHeight = 0,
     this.infoBadgeWidth = 0,
     this.progressLabelWidth = 0,
@@ -43,13 +45,21 @@ final class MediaLayoutChrome {
              infoBadgeWidth >= 0 &&
              progressLabelWidth >= 0,
          'Chrome widths are not negative.',
-       );
+       ),
+       _timeLine = timeLine;
 
   /// No chrome measured, the default bubble radius.
   static const none = MediaLayoutChrome();
 
   /// The time text's width (the time pill's content).
   final double timeWidth;
+
+  /// The size of the message's time as it stands on a line of text, with all
+  /// that is after it there: the status and a failed message's badge, which a
+  /// pill may have a slot of its own for (and [timeWidth] does not count).
+  /// [timeWidth] by [timeHeight] unless given.
+  Size get timeLine => _timeLine ?? Size(timeWidth, timeHeight);
+  final Size? _timeLine;
 
   /// The time text's height, which sets the time pill's; 0 is the
   /// platform's default (`MediaTimePillPlacement.defaultTextHeight`).
@@ -89,6 +99,7 @@ final class MediaLayoutChrome {
   bool operator ==(Object other) =>
       other is MediaLayoutChrome &&
       other.timeWidth == timeWidth &&
+      other.timeLine == timeLine &&
       other.timeHeight == timeHeight &&
       other.infoBadgeWidth == infoBadgeWidth &&
       other.progressLabelWidth == progressLabelWidth &&
@@ -99,6 +110,7 @@ final class MediaLayoutChrome {
   @override
   int get hashCode => Object.hash(
     timeWidth,
+    timeLine,
     timeHeight,
     infoBadgeWidth,
     progressLabelWidth,
@@ -193,10 +205,19 @@ final class MediaLayoutInput {
     this.reactionsBelow = false,
     this.chrome = MediaLayoutChrome.none,
     this.correlation = ChatCorrelation.none,
+    this.listHeight,
     Map<MediaItemId, double> fileCaptionHeights = const {},
+    Map<MediaItemId, MediaTranscript> transcripts = const {},
+    Set<MediaItemId> playing = const {},
+    this.keyboardUp = false,
+    this.gutter = 0,
+    this.textDirection = TextDirection.ltr,
+    this.growthWidth,
   }) : assert(availableWidth >= 0, 'availableWidth is not negative.'),
        items = List.unmodifiable(items),
-       fileCaptionHeights = Map.unmodifiable(fileCaptionHeights);
+       fileCaptionHeights = Map.unmodifiable(fileCaptionHeights),
+       transcripts = Map.unmodifiable(transcripts),
+       playing = Set.unmodifiable(playing);
 
   /// The media items, in order.
   final List<MediaItem> items;
@@ -235,8 +256,10 @@ final class MediaLayoutInput {
   /// Where the message's text sits against the media.
   final MediaCaptionPosition captionPosition;
 
-  /// The caption's laid-out text width, when the host measured it; a
-  /// policy that widens media for its caption reads it.
+  /// The caption's laid-out width with its padding, when the host measured
+  /// it; a policy that widens media for its caption reads it. For a message
+  /// without items it is the widest of all the bubble holds beside the card:
+  /// the text, and the name, the reactions or the time where they widen it.
   final double? captionWidth;
 
   /// The link preview drawn as a card block after the media, if any; none
@@ -280,6 +303,35 @@ final class MediaLayoutInput {
   /// the host's text; the file stack reports where each one goes.
   final Map<MediaItemId, double> fileCaptionHeights;
 
+  /// The transcribe button and the open transcript of each item that has
+  /// the button (`MediaTranscripts`, or the host's own).
+  final Map<MediaItemId, MediaTranscript> transcripts;
+
+  /// The items a playback slot has now, playing or paused
+  /// (`MediaPlayingBuilder`): a round video among them grows.
+  final Set<MediaItemId> playing;
+
+  /// Whether the keyboard is up, which some platforms keep a round video
+  /// from growing under.
+  final bool keyboardUp;
+
+  /// The room beside the row's content on the sender's side, the avatar's:
+  /// media that grows may take it (`MediaLayout.leading`). Only a host that
+  /// moves the row's media by what it took gives any (`MediaRowRoom`).
+  final double gutter;
+
+  /// The direction of the row: it stands on the side text starts at, a
+  /// message of the user's own on the other. The media itself is not mirrored.
+  final TextDirection textDirection;
+
+  /// The widest media that grows gets, the [gutter] with it; null is
+  /// [availableWidth].
+  final double? growthWidth;
+
+  /// The height of the list the message is in, which an opening transcript
+  /// is weighed against; null is [displayHeight].
+  final double? listHeight;
+
   /// Whether the message has text next to its media.
   bool get hasText => captionPosition != MediaCaptionPosition.none;
 
@@ -314,6 +366,13 @@ final class MediaLayoutInput {
     bool? reactionsBelow,
     MediaLayoutChrome? chrome,
     Map<MediaItemId, double>? fileCaptionHeights,
+    Map<MediaItemId, MediaTranscript>? transcripts,
+    double? listHeight,
+    Set<MediaItemId>? playing,
+    bool? keyboardUp,
+    double? gutter,
+    TextDirection? textDirection,
+    double? growthWidth,
   }) => MediaLayoutInput(
     items: items ?? this.items,
     availableWidth: availableWidth ?? this.availableWidth,
@@ -336,6 +395,13 @@ final class MediaLayoutInput {
     chrome: chrome ?? this.chrome,
     correlation: correlation,
     fileCaptionHeights: fileCaptionHeights ?? this.fileCaptionHeights,
+    transcripts: transcripts ?? this.transcripts,
+    listHeight: listHeight ?? this.listHeight,
+    playing: playing ?? this.playing,
+    keyboardUp: keyboardUp ?? this.keyboardUp,
+    gutter: gutter ?? this.gutter,
+    textDirection: textDirection ?? this.textDirection,
+    growthWidth: growthWidth ?? this.growthWidth,
   );
 
   @override
@@ -361,7 +427,15 @@ final class MediaLayoutInput {
       other.reactionsBelow == reactionsBelow &&
       other.chrome == chrome &&
       other.correlation == correlation &&
-      _mapEquals(other.fileCaptionHeights, fileCaptionHeights);
+      _mapEquals(other.fileCaptionHeights, fileCaptionHeights) &&
+      _mapEquals(other.transcripts, transcripts) &&
+      other.listHeight == listHeight &&
+      other.playing.length == playing.length &&
+      other.playing.containsAll(playing) &&
+      other.keyboardUp == keyboardUp &&
+      other.gutter == gutter &&
+      other.textDirection == textDirection &&
+      other.growthWidth == growthWidth;
 
   @override
   int get hashCode => Object.hashAll([
@@ -388,12 +462,18 @@ final class MediaLayoutInput {
     Object.hashAllUnordered(
       fileCaptionHeights.entries.map((e) => Object.hash(e.key, e.value)),
     ),
+    Object.hashAllUnordered(
+      transcripts.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+    listHeight,
+    Object.hashAllUnordered(playing),
+    keyboardUp,
+    gutter,
+    textDirection,
+    growthWidth,
   ]);
 
-  static bool _mapEquals(
-    Map<MediaItemId, double> a,
-    Map<MediaItemId, double> b,
-  ) {
+  static bool _mapEquals<T>(Map<MediaItemId, T> a, Map<MediaItemId, T> b) {
     if (a.length != b.length) return false;
     for (final MapEntry(:key, :value) in a.entries) {
       if (b[key] != value) return false;

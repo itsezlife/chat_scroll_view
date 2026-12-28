@@ -5,7 +5,7 @@ import 'package:chat_scroll_view/src/chat_widgets/chat_data_source_ext.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'chat_message.dart';
 
-IChatMessage _msg(int id, {String content = 'm'}) => UserChatMessage(
+IChatMessage _msg(int id, {String content = 'm'}) => ChatMessage$User(
   id: id,
   sender: 'u',
   createdAt: DateTime(2026),
@@ -46,6 +46,14 @@ void _seedDefaultBoundaries(_SpyDataSource ds) {
 }
 
 void main() {
+  test('the messages held now are those of every chunk', () {
+    final source = _SpyDataSource();
+    addTearDown(source.dispose);
+    expect(source.loadedMessages, isEmpty);
+    source.upsertMessages([_msg(1), _msg(2), _msg(200)]);
+    expect(source.loadedMessages.map((m) => m.id).toSet(), {1, 2, 200});
+  });
+
   group('insertMessage', () {
     test('emits one insert mutation and one data-changed', () {
       final ds = _SpyDataSource();
@@ -183,7 +191,7 @@ void main() {
         expect(mutation.ids, <int>[10, 11, 12]);
         expect(mutation.operationId, isNonZero);
         expect(dataChanges, 4);
-        expect((ds.getMessage(11)! as UserChatMessage).content, 'e11');
+        expect((ds.getMessage(11)! as ChatMessage$User).content, 'e11');
       },
     );
 
@@ -249,6 +257,18 @@ void main() {
       );
       expect(mutations, hasLength(1));
     });
+  });
+
+  test('a removed row is confirmed absent; one held or never read is not', () {
+    final ds = _SpyDataSource()
+      ..insertMessage(_msg(5))
+      ..insertMessage(_msg(6))
+      ..removeMessages([5]);
+    expect(ds.isConfirmedAbsent(5), isTrue);
+    ds.finalizeRemoval(5);
+    expect(ds.isConfirmedAbsent(5), isTrue);
+    expect(ds.isConfirmedAbsent(6), isFalse);
+    expect(ds.isConfirmedAbsent(900), isFalse);
   });
 
   group('removeMessages batch', () {

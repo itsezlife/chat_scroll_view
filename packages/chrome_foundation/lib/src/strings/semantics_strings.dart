@@ -1,3 +1,7 @@
+/// Names a reaction chip for assistive technology.
+typedef ReactionChipLabel =
+    String Function(String? reaction, int count, {required bool mine});
+
 /// Strings spoken or announced by assistive technology: panel state changes,
 /// search result counts and action labels with no visible text.
 ///
@@ -16,6 +20,7 @@ final class SemanticsStrings {
     required this.variantsAction,
     required this.categoryStripLabel,
     required this.stickerPackStripLabel,
+    required this.reactionChip,
   });
 
   /// Announced when the panel opens.
@@ -46,4 +51,9 @@ final class SemanticsStrings {
 
   /// Semantic label of the strip that jumps between sticker packs.
   final String stickerPackStripLabel;
+
+  /// Label of a reaction chip under a message: [reaction] is its emoji, or
+  /// null for a custom emoji (which has no name), [count] how many users
+  /// chose it, [mine] whether the user is one of them.
+  final ReactionChipLabel reactionChip;
 }

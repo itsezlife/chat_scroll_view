@@ -19,6 +19,7 @@ package). A host reaches the field through `ComposerView` or `ComposerFormField`
 | --- | --- |
 | `ExtendedTextField` | The Material text field. |
 | `ExtendedEditableText`, `ExtendedEditableTextState` | The editor behind it and its state (menu anchors and button items, toolbar and magnifier control). |
+| `ExtendedFieldCues`, `ExtendedFieldCue` | The hook the field's long press and handle feedback goes through; stock's calls by default. `chat_composer` points it at the chat's cue door. |
 | `ExtendedSecondaryClick`, `ExtendedSecondaryClickPhase` | One edge of a secondary mouse click, as `onSecondaryClick` reports it. |
 | `ExtendedEditableTextContextMenuBuilder` | `Widget Function(BuildContext, ExtendedEditableTextState)`: the menu a host mounts. |
 | `ExtendedSystemContextMenu` | The iOS system context menu for an `ExtendedEditableTextState`; the default menu where the platform supports it. |

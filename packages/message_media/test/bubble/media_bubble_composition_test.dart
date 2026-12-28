@@ -309,7 +309,8 @@ void main() {
         .layout(MediaBubbleComposition(hasCaption: caption).inputFor(base))
         .widthMetrics;
 
-    test('none without a caption, or without items', () {
+    test('none without a caption; the text of a card has them, within the '
+        'bubble', () {
       expect(
         metricsOf(
           const MessageMediaPolicy.android(),
@@ -318,12 +319,10 @@ void main() {
         ),
         isNull,
       );
+      final base = _base(const [], card: true);
       expect(
-        metricsOf(
-          const MessageMediaPolicy.android(),
-          _base(const [], card: true),
-        ),
-        isNull,
+        metricsOf(const MessageMediaPolicy.android(), base)!.captionMaxWidth,
+        inInclusiveRange(1, base.contentWidth),
       );
     });
 

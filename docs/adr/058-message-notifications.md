@@ -12,6 +12,7 @@ follows the sync's commits; a platform draws through one seam
 
 **Status**: Proposed (2026-12-11, notifications)  
 **Date**: 2026-12-11  
+**Amended**: 2026-12-26 (audio, proposed) — the sound is a choice per chat and per type, a per-group limit, a recording and a call as policy inputs, the tone catalog seam and who plays the sound ([ADR 063](063-audio-in-the-chat.md)); see the amendment at the end  
 **Amends**: [ADR 053](053-account-sync.md) (S11's scope, the
 `notify_settings` update kind), [ADR 050](050-diagnostics-events.md) (the
 `notifications` category)  
@@ -340,3 +341,167 @@ never words or names.
 - **All settings on the device** (d7 b): iOS shows the alert itself; the
   server must know a mute.
 - **The banner everywhere in front** (d8 b): not what Android does.
+
+## Amendment (2026-12-26, audio, proposed): the sound choice, the group limit, the arbiter's inputs, the tone catalog
+
+Values per platform are the feature table's (`.scratch/audio/table.md`: rows N,
+S-01 to S-04, V-48 to V-50).
+
+**The sound is a value, not a flag.**
+
+| Area | Decision |
+| ---- | -------- |
+| Sound choice | Sealed: default, none, or a tone by an opaque id (an account tone or a system tone), with an optional volume. |
+| Shape | `NoticeSound` (`standard`, `none`, `tone(id)`). `NotificationSettings.sounds` is a `NoticeSounds`: one per kind of chat and a map of the chats that have their own. A chat with no entry takes its kind's; an entry of `standard` is a choice and wins over a kind's tone. An entry with no volume takes its kind's volume. |
+| Where | In the settings model at the two levels that exist, the chat and the type, read from the same watchable settings value (`ValueListenable<NotificationSettings>`) and resolved chat → type by the model that resolves mute. `NoticeAlert` carries the resolved choice. A topic level arrives with topics. |
+| Storage | The host's: on the device or on the server. This ADR's server shape (`notify_settings`, `chat_members.muted_until`) does not change. The example keeps the choice on the device, in the key-value store beside the in-app settings. |
+| Fixed-sound platforms | A platform where the app always plays one sound has a policy value for how much of the choice it follows (`NoticeSoundUse`): all, only "none", or nothing. |
+| The volume | Gated by the policy on every platform (`choiceVolume`), on in the desktop preset only. A volume of 0 is silence everywhere. |
+| The in-app switch | `InAppNotifySettings.sound` stays a switch of its own: off, the alert carries `none`. |
+
+`NotificationPolicy.soundOf` resolves this table (N-01, N-09; V-48, V-50):
+
+| Alert carries | Android | iOS | Desktop | Web |
+| --- | --- | --- | --- | --- |
+| in front, a tone chosen | the tone | the app's sound | the tone | the app's sound |
+| in front, none chosen | none | the app's sound | none | none |
+| hidden, a tone chosen | the tone | the tone | the tone | the app's sound: the page plays it |
+| hidden, none chosen | none | none | none | none |
+| the volume of the choice | no | no | yes | no |
+
+**When it sounds stays this ADR's.** `NotificationPolicy` decides (the open
+chat, another chat, gates, delays, the throttle, the batch rule); nothing
+in a player decides.
+
+| Area | Decision |
+| ---- | -------- |
+| Group limit | In, as on Android (2 sounds per 180 s): one more field of `NotificationPolicy` beside the throttle, its values from the host. |
+| New inputs | The gates the policy lacks come in as inputs: a recording and a call from the arbiter's "who sounds now" (mpx ADR 0015), fed by the host as a plain value (`content_model` imports no mpx); the OS quiet modes on Windows and Linux from a host seam; the desktop's "read on arrival" test. |
+| Who drops the sound during a recording or a call | `NotificationPolicy`, by the input above. The arbiter's verdict on the claim is only the backstop. One table test owns the rule, here. |
+| The web with system notifications denied | The in-app sound still plays, as the reference: it is its own setting. |
+| Web tabs of different accounts | Deviation: any two tabs of the app pause each other; the arbiter's cross-tab hand ignores the account. |
+| The desktop's sound override by a settings code | Out: samples are the host's already. |
+
+The gates as built (`MessageNotifications`, one table test over rows N-02 to
+N-06; the first gate that is closed decides):
+
+| Gate | Input | Android | iOS | Desktop | Web |
+| --- | --- | --- | --- | --- | --- |
+| the open chat's message is seen (`openChat`) | `visibleChat`, `readsOnArrival` | visible | visible | read on arrival, else it notifies | visible |
+| recording, call (`soundsWhileRecording`, `soundsInCall`) | `NoticeActivity Function()` | silent | silent | silent | silent |
+| quiet modes (`quietModes`) | the `QuietModes` seam: do not disturb, presenting, locked, away | none | none | all four; a macOS host gives no seam | none |
+| throttle (`soundThrottle`) | — | none | none | 500 ms per chat | 1 s for all |
+| group limit (`soundLimit`; a chat's own from the host's `soundLimitOf`) | — | 2 in a group or a channel, then none until 180 s have passed since the last one that sounded | none | none | none |
+| what goes with the sound (`silencing`) | — | everything: posted quietly | the sound; a banner stays | the sound | the sound |
+| the in-app sound switch reaches a hidden app (`soundSettingAlways`) | — | no | no | yes | yes |
+
+Muted chats and kinds, the user's own messages, catch-ups, edits and reactions
+make no alert at all, as before. A message sent silently
+(`SyncUpdate.newMessage(silent:)`) makes no sound anywhere; where a banner is
+all that shows it, the banner shows with no sound and no vibration.
+
+The defaults checked against rows N-01 to N-04, cell by cell: `openChatSound`
+and the in-app defaults stay as they are in all four presets. What changed is
+the reach of two of them, `openChat` and `soundSettingAlways` above.
+
+| Cell not built | Why |
+| --- | --- |
+| Android's hold of 1 s (3 s when online elsewhere), the desktop's of 100 / 500 ms | deferred with d16 |
+| iOS: nothing while the app is locked by a passcode | the model has no app lock; a host with one drops the sink's `alert` while locked |
+| desktop: other accounts by a setting | one model per account; the host decides which it runs |
+| the limit counting a chat with no sound chosen | ours counts sounds that are heard |
+
+**Who plays it.**
+
+| Area | Decision |
+| ---- | -------- |
+| The alert | The sink's in-app alert goes to the host's cue binding. A tone by id is looked up in the tone catalog and played by the sample player from a file, under the "in-app notification sound" claim (mpx ADR 0018). The arbiter answers per platform: over anything, ducking playback on the desktop. |
+| In-chat ticks | Moments of the cue door ([ADR 063](063-audio-in-the-chat.md)). `NoticeAlert.inChat` stays the model's output; the host's sink maps it to the "received in the open chat" moment. "Sent" is a moment raised by the outbox's confirmation, never an alert. `inChatSound` gates both at the host's binding. |
+| The alert, as built | `ChatCues.tones` looks the tone up (`PlayableNoticeSound.of`) and raises the notice's moment with the file as `ChromeCue.sample`: the door's guards, the host's switches and the notice slot's use (the claim) hold for it. The vibration is felt at once and waits for no file. A longer tone takes the same path: on Android the sample player itself puts a file too large for the system's pool on a prepared player, so the binding chooses none. |
+| Vibration | The haptic kind `notification`, with a `NoticeVibration` by policy: a pattern of waits and pulses or the device's own, and whether it is felt only while the ringer is silent. The modes: the device's own, short (100, 100 ms), long (1 s), only when silent; none is `null`. Presets: the device's own on Android, iOS and the desktop (whose table has no haptic for a notice), 200 / 100 / 200 ms on the web. The host gives the user's mode and the ringer's state as it plays; an unknown ringer counts as not silent. A sink whose device takes no pattern plays the kind. |
+| Push | Handing a tone to the system's notification channel stays the host's. |
+
+**The tone catalog** is a host seam in `content_model`:
+
+| Area | Decision |
+| ---- | -------- |
+| Lists | Tones: id, title, origin (built in, account, system). |
+| Resolves | An id to a file, or "not on disk yet". |
+| Changes | Adds a tone from an audio file; removes one. |
+| Backing | The host's: its account's list and sync; on Android also the system's tones. |
+| Missing tone | Falls back to the default sound for that alert. |
+| Limits | The limits for a custom tone (size, length, count, MIME types) are one pure check with the reference's values per platform (V-50), used by both "save for notifications" on a message and "upload" in the picker, so the menu item and the tap agree. |
+| Names | `ToneCatalog` (`tones`, `load`, `resolve` → `ToneFile` ready / pending / missing, `add` → added or a typed refusal, `remove`), `ToneRules.check` (→ `ToneRefusal`), `PlayableNoticeSound.of(choice, catalog)`. |
+| The check | Android: MP3, Ogg, M4A, 100 KB, 5 s, no count limit. iOS and desktop: MP3, 100 KB, 5 s, 100 tones. Web: none is taken, so none is offered. The limits themselves pass; a length that cannot be read does not. A type has one spelling whatever name it came with; the file's extension counts only when the type says nothing. |
+
+**The picker (`chat_ui`),** headless controller first: the scope it edits
+(chat or type), the list from the catalog, default and none, upload,
+delete, the volume slider where the policy has one. A tap previews through
+the sample player marked "the user asked to hear it" (it ignores the
+ringer); the preview stops on another row and on leaving. A chrome surface
+(sheet or page by platform), with the chrome text root.
+
+The controller as built is `SoundPickerController` with a `SoundPickerPolicy`:
+
+| | Android | iOS | Desktop | Web |
+| --- | --- | --- | --- | --- |
+| A choice is saved | on leaving | on confirm | on confirm | at once |
+| Tones, upload, delete | yes | yes | yes | no: default or none |
+| Volume | no | no | yes; heard on letting go, never 0 | no |
+| A chat's "default" | the app's sound, a choice of its own | follows the kind | the app's sound | the app's sound |
+| An uploaded tone is chosen | no | no | yes, not played | — |
+
+| Deviation | Why |
+| --- | --- |
+| The preview stops on leaving everywhere, and on none | N-12: a sound outliving its page |
+| A chosen tone that is deleted gives way to the default everywhere, never to no sound | the rule of a missing tone (N-14) |
+| A burst of taps on a row is heard once (400 ms) | the preview restarted on each tap |
+| A length or size over the limit is refused before the upload everywhere | one check; the user is not made to wait for a refusal |
+| A picker that was opened and left saves nothing | a chat that follows its kind keeps following it |
+
+**"Save for notifications"** is a message menu action offered when the
+catalog's check passes for that item and the chat allows it (not view once,
+not protected), gated by capabilities.
+
+As built: `ToneSaver` answers `MessageMenuSubject.canSaveTone` and saves; the
+entry is `MessageMenuEntry.saveTone`. It asks the same `ToneRules.check` as the
+picker's upload, where the references offer it by looser limits and refuse at
+the tap (N-11). It comes first in Android's menu and in iOS's (after a
+sticker's favourite), before the item's rows on the desktop; a browser has
+none. Protection denies it as it denies saving. The host feeds `isAllowed`
+(R17), and `NoticeToneId` of a tone that is saved already where it can tell.
+
+**The picker's surface.** One `SoundPickerSurface` over the controller, a
+`SoundPickerStyle` per platform and a presenter for the form. No recording of
+the references exists: the values are read from their sources, unchecked
+(`.scratch/audio/sound-picker-line-map.md`).
+
+| | Android | iOS | Desktop | Web |
+| --- | --- | --- | --- | --- |
+| Form | page | sheet | box | box, a sheet in a narrow window |
+| Mark | radio | check | radio | radio |
+| Delete | hold to select, asked | swipe | menu of a secondary click | — |
+| Feedback | on the picker's own host, on every platform | | | |
+
+### What it changes above
+
+| Where | Before | Now |
+| --- | --- | --- |
+| Domain, `NoticeAlert` | "`inApp(sound, vibrate, preview)`, `banner(notice, sound, vibrate)`" with `sound` a boolean | `sound` is the resolved **sound choice** |
+| Settings table | per kind: mute and preview (server); per chat: mute (server); "In-app sound, vibrate, preview; in-chat sound" (device) | the settings model gains the sound choice per chat and per type. The three rows keep their place: the server still carries only mute and preview. Where a host keeps the choice is the host's |
+| Policy table | `soundThrottle` | gains a group limit beside it |
+| Deviations, last row | "Group 'smart notifications', repeat ... none ... deferred (N12)" | the per-group sound limit is in; repeat stays deferred |
+| Rule 4 and the sink's `alert` comment | "The open visible chat plays the in-chat sound"; "banner, in-chat, in-app sound only" | unchanged in the model: `NoticeAlert.inChat` stays its output. The host's sink maps it to the cue door's "received in the open chat" moment, gated by `inChatSound` at the host's binding |
+
+### Consequences
+
+- `content_model` gains the sound choice, the tone catalog seam with a fake
+  and a contract suite, the limits check, and a policy field.
+- The account cache and the backend contract do not change for the choice.
+- A table test per policy value (V-48 to V-50 and the notification gates),
+  checked against the feature table's rows N.
+
+### Open
+
+- A host that wants the choice on every device adds its own server columns
+  and a wider `notify_settings` update; none of that is designed here.

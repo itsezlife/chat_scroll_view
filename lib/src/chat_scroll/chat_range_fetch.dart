@@ -90,6 +90,13 @@ class ChatRangeFetch {
       chunkIndex >= _fetchingMinChunk &&
       chunkIndex <= _fetchingMaxChunk;
 
+  /// Whether [chunkIndex] failed to load and its retry is armed: it is asked
+  /// for again when the backoff ends, and not before.
+  bool awaitsRetry(int chunkIndex) =>
+      (_retryTimer?.isActive ?? false) &&
+      chunkIndex >= _fetchingMinChunk &&
+      chunkIndex <= _fetchingMaxChunk;
+
   /// Whether a fetch token or retry timer is armed (any range).
   bool get hasInFlightFetch => _fetchToken != null || _retryTimer != null;
 

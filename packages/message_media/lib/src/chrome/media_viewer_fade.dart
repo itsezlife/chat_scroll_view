@@ -141,6 +141,8 @@ class _MediaViewerFadeState extends State<MediaViewerFade>
     if (hidden != _hidden) setState(() => _hidden = hidden);
     if (!_overlaysShown) {
       _controller.value = 0;
+    } else if (_listened.any((state) => state.value.overlaysLanded)) {
+      _controller.value = 1;
     } else if (_controller.value < 1 && !_controller.isAnimating) {
       _controller
         ..duration = widget.fadeIn
@@ -162,15 +164,29 @@ class _MediaViewerFadeState extends State<MediaViewerFade>
 /// `MediaCellChrome` hides a box cell whole, and puts this scope over a
 /// file row, whose default cell hides its box alone.
 class MediaViewerSourceScope extends InheritedWidget {
-  /// Tells [child] whether its picture is [hidden].
+  /// Tells [child] whether its picture is [hidden], and whether it is [away].
   const MediaViewerSourceScope({
     required this.hidden,
     required super.child,
+    this.away = false,
     super.key,
   });
 
   /// Whether the picture is hidden.
   final bool hidden;
+
+  /// Whether the viewer has the picture, whoever hides it here. What loads
+  /// meanwhile is not seen to: it is there as the picture comes back, and does
+  /// not fade in then.
+  final bool away;
+
+  /// Whether the viewer has the picture of the nearest scope; false without
+  /// one.
+  static bool awayOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<MediaViewerSourceScope>()
+          ?.away ??
+      false;
 
   /// Whether the nearest scope hides its picture; false without one.
   static bool hiddenOf(BuildContext context) =>
@@ -181,5 +197,5 @@ class MediaViewerSourceScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(MediaViewerSourceScope oldWidget) =>
-      hidden != oldWidget.hidden;
+      hidden != oldWidget.hidden || away != oldWidget.away;
 }

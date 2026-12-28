@@ -112,6 +112,12 @@ body.
 | `canCopy:` (`bool Function(int messageId)`) on `ChatSelectionController` when some messages must not be copied (a protected chat or message), from its own rules (it knows no reason), and `reapplyCanCopy()` when those rules change in place | Expect the viewport to read any capabilities value, or the facade to clear the selection: a refusal writes nothing, keeps the selection and is reported once as `ChatCopyRefused` (and a `copyRefused` event), where the host tells the user why and, if it wants, clears. Ask `refusesCopy(ids)` before writing a message-selection copy |
 | Nothing more for text selection: the body registers its own text and the facade's gestures, handles and Copy apply. `selectableText: false` only when the product keeps the iOS and Desktop rule (their large emoji are not text; only Android selects them) | Register a markdown body for the same message id as well, or expect a selection to hold the spaces and tabs between emoji (`EmojiOnly` drops them): it holds the emoji and the line breaks |
 
+## The message menu
+
+The viewport reports a menu gesture as a `ChatMessageMenuRequest`, and
+`ChatMessageMenu.show` presents rows over the message. Which gestures open it
+and which entries it offers is `chat_ui`'s `MessageMenuPolicy`.
+
 ## The chat's history from the device
 
 A chat already read opens and scrolls without a connection, and after a

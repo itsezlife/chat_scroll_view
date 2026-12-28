@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Strings that are the same word in English and Russian.
 const _sameInBoth = {
+  // Digits alone.
+  'attach.files[date,2026-01-09]',
   'panel.tabLabel[gif]',
   'attach.libraryGif',
   'attach.libraryHighQuality',
@@ -55,6 +57,11 @@ void main() {
         'attach': 'lib/src/strings/attach_strings.dart',
         'media': 'lib/src/strings/media_strings.dart',
         'presence': 'lib/src/strings/presence_strings.dart',
+        'player': 'lib/src/strings/player_strings.dart',
+        'playerControls': 'lib/src/strings/player_control_strings.dart',
+        'fullPlayer': 'lib/src/strings/full_player_strings.dart',
+        'viewOnce': 'lib/src/strings/view_once_strings.dart',
+        'soundPicker': 'lib/src/strings/sound_picker_strings.dart',
       };
       final field = RegExp(r'^  final .+ (\w+);$', multiLine: true);
       for (final group in groups.entries) {
@@ -98,6 +105,18 @@ void main() {
       expect(s.searchResultCount(21), '21 результат');
       expect(s.searchResultCount(22), '22 результата');
       expect(s.searchResultCount(111), '111 результатов');
+    });
+
+    test('the tones to delete are counted, one of them by its name', () {
+      final english = ChromeStringsPresets.english.soundPicker!;
+      final russian = ChromeStringsPresets.russian.soundPicker!;
+      expect(english.deleteTitle(1), 'Delete tone');
+      expect(english.deleteTitle(3), 'Delete 3 tones');
+      expect(russian.deleteTitle(3), 'Удалить 3 звука');
+      expect(russian.deleteTitle(5), 'Удалить 5 звуков');
+      expect(english.deleteText('Bell'), contains('Bell'));
+      expect(english.tooLarge(100 * 1024), contains('100 KB'));
+      expect(english.tooLong(const Duration(seconds: 5)), contains('5'));
     });
 
     test('the pack sheet counts follow the English wording', () {
@@ -347,6 +366,50 @@ void main() {
       final e = ChromeStringsPresets.english.notification;
       expect(e.senderInChat('Anna', 'Team'), 'Anna @ Team');
       expect(e.senderLine('Anna', 'hi'), 'Anna: hi');
+    });
+  });
+
+  group('the player bar', () {
+    final e = ChromeStringsPresets.english.player!;
+    final r = ChromeStringsPresets.russian.player!;
+
+    test('tells the speed', () {
+      expect(e.normalSpeed, 'Audio will play at normal speed.');
+      expect(e.speed('1.5'), 'Audio will play at 1.5x speed.');
+      expect(e.doubleSpeed, 'Audio will play two times faster.');
+      expect(r.normalSpeed, 'Звук будет проигрываться с обычной скоростью.');
+      expect(r.speed('1.5'), 'Звук будет проигрываться со скоростью 1.5x.');
+      expect(r.doubleSpeed, 'Звук будет проигрываться в два раза быстрее.');
+    });
+
+    test('names the steps of its speed menu', () {
+      final names = ChromeStringsPresets.english.playerControls?.speedStep;
+      expect(
+        [
+          for (final speed in const [0.5, 1.0, 1.2, 1.5, 1.7, 2.0])
+            names?.call(speed),
+        ],
+        ['Slow', 'Normal', 'Medium', 'Fast', 'Very fast', 'Super fast'],
+      );
+      expect(names?.call(1.3), isNull);
+    });
+
+    test('says when a message was sent, by the day', () {
+      final now = DateTime(2026, 1, 1, 9);
+      String english(DateTime sentAt) =>
+          e.sentAt(sentAt, now: now, use24h: true);
+      expect(english(DateTime(2026, 1, 1, 0, 5)), 'at 00:05');
+      expect(english(DateTime(2025, 12, 31, 23)), 'yesterday at 23:00');
+      expect(english(DateTime(2025, 12, 26, 13, 32)), '26 Dec at 13:32');
+      expect(english(DateTime(2024, 12, 26, 13, 32)), '26 Dec 2024 at 13:32');
+      expect(
+        e.sentAt(DateTime(2026, 1, 1, 13, 32), now: now, use24h: false),
+        'at 1:32 PM',
+      );
+      expect(
+        r.sentAt(DateTime(2026, 1, 1, 13, 32), now: now, use24h: true),
+        'в 13:32',
+      );
     });
   });
 }

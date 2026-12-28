@@ -30,6 +30,7 @@ void main() {
     bool unreachable = false,
     EdgeInsets padding = EdgeInsets.zero,
     ValueChanged<double>? onScrolled,
+    DateTime Function()? now,
   }) async {
     final rig = await ChatListRig.create(
       cached: cached,
@@ -49,7 +50,7 @@ void main() {
           cellBuilder: cellBuilder,
           deliveryOf: deliveryOf,
           avatarBuilder: avatarBuilder,
-          now: () => chatListNow,
+          now: now ?? () => chatListNow,
           padding: padding,
           onScrolled: onScrolled,
         ),
@@ -84,6 +85,91 @@ void main() {
       };
 
   Finder rowOf(int n) => find.byKey(ValueKey<Object>(chatId(n)));
+
+  group('what stays for some seconds once opened', () {
+    // A photo opened for ten seconds, four of them gone.
+    ChatSummary counting() => chat(
+      1,
+      kind: ChatKind.group,
+      content: MessagePreview(
+        kind: MessagePreviewKind.photo,
+        viewOnce: true,
+        staysFor: const Duration(seconds: 10),
+        goesAt: chatListNow.add(const Duration(seconds: 6)),
+      ),
+    );
+
+    testWidgets('its line turns at the end of its time by itself', (
+      tester,
+    ) async {
+      var now = chatListNow;
+      await pumpList(tester, width: 600, cached: [counting()], now: () => now);
+      expect(previewText('Ann: Self-destructing photo'), findsOneWidget);
+      now = now.add(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 5));
+      expect(previewText('Ann: Self-destructing photo'), findsOneWidget);
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(previewText('Photo has expired'), findsOneWidget);
+    });
+
+    testWidgets('a list opened after its time reads it as gone', (
+      tester,
+    ) async {
+      await pumpList(
+        tester,
+        cached: [counting()],
+        now: () => chatListNow.add(const Duration(minutes: 1)),
+      );
+      expect(previewText('Photo has expired'), findsOneWidget);
+    });
+
+    testWidgets('a list closed before its time leaves no timer', (
+      tester,
+    ) async {
+      await pumpList(tester, cached: [counting()]);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
+  group('a recording to be opened once', () {
+    List<ChatSummary> recordings() => [
+      for (final (n, kind) in const [
+        (1, MessagePreviewKind.voice),
+        (2, MessagePreviewKind.roundVideo),
+      ])
+        chat(
+          n,
+          ago: n,
+          content: MessagePreview(kind: kind, viewOnce: true),
+        ),
+    ];
+
+    for (final MapEntry(key: platform, value: words)
+        in const <TargetPlatform, List<String>>{
+          TargetPlatform.android: [
+            'One-time voice message',
+            'One-time video message',
+          ],
+          TargetPlatform.iOS: ['Voice message', 'Video message'],
+          TargetPlatform.macOS: [
+            'One-time voice message',
+            'One-time video message',
+          ],
+        }.entries) {
+      testWidgets(
+        'is named by the words of ${platform.name}',
+        (tester) async {
+          await pumpList(tester, width: 600, cached: recordings());
+          for (final text in words) {
+            expect(previewText(text), findsOneWidget);
+          }
+        },
+        variant: TargetPlatformVariant.only(platform),
+      );
+    }
+  });
 
   group('row variants', () {
     testWidgets('a direct chat: title, preview, time, no prefix', (
@@ -528,6 +614,65 @@ void main() {
       expect(tester.takeException(), isNull);
       final extent = tester.getSize(rowOf(1)).height;
       expect(extent, greaterThan(71));
+    });
+  });
+
+  group('files dragged over the rows', () {
+    testWidgets('the row at a position, as the list is scrolled; none under '
+        'the header, on the archive row and past the rows', (tester) async {
+      final rig = await pumpList(
+        tester,
+        cached: [
+          for (var n = 1; n <= 3; n++) chat(n, ago: n),
+          chat(9, folder: ChatFolder.archive),
+        ],
+        onOpenArchive: () {},
+        padding: const EdgeInsets.only(top: 56),
+      );
+      rig.controller.pinArchive();
+      await tester.pumpAndSettle();
+      final list = rig.controller;
+      for (final n in [1, 2, 3]) {
+        final row = tester.getRect(rowOf(n));
+        expect(list.chatAt(row.topLeft + const Offset(1, 1)), chatId(n));
+        expect(list.chatAt(row.bottomLeft - const Offset(0, 1)), chatId(n));
+      }
+      expect(list.chatAt(const Offset(10, 60)), null, reason: 'the archive');
+      expect(list.chatAt(const Offset(10, 20)), null, reason: 'the header');
+      expect(list.chatAt(const Offset(10, 600)), null, reason: 'no row');
+
+      final second = tester.getCenter(rowOf(2));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -40));
+      await tester.pumpAndSettle();
+      expect(list.chatAt(tester.getCenter(rowOf(2))), chatId(2));
+      expect(tester.getCenter(rowOf(2)), isNot(second));
+
+      await tester.pumpWidget(const SizedBox());
+      expect(list.chatAt(second), null, reason: 'no list');
+    });
+
+    testWidgets('the named row alone is lit at once, in the token', (
+      tester,
+    ) async {
+      final rig = await pumpList(tester, cached: [chat(1), chat(2, ago: 2)]);
+      final tokens = ChromeThemeScope.chatListOf(tester.element(rowOf(1)));
+      Color fill(int n) => tester
+          .widget<ColoredBox>(
+            find
+                .descendant(of: rowOf(n), matching: find.byType(ColoredBox))
+                .first,
+          )
+          .color;
+      final lit = Color.alphaBlend(tokens.dropTarget, tokens.background);
+      rig.controller.lightDropTarget(chatId(1));
+      await tester.pump();
+      expect((fill(1), fill(2)), (lit, tokens.background));
+      rig.controller.lightDropTarget(chatId(2));
+      await tester.pump();
+      expect((fill(1), fill(2)), (tokens.background, lit));
+      rig.controller.lightDropTarget(null);
+      await tester.pump();
+      expect((fill(1), fill(2)), (tokens.background, tokens.background));
     });
   });
 

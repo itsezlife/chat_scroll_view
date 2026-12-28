@@ -8,7 +8,7 @@ restart reads the same messages back.
 Decision: [ADR 048](../../docs/adr/048-outgoing-messages.md). Diagnostics:
 [ADR 050](../../docs/adr/050-diagnostics-events.md).
 The example app is a working host: [its README](../../example/README.md#outgoing-messages-and-the-outbox-debug-panel)
-and `example/lib/src/features/chat/outbox/`.
+and `example/lib/src/feature/outbox/`.
 
 ## Types
 
@@ -31,6 +31,7 @@ and `example/lib/src/features/chat/outbox/`.
 | `OutgoingCancelled`, `OutgoingItemDropped` | What `onCancelled` and `onItemDropped` hand the host: the cancelled message and whether its row left the tail; the message without the item, the item and its index. |
 | `OutboxTransfers` | What the outbox uses of mpx's `Transfers`: `publish`, `watchJobs`, `registerPublisher`, and the owner's `cancel`, `removeItem` and `commit`. `OutboxTransfers.of(transfers)` wraps the host's facade; `FakeOutboxTransfers` (`testing.dart`) scripts job states and runs a registered publisher as the engine does. `RecordingOutgoingSender` (`testing.dart`) answers from a script. |
 | `OutgoingAppearancePolicy`, `OutgoingAppearance` | How a fresh row appears per platform and the answer a row's situation resolves to (see Appearance). |
+| `OutboxChatBinding<M, E>` | One chat's data source bound to the outbox: the outgoing rows and what they become, edits and deletes over the rows until the server confirms them, the server's messages placed among them without a twin (see One chat's binding). Its seams: `OutboxRowAdapter<M, E>` (the host's message model), `OutboxNumbering` (who numbers the rows), `OutboxHistory` (the stored messages) and `OutboxIdStore` (the id map across a restart). |
 | `OutboxDebugSnapshot` | The strategy and tip, the tail row by row, the publisher, the send in flight and counters, as `toMap()`; no user content. |
 | `OutboxOp` | The `outbox` diagnostics operations. |
 
@@ -59,7 +60,7 @@ and `example/lib/src/features/chat/outbox/`.
 | Resolve attach items | `itemOf(item, form)` returns the item's keys (the media key through the content assets' key mapping) and its source: a preparation input with its intent, a prepared file, or `remote`. What only one send knows (the files prepared for it, the keys its payload names) goes with that send: `send(..., itemOf:)`. |
 | Pass the chat's capabilities | `capabilitiesOf(chatId)` returns the listenable the chat's other consumers read; the outbox checks slow mode and the limits against it before each job. |
 | Fold the send in flight | Put `sendInFlight(chatId)` into the chat's capabilities as `slowMode.pending`, so the composer and the picker hold the next send. |
-| Hand the send origins | Pass the picker's rects by item order with the send (`send(..., origins:)`), and the outbox's `takeSendOrigin` to the media state as its one-shot origin lookup. |
+| Hand the send origins | Pass the picker's rects by item order with the send (`send(..., origins:)`), a recording's with `sendTake(..., origin:)`, and the outbox's `takeSendOrigin` to the media state as its one-shot origin lookup. |
 | Date the rows | Keep one `OutgoingClock` for the app. Feed it each server answer that dates the request's own handling (`observeServerTime(date, requestedAt: clock.now())` read before the call) and each server message's date (`observeMessage`). Stamp a send with `stamp(chatId)` and keep the stamp in the payload, so a restored row shows it; date the row `shown(chatId, stamp)`. Answer `sent(serverDate:)` when the server gives the stored date, and date the confirmed row `confirm(chatId, stamped:, serverDate: sent.serverDate)`: a message stored after midnight moves under its day. |
 | Set up the transfer envelope | The system envelope that keeps uploads going in the background is `mpx_transfer`'s, set up by the host there: its notification's strings, the iOS `Info.plist` entries, the Android permissions and the Play Console declaration (that package's README, "Android" and "iOS"). The outbox only reads what the jobs do (see System envelope). |
 | Dispose | `dispose()` when the outbox goes; the jobs run on in the engine. |
@@ -74,6 +75,33 @@ and `example/lib/src/features/chat/outbox/`.
 | `publisher` | `chat.send` |
 | `idempotencyKey` | the `clientMessageId` |
 | `durability`, `failurePolicy`, `orderingGroup`, `hold` | `system`, `wholeJob`, none, not used |
+
+## A recording
+
+`sendTake(chatId, take, payload:, itemOf:)` sends a voice message or a round
+video as one job with one item. `OutgoingTake` is the recorder's result: the
+file, its length, the waveform, and `MediaLifetime.once` for a view-once one.
+`payload` gets the take as a `MediaItem`, with the id and the key the job
+knows it by, so the row draws at once as the sent message will:
+
+```dart
+outbox.sendTake(
+  chatId,
+  OutgoingTake.voice(
+    file: OutgoingTakeFile.finished(path, byteSize: size),
+    duration: duration,
+    waveform: waveform,
+  ),
+  payload: (item) => MyMessage(media: [item]),
+  itemOf: myTakeItem,
+);
+```
+
+A file that is still being written is `OutgoingTakeFile.growing(path,
+growth)`. The engine uploads nothing of it: your sender finds it in
+`OutgoingSendRequest.growing`, sends the bytes as `growth` reports them, and
+answers once the file is finished. It is known in the run that made it only;
+after a restart the request has no such file.
 
 ## Publishing
 
@@ -165,15 +193,39 @@ while `isPending`, the clock (`DeliveryMark.of(editPending: true)`).
 Edits of one message reach the server in the order made; edits of
 different messages do not wait for each other.
 
+### An edit with media
+
+`edit(…, items:)` takes the media the edit brings, by item id, each an
+`OutgoingSendItem` as a send's. One job prepares it, uploads it and sends it
+with the text, so the server applies both or neither; the sender reads the
+uploads in `OutgoingEditRequest.items` (empty: the media stays as it is). The
+message's cells read the progress by the item's media key, as for a send.
+
+| An edit with media | Trigger | Effect |
+| --- | --- | --- |
+| preparing or uploading | it fails for good | `rejected`, back to the base |
+| preparing or uploading | its item is cancelled on the cell | as `cancel` |
+| no call made yet | a text edit | the same upload goes on with the new text (`replaced`) |
+| a call made | a text edit | queued behind it; if the first is refused or cancelled, both go, told once |
+| no call out | another edit with media | latest wins, the first one's upload stops |
+| its call out | the server answers `reuploadItems` | uploaded again, once |
+| any step | restart | goes on from there, applied once |
+
+The job asks no rule: ask `outbox.acceptsEditItem` (the chat's limits) and the
+edit policy before. The outbox deletes no file. `edits(onLetGo:)` hears of each version of a
+message nothing needs any more (a replaced, refused or cancelled edit, or the
+old version once an edit is applied) and which ones are still in use: the host
+deletes the files only the first one names.
+
 ## The action log
 
 `outbox.actions(onSettled:)` makes `ChatActions`, the log of the user's
 small changes until the server confirms them: a delete, a read mark,
-reactions, mute, archive, a pinned chat, a draft, a cleared history
-(`PendingActionKind`). The host applies each one locally at once and calls
+reactions, reactions read, mute, archive, a pinned chat, a draft, a
+cleared history (`PendingActionKind`). The host applies each one locally at once and calls
 `put(chatId, action, base:)`; `registerSender` takes its
 `ChatActionSender` at start. Each action is a publish job of its own
-(publisher `chat.action`, record version 2), so it outlives the app and
+(publisher `chat.action`, its record at the version that added the kind), so it outlives the app and
 goes again with the same `ActionId` after a lost connection.
 `ChatActionPolicy` holds each kind's rule:
 
@@ -184,8 +236,17 @@ goes again with the same `ActionId` after a lost connection.
 | read mark | chat | highest | 3 s | dropped silently |
 | clear history, mute, archive, pin chat | chat | latest wins | none | dropped silently |
 | draft | chat | latest wins | 1 s | dropped silently |
+| read reactions | chat | union of the messages | none | dropped silently |
+| read all reactions | chat | latest wins | none | dropped silently |
 
-A new action beside a queued one of its kind and target takes its place;
+Reactions are `ChatAction.reactions(message, reactions)`: the user's whole
+set, empty for none, put with the server's set as its base. The reactions
+seen are `ChatAction.readReactions(messages)`, a set of ids rather than a
+mark, so an older message not seen yet stays unread; `readAllReactions()`
+drops the queued ones of its chat.
+
+A new action beside a queued one of its kind and target takes its place
+(with the queued one's messages added, for the reactions read);
 beside one whose call is out it waits behind it. The actions on one
 message share its edits' line, so a delete waits for an edit in flight; an
 action on the user's own message waits for its send and is dropped when
@@ -193,7 +254,8 @@ the send is cancelled. A delete drops the queued actions on its message.
 A held action (read mark, draft) is journaled at the end of its delay, on
 `flush`, or on `dispose`. After a restart `pendingFor(chatId)` reads the
 actions back for the host to apply again; `readMarkOf` answers the highest
-read mark not confirmed yet. A delete of a message still on its way is no
+read mark not confirmed yet, `reactionReadsOf` every message whose
+reactions were read, of the calls out and queued. A delete of a message still on its way is no
 action: `delete` cancels its send.
 
 ## System envelope
@@ -216,6 +278,76 @@ with the same key.
 sender call is out when its job is cancelled is deleted at once, as a
 cancel does; a copy the server stores all the same reaches
 `onStoredAfterCancel`. A sent message stays sent when its job leaves.
+
+## One chat's binding
+
+`OutboxChatBinding<M, E>` does the per-chat duties of the table above for a
+host that takes it: it builds no message of its own and composes `ChatOutbox`,
+`ChatEdits`, `ChatActions`, `OutgoingReceipts` and `OutgoingClock`. `M` is the
+payload, `E` the content of an edit. The host makes one per chat, over the data
+source the chat keeps, and hands it the outbox's callbacks:
+
+```dart
+final outbox = ChatOutbox<Note>(
+  // transfers, codec, itemOf, localKeyOf …
+  idStrategyOf: (chatId) => bindingOf(chatId).idStrategy,
+  rowOf: (message, payload) =>
+      bindingOf(message.chatId).rowOf(message, payload),
+  undecodableRowOf: (message) =>
+      bindingOf(message.chatId).undecodableRowOf(message),
+  capabilitiesOf: (chatId) => bindingOf(chatId).capabilities,
+  feedbackOf: (chatId) => bindingOf(chatId).feedback,
+  onSent: (sent) => bindingOf(sent.chatId).onSent(sent),
+  onStatusChanged: (message) =>
+      bindingOf(message.chatId).onStatusChanged(message),
+  onCancelled: (cancelled) =>
+      bindingOf(cancelled.message.chatId).onCancelled(cancelled),
+  onItemDropped: (dropped) =>
+      bindingOf(dropped.message.chatId).onItemDropped(dropped),
+  onStoredAfterCancel: (stored) =>
+      bindingOf(stored.message.chatId).onStoredAfterCancel(stored),
+);
+// The edits' and the actions' onSettled go to onEditSettled and
+// onActionSettled of the pending one's chat.
+```
+
+An engine may tell of a chat that is not open (a cancel from the system's UI);
+a host with no binding for it ignores the call.
+
+| Seam | The host answers |
+| --- | --- |
+| `OutboxRowAdapter<M, E>` | its rows: an outgoing one, the confirmed one, one redated, renumbered, without an item, showing an edit |
+| `OutboxNumbering.server()` | rows sit at the server's ids (`SequentialServerIds`); the data source places the server's messages itself |
+| `OutboxNumbering.local(history:, ids:)` | rows sit at the host's ids (`LocalIds`); the binding places the server's messages and maps the two (`serverIdOf`, `rowOfReadMark`) |
+| `OutboxHistory` | the stored messages with their client message ids: all of the chat's, or those at some ids. Account sync names what changed by id alone, so their bodies are read here |
+| `OutboxIdStore` | the id map as last written, so stored messages and a failed one between them keep their places after a restart |
+
+`restore()` is awaited on every open and runs once: stored messages at their
+kept rows, the outbox's own, stored ones without a kept row at the end (one the
+outbox held as unsent is settled), then pending edits shown and rows under a
+pending delete taken out. Changes heard meanwhile wait for it.
+
+What an open screen needs comes as listeners it adds and removes, or as an
+argument of the call that needs it:
+
+| Need | Through |
+| --- | --- |
+| a send started, was sent, failed (announcements) | `addSendPhaseListener` |
+| a send was refused or denied | `addDeniedListener` |
+| a pending edit ended | `addEditSettledListener` |
+| the chat was read further on another device | `addReadElsewhereListener` |
+| the reactions of messages changed on the server | `addReactedListener`, shown with `rowOfServer` and `replaceRow` |
+| a message was opened (a voice heard), here or elsewhere | `addOpenedListener`, shown the same way |
+| sync could not list what changed | `addHistoryStaleListener` |
+| a mark may have changed | `deliveryChanges`, read with `deliveryOf` |
+| the chat's capabilities while it is open | `followCapabilities(source)`, which answers its own end |
+| the list was at its bottom at the send | `send(atBottom:)`, `sendInTurn(atBottom:)`, which may answer null once no list is open |
+| a send while the chat's messages are still read | `ahead: true` on `send`, `sendTake` and `sendInTurn`: the job is stored now, the row and the sender call come with `restore()` |
+| the kind of chat the marks follow, when this open knows it | `delivery`, which can be set |
+| the file of a lost source | `retry(askForSource:)` |
+
+The binding disposes nothing it was given: end the bindings first, then the
+outbox, then the data sources.
 
 ## Send origin
 
@@ -245,7 +377,8 @@ on the web whatever the system, and the host passes the live one to
 | | Android | iOS | Desktop |
 | --- | --- | --- | --- |
 | list at the bottom | `slideUp`: the rows translate up by the added height, 250 ms on `(0.199, 0.011, 0.279, 0.910)` | `flight` while an item holds its send origin (the media cells fly, the row stays still); otherwise as Android | `none` |
-| list scrolled up | `fadeScale`: opacity 0 → 1 and scale 0.9 → 1 around the bubble centre, 250 ms, after `(1 − rowBottom / listHeight) · 100 ms` (`delayAt`) | the same | `none` |
+| list scrolled up | `none`: the row comes with the list | `flight` or `fadeScale`: opacity 0 → 1 and scale 0.9 → 1 around the bubble centre, 250 ms, after `(1 − rowBottom / listHeight) · 100 ms` (`delayAt`) | `none` |
+| the list then (`follow`, for `ChatScrollView.selfInsertFollow`) | to its end in 250 ms on the same curve, however far | in 180 ms | at once |
 | text-only message | as media | as media, never a flight | `none` |
 
 Reduce motion answers `none`. `appearanceOf` reads the message's items and
@@ -292,6 +425,7 @@ A server's rejection code is never logged, only its form.
 | `failed`, `retried`, `deleted` | a failure with its closed reason, a retry, a delete |
 | `restored`, `payloadDecodeFailed`, `foreignJob` | the restart query and what it could not read |
 | `systemInterrupted`, `resumed`, `envelopeCancelAll` | the system envelope |
+| `storedPlaced`, `historyReadFailed`, `idsReadFailed`, `idsWriteFailed` | a chat's binding: a stored message given its row, and the host's history or id store failing |
 | `sendOriginStored`, `sendOriginTaken`, `sendOriginDropped` | the send origin hand-off |
 
 The tail's moves in the engine are the root package's `rebase` operations.

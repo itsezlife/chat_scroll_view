@@ -88,7 +88,7 @@ void main() {
         );
         expect(
           visibility(policy, [
-            photo.copyWith(edits: const ItemEdits(version: 1, recipe: 'crop')),
+            photo.copyWith(edits: ItemEdits(recipe: const [1])),
           ]).highQuality,
           isFalse,
         );
@@ -215,5 +215,27 @@ void main() {
         isFalse,
       );
     });
+  });
+
+  test('an item counts as what its edit made of it', () {
+    final large = AttachItems.photo('l', width: 4000, height: 3000);
+    AttachItem edited(AttachKind kind) =>
+        large.copyWith(derived: DerivedOutput(kind: kind));
+    const desktop = AttachPolicy.desktop();
+
+    expect(visibility(desktop, [large]).highQuality, isTrue);
+    expect(
+      visibility(desktop, [edited(AttachKind.video)]).highQuality,
+      isFalse,
+    );
+    expect(visibility(desktop, [photo, large]).groupCheckbox, isTrue);
+    expect(
+      visibility(desktop, [photo, edited(AttachKind.animation)]).groupCheckbox,
+      isFalse,
+    );
+    expect(
+      visibility(desktop, [edited(AttachKind.animation)]).asDocumentsCheckbox,
+      isFalse,
+    );
   });
 }

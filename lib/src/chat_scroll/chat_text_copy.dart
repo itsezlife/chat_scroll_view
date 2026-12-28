@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_interaction.dart';
+import 'package:chat_scroll_view/src/chat_scroll/chat_text_body.dart';
 import 'package:flutter_md/flutter_md.dart' show MarkdownSelectedContent;
 import 'package:meta/meta.dart';
 
@@ -16,6 +17,7 @@ final class ChatTextCopy {
     required this.plainText,
     required this.origin,
     this.messageId,
+    this.body,
     this.content,
     this.codeLanguage,
   });
@@ -29,6 +31,9 @@ final class ChatTextCopy {
   /// The message copied from: the text selection's subject, or the message
   /// holding the tapped code.
   final int? messageId;
+
+  /// Which text of [messageId] a text selection was in; null for a code tap.
+  final ChatTextBody? body;
 
   /// The selected markdown content of a text selection; null for a code tap.
   final MarkdownSelectedContent? content;

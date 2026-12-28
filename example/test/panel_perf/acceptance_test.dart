@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../integration_test/panel_perf/acceptance.dart';
-import '../../integration_test/panel_perf/frame_metrics.dart';
+import '../support/perf_library.dart';
 
 FrameStats _stats(List<FrameSample> samples, {double budgetMs = 8}) =>
     FrameStats.of(samples, budgetMs: budgetMs);

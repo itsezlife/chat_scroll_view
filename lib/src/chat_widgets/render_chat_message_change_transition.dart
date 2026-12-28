@@ -67,7 +67,8 @@ class RenderChatMessageChangeTransition extends RenderBox
         _params.animateBackgroundBounds ||
         value.animateBackgroundBounds ||
         _params.progress != value.progress ||
-        _params.holdPaintedBackground != value.holdPaintedBackground;
+        _params.holdPaintedBackground != value.holdPaintedBackground ||
+        _params.runsTo != value.runsTo;
     final fadedBefore = _fadesText;
     _params = value;
     if (_fadesText != fadedBefore) markNeedsCompositingBitsUpdate();
@@ -230,7 +231,7 @@ class RenderChatMessageChangeTransition extends RenderBox
     final settledRect = Offset.zero & _settledSize;
     final painted = _params.paintedBackground(settledRect);
     final morphing =
-        _params.holdPaintedBackground != null ||
+        _params.heldAt(settledRect) != null ||
         (_params.animateBackgroundBounds && _params.progress < 1);
     final hostExtent = morphing
         ? Size(painted.width, painted.height)
@@ -393,7 +394,7 @@ class RenderChatMessageChangeTransition extends RenderBox
           paintedLocal: paintedLocal,
           metaPaint: metaPaint,
           metaWidth: metaW,
-          holdingBackground: _params.holdPaintedBackground != null,
+          holdingBackground: _params.heldAt(finalRect) != null,
         ),
       );
     }
@@ -415,13 +416,18 @@ class RenderChatMessageChangeTransition extends RenderBox
     // boundary (the markdown body is one) is composited apart from this
     // canvas, so a canvas `clipRect` or `saveLayer` never reaches it and its
     // old text would show unfaded and unclipped.
-    context.pushClipRect(
-      needsCompositing,
-      offset,
-      _params.textClipRect(finalRect),
-      (context, offset) => _paintBody(context, offset, finalRect),
-      clipBehavior: Clip.antiAlias,
-    );
+    switch (_params.bodyClipRect(finalRect)) {
+      case final clip?:
+        context.pushClipRect(
+          needsCompositing,
+          offset,
+          clip,
+          (context, offset) => _paintBody(context, offset, finalRect),
+          clipBehavior: Clip.antiAlias,
+        );
+      case null:
+        _paintBody(context, offset, finalRect);
+    }
   }
 
   void _paintBody(PaintingContext context, Offset offset, Rect finalRect) {

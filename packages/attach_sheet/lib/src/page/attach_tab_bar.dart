@@ -12,7 +12,7 @@ import 'package:flutter/widgets.dart';
 
 /// The sheet's tab bar: one tab per page, by the policy's style. A single
 /// page collapses it; a host page's main button replaces it; it leaves
-/// while the attach selection is not empty.
+/// while the attach selection is not empty or the shown page hides it.
 ///
 /// It leaves and comes back on one factor: its glass's own opacity (never
 /// an opacity layer over the glass, which would hide the scene from it),
@@ -32,6 +32,9 @@ class AttachTabBar extends StatefulWidget {
 class _AttachTabBarState extends State<AttachTabBar>
     with TickerProviderStateMixin {
   late final AnimationController _$hidden = AnimationController(vsync: this);
+  // How far the bar has moved away: at one with [_$hidden] unless the style
+  // moves it on a time of its own.
+  late final AnimationController _$away = AnimationController(vsync: this);
   late final AnimationController _$popIn = AnimationController(vsync: this);
   late final AnimationController _$lens = AnimationController.unbounded(
     vsync: this,
@@ -50,9 +53,10 @@ class _AttachTabBarState extends State<AttachTabBar>
   @override
   void initState() {
     super.initState();
-    _model.selection.changes.addListener(_selectionChanged);
+    _model.selection.changes.addListener(_updateHidden);
+    _model.tabBarHidden.addListener(_updateHidden);
     _model.active.addListener(_activeChanged);
-    if (_model.selection.isNotEmpty) _$hidden.value = 1;
+    if (_displaced) _$hidden.value = _$away.value = 1;
   }
 
   @override
@@ -78,27 +82,26 @@ class _AttachTabBarState extends State<AttachTabBar>
     if (pinned == _pinned) return;
     _pinned = pinned;
     final motion = _style.pinnedHide;
-    if (motion == null || _model.selection.isNotEmpty) return;
+    if (motion == null || _displaced) return;
     _drop = _style.pinnedDrop ?? _style.hideDrop;
-    final spec = motion.withSpeed(_speed);
     // Eased on time either way, from wherever the bar is.
-    unawaited(
-      _$hidden.animateTo(
-        pinned ? 1 : 0,
-        duration: spec.duration,
-        curve: spec.curve,
-      ),
-    );
+    _hide(pinned, fade: motion, move: motion);
   }
+
+  // Gone wherever the sheet is: the panel has its place, or the page hides it.
+  bool get _displaced =>
+      _model.selection.isNotEmpty || _model.tabBarHidden.value;
 
   bool get _hiddenByPin => _pinned && _style.pinnedHide != null;
 
   @override
   void dispose() {
-    _model.selection.changes.removeListener(_selectionChanged);
+    _model.selection.changes.removeListener(_updateHidden);
+    _model.tabBarHidden.removeListener(_updateHidden);
     _model.active.removeListener(_activeChanged);
     _sheet?.top.removeListener(_topChanged);
     _$hidden.dispose();
+    _$away.dispose();
     _$popIn.dispose();
     _$lens.dispose();
     _$strip.dispose();
@@ -120,21 +123,26 @@ class _AttachTabBarState extends State<AttachTabBar>
     unawaited(_$popIn.forward());
   }
 
-  void _selectionChanged() {
-    final hide = _model.selection.isNotEmpty || _hiddenByPin;
-    _drop = _model.selection.isEmpty && _hiddenByPin
+  void _updateHidden() {
+    final hide = _displaced || _hiddenByPin;
+    _drop = !_displaced && _hiddenByPin
         ? _style.pinnedDrop ?? _style.hideDrop
         : _style.hideDrop;
-    final spec = (hide ? _style.hideMotion : _style.showMotion).withSpeed(
-      _speed,
-    );
-    unawaited(
-      _$hidden.animateTo(
-        hide ? 1 : 0,
-        duration: spec.duration,
-        curve: spec.curve,
-      ),
-    );
+    final fade = hide ? _style.hideMotion : _style.showMotion;
+    _hide(hide, fade: fade, move: _style.moveMotion ?? fade);
+  }
+
+  void _hide(bool hide, {required MotionSpec fade, required MotionSpec move}) {
+    for (final (controller, motion) in [(_$hidden, fade), (_$away, move)]) {
+      final spec = motion.withSpeed(_speed);
+      unawaited(
+        controller.animateTo(
+          hide ? 1 : 0,
+          duration: spec.duration,
+          curve: spec.curve,
+        ),
+      );
+    }
   }
 
   void _activeChanged() {
@@ -285,15 +293,20 @@ class _AttachTabBarState extends State<AttachTabBar>
       }
       if (pages.length < 2) return const SizedBox.shrink();
       return AnimatedBuilder(
-        animation: _$hidden,
+        animation: Listenable.merge([_$hidden, _$away]),
         builder: (context, _) {
           final h = _$hidden.value;
+          final away = _$away.value;
+          final shift = switch (Directionality.of(context)) {
+            TextDirection.ltr => -_style.hideShift,
+            TextDirection.rtl => _style.hideShift,
+          };
           return IgnorePointer(
             ignoring: h > 0,
             child: Transform.translate(
-              offset: Offset(0, _drop * h),
+              offset: Offset(shift * away, _drop * away),
               child: Transform.scale(
-                scale: 1 - (1 - _style.hideScale) * h,
+                scale: 1 - (1 - _style.hideScale) * away,
                 child: Padding(
                   padding: EdgeInsets.only(
                     bottom: padding.bottom + _style.bottomPadding,

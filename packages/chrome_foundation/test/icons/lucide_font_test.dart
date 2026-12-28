@@ -27,7 +27,9 @@ void main() {
   test('the stock glyphs are the bundled font, one glyph each', () {
     final glyphs = [
       for (final id in ChromeIconId.stockIds)
-        if (!ChromeIconId.markIds.contains(id)) _fontGlyph(id),
+        if (!ChromeIconId.markIds.contains(id) &&
+            !ChromeIconId.strokeIds.contains(id))
+          _fontGlyph(id),
     ];
     // The sent mark shares the confirm's check.
     expect(glyphs.toSet(), hasLength(glyphs.length - 1));
@@ -49,7 +51,9 @@ void main() {
     // swap of plain icons, and reports the failure, which fails this test.
     final glyphs = [
       for (final id in ChromeIconId.stockIds)
-        if (!ChromeIconId.markIds.contains(id)) _fontGlyph(id),
+        if (!ChromeIconId.markIds.contains(id) &&
+            !ChromeIconId.strokeIds.contains(id))
+          _fontGlyph(id),
       LucideIcons.circle,
     ];
     final bundle = LucideHostBundle();
