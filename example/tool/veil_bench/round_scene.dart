@@ -72,6 +72,9 @@ class RoundSceneState extends State<RoundScene> with TickerProviderStateMixin {
       ..prepare()
       ..play();
     while (camera.state.value.textureId == null) {
+      if (camera.state.value.error case final error?) {
+        throw StateError('The clip does not play: $error');
+      }
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
   }

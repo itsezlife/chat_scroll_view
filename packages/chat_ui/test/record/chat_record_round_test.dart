@@ -300,6 +300,25 @@ void main() {
         await rig.run(200);
       });
 
+      testWidgets('of a look without a blur is the picture itself', (
+        tester,
+      ) async {
+        final rig = await RoundRig.pump(
+          tester,
+          style: ChatRecordStyle.android.copyWith(
+            round: ChatRecordStyle.android.round.copyWith(coverBlur: 0),
+          ),
+        );
+        await rig.lock();
+        var made = 0;
+        ui.Image.onCreate = (_) => made++;
+        addTearDown(() => ui.Image.onCreate = null);
+        rig.session.show(still);
+        await rig.run(300);
+        expect(rig.frame.cover, 1);
+        expect(made, 0);
+      });
+
       testWidgets('looks as one blurred in every frame', (tester) async {
         final rig = await RoundRig.pump(
           tester,

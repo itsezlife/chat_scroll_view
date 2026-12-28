@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Changing the camera of a round video is lighter: the last picture of the old camera is blurred once and stays until the new one is there. A `ChatRecordRound.pictureBuilder` of the host's is a still under that cover.
 - A photo or a video opened once leaves its row and comes back smoothly: its cover fades itself (`MediaCoverFade`) instead of a layer as large as the screen; a cover of the host's own is faded as before. Hidden thumbs in the chat list are blurred once.
 - A sent recording has one picture or control from the air into its row: `ChatRecordLanding` takes its child along and puts it back with the state it has, where it built a second one. A round video that began to play in the air plays on in the row.
 - A sent round video has its picture in the air and in its row: the row's own comes over the flying one and stays over it until that is gone (`ChatRecordRoundSkin.arriving`, `ChatRecordLanding`). The skin draws `RecordedTake.cover` behind the preview's player (`cover`).

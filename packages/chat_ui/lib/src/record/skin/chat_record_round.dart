@@ -368,9 +368,12 @@ class _ChatRecordRoundState extends State<ChatRecordRound> {
       fit: StackFit.expand,
       children: [
         if (_skin.coversPicture)
-          // The frame it had as it was covered, blurred once: a texture that
-          // moves on under the cover does not repaint it.
-          MediaBakedBlur(sigma: spec.coverBlur, child: _picture(context))
+          if (spec.coverBlur <= 0)
+            _picture(context)
+          else
+            // The frame it had as it was covered, blurred once: a texture that
+            // moves on under the cover does not repaint it.
+            MediaBakedBlur(sigma: spec.coverBlur, child: _picture(context))
         else
           widget.placeholderBuilder?.call(context, _skin) ??
               ColoredBox(color: tokens.stand),

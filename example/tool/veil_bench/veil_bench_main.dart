@@ -41,6 +41,11 @@ void main() {
     FlutterError.presentError(details);
     _VeilBenchState._say({'event': 'failed'});
   };
+  WidgetsBinding.instance.platformDispatcher.onError = (error, stack) {
+    debugPrint('$error\n$stack');
+    _VeilBenchState._say({'event': 'failed'});
+    return true;
+  };
   final route = WidgetsBinding.instance.platformDispatcher.defaultRouteName;
   const defined = String.fromEnvironment('VEIL_PLAN');
   runApp(
