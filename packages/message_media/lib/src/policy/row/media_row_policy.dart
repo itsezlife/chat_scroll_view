@@ -72,6 +72,8 @@ enum MediaViewOncePlay {
 /// | Transcribe button | 30 × 24, touch + 8 | 30 × 30, radius 10 | 28 × 22, radius 4 | 32 × 24, radius 5, beside the waveform |
 /// | Room beside the waveform | 34 | 34 | 38 | 36 |
 /// | Shortest load | 350 ms | — | — | — |
+/// | A model that downloads | in the text's place | the same | the same | the same |
+/// | A failure's reason | in the text's place | the same | the same | the same |
 /// | Transcript stands | in the caption's place | under the waveform | under the waveform | after the row |
 /// | Selected | — | in the menu's preview | in place | in place |
 /// | In the message's Copy | yes | yes | yes | no |

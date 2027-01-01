@@ -604,7 +604,7 @@ void main() {
       (policy) => policy.transcription.empty,
       android: TranscriptionEmpty.notice,
       ios: TranscriptionEmpty.notice,
-      desktop: TranscriptionEmpty.closed,
+      desktop: TranscriptionEmpty.notice,
       web: TranscriptionEmpty.failure,
     );
     _row(
@@ -613,7 +613,7 @@ void main() {
       android: (TranscriptionKeep.withMessage, true),
       ios: (TranscriptionKeep.withMessage, false),
       desktop: (TranscriptionKeep.session, false),
-      web: (TranscriptionKeep.row, false),
+      web: (TranscriptionKeep.withMessage, false),
     );
     _row(
       'V-53, T-13: where the transcript stands',

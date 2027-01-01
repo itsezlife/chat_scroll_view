@@ -102,7 +102,11 @@ final class SpeechRecogniser$Deepgram implements SpeechRecogniser {
     final wait = Timer(patience, () => _complete(stopped));
     try {
       final request =
-          http.AbortableRequest('POST', _address, abortTrigger: stopped.future)
+          http.AbortableRequest(
+              'POST',
+              _address(recording.language?.tag),
+              abortTrigger: stopped.future,
+            )
             ..headers.addAll({
               'Authorization': 'Token $_key',
               'Content-Type': recording.mimeType,
@@ -153,9 +157,9 @@ final class SpeechRecogniser$Deepgram implements SpeechRecogniser {
     return file;
   }
 
-  Uri get _address => Uri.https('api.deepgram.com', '/v1/listen', {
+  Uri _address(String? asked) => Uri.https('api.deepgram.com', '/v1/listen', {
     'model': model,
-    ...switch (language) {
+    ...switch (asked == null ? language : SpeechLanguage.only(asked)) {
       SpeechLanguage$Only(:final code) => {'language': code},
       SpeechLanguage$Detected(:final among) => {'detect_language': among},
     },

@@ -19,7 +19,8 @@ enum TranscriptionBar {
   /// A prepared reply, not a message of a chat.
   quickReply,
 
-  /// In an end-to-end encrypted chat.
+  /// In an end-to-end encrypted chat whose recordings the recogniser behind
+  /// the seam could send away. Not given where it keeps them on the device.
   secret,
 
   /// Waits for its time to be sent.
@@ -101,10 +102,11 @@ enum TranscriptionKeep {
 /// | Access locked | locked | locked | locked | ready, refused on the tap |
 /// | Access too long | ready, refused on the tap | the same | the same | the same |
 /// | Tap while nothing is heard yet | ignored | ignored | ignored | ignored |
-/// | Tap on text still coming | closes, cancels | ignored | ignored | ignored |
-/// | Nothing recognised | a notice | a notice | closed | as a failure |
+/// | Tap while a model downloads | ignored | ignored | ignored | ignored |
+/// | Tap on text still coming | ignored | ignored | ignored | ignored |
+/// | Nothing recognised | a notice | a notice | a notice | as a failure |
 /// | Tap after a failure | asks again | asks again | asks again | asks again |
-/// | Text kept | with the message | with the message | for the session | with the row |
+/// | Text kept | with the message | with the message | for the session | with the message |
 /// | Open state kept | yes | no | no | no |
 ///
 /// A platform value is a preset, never a fork: a host with another design
@@ -133,7 +135,6 @@ final class TranscriptionPolicy {
       TranscriptionBar.quickReply,
       TranscriptionBar.secret,
     },
-    closeCancels: true,
     keep: TranscriptionKeep.withMessage,
     keepsOpen: true,
   );
@@ -158,7 +159,6 @@ final class TranscriptionPolicy {
       TranscriptionBar.scheduled,
       TranscriptionBar.actionLog,
     },
-    empty: TranscriptionEmpty.closed,
   );
 
   /// See the table.
@@ -166,7 +166,7 @@ final class TranscriptionPolicy {
     bars: {TranscriptionBar.unsent, TranscriptionBar.ephemeral},
     asksAccessOnTap: true,
     empty: TranscriptionEmpty.failure,
-    keep: TranscriptionKeep.row,
+    keep: TranscriptionKeep.withMessage,
   );
 
   /// The kinds of item with the button.
@@ -182,7 +182,9 @@ final class TranscriptionPolicy {
   /// only when it is tapped.
   final bool asksAccessOnTap;
 
-  /// Whether text still coming can be closed, which drops its request.
+  /// Whether text still coming can be closed, which drops its request, and
+  /// whether a request goes with the chat it was made in. No preset has it: a
+  /// request outlives the surface that asked.
   final bool closeCancels;
 
   /// How an empty transcript shows.
@@ -225,7 +227,8 @@ final class TranscriptionPolicy {
       switch (state) {
         TranscriptionState$None() ||
         TranscriptionState$Failed() => TranscriptionTap.transcribe,
-        TranscriptionState$Pending() => TranscriptionTap.ignore,
+        TranscriptionState$Pending() ||
+        TranscriptionState$Downloading() => TranscriptionTap.ignore,
         TranscriptionState$Partial() =>
           open && closeCancels
               ? TranscriptionTap.cancel

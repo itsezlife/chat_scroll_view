@@ -92,6 +92,9 @@ final class RowChat {
   /// The transcripts turned down.
   final List<TranscriptionFailure> transcriptsRefused = [];
 
+  /// The languages whose model the host was asked for.
+  final List<TranscribedLanguage?> modelsMissing = [];
+
   /// The chat's transcripts, over [transcription]; null until [transcribes].
   MediaTranscripts? transcripts;
 
@@ -107,6 +110,7 @@ final class RowChat {
       state: state,
       rows: policy.rows,
       onRefused: (_, reason) => transcriptsRefused.add(reason),
+      onModelMissing: (_, language) => modelsMissing.add(language),
     );
     addTearDown(transcription.dispose);
     addTearDown(made.dispose);

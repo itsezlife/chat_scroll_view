@@ -15,7 +15,8 @@ void main() {
       setAccess: fake.setAccess,
       hear: fake.hear,
       fail: fake.fail,
-      requests: () => fake.requests.length,
+      download: fake.download,
+      requests: () => fake.languages,
       close: fake.dispose,
     );
   });

@@ -7,6 +7,7 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chrome_foundation/chrome_foundation.dart' show MediaStrings;
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -16,6 +17,7 @@ import 'package:flutter/rendering.dart'
     show CustomSemanticsAction, RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
+import 'package:message_media/src/paint/media_word_tint.dart';
 
 import '../support/media_scopes.dart';
 import '../support/row_chat.dart';
@@ -267,9 +269,32 @@ void main() {
   });
 
   group('the text', () {
-    testWidgets('T-26: grows as it is heard; closing drops the request on '
-        'android, and is ignored elsewhere', (tester) async {
-      await pump(tester, _android);
+    final closing = _android.copyWith(
+      rows: _android.rows.copyWith(
+        transcription: const TranscriptionPolicy(closeCancels: true),
+      ),
+    );
+
+    for (final MapEntry(key: name, value: policy) in _all.entries) {
+      testWidgets('T-26 $name: a tap on text still coming changes nothing', (
+        tester,
+      ) async {
+        await pump(tester, policy);
+        await press(tester);
+        chat.transcription.hear(_item, 'one');
+        await tester.pump(const Duration(seconds: 1));
+        await press(tester);
+        expect(textOf(tester), 'one');
+        expect(chat.transcription.cancelled, isEmpty);
+        expect(chat.transcription.requests, hasLength(1));
+        chat.transcription.hear(_item, 'one', isFinal: true);
+        await tester.pumpAndSettle();
+      });
+    }
+
+    testWidgets('grows as it is heard; closing drops the request where a host '
+        'wants that', (tester) async {
+      await pump(tester, closing);
       await press(tester);
       chat.transcription.hear(_item, 'one');
       await tester.pump();
@@ -284,8 +309,12 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    test('T-26: leaving the chat drops the request on android alone', () {
-      for (final (policy, dropped) in [(_android, 1), (_ios, 0)]) {
+    test('a request outlives its chat, unless a host wants it dropped', () {
+      for (final (policy, dropped) in [
+        (_android, 0),
+        (_ios, 0),
+        (closing, 1),
+      ]) {
         final transcription = FakeTranscription();
         final state = MessageMediaState();
         final item = MediaItemFixtures.voice(id: 'a');
@@ -305,9 +334,9 @@ void main() {
 
     final strings = ChromeStringsPresets.english.media;
     for (final (name, heard, failed) in [
-      ('android', strings.transcriptEmpty, null),
+      ('android', strings.transcriptEmpty, strings.transcriptFailed),
       ('ios', strings.transcriptEmpty, strings.transcriptFailed),
-      ('desktop', null, strings.transcriptFailed),
+      ('desktop', strings.transcriptEmpty, strings.transcriptFailed),
       ('web', strings.transcriptFailed, strings.transcriptFailed),
     ]) {
       testWidgets('T-26 $name: nothing recognised, and a failure', (
@@ -327,6 +356,164 @@ void main() {
         await tester.pumpAndSettle();
       });
     }
+
+    const german = TranscribedLanguage('de');
+    const nameless = TranscribedLanguage('xx');
+    for (final (reason, language, words) in [
+      (TranscriptionFailure.tooLong, null, strings.transcriptTooLong),
+      (
+        TranscriptionFailure.modelMissing,
+        german,
+        'Download German to transcribe this.',
+      ),
+      (
+        TranscriptionFailure.modelMissing,
+        null,
+        'Download a language to transcribe this.',
+      ),
+      (
+        TranscriptionFailure.downloadFailed,
+        german,
+        strings.transcriptDownloadFailed,
+      ),
+      (
+        TranscriptionFailure.languageUnknown,
+        null,
+        strings.transcriptLanguageUnknown,
+      ),
+      (
+        TranscriptionFailure.languageNotSupported,
+        german,
+        'German cannot be transcribed yet.',
+      ),
+      (
+        TranscriptionFailure.languageNotSupported,
+        nameless,
+        'This language cannot be transcribed yet.',
+      ),
+      (TranscriptionFailure.other, null, strings.transcriptFailed),
+    ]) {
+      testWidgets('says why there is none: ${reason.name}, $language', (
+        tester,
+      ) async {
+        for (final policy in _all.values) {
+          chat = RowChat();
+          await pump(tester, policy);
+          await press(tester);
+          chat.transcription.fail(_item, reason, language: language);
+          await tester.pump();
+          expect(textOf(tester), words);
+          await tester.pumpAndSettle();
+          await tester.pumpWidget(const SizedBox());
+        }
+      });
+    }
+
+    test('a reason without words of its own has those of any failure', () {
+      final few = _stringsSaying('Failed');
+      for (final reason in TranscriptionFailure.values) {
+        expect(MediaTranscriptText.failed(reason).shownIn(few), 'Failed');
+      }
+    });
+
+    for (final MapEntry(key: name, value: policy) in _all.entries) {
+      testWidgets('$name: a model that arrives is told in its place, then the '
+          'text comes', (tester) async {
+        await pump(tester, policy);
+        await press(tester);
+        await tester.pump(policy.rows.transcript.shortestLoad);
+        chat.transcription.download(
+          _item,
+          received: 1,
+          total: 4,
+          language: german,
+        );
+        await tester.pump();
+        expect(
+          textOf(tester),
+          'Downloading German: ${strings.size(1)} / ${strings.size(4)}',
+        );
+        expect(shown(tester).isLoading, isTrue);
+        expect(shown(tester).copied, isNull, reason: 'a notice');
+        await press(tester);
+        expect(chat.transcription.requests, hasLength(1));
+        chat.transcription.hear(_item, _text, isFinal: true);
+        await tester.pump();
+        expect(textOf(tester), _text);
+        await tester.pumpAndSettle();
+      });
+    }
+
+    testWidgets('a look that does not tell of a model, or of a failure, only '
+        'works', (tester) async {
+      await pump(
+        tester,
+        _ios.copyWith(
+          rows: _ios.rows.copyWith(
+            transcript: MediaTranscriptLook.ios.copyWith(
+              showsDownload: false,
+              showsFailure: false,
+            ),
+          ),
+        ),
+      );
+      await press(tester);
+      chat.transcription.download(_item, received: 1, total: 4);
+      await tester.pump();
+      expect(body, findsNothing);
+      expect(shown(tester).isLoading, isTrue);
+      chat.transcription.fail(_item, TranscriptionFailure.other);
+      await tester.pump();
+      expect(body, findsNothing);
+      expect(shown(tester).isLoading, isFalse);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a model the user has to ask for: the host is told at every '
+        'tap, and only of taps here', (tester) async {
+      await pump(tester, _android);
+      for (var tap = 1; tap <= 2; tap++) {
+        await press(tester);
+        chat.transcription.fail(
+          _item,
+          TranscriptionFailure.modelMissing,
+          language: german,
+        );
+        await tester.pump();
+        expect(chat.modelsMissing, List.filled(tap, german));
+      }
+      chat.transcription
+        ..transcribe(_item)
+        ..fail(_item, TranscriptionFailure.modelMissing, language: german);
+      expect(chat.modelsMissing, hasLength(2));
+      expect(chat.transcriptsRefused, isEmpty);
+      await tester.pumpAndSettle();
+    });
+
+    test('a seam that refuses at once with the reason it had is heard too', () {
+      final transcription = FakeTranscription()
+        ..refusals[_item] = const TranscriptionState$Failed(
+          TranscriptionFailure.modelMissing,
+          language: german,
+        );
+      addTearDown(transcription.dispose);
+      final state = MessageMediaState();
+      addTearDown(state.dispose);
+      final missing = <TranscribedLanguage?>[];
+      final transcripts = MediaTranscripts(
+        chat: RowChat.chat,
+        transcription: transcription,
+        state: state,
+        rows: _ios.rows,
+        onModelMissing: (_, language) => missing.add(language),
+      );
+      addTearDown(transcripts.dispose);
+      final item = MediaItemFixtures.voice(id: 'a');
+      transcripts
+        ..tap(item, message: 0)
+        ..tap(item, message: 0);
+      expect(missing, [german, german]);
+    });
 
     for (final MapEntry(key: name, value: policy) in _all.entries) {
       testWidgets('T-14 $name: the box laid out is the text painted', (
@@ -514,6 +701,31 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('is tinted in a text still coming, and keeps its tint as the '
+        'text grows', (tester) async {
+      await pump(tester, _android);
+      await press(tester);
+      chat.transcription.hear(_item, 'one two', words: _words.sublist(0, 2));
+      await tester.pump(const Duration(seconds: 1));
+      chat.playback
+        ..toggle(_id)
+        ..tick(const Duration(milliseconds: 1500));
+      await tester.pump();
+      await tester.pump();
+      MediaWordTint tint() =>
+          tester.widget<ChatPlainTextBody>(body).underlay! as MediaWordTint;
+      expect(tint().word, _words.first);
+      final same = tint();
+      chat.transcription.hear(_item, _text, words: _words);
+      await tester.pump();
+      await tester.pump();
+      expect(tint(), same);
+      expect(tint().word, _words.first);
+      chat.transcription.hear(_item, _text, isFinal: true, words: _words);
+      chat.playback.toggle(_id);
+      await tester.pumpAndSettle();
+    });
+
     test('is the last one begun', () {
       int? at(int ms) =>
           TranscribedWord.indexAt(_words, Duration(milliseconds: ms));
@@ -560,4 +772,28 @@ void main() {
     expect(chat.selection.hasBody(0), isTrue);
     expectChromeText(tester);
   });
+}
+
+/// Strings of a host that has one line for every failure.
+MediaStrings _stringsSaying(String failed) {
+  String word(Object? _) => '';
+  return MediaStrings(
+    photoKind: '',
+    videoKind: '',
+    animationKind: '',
+    fileKind: '',
+    duration: word,
+    size: word,
+    downloadProgress: word,
+    downloadAction: '',
+    cancelDownloadAction: '',
+    optionsAction: '',
+    pagePreview: '',
+    fileProgress: (_, _) => '',
+    fileInfo: (_, _) => '',
+    fileDownload: '',
+    fileOpenWith: '',
+    fileCancel: '',
+    transcriptFailed: failed,
+  );
 }

@@ -47,6 +47,15 @@ void main() {
     expect(en.packSheet.addStickers(21), 'Add 21 stickers');
   });
 
+  test('a spoken language has a name by its tag, in any spelling', () {
+    final (ruName, enName) = (ru.media.languageName!, en.media.languageName!);
+    expect(ruName('de'), 'немецкий');
+    expect(enName('pt-BR'), 'Portuguese');
+    expect(enName('YUE_hk'), 'Cantonese');
+    expect(enName('xx'), isNull);
+    expect(ruName(''), isNull);
+  });
+
   test('dates and times are written as their language writes them', () {
     final date = DateTime(2024, 5, 7, 15, 4);
     expect(ru.chatList.time(date, use24h: true), '15:04');

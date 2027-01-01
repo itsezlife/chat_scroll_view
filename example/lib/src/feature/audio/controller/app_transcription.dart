@@ -89,15 +89,15 @@ final class AppTranscription implements Transcription {
   }
 
   @override
-  void transcribe(TranscribedItem item) {
+  void transcribe(TranscribedItem item, {TranscribedLanguage? language}) {
     if (_$disposed) return;
     if (_$access.value.refusal case final reason?) {
-      _board.refuse(item, reason);
+      _board.refuse(item, reason, asked: language);
       return;
     }
     final recogniser = _recogniser;
     if (recogniser == null) return;
-    final run = _board.start(item);
+    final run = _board.start(item, language: language);
     if (run == null) return;
     final media = _mediaOf(item);
     if (media == null) {
@@ -106,21 +106,31 @@ final class AppTranscription implements Transcription {
     }
     _$runs[item] = run;
     if (_kept.isLoaded) {
-      _hear(run, media, recogniser);
+      _hear(run, media, recogniser, language);
     } else {
-      unawaited(_kept.load().then((_) => _hear(run, media, recogniser)));
+      unawaited(
+        _kept.load().then((_) => _hear(run, media, recogniser, language)),
+      );
     }
   }
 
-  void _hear(TranscriptionRun run, MediaItem media, SpeechRecogniser by) {
+  void _hear(
+    TranscriptionRun run,
+    MediaItem media,
+    SpeechRecogniser by,
+    TranscribedLanguage? language,
+  ) {
     final item = run.item;
     // Cancelled while what was kept was read.
     if (!identical(_$runs[item], run)) return;
     final key = media.descriptor.key;
-    if (_kept.of(key) case final kept?) {
-      _$runs.remove(item);
-      run.hear(kept.text, isFinal: true, words: kept.words);
-      return;
+    // One asked for in a language is heard again.
+    if (language == null) {
+      if (_kept.of(key) case final kept?) {
+        _$runs.remove(item);
+        run.hear(kept.text, isFinal: true, words: kept.words);
+        return;
+      }
     }
     _$heard[item] = by
         .hear(
@@ -129,6 +139,7 @@ final class AppTranscription implements Transcription {
             mimeType:
                 media.descriptor.mimeType ??
                 (media.kind == MediaItemKind.round ? 'video/mp4' : 'audio/ogg'),
+            language: language,
           ),
         )
         .listen(
@@ -137,7 +148,12 @@ final class AppTranscription implements Transcription {
               _forget(item);
               unawaited(_kept.keep(key, speech));
             }
-            run.hear(speech.text, isFinal: speech.isFinal, words: speech.words);
+            run.hear(
+              speech.text,
+              isFinal: speech.isFinal,
+              words: speech.words,
+              language: speech.language ?? language,
+            );
           },
           onError: (Object error, StackTrace stackTrace) {
             _forget(item);

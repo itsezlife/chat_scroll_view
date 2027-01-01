@@ -6,6 +6,32 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (a recogniser on the device)
+
+- A transcript may wait for a model: `TranscriptionState.downloading`, and the
+  failures `modelMissing`, `downloadFailed`, `languageUnknown` and
+  `languageNotSupported`, with the language they are about. Partial text may
+  carry its words, a `TranscribedWord` has an end (`to`) where that is known,
+  and a transcript its language (`TranscribedLanguage`).
+- A transcript can be heard again in a language the user names:
+  `Transcription.transcribe(item, language:)`. The old text is back after a
+  cancel, and after a failure with the next ask.
+- **Breaking**, for a host's own `Transcription`:
+  - `transcribe` takes `{TranscribedLanguage? language}`. Hand it to
+    `TranscriptionBoard.start(language:)` and `refuse(asked:)`, then to your
+    recogniser; when it is null, as before.
+  - A `switch` over `TranscriptionState` or `TranscriptionFailure` has the new
+    cases. `downloading` is a running request (`isRunning`).
+  - `TranscriptionHarness` requires `download` (null for a recogniser that
+    needs no model), `requests` lists the language of each request, and `hear`
+    and `fail` take `language`, `hear` also `words`.
+- **Behaviour**: no preset of `TranscriptionPolicy` drops a request any more
+  when its text closes or its chat does (`closeCancels`): what was asked for is
+  there when the user comes back. On the desktop an empty transcript says so,
+  and on the web a transcript stays with its message, not its row.
+
+### Other changes
+
 - A `MessagePreview` of what goes once opened has no `thumbs`, whatever made it,
   a summary kept by an earlier build too. **Breaking**:
   `MessagePreviewPolicy.viewOnceThumb` is gone.

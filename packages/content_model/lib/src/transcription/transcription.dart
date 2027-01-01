@@ -39,8 +39,9 @@ typedef TranscribedItem = ({CachedChatId chat, int message, MediaItemId item});
 /// ## State
 ///
 /// Each item has one state ([stateOf]), the same for every surface that
-/// watches it. Text heard so far replaces the text before it. A failure
-/// carries a [TranscriptionFailure], and [transcribe] asks again after one.
+/// watches it. A recogniser on the device may have to fetch a model first.
+/// Text heard so far replaces the text before it. A failure carries a
+/// [TranscriptionFailure], and [transcribe] asks again after one.
 /// `TranscriptionBoard` keeps these rules for an implementation.
 abstract interface class Transcription {
   /// Whether the user may have [item] transcribed. It changes as the host's
@@ -56,11 +57,16 @@ abstract interface class Transcription {
   /// Ignored while a request runs, and once it is done. Without access it
   /// ends at once in [TranscriptionAccess.refusal], and nothing is asked of
   /// the recogniser. Never throws: what goes wrong is the state.
-  void transcribe(TranscribedItem item);
+  ///
+  /// The recogniser tells the language from the sound; [language] names it
+  /// instead. A transcript that is done is then heard again, unless it is in
+  /// that language already. Its text is back when that is cancelled, and when
+  /// that failed and the item is asked for with no language.
+  void transcribe(TranscribedItem item, {TranscribedLanguage? language});
 
   /// Drops the running request of [item]: its state is
-  /// [TranscriptionState.none] again, and what was heard is gone. A
-  /// recogniser that cannot stop runs on unheard. Does nothing when no
-  /// request runs.
+  /// [TranscriptionState.none] again, or the transcript it had before, and
+  /// what was heard is gone. A recogniser that cannot stop runs on unheard.
+  /// Does nothing when no request runs.
   void cancel(TranscribedItem item);
 }

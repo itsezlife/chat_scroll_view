@@ -18,9 +18,20 @@ sealed class MediaTranscriptText {
   /// Nothing was recognised.
   const factory MediaTranscriptText.nothing() = MediaTranscriptText$Nothing;
 
-  /// It could not be made, because of [reason].
-  const factory MediaTranscriptText.failed(TranscriptionFailure reason) =
-      MediaTranscriptText$Failed;
+  /// Its model arrives: [received] of [total] bytes, for [language] once that
+  /// is known.
+  const factory MediaTranscriptText.downloading({
+    required int received,
+    required int total,
+    TranscribedLanguage? language,
+  }) = MediaTranscriptText$Downloading;
+
+  /// It could not be made, because of [reason], which is about [language]
+  /// where it names one.
+  const factory MediaTranscriptText.failed(
+    TranscriptionFailure reason, {
+    TranscribedLanguage? language,
+  }) = MediaTranscriptText$Failed;
 
   const MediaTranscriptText._();
 
@@ -86,34 +97,101 @@ final class MediaTranscriptText$Nothing extends MediaTranscriptText {
   String toString() => 'MediaTranscriptText.nothing';
 }
 
-/// [MediaTranscriptText.failed].
-final class MediaTranscriptText$Failed extends MediaTranscriptText {
-  /// See [MediaTranscriptText.failed].
-  const MediaTranscriptText$Failed(this.reason) : super._();
+/// [MediaTranscriptText.downloading].
+final class MediaTranscriptText$Downloading extends MediaTranscriptText {
+  /// See [MediaTranscriptText.downloading].
+  const MediaTranscriptText$Downloading({
+    required this.received,
+    required this.total,
+    this.language,
+  }) : super._();
 
-  /// Why.
-  final TranscriptionFailure reason;
+  /// The bytes that are here.
+  final int received;
+
+  /// The bytes there will be.
+  final int total;
+
+  /// The language it is for, or null.
+  final TranscribedLanguage? language;
 
   @override
   bool get isNotice => true;
 
   @override
-  String? shownIn(MediaStrings strings) => switch (reason) {
-    TranscriptionFailure.tooLong =>
-      strings.transcriptTooLong ?? strings.transcriptFailed,
-    _ => strings.transcriptFailed,
-  };
+  String? shownIn(MediaStrings strings) => strings.transcriptDownloading?.call(
+    _nameIn(strings, language),
+    strings.size(received),
+    strings.size(total),
+  );
 
   @override
   bool operator ==(Object other) =>
-      other is MediaTranscriptText$Failed && other.reason == reason;
+      other is MediaTranscriptText$Downloading &&
+      other.received == received &&
+      other.total == total &&
+      other.language == language;
 
   @override
-  int get hashCode => Object.hash(MediaTranscriptText$Failed, reason);
+  int get hashCode =>
+      Object.hash(MediaTranscriptText$Downloading, received, total, language);
 
   @override
-  String toString() => 'MediaTranscriptText.failed(${reason.name})';
+  String toString() =>
+      'MediaTranscriptText.downloading($received of $total, $language)';
 }
+
+/// [MediaTranscriptText.failed].
+final class MediaTranscriptText$Failed extends MediaTranscriptText {
+  /// See [MediaTranscriptText.failed].
+  const MediaTranscriptText$Failed(this.reason, {this.language}) : super._();
+
+  /// Why.
+  final TranscriptionFailure reason;
+
+  /// The language the reason is about, or null.
+  final TranscribedLanguage? language;
+
+  @override
+  bool get isNotice => true;
+
+  @override
+  String? shownIn(MediaStrings strings) =>
+      switch (reason) {
+        TranscriptionFailure.tooLong => strings.transcriptTooLong,
+        TranscriptionFailure.modelMissing =>
+          strings.transcriptModelMissing?.call(_nameIn(strings, language)),
+        TranscriptionFailure.downloadFailed => strings.transcriptDownloadFailed,
+        TranscriptionFailure.languageUnknown =>
+          strings.transcriptLanguageUnknown,
+        TranscriptionFailure.languageNotSupported =>
+          strings.transcriptLanguageNotSupported?.call(
+            _nameIn(strings, language),
+          ),
+        TranscriptionFailure.locked ||
+        TranscriptionFailure.hidden ||
+        TranscriptionFailure.unreachable ||
+        TranscriptionFailure.tooMany ||
+        TranscriptionFailure.mediaMissing ||
+        TranscriptionFailure.other => null,
+      } ??
+      strings.transcriptFailed;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MediaTranscriptText$Failed &&
+      other.reason == reason &&
+      other.language == language;
+
+  @override
+  int get hashCode => Object.hash(MediaTranscriptText$Failed, reason, language);
+
+  @override
+  String toString() => 'MediaTranscriptText.failed(${reason.name}, $language)';
+}
+
+String? _nameIn(MediaStrings strings, TranscribedLanguage? language) =>
+    language == null ? null : strings.languageName?.call(language.tag);
 
 /// The transcribe button of one item and what it opened: what the layout
 /// and the row read of a transcript.

@@ -1,5 +1,5 @@
 import 'package:content_model/content_model.dart'
-    show TranscribedWord, TranscriptionFailure;
+    show TranscribedLanguage, TranscribedWord, TranscriptionFailure;
 import 'package:flutter/foundation.dart' show Uint8List, immutable;
 
 /// Turns one recording's speech into text.
@@ -23,7 +23,11 @@ abstract interface class SpeechRecogniser {
 @immutable
 final class SpokenRecording {
   /// The file [read] gives, of [mimeType].
-  const SpokenRecording({required this.read, required this.mimeType});
+  const SpokenRecording({
+    required this.read,
+    required this.mimeType,
+    this.language,
+  });
 
   /// Gives the whole file; null when there is none. Throws when it is not
   /// reached.
@@ -31,13 +35,21 @@ final class SpokenRecording {
 
   /// What the file is, such as `audio/ogg`.
   final String mimeType;
+
+  /// The language it is to be heard in; null leaves that to the recogniser.
+  final TranscribedLanguage? language;
 }
 
 /// What was heard so far.
 @immutable
 final class HeardSpeech {
   /// Heard [text], in all when [isFinal].
-  const HeardSpeech(this.text, {this.words = const [], this.isFinal = false});
+  const HeardSpeech(
+    this.text, {
+    this.words = const [],
+    this.isFinal = false,
+    this.language,
+  });
 
   /// The whole of it; empty when nothing was recognised.
   final String text;
@@ -47,6 +59,9 @@ final class HeardSpeech {
 
   /// Whether no more comes.
   final bool isFinal;
+
+  /// The language it was heard in, where the recogniser tells.
+  final TranscribedLanguage? language;
 }
 
 /// Why a recording was not heard.

@@ -192,6 +192,7 @@ final class MediaTranscriptLook {
     this.glyphExtent = 26,
     this.lockAt = const Offset(18, 12),
     this.showsFailure = true,
+    this.showsDownload = true,
   });
 
   /// Android's; see `MediaRowPolicy`.
@@ -205,7 +206,6 @@ final class MediaTranscriptLook {
       appear: Duration(milliseconds: 220),
       slide: Duration(milliseconds: 160),
     ),
-    showsFailure: false,
   );
 
   /// iOS's; see `MediaRowPolicy`.
@@ -299,6 +299,10 @@ final class MediaTranscriptLook {
   /// Whether a transcript that could not be made says so in its place.
   final bool showsFailure;
 
+  /// Whether its place says that the model it needs arrives, and how much of it
+  /// is there. The button works all the while either way.
+  final bool showsDownload;
+
   /// What the message's Copy takes: [caption], with an open [transcript]
   /// after it on a paragraph of its own where the look says so
   /// ([copiedWithMessage]); null when there is nothing.
@@ -339,6 +343,7 @@ final class MediaTranscriptLook {
     double? glyphExtent,
     Offset? lockAt,
     bool? showsFailure,
+    bool? showsDownload,
   }) => MediaTranscriptLook(
     place: place ?? this.place,
     button: button ?? this.button,
@@ -358,6 +363,7 @@ final class MediaTranscriptLook {
     glyphExtent: glyphExtent ?? this.glyphExtent,
     lockAt: lockAt ?? this.lockAt,
     showsFailure: showsFailure ?? this.showsFailure,
+    showsDownload: showsDownload ?? this.showsDownload,
   );
 
   List<Object?> get _values => [
@@ -377,6 +383,7 @@ final class MediaTranscriptLook {
     glyphExtent,
     lockAt,
     showsFailure,
+    showsDownload,
   ];
 
   @override

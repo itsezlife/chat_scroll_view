@@ -5918,6 +5918,46 @@ abstract class AppLocalizations {
   /// **'Запись слишком длинная для расшифровки.'**
   String get mediaTranscriptTooLong;
 
+  /// No description provided for @mediaTranscriptModelMissing.
+  ///
+  /// In ru, this message translates to:
+  /// **'{language, select, none{Для расшифровки скачайте язык.} other{Для расшифровки скачайте язык: {language}.}}'**
+  String mediaTranscriptModelMissing(String language);
+
+  /// No description provided for @mediaTranscriptDownloadFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось скачать модель речи.'**
+  String get mediaTranscriptDownloadFailed;
+
+  /// No description provided for @mediaTranscriptLanguageUnknown.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось определить язык.'**
+  String get mediaTranscriptLanguageUnknown;
+
+  /// No description provided for @mediaTranscriptLanguageNotSupported.
+  ///
+  /// In ru, this message translates to:
+  /// **'{language, select, none{Этот язык пока не расшифровывается.} other{Этот язык пока не расшифровывается: {language}.}}'**
+  String mediaTranscriptLanguageNotSupported(String language);
+
+  /// No description provided for @mediaTranscriptDownloading.
+  ///
+  /// In ru, this message translates to:
+  /// **'{language, select, none{Загрузка модели речи: {received} / {total}} other{Загрузка языка ({language}): {received} / {total}}}'**
+  String mediaTranscriptDownloading(
+    String language,
+    String received,
+    String total,
+  );
+
+  /// No description provided for @speechLanguageName.
+  ///
+  /// In ru, this message translates to:
+  /// **'{code, select, af{африкаанс} am{амхарский} ar{арабский} as{ассамский} az{азербайджанский} ba{башкирский} be{белорусский} bg{болгарский} bn{бенгальский} bs{боснийский} ca{каталанский} cs{чешский} da{датский} de{немецкий} el{греческий} en{английский} es{испанский} et{эстонский} fa{персидский} fi{финский} fr{французский} gu{гуджарати} he{иврит} hi{хинди} hr{хорватский} hu{венгерский} hy{армянский} id{индонезийский} is{исландский} it{итальянский} ja{японский} ka{грузинский} kk{казахский} km{кхмерский} kn{каннада} ko{корейский} ku{курдский} ky{киргизский} lo{лаосский} lt{литовский} lv{латышский} mk{македонский} ml{малаялам} mn{монгольский} mr{маратхи} ms{малайский} my{бирманский} ne{непальский} nl{нидерландский} no{норвежский} or{ория} pa{панджаби} pl{польский} pt{португальский} ro{румынский} ru{русский} si{сингальский} sk{словацкий} sl{словенский} sq{албанский} sr{сербский} sv{шведский} sw{суахили} ta{тамильский} te{телугу} tg{таджикский} th{тайский} tk{туркменский} tl{тагальский} tr{турецкий} tt{татарский} uk{украинский} ur{урду} uz{узбекский} vi{вьетнамский} yue{кантонский} zh{китайский} other{}}'**
+  String speechLanguageName(String code);
+
   /// No description provided for @mediaRoundKind.
   ///
   /// In ru, this message translates to:

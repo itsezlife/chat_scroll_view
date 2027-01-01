@@ -6,6 +6,13 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (transcripts made on the device)
+
+- `MediaStrings.transcriptDownloading`, `transcriptModelMissing`,
+  `transcriptDownloadFailed`, `transcriptLanguageUnknown`,
+  `transcriptLanguageNotSupported` and `languageName`. All are optional: a
+  failure without words of its own says `transcriptFailed`.
+
 ### Added (a hidden picture)
 
 - `MediaSpoilerVeil`: any picture blurred once under drifting particles, with a

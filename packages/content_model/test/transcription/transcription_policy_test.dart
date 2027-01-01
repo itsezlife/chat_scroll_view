@@ -102,13 +102,17 @@ void main() {
     const ask = TranscriptionTap.transcribe;
     const ignore = TranscriptionTap.ignore;
     const close = TranscriptionTap.close;
-    const cancel = TranscriptionTap.cancel;
     // The state, whether its text is open, and the tap per platform.
     const table = <(TranscriptionState, bool, List<TranscriptionTap>)>[
       (TranscriptionState.none, false, [ask, ask, ask, ask]),
       (TranscriptionState.pending, false, [ignore, ignore, ignore, ignore]),
       (TranscriptionState.pending, true, [ignore, ignore, ignore, ignore]),
-      (TranscriptionState.partial('a'), true, [cancel, ignore, ignore, ignore]),
+      (
+        TranscriptionState.downloading(received: 1, total: 2),
+        false,
+        [ignore, ignore, ignore, ignore],
+      ),
+      (TranscriptionState.partial('a'), true, [ignore, ignore, ignore, ignore]),
       (TranscriptionState.done('a'), true, [close, close, close, close]),
       (
         TranscriptionState.done('a'),
@@ -141,7 +145,7 @@ void main() {
       [
         TranscriptionEmpty.notice,
         TranscriptionEmpty.notice,
-        TranscriptionEmpty.closed,
+        TranscriptionEmpty.notice,
         TranscriptionEmpty.failure,
       ],
     );
@@ -154,7 +158,7 @@ void main() {
         (TranscriptionKeep.withMessage, true),
         (TranscriptionKeep.withMessage, false),
         (TranscriptionKeep.session, false),
-        (TranscriptionKeep.row, false),
+        (TranscriptionKeep.withMessage, false),
       ],
     );
   });

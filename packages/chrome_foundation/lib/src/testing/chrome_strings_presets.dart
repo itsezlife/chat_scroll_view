@@ -442,6 +442,26 @@ abstract final class ChromeStringsPresets {
       transcriptEmpty: 'No words recognized.',
       transcriptFailed: 'Could not transcribe.',
       transcriptTooLong: 'This recording is too long to transcribe.',
+      transcriptModelMissing: (language) => switch (language) {
+        final language? => 'Download $language to transcribe this.',
+        null => 'Download a language to transcribe this.',
+      },
+      transcriptDownloadFailed: 'Could not download the speech model.',
+      transcriptLanguageUnknown: 'Could not tell the language.',
+      transcriptLanguageNotSupported: (language) => switch (language) {
+        final language? => '$language cannot be transcribed yet.',
+        null => 'This language cannot be transcribed yet.',
+      },
+      transcriptDownloading: (language, received, total) => switch (language) {
+        final language? => 'Downloading $language: $received / $total',
+        null => 'Downloading the speech model: $received / $total',
+      },
+      languageName: (tag) => switch (tag.toLowerCase()) {
+        'en' => 'English',
+        'de' => 'German',
+        'ru' => 'Russian',
+        _ => null,
+      },
       roundKind: 'Video message',
       scanSeconds: (seconds) => '$seconds sec.',
     ),
@@ -1343,6 +1363,26 @@ abstract final class ChromeStringsPresets {
       transcriptEmpty: 'Слова не распознаны.',
       transcriptFailed: 'Не удалось расшифровать.',
       transcriptTooLong: 'Запись слишком длинная для расшифровки.',
+      transcriptModelMissing: (language) => switch (language) {
+        final language? => 'Для расшифровки скачайте язык: $language.',
+        null => 'Для расшифровки скачайте язык.',
+      },
+      transcriptDownloadFailed: 'Не удалось скачать модель речи.',
+      transcriptLanguageUnknown: 'Не удалось определить язык.',
+      transcriptLanguageNotSupported: (language) => switch (language) {
+        final language? => 'Этот язык пока не расшифровывается: $language.',
+        null => 'Этот язык пока не расшифровывается.',
+      },
+      transcriptDownloading: (language, received, total) => switch (language) {
+        final language? => 'Загрузка языка ($language): $received / $total',
+        null => 'Загрузка модели речи: $received / $total',
+      },
+      languageName: (tag) => switch (tag.toLowerCase()) {
+        'en' => 'английский',
+        'de' => 'немецкий',
+        'ru' => 'русский',
+        _ => null,
+      },
       roundKind: 'Видеосообщение',
       scanSeconds: (seconds) => '$seconds сек.',
     ),

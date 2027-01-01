@@ -422,6 +422,25 @@ abstract final class ChromeStringsSnapshot {
       'media.transcriptEmpty': ?media.transcriptEmpty,
       'media.transcriptFailed': ?media.transcriptFailed,
       'media.transcriptTooLong': ?media.transcriptTooLong,
+      'media.transcriptModelMissing[name]': ?media.transcriptModelMissing?.call(
+        'name',
+      ),
+      'media.transcriptModelMissing[null]': ?media.transcriptModelMissing?.call(
+        null,
+      ),
+      'media.transcriptDownloadFailed': ?media.transcriptDownloadFailed,
+      'media.transcriptLanguageUnknown': ?media.transcriptLanguageUnknown,
+      'media.transcriptLanguageNotSupported[name]': ?media
+          .transcriptLanguageNotSupported
+          ?.call('name'),
+      'media.transcriptLanguageNotSupported[null]': ?media
+          .transcriptLanguageNotSupported
+          ?.call(null),
+      'media.transcriptDownloading[name,a,b]': ?media.transcriptDownloading
+          ?.call('name', 'a', 'b'),
+      'media.transcriptDownloading[null,a,b]': ?media.transcriptDownloading
+          ?.call(null, 'a', 'b'),
+      'media.languageName[de]': ?media.languageName?.call('de'),
       'media.roundKind': ?media.roundKind,
       'media.scanSeconds[2]': ?media.scanSeconds?.call(2),
       for (final (key, words) in [

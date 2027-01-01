@@ -4012,6 +4012,129 @@ class AppLocalizationsEn extends AppLocalizations {
       'This recording is too long to transcribe.';
 
   @override
+  String mediaTranscriptModelMissing(String language) {
+    String _temp0 = intl.Intl.selectLogic(language, {
+      'none': 'Download a language to transcribe this.',
+      'other': 'Download $language to transcribe this.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get mediaTranscriptDownloadFailed =>
+      'Could not download the speech model.';
+
+  @override
+  String get mediaTranscriptLanguageUnknown => 'Could not tell the language.';
+
+  @override
+  String mediaTranscriptLanguageNotSupported(String language) {
+    String _temp0 = intl.Intl.selectLogic(language, {
+      'none': 'This language cannot be transcribed yet.',
+      'other': '$language cannot be transcribed yet.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String mediaTranscriptDownloading(
+    String language,
+    String received,
+    String total,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(language, {
+      'none': 'Downloading the speech model: $received / $total',
+      'other': 'Downloading $language: $received / $total',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String speechLanguageName(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'af': 'Afrikaans',
+      'am': 'Amharic',
+      'ar': 'Arabic',
+      'as': 'Assamese',
+      'az': 'Azerbaijani',
+      'ba': 'Bashkir',
+      'be': 'Belarusian',
+      'bg': 'Bulgarian',
+      'bn': 'Bengali',
+      'bs': 'Bosnian',
+      'ca': 'Catalan',
+      'cs': 'Czech',
+      'da': 'Danish',
+      'de': 'German',
+      'el': 'Greek',
+      'en': 'English',
+      'es': 'Spanish',
+      'et': 'Estonian',
+      'fa': 'Persian',
+      'fi': 'Finnish',
+      'fr': 'French',
+      'gu': 'Gujarati',
+      'he': 'Hebrew',
+      'hi': 'Hindi',
+      'hr': 'Croatian',
+      'hu': 'Hungarian',
+      'hy': 'Armenian',
+      'id': 'Indonesian',
+      'is': 'Icelandic',
+      'it': 'Italian',
+      'ja': 'Japanese',
+      'ka': 'Georgian',
+      'kk': 'Kazakh',
+      'km': 'Khmer',
+      'kn': 'Kannada',
+      'ko': 'Korean',
+      'ku': 'Kurdish',
+      'ky': 'Kyrgyz',
+      'lo': 'Lao',
+      'lt': 'Lithuanian',
+      'lv': 'Latvian',
+      'mk': 'Macedonian',
+      'ml': 'Malayalam',
+      'mn': 'Mongolian',
+      'mr': 'Marathi',
+      'ms': 'Malay',
+      'my': 'Burmese',
+      'ne': 'Nepali',
+      'nl': 'Dutch',
+      'no': 'Norwegian',
+      'or': 'Odia',
+      'pa': 'Punjabi',
+      'pl': 'Polish',
+      'pt': 'Portuguese',
+      'ro': 'Romanian',
+      'ru': 'Russian',
+      'si': 'Sinhala',
+      'sk': 'Slovak',
+      'sl': 'Slovenian',
+      'sq': 'Albanian',
+      'sr': 'Serbian',
+      'sv': 'Swedish',
+      'sw': 'Swahili',
+      'ta': 'Tamil',
+      'te': 'Telugu',
+      'tg': 'Tajik',
+      'th': 'Thai',
+      'tk': 'Turkmen',
+      'tl': 'Tagalog',
+      'tr': 'Turkish',
+      'tt': 'Tatar',
+      'uk': 'Ukrainian',
+      'ur': 'Urdu',
+      'uz': 'Uzbek',
+      'vi': 'Vietnamese',
+      'yue': 'Cantonese',
+      'zh': 'Chinese',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get mediaRoundKind => 'Video message';
 
   @override

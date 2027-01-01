@@ -22,6 +22,38 @@ void main() {
     expect(TranscribedWord.indexAt(const [], Duration.zero), isNull);
   });
 
+  test('a word has an end where the recogniser tells it', () {
+    const ended = TranscribedWord(
+      start: 0,
+      end: 3,
+      from: Duration(seconds: 1),
+      to: Duration(milliseconds: 1400),
+    );
+    expect(one.to, isNull);
+    expect(ended, isNot(one));
+    // It is still the word said in the pause after it.
+    expect(TranscribedWord.indexAt(const [ended], const Duration(hours: 1)), 0);
+  });
+
+  test('a text still coming has its words too', () {
+    final board = TranscriptionBoard();
+    addTearDown(board.dispose);
+    const item = (chat: CachedChatId('1'), message: 2, item: MediaItemId('a'));
+    board.start(item)!.hear('one', words: const [one]);
+    final state = board.stateOf(item).value;
+    expect(state, const TranscriptionState.partial('one', words: [one]));
+    expect(state, isNot(const TranscriptionState.partial('one')));
+  });
+
+  test('a language is the same whatever its tag is written like', () {
+    const given = TranscribedLanguage('pt_BR');
+    expect(given, const TranscribedLanguage('pt-br'));
+    expect(given.hashCode, const TranscribedLanguage('pt-br').hashCode);
+    expect(given.tag, 'pt_BR');
+    expect(given.base, const TranscribedLanguage('pt'));
+    expect(given, isNot(given.base));
+  });
+
   test('a run ends with its words, and they are part of the state', () {
     final board = TranscriptionBoard();
     addTearDown(board.dispose);

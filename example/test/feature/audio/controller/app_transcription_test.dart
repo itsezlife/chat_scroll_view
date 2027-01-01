@@ -66,10 +66,17 @@ void main() {
       item: item('a'),
       other: item('b'),
       setAccess: (_, access) => transcription.access = access,
-      hear: (_, text, {required isFinal}) =>
-          recogniser.answer(text, isFinal: isFinal),
-      fail: (_, reason) => recogniser.refuse(reason),
-      requests: () => recogniser.asked,
+      hear: (_, text, {required isFinal, words = const [], language}) =>
+          recogniser.answer(
+            text,
+            isFinal: isFinal,
+            words: words,
+            language: language,
+          ),
+      fail: (_, reason, {language}) => recogniser.refuse(reason),
+      // A service needs no model, and names no language in a failure.
+      download: null,
+      requests: () => recogniser.languages,
     );
   });
 

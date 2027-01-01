@@ -359,6 +359,19 @@ abstract final class ChromeStringsL10n {
       transcriptEmpty: l10n.mediaTranscriptEmpty,
       transcriptFailed: l10n.mediaTranscriptFailed,
       transcriptTooLong: l10n.mediaTranscriptTooLong,
+      transcriptModelMissing: (language) =>
+          l10n.mediaTranscriptModelMissing(language ?? 'none'),
+      transcriptDownloadFailed: l10n.mediaTranscriptDownloadFailed,
+      transcriptLanguageUnknown: l10n.mediaTranscriptLanguageUnknown,
+      transcriptLanguageNotSupported: (language) =>
+          l10n.mediaTranscriptLanguageNotSupported(language ?? 'none'),
+      transcriptDownloading: (language, received, total) =>
+          l10n.mediaTranscriptDownloading(language ?? 'none', received, total),
+      languageName: (tag) {
+        final code = tag.split(RegExp('[-_]')).first.toLowerCase();
+        final name = l10n.speechLanguageName(code);
+        return name.isEmpty ? null : name;
+      },
       roundKind: l10n.mediaRoundKind,
       scanSeconds: l10n.mediaScanSeconds,
     ),

@@ -33,6 +33,12 @@ final class MediaStrings {
     this.transcriptEmpty,
     this.transcriptFailed,
     this.transcriptTooLong,
+    this.transcriptModelMissing,
+    this.transcriptDownloadFailed,
+    this.transcriptLanguageUnknown,
+    this.transcriptLanguageNotSupported,
+    this.transcriptDownloading,
+    this.languageName,
     this.roundKind,
     this.scanSeconds,
   });
@@ -120,6 +126,32 @@ final class MediaStrings {
   /// As [transcriptFailed], for a recording too long to transcribe; null is
   /// [transcriptFailed].
   final String? transcriptTooLong;
+
+  /// As [transcriptFailed], for a language whose model is not on the device,
+  /// by its [languageName] where that is known; null is [transcriptFailed].
+  final String Function(String? language)? transcriptModelMissing;
+
+  /// As [transcriptFailed], for a model that did not arrive; null is
+  /// [transcriptFailed].
+  final String? transcriptDownloadFailed;
+
+  /// As [transcriptFailed], for a recording whose language could not be told;
+  /// null is [transcriptFailed].
+  final String? transcriptLanguageUnknown;
+
+  /// As [transcriptFailed], for a language no model writes, by its
+  /// [languageName] where that is known; null is [transcriptFailed].
+  final String Function(String? language)? transcriptLanguageNotSupported;
+
+  /// What stands in place of a transcript while its model arrives, from the
+  /// language's [languageName] where that is known and the two sizes already
+  /// formatted by [size]; null shows nothing there.
+  final String Function(String? language, String received, String total)?
+  transcriptDownloading;
+
+  /// A spoken language by its tag (`en`, `pt-BR`), as it stands in a sentence
+  /// of these strings; null for one without a name here.
+  final String? Function(String tag)? languageName;
 
   /// A round video message as a screen reader names it; null names it a
   /// video.

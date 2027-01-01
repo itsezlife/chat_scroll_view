@@ -423,7 +423,10 @@ MediaTranscriptsBuilder(
 ```
 
 `accessTo` decides who sees the button, who sees it locked, and whose tap ends
-in `onRefused`. An open transcript is a text body of the message
+in `onRefused`. A transcript that needs a model the user has to fetch tells
+`onModelMissing`, for the host to open its speech settings at that language;
+while a model downloads, the transcript's place says how far it is. An open
+transcript is a text body of the message
 (`ChatTextBody.transcript`); `MediaTranscriptLook` says where it is selected,
 its type and motion, and `copyOf` what the message's Copy takes. Dispose
 `MediaTranscripts` with the chat. The message's time stands on the

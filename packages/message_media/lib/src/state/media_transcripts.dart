@@ -14,6 +14,12 @@ import 'package:message_media/src/state/message_media_state.dart';
 typedef MediaTranscriptRefused =
     void Function(TranscribedItem item, TranscriptionFailure reason);
 
+/// Told that [item] needs a model that is fetched only when the user asks for
+/// it, for [language] where it is known: the host opens the place where that
+/// is done, at that language.
+typedef MediaTranscriptModelMissing =
+    void Function(TranscribedItem item, TranscribedLanguage? language);
+
 /// The transcribe buttons of one chat: what each shows, and what a tap on
 /// it does.
 ///
@@ -44,6 +50,7 @@ final class MediaTranscripts {
     required MessageMediaState state,
     required MediaRowPolicy rows,
     this.onRefused,
+    this.onModelMissing,
   }) : _transcription = transcription,
        _state = state,
        _rows = rows;
@@ -55,6 +62,10 @@ final class MediaTranscripts {
   /// the host turned down. The host says it on its denial feedback, on the
   /// surface on top.
   final MediaTranscriptRefused? onRefused;
+
+  /// Hears that a transcript the user asked for here needs a model first. The
+  /// row says it too, where its look does.
+  final MediaTranscriptModelMissing? onModelMissing;
 
   final Transcription _transcription;
   final MessageMediaState _state;
@@ -159,6 +170,8 @@ final class _ItemTranscript extends ChangeNotifier
         if (least > Duration.zero) _shortest = Timer(least, _onShortest);
         _open(true);
         _owner._transcription.transcribe(id);
+        // Refused at once for the reason it had before: no change is told.
+        if (_asked && !_transcript.value.isRunning) _onTranscript();
       case TranscriptionTap.open:
         _open(true);
       case TranscriptionTap.close:
@@ -219,13 +232,20 @@ final class _ItemTranscript extends ChangeNotifier
     final state = _transcript.value;
     if (_asked && !state.isRunning) {
       _asked = false;
-      if (state case TranscriptionState$Failed(:final reason)) {
+      if (state case TranscriptionState$Failed(
+        :final reason,
+        :final language,
+      )) {
         _shortest?.cancel();
         _shortest = null;
-        if (reason == TranscriptionFailure.locked ||
-            reason == TranscriptionFailure.hidden ||
-            reason == TranscriptionFailure.tooLong) {
-          _owner.onRefused?.call(id, reason);
+        switch (reason) {
+          case TranscriptionFailure.locked ||
+              TranscriptionFailure.hidden ||
+              TranscriptionFailure.tooLong:
+            _owner.onRefused?.call(id, reason);
+          case TranscriptionFailure.modelMissing:
+            _owner.onModelMissing?.call(id, language);
+          case _:
         }
       }
     }
@@ -265,8 +285,20 @@ final class _ItemTranscript extends ChangeNotifier
     TranscriptionState state, {
     required bool held,
   }) => switch (state) {
-    TranscriptionState$Partial(:final text) when text.isNotEmpty =>
-      MediaTranscriptText.heard(text),
+    TranscriptionState$Downloading(
+      :final received,
+      :final total,
+      :final language,
+    )
+        when !held && _owner._rows.transcript.showsDownload =>
+      MediaTranscriptText.downloading(
+        received: received,
+        total: total,
+        language: language,
+      ),
+    TranscriptionState$Partial(:final text, :final words)
+        when text.isNotEmpty =>
+      MediaTranscriptText.heard(text, words: words),
     TranscriptionState$Done(:final text, :final words)
         when !held && text.isNotEmpty =>
       MediaTranscriptText.heard(text, words: words),
@@ -275,13 +307,18 @@ final class _ItemTranscript extends ChangeNotifier
       TranscriptionEmpty.closed => null,
       TranscriptionEmpty.failure => _failed(TranscriptionFailure.other),
     },
-    TranscriptionState$Failed(:final reason) => _failed(reason),
+    TranscriptionState$Failed(:final reason, :final language) => _failed(
+      reason,
+      language,
+    ),
     _ => null,
   };
 
-  MediaTranscriptText? _failed(TranscriptionFailure reason) =>
-      _owner._rows.transcript.showsFailure
-      ? MediaTranscriptText.failed(reason)
+  MediaTranscriptText? _failed(
+    TranscriptionFailure reason, [
+    TranscribedLanguage? language,
+  ]) => _owner._rows.transcript.showsFailure
+      ? MediaTranscriptText.failed(reason, language: language)
       : null;
 }
 

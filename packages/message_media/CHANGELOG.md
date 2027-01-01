@@ -6,6 +6,18 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Added (transcripts made on the device)
+
+- The transcript's place says that a model downloads and how much of it is
+  there (`MediaTranscriptText.downloading`, `MediaTranscriptLook.showsDownload`),
+  and why there is no transcript, by `MediaStrings`.
+- The word being said is tinted in a text still coming too.
+- `MediaTranscripts.onModelMissing`: a transcript asked for here needs a model
+  the user has to fetch; open the place for that, at the language given.
+- **Behaviour**: Android shows a failure as the other platforms do. For the
+  silence of before give `MediaTranscriptLook.android.copyWith(showsFailure:
+  false)`. A tap on a text still coming changes nothing on any platform.
+
 ### Changed (what a spoiler's cover costs)
 
 - Hidden pictures no longer slow down a chat, nor a photo opened once on its
