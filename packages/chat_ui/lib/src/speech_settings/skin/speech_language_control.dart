@@ -79,7 +79,7 @@ class SpeechLanguageControl extends StatelessWidget {
                         share: share,
                         stroke: style.ringStroke,
                         color: colors.accent,
-                        rest: colors.idle.withValues(alpha: 0.3),
+                        rest: colors.idle.withValues(alpha: style.ringRest),
                       ),
                     ),
                   ),

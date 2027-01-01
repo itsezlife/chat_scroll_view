@@ -141,7 +141,7 @@ class SpeechPrivacySurface extends StatelessWidget {
         builder: (context) => ChromeSheet.builder(
           grabHandle: true,
           radius: look.radius,
-          maxWidth: look.maxWidth * 1.5,
+          maxWidth: look.sheetMaxWidth,
           builder: text,
         ),
       );
@@ -157,7 +157,7 @@ class SpeechPrivacySurface extends StatelessWidget {
         child: Builder(
           builder: (context) => ChromeBox(
             maxWidth: look.maxWidth,
-            maxHeight: MediaQuery.sizeOf(context).height - 48,
+            maxHeight: MediaQuery.sizeOf(context).height - look.boxMargin,
             child: text(context),
           ),
         ),
@@ -178,7 +178,7 @@ class SpeechPrivacySurface extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SpeechPrivacyPicture(style: style),
-          const SizedBox(height: 20),
+          SizedBox(height: look.pictureGap),
           Semantics(
             header: true,
             child: Text(
@@ -188,12 +188,12 @@ class SpeechPrivacySurface extends StatelessWidget {
               textAlign: TextAlign.center,
               style: base.copyWith(
                 fontSize: look.titleSize,
-                fontWeight: FontWeight.w700,
+                fontWeight: look.titleWeight,
                 color: colors.text,
               ),
             ),
           ),
-          const SizedBox(height: 22),
+          SizedBox(height: look.titleGap),
           for (final point in points)
             Padding(
               padding: EdgeInsets.only(bottom: look.pointGap),
@@ -206,7 +206,7 @@ class SpeechPrivacySurface extends StatelessWidget {
                       size: look.pointGlyph,
                       color: colors.accent,
                     ),
-                    const SizedBox(width: 16),
+                    SizedBox(width: look.pointGlyphGap),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -215,16 +215,16 @@ class SpeechPrivacySurface extends StatelessWidget {
                             point.title,
                             style: base.copyWith(
                               fontSize: look.pointTitleSize,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: look.pointTitleWeight,
                               color: colors.text,
                             ),
                           ),
-                          const SizedBox(height: 3),
+                          SizedBox(height: look.pointTextGap),
                           Text(
                             point.text,
                             style: base.copyWith(
                               fontSize: look.pointTextSize,
-                              height: 1.35,
+                              height: look.pointTextHeight,
                               color: colors.second,
                             ),
                           ),
@@ -246,21 +246,21 @@ class SpeechPrivacySurface extends StatelessWidget {
         Padding(
           padding: EdgeInsets.fromLTRB(
             look.padding.left,
-            8,
+            look.buttonGap,
             look.padding.right,
             look.padding.bottom + MediaQuery.paddingOf(context).bottom,
           ),
           child: ChromePillButton(
             key: doneKey,
             onPressed: onDone,
-            padding: 20,
+            padding: look.buttonPadding,
             height: look.buttonHeight,
             fill: colors.accent,
             child: Text(
               strings.privacyDone,
               style: base.copyWith(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
+                fontSize: look.buttonTextSize,
+                fontWeight: look.buttonWeight,
                 color: colors.onAccent,
               ),
             ),

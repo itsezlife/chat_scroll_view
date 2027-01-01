@@ -113,6 +113,11 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
     _circleLevel = _easeOf(value);
     _layOut();
     // The stock widgets tell the window's classes as they are built.
+    _tellSoon();
+  }
+
+  // At once, or after the frame that is being built.
+  void _tellSoon() {
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
@@ -213,6 +218,23 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
   /// writes none down.
   ValueListenable<RecordTranscript?> get transcript => _transcript;
   final ValueNotifier<RecordTranscript?> _transcript = ValueNotifier(null);
+
+  final Set<Object> _$wordFields = {};
+
+  /// Whether the words are to be seen: there are some, or a field that had them
+  /// is on its way out ([holdWords]).
+  bool get showsWords => _transcript.value != null || _$wordFields.isNotEmpty;
+
+  /// [field] shows the words and takes them away in a time of its own: it is
+  /// kept until [releaseWords]. One that does not ask goes with the words.
+  void holdWords(Object field) {
+    if (!_$disposed) _$wordFields.add(field);
+  }
+
+  /// Nothing of the words is left in [field].
+  void releaseWords(Object field) {
+    if (_$wordFields.remove(field) && !_$disposed) _tellSoon();
+  }
 
   /// What a held handle of the trim line would keep, null in it for all; the
   /// trim line tells it, and null once the handle is let go.

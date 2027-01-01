@@ -374,7 +374,7 @@ final class RecordFieldMotion {
   double get send => _smooth(math.min(_standing, _canSend));
 
   /// The scale of that button.
-  double get sendScale => 0.6 + 0.4 * send;
+  double get sendScale => spec.sendFrom + (1 - spec.sendFrom) * send;
 
   /// How much of the caret shows.
   double get caret {
@@ -405,10 +405,11 @@ final class RecordFieldMotion {
     final share = shareOf(action);
     final eased = _smooth(share);
     final isSend = action == RecordTranscriptAction.sendText;
+    final from = isSend ? spec.action.sendEnterScale : spec.action.enterScale;
     return (
       alpha: share * alpha,
       drop: isSend ? 0 : spec.actionRise * (1 - eased),
-      scale: isSend ? 0.6 + 0.4 * eased : 0.9 + 0.1 * eased,
+      scale: from + (1 - from) * eased,
     );
   }
 

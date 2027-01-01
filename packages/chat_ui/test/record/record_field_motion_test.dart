@@ -1,6 +1,6 @@
 /// The field of a recording's words, frame by frame: how a word comes in, how
-/// the field grows, scrolls, comes and goes. The values are worked out by hand
-/// from the formulas of the reference.
+/// the field grows, scrolls, comes and goes. The values are worked out by
+/// hand.
 ///
 /// **Seam:** `RecordFieldMotion`.
 library;

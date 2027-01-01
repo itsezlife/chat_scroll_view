@@ -213,8 +213,10 @@ final class SpeechSettingsController {
   }
 
   // Whether something of [model] is kept: the whole, or a part that waits.
-  static bool _isOnDevice(SpeechModel model) =>
-      model.isReady || model.status is SpeechModelStatus$Paused;
+  static bool _isOnDevice(SpeechModel model) => switch (model.status) {
+    SpeechModelStatus$Paused() => true,
+    _ => model.isReady,
+  };
 
   static SpeechPlace _placeOf(SpeechPlaceSetting setting) =>
       setting.value.value.places.firstOrNull ?? SpeechPlace.device;

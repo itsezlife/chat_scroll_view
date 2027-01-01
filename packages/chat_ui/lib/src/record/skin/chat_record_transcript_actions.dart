@@ -2,6 +2,7 @@ import 'package:chat_ui/src/record/record_speech_words.dart';
 import 'package:chat_ui/src/record/skin/chat_record_skin.dart';
 import 'package:chat_ui/src/record/skin/record_field_motion.dart';
 import 'package:chat_ui/src/record/skin/record_transcript.dart';
+import 'package:chat_ui/src/record/skin/record_transcript_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -55,7 +56,7 @@ class ChatRecordTranscriptActions extends StatelessWidget {
     final spec = motion.spec;
     return MediaQuery.withClampedTextScaling(
       // The islands keep their height.
-      maxScaleFactor: 1.3,
+      maxScaleFactor: spec.action.textScaleMost,
       child: Padding(
         padding: EdgeInsetsDirectional.only(start: spec.actionInset),
         child: Wrap(
@@ -185,8 +186,7 @@ class _Island extends StatelessWidget {
   final double alpha;
   final VoidCallback? onTap;
 
-  static const double _inset = 12;
-  static const double _gap = 6;
+  RecordTranscriptActionLook get _look => motion.spec.action;
 
   @override
   Widget build(BuildContext context) {
@@ -194,32 +194,25 @@ class _Island extends StatelessWidget {
     final speech = words.record.speech;
     final tokens = ChromeThemeScope.recordOf(context);
     final height = motion.spec.actionHeight;
-    final language = transcript.language;
-    final missing = transcript.missingModel;
+    final download = speech?.downloadModel(
+      words.nameOrNull(transcript.missingModel),
+    );
     final (label, child) = switch (action) {
       RecordTranscriptAction.settings => (
         speech?.settings,
-        _glyph(ChromeIconId.settings, 18.5, tokens.time),
+        _glyph(ChromeIconId.settings, _look.settingsIconSize, tokens.time),
       ),
       RecordTranscriptAction.takeBack => (
         words.record.cancel,
-        _glyph(ChromeIconId.close, 18, tokens.time),
+        _glyph(ChromeIconId.close, _look.takeBackIconSize, tokens.time),
       ),
       RecordTranscriptAction.language => (
-        speech?.language(language == null ? null : words.nameOf(language)),
+        speech?.language(words.nameOrNull(transcript.language)),
         _language(context, words, tokens),
       ),
       RecordTranscriptAction.fetchModel => (
-        speech?.downloadModel(missing == null ? null : words.nameOf(missing)),
-        _named(
-          context,
-          tokens,
-          ChromeIconId.save,
-          speech?.downloadModel(
-                missing == null ? null : words.nameOf(missing),
-              ) ??
-              '',
-        ),
+        download,
+        _named(context, tokens, ChromeIconId.save, download ?? ''),
       ),
       RecordTranscriptAction.sendText => (
         words.record.sendAsText,
@@ -239,7 +232,7 @@ class _Island extends StatelessWidget {
         cornerRadius: height / 2,
         opacity: alpha.clamp(0.0, 1.0),
         child: ChromeInk(
-          color: tokens.time.withValues(alpha: 0.1),
+          color: tokens.time.withValues(alpha: _look.pressAlpha),
           borderRadius: BorderRadius.circular(height / 2),
           onTap: onTap,
           child: Opacity(
@@ -264,7 +257,7 @@ class _Island extends StatelessWidget {
   TextStyle _style(BuildContext context, RecordTokens tokens) =>
       ChromeTypography.of(context).copyWith(
         fontSize: motion.spec.actionTextSize,
-        fontWeight: FontWeight.w500,
+        fontWeight: _look.textWeight,
         color: tokens.time,
       );
 
@@ -279,12 +272,13 @@ class _Island extends StatelessWidget {
     ChromeIconId? icon,
     String name,
   ) => Padding(
-    padding: const EdgeInsetsDirectional.only(start: _inset, end: 16),
+    padding: EdgeInsetsDirectional.only(start: _look.inset, end: _look.nameEnd),
     child: Row(
       mainAxisSize: MainAxisSize.min,
-      spacing: 8,
+      spacing: _look.nameGap,
       children: [
-        if (icon != null) ChromeIcon(icon, size: 20, color: tokens.time),
+        if (icon case final icon?)
+          ChromeIcon(icon, size: _look.nameIconSize, color: tokens.time),
         Flexible(
           child: Text(
             name,
@@ -304,9 +298,10 @@ class _Island extends StatelessWidget {
   ) {
     final style = _style(context, tokens);
     final language = transcript.language;
-    final name = language == null
-        ? words.record.speech?.detecting ?? ''
-        : words.titleOf(language);
+    final name = switch (language) {
+      final language? => words.titleOf(language),
+      null => words.record.speech?.detecting ?? '',
+    };
     final measure = TextPainter(
       text: TextSpan(text: name, style: style),
       textDirection: Directionality.of(context),
@@ -337,23 +332,30 @@ class _Island extends StatelessWidget {
       );
     }
     return Padding(
-      padding: const EdgeInsetsDirectional.only(start: _inset, end: 11),
+      padding: EdgeInsetsDirectional.only(
+        start: _look.inset,
+        end: _look.languageEnd,
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ChromeIcon(ChromeIconId.language, size: 18, color: tokens.time),
-          const SizedBox(width: _gap),
+          ChromeIcon(
+            ChromeIconId.language,
+            size: _look.languageIconSize,
+            color: tokens.time,
+          ),
+          SizedBox(width: _look.languageGap),
           Flexible(
             child: SizedBox(width: motion.labelWidth, child: label),
           ),
-          const SizedBox(width: _gap),
+          SizedBox(width: _look.languageGap),
           if (transcript.languages.isNotEmpty)
             RotatedBox(
               // The menu opens upwards.
               quarterTurns: 2,
               child: ChromeIcon(
                 ChromeIconId.expand,
-                size: 14,
+                size: _look.expandIconSize,
                 color: tokens.time,
               ),
             ),

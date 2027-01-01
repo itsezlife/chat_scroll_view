@@ -270,9 +270,12 @@ void main() {
         for (var i = 0; i < 40; i++)
           SpeechModelLanguage(
             language: SpokenLanguage('x$i'),
-            modelId: 'shared',
+            modelId: const SpeechModelId('shared'),
           ),
-        const SpeechModelLanguage(language: uzbek, modelId: 'own'),
+        const SpeechModelLanguage(
+          language: uzbek,
+          modelId: SpeechModelId('own'),
+        ),
       ],
     );
 

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:chat_ui/src/record/chat_record_press_area.dart';
 import 'package:chat_ui/src/record/skin/chat_record_kind_hint.dart';
 import 'package:chat_ui/src/record/skin/chat_record_kind_menu.dart';
@@ -99,7 +97,8 @@ class ChatRecordButton extends StatefulWidget {
   final ChatRecordPartBuilder? kindHintBuilder;
 
   /// The words of the recording over the row, `skin.transcript`; null for the
-  /// stock field. It is as wide as its place and grows upwards.
+  /// stock field. It is as wide as its place and grows upwards. One that takes
+  /// the words away in a time of its own says so (`skin.holdWords`).
   final ChatRecordPartBuilder? transcriptBuilder;
 
   /// How the menu of what to record looks, where a click records; null for
@@ -170,7 +169,6 @@ class _ChatRecordButtonState extends State<ChatRecordButton> {
   @override
   void dispose() {
     _detach(_skin);
-    _wordsLeave?.cancel();
     super.dispose();
   }
 
@@ -178,14 +176,14 @@ class _ChatRecordButtonState extends State<ChatRecordButton> {
     _style = _skin.style;
     _skin
       ..addListener(_onSkin)
-      ..transcript.addListener(_onWords)
+      ..transcript.addListener(_onSkin)
       ..placeButton(_rect)
       ..record.addRegion(_overCircle);
   }
 
   void _detach(ChatRecordSkin skin) => skin
     ..removeListener(_onSkin)
-    ..transcript.removeListener(_onWords)
+    ..transcript.removeListener(_onSkin)
     ..placeButton(null)
     ..record.removeRegion(_overCircle);
 
@@ -197,26 +195,7 @@ class _ChatRecordButtonState extends State<ChatRecordButton> {
   }
 
   bool get _isShown =>
-      _skin.moment.isShown ||
-      _skin.preview.isShown ||
-      _skin.transcript.value != null ||
-      (_wordsLeave?.isActive ?? false);
-
-  /// The words outlast the control while their last ones are waited for; then
-  /// they have the time to leave.
-  Timer? _wordsLeave;
-
-  void _onWords() {
-    _wordsLeave?.cancel();
-    if (_skin.transcript.value == null) {
-      const frames = Duration(milliseconds: 50);
-      final leave = _skin.speed.scale(_skin.style.transcript.leave.duration);
-      _wordsLeave = Timer(leave + frames, () {
-        if (mounted) _onSkin();
-      });
-    }
-    _onSkin();
-  }
+      _skin.moment.isShown || _skin.preview.isShown || _skin.showsWords;
 
   Rect? _rect() => switch (context.findRenderObject()) {
     final RenderBox box when box.attached && box.hasSize =>

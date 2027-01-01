@@ -4,6 +4,7 @@ import 'package:chat_ui/src/speech_settings/skin/speech_language_control.dart';
 import 'package:chat_ui/src/speech_settings/skin/speech_settings_rows.dart';
 import 'package:chat_ui/src/speech_settings/skin/speech_settings_slots.dart';
 import 'package:chat_ui/src/speech_settings/speech_language_row.dart';
+import 'package:chat_ui/src/transcription/language_name.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/widgets.dart';
@@ -13,15 +14,15 @@ import 'package:mpx_core/mpx_core.dart';
 abstract final class SpeechLanguageWords {
   /// The name of [language] in the middle of a sentence; its tag without one.
   static String nameOf(ChromeStrings strings, SpokenLanguage language) =>
-      strings.media.languageName?.call(language.tag) ?? language.tag;
+      LanguageName.of(strings.media, language);
 
   /// The same at the start of one.
   static String titleOf(ChromeStrings strings, SpokenLanguage language) =>
-      _capital(nameOf(strings, language));
+      LanguageName.titleOf(strings.media, language);
 
   /// A way to write a language; the language itself where it has no name.
   static String variantOf(ChromeStrings strings, SpokenLanguage variant) =>
-      _capital(
+      LanguageName.capitalised(
         strings.speech?.variantName?.call(variant.tag) ??
             nameOf(strings, variant),
       );
@@ -63,11 +64,6 @@ abstract final class SpeechLanguageWords {
       if (row.variant case final variant?) variantOf(strings, variant),
     ].join(' · ');
   }
-
-  static String _capital(String words) => words.isEmpty
-      ? words
-      : words.characters.first.toUpperCase() +
-            words.characters.skip(1).toString();
 }
 
 /// A language: a tap on the row chooses it, its [SpeechLanguageControl]

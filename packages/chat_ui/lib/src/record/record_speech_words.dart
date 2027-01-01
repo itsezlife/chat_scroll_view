@@ -1,5 +1,6 @@
 import 'package:chat_ui/src/record/record_live_text_policy.dart';
 import 'package:chat_ui/src/record/skin/record_transcript.dart';
+import 'package:chat_ui/src/transcription/language_name.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -25,31 +26,31 @@ final class RecordSpeechWords {
 
   /// The name of [language], as it stands in a sentence; its tag where the
   /// host has none.
-  String nameOf(SpokenLanguage language) =>
-      media.languageName?.call(language.tag) ?? language.tag;
+  String nameOf(SpokenLanguage language) => LanguageName.of(media, language);
+
+  /// The name of [language]; null for none.
+  String? nameOrNull(SpokenLanguage? language) => switch (language) {
+    final language? => nameOf(language),
+    null => null,
+  };
 
   /// The same where it stands by itself, with a capital.
-  String titleOf(SpokenLanguage language) {
-    final name = nameOf(language);
-    final first = name.characters.firstOrNull;
-    return first == null
-        ? name
-        : first.toUpperCase() + name.substring(first.length);
-  }
+  String titleOf(SpokenLanguage language) =>
+      LanguageName.titleOf(media, language);
 
   /// Why nothing is written down.
   String failure(SpeechFailure reason) {
     final speech = record.speech;
     if (speech == null) return record.noWords;
-    String? name(SpokenLanguage? language) =>
-        language == null ? null : nameOf(language);
     return switch (reason) {
       SpeechFailure$NoSpeech() => record.noWords,
       SpeechFailure$NoModel(fetchFailed: true) => speech.downloadFailed,
-      SpeechFailure$NoModel(:final language) => speech.noModel(name(language)),
+      SpeechFailure$NoModel(:final language) => speech.noModel(
+        nameOrNull(language),
+      ),
       SpeechFailure$LanguageUnknown() => speech.languageUnknown,
       SpeechFailure$LanguageNotSupported(:final language) =>
-        speech.languageNotSupported(name(language)),
+        speech.languageNotSupported(nameOrNull(language)),
       SpeechFailure$TooLong() => speech.tooLong,
       SpeechFailure$Unavailable() ||
       SpeechFailure$SoundNotSupported() ||

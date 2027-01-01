@@ -108,12 +108,14 @@ class _ChatRecordTranscriptState extends State<ChatRecordTranscript>
     super.didUpdateWidget(oldWidget);
     if (identical(oldWidget.skin, widget.skin)) return;
     _detach(oldWidget.skin);
+    oldWidget.skin.releaseWords(this);
     _attach();
   }
 
   @override
   void dispose() {
     _detach(_skin);
+    _skin.releaseWords(this);
     _ticker.dispose();
     _frame.dispose();
     _forgetWords();
@@ -134,6 +136,7 @@ class _ChatRecordTranscriptState extends State<ChatRecordTranscript>
       if (_speed.isInstant) return _goAtOnce();
       return _run();
     }
+    _skin.holdWords(this);
     _motion.spec = _spec;
     final change = _motion.setText(
       RecordFieldWords.textOf(next),
@@ -154,6 +157,7 @@ class _ChatRecordTranscriptState extends State<ChatRecordTranscript>
     _ticker.stop();
     setState(() => _last = null);
     _forgetWords();
+    _skin.releaseWords(this);
   }
 
   void _run() {
@@ -183,7 +187,8 @@ class _ChatRecordTranscriptState extends State<ChatRecordTranscript>
     if (_motion.isGone) {
       _ticker.stop();
       setState(() => _last = null);
-      return _forgetWords();
+      _forgetWords();
+      return _skin.releaseWords(this);
     }
     if (_old != null && _motion.oldText <= 0) {
       setState(() {
@@ -283,7 +288,7 @@ class _ChatRecordTranscriptState extends State<ChatRecordTranscript>
         textDirection: Directionality.of(context),
         textScaler: scaler,
         maxLines: _noteLines(transcript),
-      )..layout(maxWidth: math.max(1, room - _noteInset));
+      )..layout(maxWidth: math.max(1, room - _spec.noteInset));
       _motion.measure(line: note.preferredLineHeight, words: note.height);
       note.dispose();
     }
@@ -322,7 +327,7 @@ class _ChatRecordTranscriptState extends State<ChatRecordTranscript>
           ..setTranslationRaw(0, _motion.drop, 0),
         alignment: isGoing
             ? Alignment.bottomCenter
-            : const AlignmentDirectional(-0.84, 1),
+            : AlignmentDirectional(_spec.enterTip, 1),
         child: CustomPaint(
           painter: _GlowPainter(
             motion: _motion,
@@ -388,7 +393,7 @@ class _ChatRecordTranscriptState extends State<ChatRecordTranscript>
         ),
         if (transcript.note != null)
           PositionedDirectional(
-            start: _spec.padding + _noteInset,
+            start: _spec.padding + _spec.noteInset,
             end: _endRoom(transcript),
             top: _motion.padding,
             child: IgnorePointer(
@@ -407,13 +412,8 @@ class _ChatRecordTranscriptState extends State<ChatRecordTranscript>
     );
   }
 
-  static const double _noteInset = 4;
-
   String? _languageOf(BuildContext context, RecordTranscript transcript) =>
-      switch (transcript.language) {
-        final language? => RecordSpeechWords.of(context).nameOf(language),
-        null => null,
-      };
+      RecordSpeechWords.of(context).nameOrNull(transcript.language);
 
   String _noteOf(BuildContext context, RecordTranscript transcript) =>
       switch (transcript.note) {
@@ -425,8 +425,8 @@ class _ChatRecordTranscriptState extends State<ChatRecordTranscript>
 
   /// What the user has to read may take a second line; what only passes stays
   /// in one.
-  static int _noteLines(RecordTranscript transcript) =>
-      _isForUser(transcript) ? 3 : 1;
+  int _noteLines(RecordTranscript transcript) =>
+      _isForUser(transcript) ? _spec.noteLines : 1;
 
   static bool _isForUser(RecordTranscript transcript) =>
       switch (transcript.note) {
@@ -537,7 +537,9 @@ class _ChatRecordTranscriptState extends State<ChatRecordTranscript>
                   ),
                   child: ChromeInk(
                     key: ChatRecordTranscript.sendKey,
-                    color: tokens.onButton.withValues(alpha: 0.2),
+                    color: tokens.onButton.withValues(
+                      alpha: _spec.sendPressAlpha,
+                    ),
                     circleRadius: _spec.sendSize / 2,
                     onTap: _skin.record.sendText,
                     child: Center(

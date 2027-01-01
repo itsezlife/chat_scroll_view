@@ -17,11 +17,17 @@ abstract final class SpokenWords {
 
   /// [language] as a transcript names it.
   static TranscribedLanguage? languageOf(SpokenLanguage? language) =>
-      language == null ? null : TranscribedLanguage(language.tag);
+      switch (language) {
+        SpokenLanguage(:final tag) => TranscribedLanguage(tag),
+        null => null,
+      };
 
   /// [language] as a recogniser is asked for it.
   static SpokenLanguage? spoken(TranscribedLanguage? language) =>
-      language == null ? null : SpokenLanguage(language.tag);
+      switch (language) {
+        TranscribedLanguage(:final tag) => SpokenLanguage(tag),
+        null => null,
+      };
 
   /// Why there is no transcript, and the language that is about.
   ///

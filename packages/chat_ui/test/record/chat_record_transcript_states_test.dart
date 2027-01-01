@@ -4,6 +4,8 @@
 /// **Seam:** the stock control over a session that writes down.
 library;
 
+import 'dart:async';
+
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
@@ -505,4 +507,86 @@ void main() {
     expect(settings, 1);
     rig.stop();
   });
+
+  group('a field of the host', () {
+    final mine = find.byKey(const ValueKey('mine'));
+
+    testWidgets('is there until it says it has gone', (tester) async {
+      final rig = await pump(
+        tester,
+        transcriptBuilder: (context, skin) => _SlowField(skin: skin),
+      );
+      await rig.lock();
+      rig.session.hear(_words);
+      await rig.run(const Duration(milliseconds: 700));
+      expect(mine, findsOneWidget);
+      rig.session.cancel();
+      // Longer than everything else of the control takes to go.
+      await rig.run(_SlowField.leave - const Duration(milliseconds: 200));
+      expect(mine, findsOneWidget);
+      await rig.run(const Duration(milliseconds: 400));
+      expect(mine, findsNothing);
+      rig.stop();
+    });
+
+    testWidgets('goes with the control when it says nothing', (tester) async {
+      final rig = await pump(
+        tester,
+        transcriptBuilder: (context, skin) =>
+            const SizedBox(key: ValueKey('mine'), height: 40),
+      );
+      await rig.lock();
+      rig.session.hear(_words);
+      await rig.run(const Duration(milliseconds: 700));
+      expect(rig.skin.showsWords, isTrue);
+      rig.session.cancel();
+      await rig.run(const Duration(milliseconds: 20));
+      expect(rig.skin.showsWords, isFalse);
+      await rig.run(const Duration(seconds: 2));
+      expect(mine, findsNothing);
+      rig.stop();
+    });
+  });
+}
+
+/// A field that takes the words away in a time of its own.
+class _SlowField extends StatefulWidget {
+  const _SlowField({required this.skin});
+
+  final ChatRecordSkin skin;
+
+  static const Duration leave = Duration(seconds: 3);
+
+  @override
+  State<_SlowField> createState() => _SlowFieldState();
+}
+
+class _SlowFieldState extends State<_SlowField> {
+  Timer? _leave;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.skin
+      ..holdWords(this)
+      ..transcript.addListener(_onWords);
+  }
+
+  void _onWords() {
+    if (widget.skin.transcript.value != null) return;
+    _leave = Timer(_SlowField.leave, () => widget.skin.releaseWords(this));
+  }
+
+  @override
+  void dispose() {
+    _leave?.cancel();
+    widget.skin
+      ..releaseWords(this)
+      ..transcript.removeListener(_onWords);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      const SizedBox(key: ValueKey('mine'), height: 40);
 }

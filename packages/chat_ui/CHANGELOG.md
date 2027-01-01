@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A host's own field of a recording's words (`ChatRecordButton.transcriptBuilder`) takes the time it wants to leave: it says so with `ChatRecordSkin.holdWords` and `releaseWords`. One that says nothing goes with the words.
+- More of the look is the host's: the actions over that field (`RecordTranscriptSpec.action`), its send button and its notes, and in the speech settings the switch (`SpeechSettingsStyle.toggle`), the gaps of a row and a section, and the privacy text.
 - `ChatRecordController` follows `RecordSession.dictationChanges`: its button dictates as soon as it can.
 - The trim line of a take no longer fails to paint while its place grows.
 - The field of a recording that is written down has every state of its recogniser: a model that arrives or waits to be asked for, nothing said yet, a failure with its reason, the wait for the last words with a skip and a way back. Over it are the language with its menu, the settings (`ChatRecordController.onSpeechSettings`) and a button that sends the words before the pause. What a platform shows is `RecordLiveTextPolicy` in `ChatRecordPolicy.liveText`; the strings are `RecordStrings.speech`.

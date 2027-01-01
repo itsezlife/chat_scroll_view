@@ -191,7 +191,10 @@ final class MediaTranscriptText$Failed extends MediaTranscriptText {
 }
 
 String? _nameIn(MediaStrings strings, TranscribedLanguage? language) =>
-    language == null ? null : strings.languageName?.call(language.tag);
+    switch (language) {
+      TranscribedLanguage(:final tag) => strings.languageName?.call(tag),
+      null => null,
+    };
 
 /// The transcribe button of one item and what it opened: what the layout
 /// and the row read of a transcript.

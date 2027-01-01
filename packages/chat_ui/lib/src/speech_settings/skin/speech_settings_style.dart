@@ -126,6 +126,40 @@ final class SpeechSettingsColors extends Equatable {
   ];
 }
 
+/// The look of a switch of the speech settings.
+@immutable
+final class SpeechSwitchStyle extends Equatable {
+  /// The stock look, each part of which may be another one.
+  const SpeechSwitchStyle({
+    this.width = 40,
+    this.height = 24,
+    this.gap = 3,
+    this.offAlpha = 0.4,
+    this.curve = Curves.easeOut,
+  });
+
+  /// Across.
+  final double width;
+
+  /// Its height; its ends are round.
+  final double height;
+
+  /// Around the knob.
+  final double gap;
+
+  /// How opaque it is while off.
+  final double offAlpha;
+
+  /// How the knob moves.
+  final Curve curve;
+
+  /// The knob's diameter.
+  double get knob => height - gap * 2;
+
+  @override
+  List<Object?> get props => [width, height, gap, offAlpha, curve];
+}
+
 /// The look of the privacy text.
 @immutable
 final class SpeechPrivacyStyle extends Equatable {
@@ -141,6 +175,19 @@ final class SpeechPrivacyStyle extends Equatable {
     this.pointGlyph = 24,
     this.pointGap = 18,
     this.buttonHeight = 48,
+    this.sheetMaxWidth = 630,
+    this.boxMargin = 48,
+    this.pictureGap = 20,
+    this.titleWeight = FontWeight.w700,
+    this.titleGap = 22,
+    this.pointTitleWeight = FontWeight.w600,
+    this.pointTextGap = 3,
+    this.pointTextHeight = 1.35,
+    this.pointGlyphGap = 16,
+    this.buttonGap = 8,
+    this.buttonPadding = 20,
+    this.buttonTextSize = 16,
+    this.buttonWeight = FontWeight.w600,
     this.loop = const Duration(seconds: 7),
     this.opening = const ChromeSheetOpening.slide(
       open: Duration(milliseconds: 350),
@@ -179,6 +226,45 @@ final class SpeechPrivacyStyle extends Equatable {
   /// The button that closes it.
   final double buttonHeight;
 
+  /// The widest the sheet grows, in a compact window.
+  final double sheetMaxWidth;
+
+  /// What is left over and under the box together, in a wider one.
+  final double boxMargin;
+
+  /// Under the picture.
+  final double pictureGap;
+
+  /// The weight of the title.
+  final FontWeight titleWeight;
+
+  /// Under the title.
+  final double titleGap;
+
+  /// The weight of the title of a point.
+  final FontWeight pointTitleWeight;
+
+  /// Between the title of a point and its words.
+  final double pointTextGap;
+
+  /// The line height of the words of a point.
+  final double pointTextHeight;
+
+  /// After the glyph of a point.
+  final double pointGlyphGap;
+
+  /// Over the button.
+  final double buttonGap;
+
+  /// Beside the words of the button.
+  final double buttonPadding;
+
+  /// The words of the button.
+  final double buttonTextSize;
+
+  /// Their weight.
+  final FontWeight buttonWeight;
+
   /// How long the picture takes before it starts again.
   final Duration loop;
 
@@ -200,6 +286,19 @@ final class SpeechPrivacyStyle extends Equatable {
     pointGlyph,
     pointGap,
     buttonHeight,
+    sheetMaxWidth,
+    boxMargin,
+    pictureGap,
+    titleWeight,
+    titleGap,
+    pointTitleWeight,
+    pointTextGap,
+    pointTextHeight,
+    pointGlyphGap,
+    buttonGap,
+    buttonPadding,
+    buttonTextSize,
+    buttonWeight,
     loop,
     opening,
     boxOpening,
@@ -227,6 +326,14 @@ final class SpeechSettingsStyle extends Equatable {
     this.ringStroke = 2.5,
     this.ringGlyph = 14,
     this.sectionGap = 12,
+    this.headingWeight = FontWeight.w600,
+    this.headingTop = 15,
+    this.headingBottom = 8,
+    this.footerTop = 10,
+    this.secondGap = 2,
+    this.trailingGap = 12,
+    this.toggle = const SpeechSwitchStyle(),
+    this.ringRest = 0.3,
     this.change = const Duration(milliseconds: 180),
     this.bringIn = const Duration(milliseconds: 300),
     this.light = const Duration(milliseconds: 1600),
@@ -296,6 +403,30 @@ final class SpeechSettingsStyle extends Equatable {
   /// Between two sections.
   final double sectionGap;
 
+  /// The weight of the words over a section.
+  final FontWeight headingWeight;
+
+  /// Over them.
+  final double headingTop;
+
+  /// Under them.
+  final double headingBottom;
+
+  /// Over the words under a section.
+  final double footerTop;
+
+  /// Over the second line of a row.
+  final double secondGap;
+
+  /// Before what stands at the end of a row.
+  final double trailingGap;
+
+  /// The switch.
+  final SpeechSwitchStyle toggle;
+
+  /// How opaque the rest of a ring is.
+  final double ringRest;
+
   /// How long a mark, a switch and a ring take to change.
   final Duration change;
 
@@ -335,6 +466,14 @@ final class SpeechSettingsStyle extends Equatable {
     double? ringStroke,
     double? ringGlyph,
     double? sectionGap,
+    FontWeight? headingWeight,
+    double? headingTop,
+    double? headingBottom,
+    double? footerTop,
+    double? secondGap,
+    double? trailingGap,
+    SpeechSwitchStyle? toggle,
+    double? ringRest,
     Duration? change,
     Duration? bringIn,
     Duration? light,
@@ -359,6 +498,14 @@ final class SpeechSettingsStyle extends Equatable {
     ringStroke: ringStroke ?? this.ringStroke,
     ringGlyph: ringGlyph ?? this.ringGlyph,
     sectionGap: sectionGap ?? this.sectionGap,
+    headingWeight: headingWeight ?? this.headingWeight,
+    headingTop: headingTop ?? this.headingTop,
+    headingBottom: headingBottom ?? this.headingBottom,
+    footerTop: footerTop ?? this.footerTop,
+    secondGap: secondGap ?? this.secondGap,
+    trailingGap: trailingGap ?? this.trailingGap,
+    toggle: toggle ?? this.toggle,
+    ringRest: ringRest ?? this.ringRest,
     change: change ?? this.change,
     bringIn: bringIn ?? this.bringIn,
     light: light ?? this.light,
@@ -386,6 +533,14 @@ final class SpeechSettingsStyle extends Equatable {
     ringStroke,
     ringGlyph,
     sectionGap,
+    headingWeight,
+    headingTop,
+    headingBottom,
+    footerTop,
+    secondGap,
+    trailingGap,
+    toggle,
+    ringRest,
     change,
     bringIn,
     light,

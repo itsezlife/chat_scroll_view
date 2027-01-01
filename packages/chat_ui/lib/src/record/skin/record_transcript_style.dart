@@ -17,6 +17,94 @@ final class RecordSmoothCurve extends Curve {
   int get hashCode => (RecordSmoothCurve).hashCode;
 }
 
+/// What is in an action over the field of a recording's words: its glyphs, its
+/// words and the room between them.
+@immutable
+final class RecordTranscriptActionLook extends Equatable {
+  /// Creates a look.
+  const RecordTranscriptActionLook({
+    this.inset = 12,
+    this.nameEnd = 16,
+    this.nameGap = 8,
+    this.nameIconSize = 20,
+    this.languageEnd = 11,
+    this.languageGap = 6,
+    this.languageIconSize = 18,
+    this.expandIconSize = 14,
+    this.settingsIconSize = 18.5,
+    this.takeBackIconSize = 18,
+    this.textWeight = FontWeight.w500,
+    this.textScaleMost = 1.3,
+    this.pressAlpha = 0.1,
+    this.enterScale = 0.9,
+    this.sendEnterScale = 0.6,
+  });
+
+  /// Before what it shows.
+  final double inset;
+
+  /// After its words.
+  final double nameEnd;
+
+  /// Between its glyph and its words.
+  final double nameGap;
+
+  /// The glyph beside words.
+  final double nameIconSize;
+
+  /// After what the language's chip shows.
+  final double languageEnd;
+
+  /// Beside the name of the language.
+  final double languageGap;
+
+  /// The glyph of the language.
+  final double languageIconSize;
+
+  /// The arrow that says the chip opens a menu.
+  final double expandIconSize;
+
+  /// The glyph of the settings.
+  final double settingsIconSize;
+
+  /// The glyph of what takes the wait back.
+  final double takeBackIconSize;
+
+  /// The weight of the words.
+  final FontWeight textWeight;
+
+  /// How much larger text may get: an action keeps its height.
+  final double textScaleMost;
+
+  /// How strong a press is.
+  final double pressAlpha;
+
+  /// The scale an action comes from.
+  final double enterScale;
+
+  /// The same for the one that sends the words.
+  final double sendEnterScale;
+
+  @override
+  List<Object?> get props => [
+    inset,
+    nameEnd,
+    nameGap,
+    nameIconSize,
+    languageEnd,
+    languageGap,
+    languageIconSize,
+    expandIconSize,
+    settingsIconSize,
+    takeBackIconSize,
+    textWeight,
+    textScaleMost,
+    pressAlpha,
+    enterScale,
+    sendEnterScale,
+  ];
+}
+
 /// The field over the row that shows the words of a recording as they are
 /// said: its measures and its motion. It is there only where the session
 /// writes them down (`RecordSpeech`).
@@ -79,12 +167,16 @@ final class RecordTranscriptSpec extends Equatable {
     this.scrollEase = const Duration(milliseconds: 120),
     this.edgeFade = 18,
     this.sendEase = const Duration(milliseconds: 60),
+    this.sendFrom = 0.6,
+    this.sendPressAlpha = 0.2,
+    this.enterTip = -0.84,
     this.actionHeight = 36,
     this.actionGap = 8,
     this.actionInset = 2,
     this.actionTextSize = 15,
     this.actionRise = 6,
     this.actionEase = const Duration(milliseconds: 100),
+    this.action = const RecordTranscriptActionLook(),
     this.labelEase = const Duration(milliseconds: 110),
     this.knownEase = const Duration(milliseconds: 90),
     this.detectingAlpha = 0.5,
@@ -92,6 +184,8 @@ final class RecordTranscriptSpec extends Equatable {
     this.glintWidth = 36,
     this.glintAlpha = 0.55,
     this.noteAlpha = 0.58,
+    this.noteInset = 4,
+    this.noteLines = 3,
     this.note = const MotionSpec(
       Duration(milliseconds: 420),
       Curves.easeOutQuint,
@@ -230,6 +324,15 @@ final class RecordTranscriptSpec extends Equatable {
   /// How a button that sends the words comes.
   final Duration sendEase;
 
+  /// The scale that button comes from.
+  final double sendFrom;
+
+  /// How strong a press on it is.
+  final double sendPressAlpha;
+
+  /// Where along its width it comes from: -1 at its start, 1 at its end.
+  final double enterTip;
+
   /// The height of the actions over the field.
   final double actionHeight;
 
@@ -247,6 +350,9 @@ final class RecordTranscriptSpec extends Equatable {
 
   /// How it comes.
   final Duration actionEase;
+
+  /// What is in an action.
+  final RecordTranscriptActionLook action;
 
   /// How the chip takes the width of another language.
   final Duration labelEase;
@@ -268,6 +374,12 @@ final class RecordTranscriptSpec extends Equatable {
 
   /// How much of the words shows that stand for those not heard yet.
   final double noteAlpha;
+
+  /// Before those words, beside [padding].
+  final double noteInset;
+
+  /// How many lines those take that the user has to read.
+  final int noteLines;
 
   /// How those words change.
   final MotionSpec note;
@@ -317,12 +429,16 @@ final class RecordTranscriptSpec extends Equatable {
     Duration? scrollEase,
     double? edgeFade,
     Duration? sendEase,
+    double? sendFrom,
+    double? sendPressAlpha,
+    double? enterTip,
     double? actionHeight,
     double? actionGap,
     double? actionInset,
     double? actionTextSize,
     double? actionRise,
     Duration? actionEase,
+    RecordTranscriptActionLook? action,
     Duration? labelEase,
     Duration? knownEase,
     double? detectingAlpha,
@@ -330,6 +446,8 @@ final class RecordTranscriptSpec extends Equatable {
     double? glintWidth,
     double? glintAlpha,
     double? noteAlpha,
+    double? noteInset,
+    int? noteLines,
     MotionSpec? note,
   }) => RecordTranscriptSpec(
     gap: gap ?? this.gap,
@@ -375,12 +493,16 @@ final class RecordTranscriptSpec extends Equatable {
     scrollEase: scrollEase ?? this.scrollEase,
     edgeFade: edgeFade ?? this.edgeFade,
     sendEase: sendEase ?? this.sendEase,
+    sendFrom: sendFrom ?? this.sendFrom,
+    sendPressAlpha: sendPressAlpha ?? this.sendPressAlpha,
+    enterTip: enterTip ?? this.enterTip,
     actionHeight: actionHeight ?? this.actionHeight,
     actionGap: actionGap ?? this.actionGap,
     actionInset: actionInset ?? this.actionInset,
     actionTextSize: actionTextSize ?? this.actionTextSize,
     actionRise: actionRise ?? this.actionRise,
     actionEase: actionEase ?? this.actionEase,
+    action: action ?? this.action,
     labelEase: labelEase ?? this.labelEase,
     knownEase: knownEase ?? this.knownEase,
     detectingAlpha: detectingAlpha ?? this.detectingAlpha,
@@ -388,6 +510,8 @@ final class RecordTranscriptSpec extends Equatable {
     glintWidth: glintWidth ?? this.glintWidth,
     glintAlpha: glintAlpha ?? this.glintAlpha,
     noteAlpha: noteAlpha ?? this.noteAlpha,
+    noteInset: noteInset ?? this.noteInset,
+    noteLines: noteLines ?? this.noteLines,
     note: note ?? this.note,
   );
 
@@ -436,12 +560,16 @@ final class RecordTranscriptSpec extends Equatable {
     scrollEase,
     edgeFade,
     sendEase,
+    sendFrom,
+    sendPressAlpha,
+    enterTip,
     actionHeight,
     actionGap,
     actionInset,
     actionTextSize,
     actionRise,
     actionEase,
+    action,
     labelEase,
     knownEase,
     detectingAlpha,
@@ -449,6 +577,8 @@ final class RecordTranscriptSpec extends Equatable {
     glintWidth,
     glintAlpha,
     noteAlpha,
+    noteInset,
+    noteLines,
     note,
   ];
 }

@@ -1,4 +1,5 @@
 import 'package:chat_ui/src/speech_settings/skin/speech_settings_slots.dart';
+import 'package:chat_ui/src/speech_settings/skin/speech_settings_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -88,7 +89,7 @@ class SpeechSettingsTile extends StatelessWidget {
                   ),
                   if (second case final second?)
                     Padding(
-                      padding: const EdgeInsets.only(top: 2),
+                      padding: EdgeInsets.only(top: style.secondGap),
                       child: DefaultTextStyle(
                         style: secondStyleOf(context, view),
                         child: second,
@@ -98,7 +99,7 @@ class SpeechSettingsTile extends StatelessWidget {
               ),
             ),
             if (trailing case final trailing?) ...[
-              const SizedBox(width: 12),
+              SizedBox(width: style.trailingGap),
               trailing,
             ],
           ],
@@ -158,9 +159,9 @@ class SpeechSettingsSection extends StatelessWidget {
                   Padding(
                     padding: EdgeInsets.fromLTRB(
                       style.inset,
-                      15,
+                      style.headingTop,
                       style.inset,
-                      8,
+                      style.headingBottom,
                     ),
                     child: Semantics(
                       header: true,
@@ -168,7 +169,7 @@ class SpeechSettingsSection extends StatelessWidget {
                         title,
                         style: ChromeTypography.of(context).copyWith(
                           fontSize: style.headingSize,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: style.headingWeight,
                           color: colors.heading,
                         ),
                       ),
@@ -180,7 +181,12 @@ class SpeechSettingsSection extends StatelessWidget {
           ),
           if (footer case final footer?)
             Padding(
-              padding: EdgeInsets.fromLTRB(style.inset, 10, style.inset, 0),
+              padding: EdgeInsets.fromLTRB(
+                style.inset,
+                style.footerTop,
+                style.inset,
+                0,
+              ),
               child: Text(
                 footer,
                 style: SpeechSettingsTile.secondStyleOf(context, view),
@@ -374,26 +380,25 @@ class SpeechSwitch extends StatelessWidget {
   /// Whether it is on.
   final bool isOn;
 
-  static const double _width = 40;
-  static const double _height = 24;
-  static const double _gap = 3;
-
   @override
   Widget build(BuildContext context) {
-    final colors = view.colors;
+    final SpeechSettingsView(:colors, style: SpeechSettingsStyle(:toggle)) =
+        view;
     final change = ChromeMotionScope.of(context).speed.scale(view.style.change);
     return AnimatedContainer(
       duration: change,
-      width: _width,
-      height: _height,
-      padding: const EdgeInsets.all(_gap),
+      width: toggle.width,
+      height: toggle.height,
+      padding: EdgeInsets.all(toggle.gap),
       decoration: BoxDecoration(
-        color: isOn ? colors.accent : colors.idle.withValues(alpha: 0.4),
-        borderRadius: const BorderRadius.all(Radius.circular(_height / 2)),
+        color: isOn
+            ? colors.accent
+            : colors.idle.withValues(alpha: toggle.offAlpha),
+        borderRadius: BorderRadius.circular(toggle.height / 2),
       ),
       child: AnimatedAlign(
         duration: change,
-        curve: Curves.easeOut,
+        curve: toggle.curve,
         alignment: isOn
             ? AlignmentDirectional.centerEnd
             : AlignmentDirectional.centerStart,
@@ -402,7 +407,7 @@ class SpeechSwitch extends StatelessWidget {
             color: isOn ? colors.onAccent : colors.card,
             shape: BoxShape.circle,
           ),
-          child: const SizedBox.square(dimension: _height - _gap * 2),
+          child: SizedBox.square(dimension: toggle.knob),
         ),
       ),
     );
