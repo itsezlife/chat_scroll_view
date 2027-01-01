@@ -78,28 +78,28 @@ dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/http_bytes_cache
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   mpx:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   mpx_core:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_core
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   mpx_capture:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_capture
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   # The short sounds and haptics behind the chrome's cue door.
   mpx_cues:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_cues
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   # Every page closes by a drag from any point of it; the swipe region yields
   # to a pager or a list under the finger that can still scroll the drag's way.
   dismissible_page:
@@ -111,40 +111,40 @@ dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_editor
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   mpx_library:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_library
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   mpx_lottie:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_lottie
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   # Finds the objects of a photo for the sticker demo's cutout, with the
   # system's own models; where it has none the user cuts by hand.
   mpx_segmentation:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_segmentation
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   # SVG as a media kind (vector images, and SVG handed as a plain image).
   mpx_svg:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_svg
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   mpx_opus:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_opus
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   mpx_player:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_player
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   # Speech written down on the device: the engine, its models and the recogniser
   # of finished recordings. Its native library comes with a build hook; without
   # it the app builds and runs, and the recogniser says that it is not there.
@@ -152,29 +152,29 @@ dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_speech
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   # The engine's own word on whether it is there, and of which version.
   tinyasr:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/tinyasr
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   # The transfer engine the outbox's publish jobs run in.
   mpx_transfer:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_transfer
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   mpx_ui:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_ui
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   mpx_video_decoder:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_video_decoder
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   panel_catalog:
     path: ../packages/panel_catalog
   panel_pages:

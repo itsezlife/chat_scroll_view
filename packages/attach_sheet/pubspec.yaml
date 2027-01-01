@@ -32,33 +32,33 @@ dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_capture
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   mpx_core:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_core
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   # The photo editor an item opens in, its results and their files (ADR 060).
   mpx_editor:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_editor
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   mpx_library:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_library
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   mpx_player:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_player
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   mpx_ui:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_ui
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
   # The page's fling, run by the sheet between its rest and its top.
   viewport_scroll:
     path: ../viewport_scroll
@@ -77,4 +77,4 @@ dev_dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/http_bytes_cache
-      ref: b88425ceb3ffbf6740a1dfecbb2e4b51a764c91a
+      ref: acce7a370c8c8706ef941f1f6e5e8b05c7c3d8ec
