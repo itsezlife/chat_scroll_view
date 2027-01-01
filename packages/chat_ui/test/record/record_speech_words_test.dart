@@ -14,7 +14,7 @@ void main() {
   final strings = ChromeStringsPresets.english;
   final words = RecordSpeechWords(
     record: strings.record!,
-    media: strings.media!,
+    media: strings.media,
   );
   final speech = strings.record!.speech!;
 
@@ -48,7 +48,7 @@ void main() {
     final russian = ChromeStringsPresets.russian;
     final words = RecordSpeechWords(
       record: russian.record!,
-      media: russian.media!,
+      media: russian.media,
     );
     expect(words.nameOf(german), 'немецкий');
     expect(words.titleOf(german), 'Немецкий');

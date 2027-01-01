@@ -400,7 +400,7 @@ class _ChatRecordTranscriptState extends State<ChatRecordTranscript>
           ),
         PositionedDirectional(
           end: _spec.sendInset,
-          bottom: _spec.sendInset,
+          top: _spec.sendInset,
           child: _send(context, tokens),
         ),
       ],
@@ -449,14 +449,20 @@ class _ChatRecordTranscriptState extends State<ChatRecordTranscript>
         ),
       );
     }
-    return ChromeRollingText(
-      text: text,
-      style: style,
-      motion: ChromeRollingMotion(_spec.note),
-      // Of a download only the numbers change.
-      split: ChromeRollingSplit.words,
-      restart: true,
-      animate: !_speed.isInstant,
+    // The numbers of a download are at its end: it gets smaller rather than
+    // lose them.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: ChromeRollingText(
+        text: text,
+        style: style,
+        motion: ChromeRollingMotion(_spec.note),
+        // Of a download only the numbers change.
+        split: ChromeRollingSplit.words,
+        restart: true,
+        animate: !_speed.isInstant,
+      ),
     );
   }
 

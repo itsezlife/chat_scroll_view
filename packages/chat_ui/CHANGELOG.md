@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The field of a recording that is written down has every state of its recogniser: a model that arrives or waits to be asked for, nothing said yet, a failure with its reason, the wait for the last words with a skip and a way back. Over it are the language with its menu, the settings (`ChatRecordController.onSpeechSettings`) and a button that sends the words before the pause. What a platform shows is `RecordLiveTextPolicy` in `ChatRecordPolicy.liveText`; the strings are `RecordStrings.speech`.
+- New words come in without moving the others, the field grows and scrolls with them (`RecordFieldMotion`). `RecordSpeechWords` says why nothing was written down. `ChatRecordController` has `pickLanguage`, `skipLastWords`, `takeTextBack` and `openSpeechSettings`, and `sendText` also works while it records.
 - The text of a voice message or a round video is written on the device, by a server, or by both: `ClipTranscription` is a `Transcription` over `ClipRecogniser`s of `mpx_core`, with `TranscriptionRoutePolicy` for which of them hears a recording (the device alone by default, a secret chat never on a server) and `TranscriptStore` for what the host keeps. `FakeTranscriptStore` and `TranscriptStoreContract` are in `testing.dart`.
 - Changing the camera of a round video is lighter: the last picture of the old camera is blurred once and stays until the new one is there. A `ChatRecordRound.pictureBuilder` of the host's is a still under that cover.
 - A photo or a video opened once leaves its row and comes back smoothly: its cover fades itself (`MediaCoverFade`) instead of a layer as large as the screen; a cover of the host's own is faded as before. Hidden thumbs in the chat list are blurred once.

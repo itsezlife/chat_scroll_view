@@ -6,6 +6,12 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a recording that is written down)
+
+- `RecordStrings.speech` (`RecordSpeechStrings`): what its field says in place
+  of the words, and its actions. Without it the field has no actions.
+- `ChromeIconId.language`, a globe.
+
 ### Added (transcripts made on the device)
 
 - `MediaStrings.transcriptDownloading`, `transcriptModelMissing`,

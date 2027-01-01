@@ -138,6 +138,29 @@ void main() {
     });
   });
 
+  testWidgets('a long note gets smaller and keeps its end', (tester) async {
+    final rig = await pump(tester);
+    await rig.lock();
+    await stage(
+      rig,
+      const LiveSpeechStage.downloading(
+        SpeechDownload(received: 12000000, total: 30000000),
+      ),
+    );
+    final note = find.descendant(
+      of: box,
+      matching: find.byType(ChromeRollingText),
+    );
+    expect(
+      tester.getSize(note).width,
+      greaterThan(tester.getSize(box).width),
+      reason: 'laid out whole',
+    );
+    final shown = tester.getRect(note);
+    expect(shown.right, lessThanOrEqualTo(tester.getRect(box).right));
+    rig.stop();
+  });
+
   testWidgets('a recogniser that gives up takes only its field away: the '
       'recording goes on, waits and is sent', (tester) async {
     final rig = await pump(tester, policy: ChatRecordPolicy.ios);
