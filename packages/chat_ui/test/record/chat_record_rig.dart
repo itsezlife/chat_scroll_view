@@ -25,6 +25,7 @@ final class ChatRecordRig {
     this.speech,
     RecordSpeechPolicy speechPolicy = RecordSpeechPolicy.android,
     Duration minimum = Duration.zero,
+    this.onSpeechSettings,
   }) : policy = policy.copyWith(
          moments: {
            for (final cue in RecordCue.values) cue: ChromeMoment(cue.name),
@@ -64,6 +65,7 @@ final class ChatRecordRig {
   final Set<RecordKind> kinds;
   final ChatRecordSendRule? maySend;
   final RecordSpeech? speech;
+  final VoidCallback? onSpeechSettings;
   final FakeChatCapabilitiesSource capabilities;
   final RecordingCapabilityFeedback feedback = RecordingCapabilityFeedback();
   final RecordingChromeCueSink sink = RecordingChromeCueSink();
@@ -107,6 +109,7 @@ final class ChatRecordRig {
       maySend: maySend,
       onActivity: activity.add,
       onRefused: refusals.add,
+      onSpeechSettings: onSpeechSettings,
       confirm: (question) {
         questions.add(question);
         return switch (answer) {

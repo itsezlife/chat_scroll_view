@@ -2,6 +2,21 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/widgets.dart';
 
+/// A curve that starts and ends at rest, the same both ways.
+final class RecordSmoothCurve extends Curve {
+  /// Creates the curve.
+  const RecordSmoothCurve();
+
+  @override
+  double transformInternal(double t) => t * t * (3 - 2 * t);
+
+  @override
+  bool operator ==(Object other) => other is RecordSmoothCurve;
+
+  @override
+  int get hashCode => (RecordSmoothCurve).hashCode;
+}
+
 /// The field over the row that shows the words of a recording as they are
 /// said: its measures and its motion. It is there only where the session
 /// writes them down (`RecordSpeech`).
@@ -21,17 +36,18 @@ final class RecordTranscriptSpec extends Equatable {
     this.sendGap = 8,
     this.sendIconSize = 24,
     this.sendIcon = ChromeIconId.send,
+    this.sendTextIcon = ChromeIconId.send,
     this.markAlpha = 0.16,
     this.markRadius = 5,
     this.glowAlpha = 0.35,
     this.glowBlur = 9,
     this.enter = const MotionSpec(
       Duration(milliseconds: 300),
-      Curves.easeInOut,
+      RecordSmoothCurve(),
     ),
     this.leave = const MotionSpec(
       Duration(milliseconds: 260),
-      Curves.easeInOut,
+      RecordSmoothCurve(),
     ),
     this.rise = 10,
     this.enterScale = 0.94,
@@ -46,6 +62,40 @@ final class RecordTranscriptSpec extends Equatable {
     this.wordSettles = const Duration(milliseconds: 1500),
     this.wordStagger = const Duration(milliseconds: 40),
     this.caretPeriod = const Duration(milliseconds: 1060),
+    this.markEase = const Duration(milliseconds: 100),
+    this.leaveWidth = 0.92,
+    this.leaveHeight = 0.35,
+    this.heightHolds = const Duration(milliseconds: 34),
+    this.wordRevised = 0.8,
+    this.wordStaggerMost = 5,
+    this.wordsChange = const Duration(milliseconds: 220),
+    this.wordGlow = 7,
+    this.wordGlowAlpha = 0.55,
+    this.stands = const Duration(milliseconds: 320),
+    this.resumes = const Duration(milliseconds: 200),
+    this.listenEase = const Duration(milliseconds: 140),
+    this.levelRise = const Duration(milliseconds: 120),
+    this.levelFall = const Duration(milliseconds: 400),
+    this.scrollEase = const Duration(milliseconds: 120),
+    this.edgeFade = 18,
+    this.sendEase = const Duration(milliseconds: 60),
+    this.actionHeight = 36,
+    this.actionGap = 8,
+    this.actionInset = 2,
+    this.actionTextSize = 15,
+    this.actionRise = 6,
+    this.actionEase = const Duration(milliseconds: 100),
+    this.labelEase = const Duration(milliseconds: 110),
+    this.knownEase = const Duration(milliseconds: 90),
+    this.detectingAlpha = 0.5,
+    this.glint = const Duration(milliseconds: 1100),
+    this.glintWidth = 36,
+    this.glintAlpha = 0.55,
+    this.noteAlpha = 0.58,
+    this.note = const MotionSpec(
+      Duration(milliseconds: 420),
+      Curves.easeOutQuint,
+    ),
   });
 
   /// Between the field and the row.
@@ -83,6 +133,9 @@ final class RecordTranscriptSpec extends Equatable {
 
   /// Its glyph.
   final ChromeIconId sendIcon;
+
+  /// The icon of the action that sends the words at once.
+  final ChromeIconId sendTextIcon;
 
   /// How strong the mark behind words is that a trim takes away.
   final double markAlpha;
@@ -124,6 +177,101 @@ final class RecordTranscriptSpec extends Equatable {
   /// How long the caret takes to go and come again.
   final Duration caretPeriod;
 
+  /// How the marks come and go: two thirds of the way in this time.
+  final Duration markEase;
+
+  /// The width it goes to.
+  final double leaveWidth;
+
+  /// The height it goes to: it folds down into the row.
+  final double leaveHeight;
+
+  /// How long a new height has to last before the field takes it: a text that
+  /// wraps anew and back moves nothing.
+  final Duration heightHolds;
+
+  /// How much of a word shows that is there and is heard anew.
+  final double wordRevised;
+
+  /// After how many words of one change the rest come together.
+  final int wordStaggerMost;
+
+  /// How long a text takes that goes for another one.
+  final Duration wordsChange;
+
+  /// How soft the light of a new word is on a dark field.
+  final double wordGlow;
+
+  /// How strong that light is at first.
+  final double wordGlowAlpha;
+
+  /// How long the field takes to stand still once it is paused.
+  final Duration stands;
+
+  /// How long it takes to listen again.
+  final Duration resumes;
+
+  /// How its light and its caret follow: two thirds of the way in this time, as
+  /// for every ease here.
+  final Duration listenEase;
+
+  /// How its light follows a louder voice.
+  final Duration levelRise;
+
+  /// How its light follows a quieter one.
+  final Duration levelFall;
+
+  /// How the words go up for a new line once the field is full.
+  final Duration scrollEase;
+
+  /// How far the words fade at an edge with more behind it.
+  final double edgeFade;
+
+  /// How a button that sends the words comes.
+  final Duration sendEase;
+
+  /// The height of the actions over the field.
+  final double actionHeight;
+
+  /// Between the field and its actions, and between two of them.
+  final double actionGap;
+
+  /// How far inside the field the first of them starts.
+  final double actionInset;
+
+  /// The size of their words.
+  final double actionTextSize;
+
+  /// How far under its place an action comes from.
+  final double actionRise;
+
+  /// How it comes.
+  final Duration actionEase;
+
+  /// How the chip takes the width of another language.
+  final Duration labelEase;
+
+  /// How a language comes in place of none.
+  final Duration knownEase;
+
+  /// How much of the words shows that stand for a language not heard yet.
+  final double detectingAlpha;
+
+  /// How long a glint takes over those words; it rests as long.
+  final Duration glint;
+
+  /// How wide it is.
+  final double glintWidth;
+
+  /// How strong it is.
+  final double glintAlpha;
+
+  /// How much of the words shows that stand for those not heard yet.
+  final double noteAlpha;
+
+  /// How those words change.
+  final MotionSpec note;
+
   /// A copy with the given values replaced.
   RecordTranscriptSpec copyWith({
     double? gap,
@@ -138,6 +286,7 @@ final class RecordTranscriptSpec extends Equatable {
     double? sendGap,
     double? sendIconSize,
     ChromeIconId? sendIcon,
+    ChromeIconId? sendTextIcon,
     double? markAlpha,
     double? markRadius,
     double? glowAlpha,
@@ -151,6 +300,37 @@ final class RecordTranscriptSpec extends Equatable {
     Duration? wordSettles,
     Duration? wordStagger,
     Duration? caretPeriod,
+    Duration? markEase,
+    double? leaveWidth,
+    double? leaveHeight,
+    Duration? heightHolds,
+    double? wordRevised,
+    int? wordStaggerMost,
+    Duration? wordsChange,
+    double? wordGlow,
+    double? wordGlowAlpha,
+    Duration? stands,
+    Duration? resumes,
+    Duration? listenEase,
+    Duration? levelRise,
+    Duration? levelFall,
+    Duration? scrollEase,
+    double? edgeFade,
+    Duration? sendEase,
+    double? actionHeight,
+    double? actionGap,
+    double? actionInset,
+    double? actionTextSize,
+    double? actionRise,
+    Duration? actionEase,
+    Duration? labelEase,
+    Duration? knownEase,
+    double? detectingAlpha,
+    Duration? glint,
+    double? glintWidth,
+    double? glintAlpha,
+    double? noteAlpha,
+    MotionSpec? note,
   }) => RecordTranscriptSpec(
     gap: gap ?? this.gap,
     lockGap: lockGap ?? this.lockGap,
@@ -164,6 +344,7 @@ final class RecordTranscriptSpec extends Equatable {
     sendGap: sendGap ?? this.sendGap,
     sendIconSize: sendIconSize ?? this.sendIconSize,
     sendIcon: sendIcon ?? this.sendIcon,
+    sendTextIcon: sendTextIcon ?? this.sendTextIcon,
     markAlpha: markAlpha ?? this.markAlpha,
     markRadius: markRadius ?? this.markRadius,
     glowAlpha: glowAlpha ?? this.glowAlpha,
@@ -177,6 +358,37 @@ final class RecordTranscriptSpec extends Equatable {
     wordSettles: wordSettles ?? this.wordSettles,
     wordStagger: wordStagger ?? this.wordStagger,
     caretPeriod: caretPeriod ?? this.caretPeriod,
+    markEase: markEase ?? this.markEase,
+    leaveWidth: leaveWidth ?? this.leaveWidth,
+    leaveHeight: leaveHeight ?? this.leaveHeight,
+    heightHolds: heightHolds ?? this.heightHolds,
+    wordRevised: wordRevised ?? this.wordRevised,
+    wordStaggerMost: wordStaggerMost ?? this.wordStaggerMost,
+    wordsChange: wordsChange ?? this.wordsChange,
+    wordGlow: wordGlow ?? this.wordGlow,
+    wordGlowAlpha: wordGlowAlpha ?? this.wordGlowAlpha,
+    stands: stands ?? this.stands,
+    resumes: resumes ?? this.resumes,
+    listenEase: listenEase ?? this.listenEase,
+    levelRise: levelRise ?? this.levelRise,
+    levelFall: levelFall ?? this.levelFall,
+    scrollEase: scrollEase ?? this.scrollEase,
+    edgeFade: edgeFade ?? this.edgeFade,
+    sendEase: sendEase ?? this.sendEase,
+    actionHeight: actionHeight ?? this.actionHeight,
+    actionGap: actionGap ?? this.actionGap,
+    actionInset: actionInset ?? this.actionInset,
+    actionTextSize: actionTextSize ?? this.actionTextSize,
+    actionRise: actionRise ?? this.actionRise,
+    actionEase: actionEase ?? this.actionEase,
+    labelEase: labelEase ?? this.labelEase,
+    knownEase: knownEase ?? this.knownEase,
+    detectingAlpha: detectingAlpha ?? this.detectingAlpha,
+    glint: glint ?? this.glint,
+    glintWidth: glintWidth ?? this.glintWidth,
+    glintAlpha: glintAlpha ?? this.glintAlpha,
+    noteAlpha: noteAlpha ?? this.noteAlpha,
+    note: note ?? this.note,
   );
 
   @override
@@ -193,6 +405,7 @@ final class RecordTranscriptSpec extends Equatable {
     sendGap,
     sendIconSize,
     sendIcon,
+    sendTextIcon,
     markAlpha,
     markRadius,
     glowAlpha,
@@ -206,5 +419,36 @@ final class RecordTranscriptSpec extends Equatable {
     wordSettles,
     wordStagger,
     caretPeriod,
+    markEase,
+    leaveWidth,
+    leaveHeight,
+    heightHolds,
+    wordRevised,
+    wordStaggerMost,
+    wordsChange,
+    wordGlow,
+    wordGlowAlpha,
+    stands,
+    resumes,
+    listenEase,
+    levelRise,
+    levelFall,
+    scrollEase,
+    edgeFade,
+    sendEase,
+    actionHeight,
+    actionGap,
+    actionInset,
+    actionTextSize,
+    actionRise,
+    actionEase,
+    labelEase,
+    knownEase,
+    detectingAlpha,
+    glint,
+    glintWidth,
+    glintAlpha,
+    noteAlpha,
+    note,
   ];
 }

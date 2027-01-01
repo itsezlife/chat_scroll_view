@@ -60,7 +60,14 @@ final class SkinRig {
     Future<bool> Function(ChatRecordQuestion question)? confirm,
     FakeRecordTakeStore? store,
     RecordSpeech? speech,
+    VoidCallback? onSpeechSettings,
+    ChatRecordPartBuilder? transcriptBuilder,
+    double textScale = 1,
   }) async {
+    if (textScale != 1) {
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    }
     tester.view
       ..physicalSize = size * pixelRatio
       ..devicePixelRatio = pixelRatio;
@@ -92,6 +99,7 @@ final class SkinRig {
       ownerKey: 'chat',
       policy: policy,
       confirm: confirm ?? (question) async => true,
+      onSpeechSettings: onSpeechSettings,
       clock: () => tester.binding.clock.now().difference(start),
     );
     skin = ChatRecordSkin(
@@ -195,6 +203,7 @@ final class SkinRig {
                                           circleBuilder: circleBuilder,
                                           lockBuilder: lockBuilder,
                                           leaveBuilder: leaveBuilder,
+                                          transcriptBuilder: transcriptBuilder,
                                           dropBuilder: dropBuilder,
                                           flightBuilder: flightBuilder,
                                           onceBuilder: onceBuilder,

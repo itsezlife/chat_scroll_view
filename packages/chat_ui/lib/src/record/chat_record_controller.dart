@@ -127,7 +127,8 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
   /// settled. [onActivity] hears what the user records, as often as the level
   /// changes, and null when they stopped: a throttle of the presence brings
   /// it to its cadence. [onRefused] hears why a recording did not start or go
-  /// on, for the topmost surface.
+  /// on, for the topmost surface. [onSpeechSettings] opens the host's settings
+  /// of speech; without it they are not offered.
   ///
   /// [hintsShown] tells how often a hint was shown before and [onHintShown]
   /// hears the count to keep from now on: the host stores it, so that a hint
@@ -148,6 +149,7 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
     ChatRecordSendRule? maySend,
     ValueChanged<SendActionKind?>? onActivity,
     ValueChanged<RecordRefusal>? onRefused,
+    this.onSpeechSettings,
     int Function(RecordHint hint)? hintsShown,
     void Function(RecordHint hint, int times)? onHintShown,
     DateTime Function()? now,
@@ -181,6 +183,9 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
 
   /// What may be recorded here.
   final Set<RecordKind> kinds;
+
+  /// Opens the settings of speech; null where the host has none.
+  final VoidCallback? onSpeechSettings;
 
   /// How the control is laid out; the skin sets it.
   ChatRecordLayout layout = const ChatRecordLayout();
@@ -245,6 +250,14 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
 
   /// Whether a question is open.
   bool _$asking = false;
+
+  /// Whether the take the recording under way becomes is sent as its words.
+  bool _$sendsWords = false;
+
+  /// The settings of speech, on their way to be opened, and when they were
+  /// asked for.
+  Timer? _$settings;
+  Duration? _settingsAt;
 
   // --- State -----------------------------------------------------------------
 
@@ -400,6 +413,7 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
         _$locksAtStart = false;
         _$ending = null;
     }
+    _followWords(phase);
     final isIdle = phase is RecordPhase$Idle;
     // One long enough finishes or waits before the session is idle again.
     final wasTooShort = isIdle && _$ends;
@@ -540,6 +554,7 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
     if (_$disposed) return;
     leave(mayAsk: false);
     _$disposed = true;
+    _$settings?.cancel();
     _endPress();
     _session.phase.removeListener(_onPhase);
     unawaited(_$cues.cancel());
@@ -829,16 +844,115 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
     }
   }
 
-  /// The words of the take that waits were chosen in place of its voice: they
-  /// go to the host's `RecordTextSink`, and the take is over once they are
-  /// taken. Without words nothing happens, and a burst of taps sends once.
+  // --- The words -------------------------------------------------------------
+
+  /// The words were chosen in place of the voice: they go to the host's
+  /// `RecordTextSink`, and the take is over once they are taken.
+  ///
+  /// A take that waits is sent so at once. A recording under way is stopped
+  /// first, where `RecordLiveTextPolicy.sendsWhileListening` allows it; what
+  /// does not go stays, a take in its preview. Without words nothing happens,
+  /// and a burst of taps sends once.
   void sendText() {
-    if (_$disposed || _$asking) return;
-    if (value.phase case RecordPhase$Preview(
-      :final take,
-    ) when !(take.keptTranscript?.isEmpty ?? true)) {
-      _carryOut(const [RecordIntent.sendText()]);
+    if (!_ownsSession || _$asking || _$sendsWords) return;
+    switch (_session.phase.value) {
+      case RecordPhase$Preview(:final take)
+          when !(take.keptTranscript?.isEmpty ?? true):
+        _carryOut(const [RecordIntent.sendText()]);
+      case RecordPhase$RecordingLocked(
+            recording: LiveRecording(:final transcript?),
+          )
+          when policy.liveText.sendsWhileListening && !transcript.isEmpty:
+        _$sendsWords = true;
+        _carryOut(const [RecordIntent.stopToPreview()]);
+      case RecordPhase():
+        break;
     }
+  }
+
+  /// A recording whose words were sent became a take, or did not.
+  void _followWords(RecordPhase phase) {
+    if (!_$sendsWords) return;
+    switch (phase) {
+      case RecordPhase$RecordingLocked() || RecordPhase$Paused() when _isMine:
+        // It still stops.
+        break;
+      case RecordPhase$Preview() when _isMine:
+        _$sendsWords = false;
+        // After whatever the session is in the middle of.
+        scheduleMicrotask(sendText);
+      case RecordPhase():
+        _$sendsWords = false;
+    }
+  }
+
+  /// What is said is in [language], null to tell it from the sound. What was
+  /// written since the sound began is written anew, and a model that is
+  /// missing is fetched. Without a text that is being written nothing happens,
+  /// nor for a second tap on the same one.
+  void pickLanguage(SpokenLanguage? language) {
+    if (!_ownsSession) return;
+    final speech = switch (_session.phase.value) {
+      RecordPhase$RecordingLocked(:final recording) ||
+      RecordPhase$Paused(:final recording) => recording.speech,
+      RecordPhase$DictatingHeld(:final dictation) ||
+      RecordPhase$DictatingLocked(:final dictation) ||
+      RecordPhase$DictationPaused(:final dictation) => dictation.speech,
+      RecordPhase$Preview(:final speech) ||
+      RecordPhase$Finishing(:final speech) => speech,
+      RecordPhase() => null,
+    };
+    if (speech == null || speech.stage.isOver) return;
+    final isPicked =
+        speech.isLanguagePicked == (language != null) &&
+        (language == null || speech.language == language);
+    // The one whose model waits is picked again to ask for it.
+    final asksForModel = switch (speech.stage) {
+      LiveSpeechStage$NeedsModel(language: final missing) =>
+        missing == language,
+      LiveSpeechStage() => false,
+    };
+    if (isPicked && !asksForModel) return;
+    _session.pickLanguage(language);
+  }
+
+  /// Goes on with the text that ends without waiting for its last words.
+  void skipLastWords() {
+    if (_waitsForWords) _carryOut(const [RecordIntent.skipLastWords()]);
+  }
+
+  /// Takes the text that waits for its last words back: a take is in its
+  /// preview again, a dictation is gone.
+  void takeTextBack() {
+    if (_waitsForWords) _carryOut(const [RecordIntent.cancel()]);
+  }
+
+  bool get _waitsForWords =>
+      _ownsSession &&
+      switch (_session.phase.value) {
+        RecordPhase$Finishing(:final speech) => speech != null,
+        RecordPhase() => false,
+      };
+
+  /// Opens the settings of speech ([onSpeechSettings]), once however often it
+  /// is tapped. What is recorded is paused first, and they open
+  /// `RecordLiveTextPolicy.settingsAfter` later.
+  void openSpeechSettings() {
+    final open = onSpeechSettings;
+    if (_$disposed || open == null) return;
+    final now = _clock();
+    final guard = policy.liveText.settingsAfter + policy.sendGuard;
+    if (_settingsAt case final last? when now - last < guard) return;
+    _settingsAt = now;
+    final pauses = switch (_session.phase.value) {
+      RecordPhase$RecordingLocked() || RecordPhase$DictatingLocked() => _isMine,
+      RecordPhase() => false,
+    };
+    if (pauses) tap(RecordButton.pause);
+    _$settings = Timer(
+      pauses ? policy.liveText.settingsAfter : Duration.zero,
+      open,
+    );
   }
 
   /// Another button of the control was tapped: cancel, or pause, which goes
