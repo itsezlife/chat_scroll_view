@@ -226,7 +226,9 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
 
   void _tellTranscript() => _transcript.value = RecordTranscript.of(
     record.value.phase,
+    policy: record.policy.liveText,
     trimming: _trimming,
+    hasSettings: record.onSpeechSettings != null,
   );
 
   // --- The flight ------------------------------------------------------------
@@ -1017,6 +1019,9 @@ final class ChatRecordSkin extends ChangeNotifier implements RecordFlyer {
         _show(state, recording, isLocked: true);
       case RecordPhase$Paused(:final recording):
         _show(state, recording, isLocked: true, isPaused: true);
+      case RecordPhase$Finishing(speech: _?) when _waitsAt != null:
+        // The take stays until its last words are there: it may be taken back.
+        break;
       case RecordPhase$Finishing():
         if (_waitsAt != null) {
           _leavePreview(RecordLeaving.sent);

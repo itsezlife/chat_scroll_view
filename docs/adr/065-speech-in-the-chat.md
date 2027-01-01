@@ -8,9 +8,9 @@ which a host swaps for another.
 
 **Status**: Proposed (2027-01-01, decided with the maintainer in the speech
 map). Built: the seam, its row, the ready implementation and its route, the
-settings rows and the privacy text, and the example over them, run on macOS with
-the real models. Not built: live text on every platform. No part was checked on
-a phone.  
+settings rows and the privacy text, the field of live text, and the example over
+them but for live text, run on macOS with the real models. Not built: live text
+in the example. No part was checked on a phone.  
 **Date**: 2027-01-01  
 **Amends**: [ADR 063](063-audio-in-the-chat.md) (its transcription rows)  
 **Relates to**: [ADR 020](020-package-topology.md) (no new edge between
@@ -27,7 +27,7 @@ Notes: the reference survey and the decision tickets are in
 | Ready implementation | `ClipTranscription` in `chat_ui`, without widgets, over `ClipRecogniser` of `mpx_core`: routes, access, kept texts. The host gives the recognisers, a store and the recording of an item. |
 | Route | `TranscriptionRoutePolicy`, an ordered list of places. The device alone by default; a server only where the host puts it in the list. A secret chat never leaves the device. Nothing moves after a failure. |
 | Kept text | By content key, with its language, where it was written and by what. It is used whoever wrote it, also after the policy changed. |
-| Live text | On in every platform's preset. Behaviour per platform, one look for now, styled by the host. (Not built here.) |
+| Live text | On in every platform's preset. Behaviour per platform, one look for now, styled by the host. |
 | Settings | Rows and the privacy sheet are parts of `chat_ui` over an interface of `mpx_core`. The sheet informs; it is no consent. |
 | Dependency | `chat_ui` never depends on the recogniser's package: a host without speech bundles no native library. |
 | Cache and sync | Unchanged: a transcript is the host's, outside the message. |
@@ -86,6 +86,38 @@ every platform. The Android reference shows no failure; that silence is a
 look's flag (`MediaTranscriptLook.showsFailure`). A transcript that needs a
 model the user has to fetch calls `MediaTranscripts.onModelMissing`, for the
 host to open its settings there.
+
+## Live text as built
+
+`RecordTranscript.of` turns the phase of a recording or a dictation into what
+its field shows: words or a note in their place, and the actions over it.
+`RecordLiveTextPolicy` has what differs by platform, and is a part of
+`ChatRecordPolicy`.
+
+| | Android | iOS | Desktop | Web |
+| --- | --- | --- | --- | --- |
+| A model that downloads | megabytes | percent | no field until a word | megabytes |
+| The language | a chip, with the choice of none | a hold on the field | a chip | a chip |
+| Settings of speech | yes | no | yes | yes |
+| The words sent before the pause | yes | yes | yes | yes |
+| Nothing was said | says so | no field | says so | says so |
+| It could not be written down | says why | no field | no field | no field |
+
+- A recogniser that fails is the field's matter alone: no state of it reaches
+  the recording, which goes on, waits and is sent. Words that came stay.
+- The language is ticked by what the user did: with a chip the choice of none
+  until one is picked, in a menu without that choice the one in use.
+- A model the user has to ask for has one button, which picks its language.
+  That is ours: the references fetch it or show nothing.
+- The wait for the last words can be skipped or taken back; a take stays in its
+  preview meanwhile.
+- The words are laid out once per text and drawn from that layout. Words on
+  their way in are drawn apart, by clipping, so no colour or fade moves a
+  letter. The motion is `RecordFieldMotion`, without widgets.
+- The desktop's dictation is sent or thrown away and never goes into the field
+  (`RecordSpeechPolicy.keepsText`).
+- A screen reader finds the whole text and is not told of each new word; it is
+  told of a missing model and of a failure.
 
 ## The settings as built
 

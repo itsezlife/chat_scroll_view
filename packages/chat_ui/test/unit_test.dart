@@ -251,17 +251,25 @@ import 'record/chat_record_round_test.dart' as record_chat_record_round_test;
 import 'record/chat_record_side_hint_test.dart'
     as record_chat_record_side_hint_test;
 import 'record/chat_record_skin_test.dart' as record_chat_record_skin_test;
+import 'record/chat_record_speech_test.dart' as record_chat_record_speech_test;
+import 'record/chat_record_transcript_states_test.dart'
+    as record_chat_record_transcript_states_test;
 import 'record/chat_record_transcript_test.dart'
     as record_chat_record_transcript_test;
+import 'record/record_field_motion_test.dart'
+    as record_record_field_motion_test;
 import 'record/record_flight_frame_test.dart'
     as record_record_flight_frame_test;
 import 'record/record_frames_test.dart' as record_record_frames_test;
+import 'record/record_live_text_test.dart' as record_record_live_text_test;
 import 'record/record_live_wave_test.dart' as record_record_live_wave_test;
 import 'record/record_preview_frames_test.dart'
     as record_record_preview_frames_test;
 import 'record/record_preview_slot_test.dart' as record_preview_slot_test;
 import 'record/record_round_frames_test.dart'
     as record_record_round_frames_test;
+import 'record/record_speech_words_test.dart'
+    as record_record_speech_words_test;
 import 'record/record_strip_motion_test.dart'
     as record_record_strip_motion_test;
 import 'record/record_transcript_test.dart' as record_record_transcript_test;
@@ -838,8 +846,25 @@ void main() {
   group('view_once_playback_test', view_once_playback_test.main);
   group('view_once_policy_test', view_once_policy_test.main);
   group(
+    'record/chat_record_speech_test.dart',
+    record_chat_record_speech_test.main,
+  );
+  group(
+    'record/record_field_motion_test.dart',
+    record_record_field_motion_test.main,
+  );
+  group('record/record_live_text_test.dart', record_record_live_text_test.main);
+  group(
+    'record/record_speech_words_test.dart',
+    record_record_speech_words_test.main,
+  );
+  group(
     'record/record_transcript_test.dart',
     record_record_transcript_test.main,
+  );
+  group(
+    'record/chat_record_transcript_states_test.dart',
+    record_chat_record_transcript_states_test.main,
   );
   group(
     'record/chat_record_transcript_test.dart',

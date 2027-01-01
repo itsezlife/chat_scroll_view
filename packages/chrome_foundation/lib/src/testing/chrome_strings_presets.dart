@@ -20,6 +20,7 @@ import 'package:chrome_foundation/src/strings/player_control_strings.dart';
 import 'package:chrome_foundation/src/strings/player_strings.dart';
 import 'package:chrome_foundation/src/strings/presence_strings.dart';
 import 'package:chrome_foundation/src/strings/reaction_strings.dart';
+import 'package:chrome_foundation/src/strings/record_speech_strings.dart';
 import 'package:chrome_foundation/src/strings/record_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 import 'package:chrome_foundation/src/strings/sound_picker_strings.dart';
@@ -776,6 +777,42 @@ abstract final class ChromeStringsPresets {
       listening: 'Listening…',
       noWords: 'No text recognized',
       sendAsText: 'Send as text',
+      speech: RecordSpeechStrings(
+        downloading: (received, total) =>
+            'Downloading the speech model… $received / $total MB',
+        downloadingShare: (percent) =>
+            'Downloading the speech model… $percent%',
+        modelMissing: (language) => switch (language) {
+          final language? => '$language is not on this device yet',
+          null => 'This language is not on this device yet',
+        },
+        downloadModel: (language) => switch (language) {
+          final language? => 'Download $language',
+          null => 'Download',
+        },
+        lastWords: 'Writing the last words…',
+        skip: 'Skip',
+        language: (language) => switch (language) {
+          final language? => 'Language: $language',
+          null => 'Language: detecting',
+        },
+        detecting: 'Detecting…',
+        detectLanguage: 'Detect automatically',
+        settings: 'Speech settings',
+        send: 'Send',
+        failed: 'Could not write down the words',
+        downloadFailed: 'Could not download the speech model',
+        noModel: (language) => switch (language) {
+          final language? => 'Download $language to see the words',
+          null => 'Download a language to see the words',
+        },
+        languageUnknown: 'Could not tell the language',
+        languageNotSupported: (language) => switch (language) {
+          final language? => '$language cannot be written down yet',
+          null => 'This language cannot be written down yet',
+        },
+        tooLong: 'This recording is too long to write down',
+      ),
     ),
     player: PlayerStrings(
       you: 'You',
@@ -1770,6 +1807,41 @@ abstract final class ChromeStringsPresets {
       listening: 'Слушаю…',
       noWords: 'Текст не распознан',
       sendAsText: 'Отправить текстом',
+      speech: RecordSpeechStrings(
+        downloading: (received, total) =>
+            'Загрузка модели речи… $received / $total МБ',
+        downloadingShare: (percent) => 'Загрузка модели речи… $percent%',
+        modelMissing: (language) => switch (language) {
+          final language? => 'Этого языка ещё нет на устройстве: $language',
+          null => 'Этого языка ещё нет на устройстве',
+        },
+        downloadModel: (language) => switch (language) {
+          final language? => 'Скачать: $language',
+          null => 'Скачать',
+        },
+        lastWords: 'Дописываем последние слова…',
+        skip: 'Пропустить',
+        language: (language) => switch (language) {
+          final language? => 'Язык: $language',
+          null => 'Язык определяется',
+        },
+        detecting: 'Определение…',
+        detectLanguage: 'Определять автоматически',
+        settings: 'Настройки речи',
+        send: 'Отправить',
+        failed: 'Не удалось записать слова',
+        downloadFailed: 'Не удалось скачать модель речи',
+        noModel: (language) => switch (language) {
+          final language? => 'Чтобы видеть слова, скачайте язык: $language',
+          null => 'Чтобы видеть слова, скачайте язык',
+        },
+        languageUnknown: 'Не удалось определить язык',
+        languageNotSupported: (language) => switch (language) {
+          final language? => 'Этот язык пока не записывается: $language',
+          null => 'Этот язык пока не записывается',
+        },
+        tooLong: 'Запись слишком длинная, чтобы записать слова',
+      ),
     ),
     player: PlayerStrings(
       you: 'Вы',

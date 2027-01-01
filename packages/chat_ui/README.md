@@ -994,10 +994,31 @@ recording and for a dictation. Once the take waits a button in that field sends
 the words in place of the voice (`ChatRecordController.sendText`), and the trim
 takes away the words it cuts. Without `RecordSpeech` nothing shows.
 
+Over the field are the language with a menu of the others, the settings of
+speech where you give `ChatRecordController.onSpeechSettings`, and a button that
+sends the words at once. A model that has to be asked for has a button too, and
+the wait for the last words can be skipped. All of these need
+`RecordStrings.speech`; without it the field shows the words alone. A
+recogniser that fails never stops the recording.
+
+Tell a refused dictation in the same words:
+
+```dart
+onRefused: (refusal) => switch (refusal) {
+  RecordRefusal$Speech(:final reason) => showNotice(
+    RecordSpeechWords.of(context).failure(reason),
+  ),
+  _ => ...,
+},
+```
+
 | To change | Use |
 | --- | --- |
+| what a platform says and offers | `RecordLiveTextPolicy` in `ChatRecordPolicy.liveText` |
 | a size, a time, the number of lines | `RecordTranscriptSpec` in `ChatRecordStyle.transcript` |
+| an action, the menu of languages | `actionBuilder`, `languageMenuLook`, `languageMenuEntries` of `ChatRecordTranscript` |
 | the field | `transcriptBuilder` of `ChatRecordButton`, over `skin.transcript` |
+| all of it | a widget of your own on `skin.transcript`, with `RecordFieldMotion` for the motion and `ChatRecordController`'s `pickLanguage`, `sendText`, `skipLastWords`, `takeTextBack`, `openSpeechSettings` |
 
 #### Round videos
 

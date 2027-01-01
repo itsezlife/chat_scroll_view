@@ -104,6 +104,10 @@ void main() {
     expect(ChromeIconId.stockIds.map((id) => id.value), contains('add'));
   });
 
+  test('a language is a globe', () {
+    expect(ChromeIconId.strokeIds, contains(ChromeIconId.language));
+  });
+
   test('a player has glyphs for its neighbours, order, repeat and volume', () {
     expect(
       ChromeIconId.strokeIds,

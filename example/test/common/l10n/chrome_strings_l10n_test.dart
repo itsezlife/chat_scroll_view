@@ -16,7 +16,13 @@ void main() {
   test('every key lands in its own field, in both languages', () {
     // The package's own Russian table was written apart from the ARB.
     expect(ChromeStringsSnapshot.of(ru), {
-      ...ChromeStringsSnapshot.of(ChromeStringsPresets.russian),
+      // The app writes no recording down yet and has no words for it; this
+      // filter goes once it does.
+      for (final MapEntry(:key, :value) in ChromeStringsSnapshot.of(
+        ChromeStringsPresets.russian,
+      ).entries)
+        if (ru.record?.speech != null || !key.startsWith('recordSpeech.'))
+          key: value,
       // The app says these its own way.
       'formatting.clearFormattingAction': 'Очистить форматирование',
       'attach.files[date,2026-01-09]': '09.01.2026',

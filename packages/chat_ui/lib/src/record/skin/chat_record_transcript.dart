@@ -1,28 +1,58 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:chat_ui/src/record/chat_record_outside.dart';
+import 'package:chat_ui/src/record/record_speech_words.dart';
+import 'package:chat_ui/src/record/skin/chat_record_language_menu.dart';
 import 'package:chat_ui/src/record/skin/chat_record_skin.dart';
+import 'package:chat_ui/src/record/skin/chat_record_transcript_actions.dart';
+import 'package:chat_ui/src/record/skin/record_field_motion.dart';
+import 'package:chat_ui/src/record/skin/record_field_words.dart';
 import 'package:chat_ui/src/record/skin/record_transcript.dart';
 import 'package:chat_ui/src/record/skin/record_transcript_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/rendering.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
-import 'package:mpx_core/mpx_core.dart' show SpokenText;
 
 /// The words of a recording over its row as they are said: a field that grows
-/// with them, six lines at most, and once the take waits a button that sends
-/// them in its place.
+/// with them, six lines at most, what can be done about them over it, and once
+/// the take waits a button that sends them in its place.
 ///
-/// `ChatRecordButton` has it, where `ChatRecordSkin.transcript` gives words;
-/// its measures are the style's `RecordTranscriptSpec`.
+/// `ChatRecordButton` has it, where `ChatRecordSkin.transcript` gives words.
+/// What it says and offers on a platform is the policy's
+/// `RecordLiveTextPolicy`, its measures are the style's
+/// `RecordTranscriptSpec`, and how it moves is a `RecordFieldMotion`.
+///
+/// A screen reader finds the whole text in it and is not told of each new
+/// word; what the user has to act on is told.
 class ChatRecordTranscript extends StatefulWidget {
   /// The words of [skin], as wide as the place they are given.
-  const ChatRecordTranscript({required this.skin, super.key});
+  const ChatRecordTranscript({
+    required this.skin,
+    this.languageMenuLook,
+    this.languageMenuEntries,
+    this.actionBuilder,
+    super.key,
+  });
 
   /// Whose words they are.
   final ChatRecordSkin skin;
+
+  /// How the menu of the languages looks; null for
+  /// [ChatRecordLanguageMenu.stockLook].
+  final ChromeMenuLook? languageMenuLook;
+
+  /// Its rows; null for [ChatRecordLanguageMenu.entriesOf].
+  final ChatRecordLanguageEntries? languageMenuEntries;
+
+  /// Draws an action over the field in the host's own way.
+  final ChatRecordTranscriptActionBuilder? actionBuilder;
+
+  /// Key of the field itself, without what is over it.
+  static const ValueKey<String> fieldKey = ValueKey<String>(
+    'record-words-field',
+  );
 
   /// Key of the button that sends the words.
   static const ValueKey<String> sendKey = ValueKey<String>(
@@ -33,28 +63,23 @@ class ChatRecordTranscript extends StatefulWidget {
   State<ChatRecordTranscript> createState() => _ChatRecordTranscriptState();
 }
 
-/// A word on its way in.
-typedef _Arrival = ({Duration at, double from});
+/// A frame of the field passed.
+final class _Frame extends ChangeNotifier {
+  void tell() => notifyListeners();
+}
 
 class _ChatRecordTranscriptState extends State<ChatRecordTranscript>
-    with TickerProviderStateMixin {
-  late final AnimationController _shown = AnimationController(vsync: this)
-    ..addStatusListener((status) {
-      if (status == AnimationStatus.dismissed && mounted) {
-        setState(() => _last = null);
-      }
-    });
-  late final Ticker _ticker = createTicker(_onTick);
-  final ValueNotifier<Duration> _now = ValueNotifier(Duration.zero);
-  final GlobalKey _paragraph = GlobalKey();
-  final ScrollController _scroll = ScrollController();
+    with SingleTickerProviderStateMixin {
+  late final Ticker _ticker;
+  late final RecordFieldMotion _motion = RecordFieldMotion(_spec);
+  late ChatRecordLanguageMenu _menu;
+  final _Frame _frame = _Frame();
 
   /// What was shown last; it stays while the field goes.
   RecordTranscript? _last;
-  final Map<int, _Arrival> _arrivals = {};
-
-  // The ticker starts from zero each time; the words' time goes on.
-  Duration _ran = Duration.zero;
+  RecordFieldWords? _words;
+  RecordFieldWords? _old;
+  Duration _ticked = Duration.zero;
 
   ChatRecordSkin get _skin => widget.skin;
   RecordTranscriptSpec get _spec => _skin.style.transcript;
@@ -63,325 +88,448 @@ class _ChatRecordTranscriptState extends State<ChatRecordTranscript>
   @override
   void initState() {
     super.initState();
+    _ticker = createTicker(_onTick);
+    _attach();
+  }
+
+  void _attach() {
+    _menu = ChatRecordLanguageMenu(_skin);
     _skin.transcript.addListener(_onTranscript);
     _onTranscript();
+  }
+
+  void _detach(ChatRecordSkin skin) {
+    skin.transcript.removeListener(_onTranscript);
+    _menu.dispose();
   }
 
   @override
   void didUpdateWidget(ChatRecordTranscript oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (identical(oldWidget.skin, widget.skin)) return;
-    oldWidget.skin.transcript.removeListener(_onTranscript);
-    _skin.transcript.addListener(_onTranscript);
-    _onTranscript();
+    _detach(oldWidget.skin);
+    _attach();
   }
 
   @override
   void dispose() {
-    _skin.transcript.removeListener(_onTranscript);
-    _shown.dispose();
+    _detach(_skin);
     _ticker.dispose();
-    _now.dispose();
-    _scroll.dispose();
+    _frame.dispose();
+    _forgetWords();
     super.dispose();
+  }
+
+  void _forgetWords() {
+    _words?.dispose();
+    _old?.dispose();
+    _words = _old = null;
   }
 
   void _onTranscript() {
     final next = _skin.transcript.value;
     final before = _last;
     if (next == null) {
-      _arrivals.clear();
-      _run();
-      _shown
-        ..duration = _speed.scale(_spec.leave.duration)
-        ..reverse();
-      return;
+      if (before == null) return;
+      if (_speed.isInstant) return _goAtOnce();
+      return _run();
     }
-    if (next == before && _shown.status.isForwardOrCompleted) return;
-    if (next.isListening && !_speed.isInstant) {
-      _welcome(before?.words ?? const SpokenText(), next.words);
-    } else {
-      _arrivals.clear();
+    _motion.spec = _spec;
+    final change = _motion.setText(
+      RecordFieldWords.textOf(next),
+      animates: !_speed.isInstant,
+      another: before != null && before.trim != next.trim,
+    );
+    if (change == RecordTextChange.replaced) {
+      _old?.dispose();
+      _old = _words;
+      _words = null;
     }
-    setState(() => _last = next);
-    _shown
-      ..duration = _speed.scale(_spec.enter.duration)
-      ..forward();
+    if (next != before) setState(() => _last = next);
     _run();
   }
 
-  /// The words from the first that is another one come in, one after another.
-  void _welcome(SpokenText before, SpokenText after) {
-    final (old, now) = (before.words, after.words);
-    var same = 0;
-    while (same < old.length &&
-        same < now.length &&
-        old[same].text == now[same].text) {
-      same++;
-    }
-    _arrivals.removeWhere((word, _) => word >= same);
-    for (var i = same; i < now.length; i++) {
-      _arrivals[i] = (
-        at:
-            _now.value +
-            _speed.scale(_spec.wordStagger) * math.min(i - same, 5),
-        // One heard anew was in sight already.
-        from: i < old.length ? 0.8 : 0,
-      );
-    }
-  }
-
-  void _onTick(Duration elapsed) {
-    _now.value = _ran + elapsed;
-    final settles = _speed.scale(_spec.wordSettles);
-    _arrivals.removeWhere((_, it) => _now.value - it.at >= settles);
-    _run();
+  void _goAtOnce() {
+    _motion.settle(null);
+    _ticker.stop();
+    setState(() => _last = null);
+    _forgetWords();
   }
 
   void _run() {
-    // The caret blinks behind the last word while more may come.
-    final moves =
-        !_speed.isInstant &&
-        (_arrivals.isNotEmpty ||
-            (_skin.transcript.value?.isListening ?? false));
-    if (moves == _ticker.isActive) return;
-    if (moves) {
-      _ticker.start();
-    } else {
-      _ran = _now.value;
-      _ticker.stop();
-    }
+    if (_speed.isInstant || _ticker.isActive) return;
+    _ticked = Duration.zero;
+    unawaited(_ticker.start());
   }
+
+  void _onTick(Duration elapsed) {
+    final transcript = _skin.transcript.value;
+    if (_speed.isInstant) {
+      if (transcript == null) return _goAtOnce();
+      _motion.settle(transcript);
+      _ticker.stop();
+      return _frame.tell();
+    }
+    // How much of the field's time passes in a real second.
+    const second = Duration(seconds: 1);
+    final pace = second.inMicroseconds / _speed.scale(second).inMicroseconds;
+    final passed = (elapsed - _ticked).inMicroseconds / 1e6 * pace;
+    _ticked = elapsed;
+    _motion.advance(
+      passed,
+      transcript,
+      level: _skin.moment.level.clamp(0.0, 1.0),
+    );
+    if (_motion.isGone) {
+      _ticker.stop();
+      setState(() => _last = null);
+      return _forgetWords();
+    }
+    if (_old != null && _motion.oldText <= 0) {
+      setState(() {
+        _old?.dispose();
+        _old = null;
+      });
+    }
+    _frame.tell();
+    if (!_motion.moves) _ticker.stop();
+  }
+
+  void _scrollBy(double way, {bool isDragging = false}) {
+    _motion.scrollBy(way, isDragging: isDragging);
+    if (_speed.isInstant) _motion.settle(_last);
+    _frame.tell();
+    _run();
+  }
+
+  void _openLanguages(Rect anchor, {bool byHold = false}) => _menu
+    ..look = widget.languageMenuLook
+    ..entries = widget.languageMenuEntries
+    ..open(context, anchor, byHold: byHold);
 
   @override
   Widget build(BuildContext context) {
     final transcript = _last;
     if (transcript == null) return const SizedBox.shrink();
-    final spec = _spec;
-    final resize = _speed.scale(spec.resize.duration);
-    final sendRoom = spec.sendInset + spec.sendSize + spec.sendGap;
-    final content = AnimatedSize(
-      duration: resize,
-      curve: spec.resize.curve,
-      // The words hang from the top: a new line is uncovered under them.
-      alignment: Alignment.topCenter,
-      child: Stack(
-        children: [
-          AnimatedPadding(
-            duration: resize,
-            curve: spec.resize.curve,
-            padding: EdgeInsetsDirectional.only(
-              start: spec.padding,
-              end: transcript.canSend ? sendRoom : spec.padding,
-            ),
-            child: _text(context, transcript),
-          ),
-          PositionedDirectional(
-            end: spec.sendInset,
-            top: spec.sendInset,
-            child: _send(context, isShown: transcript.canSend),
-          ),
-        ],
+    return ChatRecordInside(
+      controller: _skin.record,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          _layOut(context, transcript, constraints.maxWidth);
+          return ListenableBuilder(
+            listenable: _frame,
+            builder: (context, _) => _column(context, transcript),
+          );
+        },
       ),
     );
-    return AnimatedBuilder(
-      animation: _shown,
-      builder: (context, child) {
-        final curve = _shown.status == AnimationStatus.reverse
-            ? spec.leave.curve
-            : spec.enter.curve;
-        final shown = curve.transform(_shown.value);
-        return IgnorePointer(
-          ignoring: _shown.status == AnimationStatus.reverse,
-          child: Transform.translate(
-            offset: Offset(0, spec.rise * (1 - shown)),
-            child: Transform.scale(
-              scale: spec.enterScale + (1 - spec.enterScale) * shown,
-              alignment: Alignment.bottomCenter,
+  }
+
+  // --- The layout ------------------------------------------------------------
+
+  double _endRoom(RecordTranscript transcript) => transcript.canSend
+      ? _spec.sendInset + _spec.sendSize + _spec.sendGap
+      : _spec.padding;
+
+  TextStyle _style(BuildContext context) =>
+      ChromeTypography.of(context).copyWith(
+        fontSize: _spec.textSize,
+        color: ChromeThemeScope.recordOf(context).time,
+      );
+
+  /// Lays the words out where the text, its style or its room is another, and
+  /// tells the motion how tall they are.
+  void _layOut(
+    BuildContext context,
+    RecordTranscript transcript,
+    double width,
+  ) {
+    final style = _style(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final room = math
+        .max(1, width - _spec.padding - _endRoom(transcript))
+        .toDouble();
+    final text = RecordFieldWords.textOf(transcript);
+    var words = _words;
+    if (text.isEmpty) {
+      words?.dispose();
+      words = _words = null;
+    } else if (words == null ||
+        words.text != text ||
+        words.style != style ||
+        words.scaler != scaler ||
+        words.width != room) {
+      final before = words;
+      words = _words = RecordFieldWords(
+        text: text,
+        style: style,
+        scaler: scaler,
+        width: room,
+        ambient: Directionality.of(context),
+      )..marked = before?.text == text ? before!.marked : const [];
+      before?.dispose();
+    }
+    if (words != null && transcript.kept != null) {
+      words.marked = RecordFieldWords.markedIn(transcript);
+    }
+    if (words != null) {
+      _motion.measure(
+        line: words.painter.preferredLineHeight,
+        words: words.painter.height,
+      );
+    } else {
+      final note = TextPainter(
+        text: TextSpan(text: _noteOf(context, transcript), style: style),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+        maxLines: _noteLines(transcript),
+      )..layout(maxWidth: math.max(1, room - _noteInset));
+      _motion.measure(line: note.preferredLineHeight, words: note.height);
+      note.dispose();
+    }
+    if (_speed.isInstant) _motion.settle(transcript);
+  }
+
+  // --- The parts -------------------------------------------------------------
+
+  Widget _column(BuildContext context, RecordTranscript transcript) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      if (_motion.actions.isNotEmpty &&
+          ChromeStringsScope.recordOf(context).speech != null) ...[
+        ChatRecordTranscriptActions(
+          skin: _skin,
+          motion: _motion,
+          transcript: transcript,
+          onLanguages: _openLanguages,
+          builder: widget.actionBuilder,
+        ),
+        SizedBox(height: _spec.actionGap),
+      ],
+      _field(context, transcript),
+    ],
+  );
+
+  Widget _field(BuildContext context, RecordTranscript transcript) {
+    final isGoing = _skin.transcript.value == null;
+    final shown = _motion.alpha.clamp(0.0, 1.0);
+    return IgnorePointer(
+      key: _fieldBox,
+      ignoring: isGoing,
+      child: Transform(
+        transform: Matrix4.diagonal3Values(_motion.scaleX, _motion.scaleY, 1)
+          ..setTranslationRaw(0, _motion.drop, 0),
+        alignment: isGoing
+            ? Alignment.bottomCenter
+            : const AlignmentDirectional(-0.84, 1),
+        child: CustomPaint(
+          painter: _GlowPainter(
+            motion: _motion,
+            color: ChromeThemeScope.recordOf(context).button,
+            frame: _frame,
+          ),
+          child: GlassSurface(
+            material: GlassMaterial.island,
+            cornerRadius: _motion.radius,
+            opacity: shown,
+            child: Opacity(
+              opacity: shown,
+              child: SizedBox(
+                key: ChatRecordTranscript.fieldKey,
+                width: double.infinity,
+                height: _motion.height,
+                child: _content(context, transcript),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context, RecordTranscript transcript) {
+    final tokens = ChromeThemeScope.recordOf(context);
+    final isMirrored = Directionality.of(context) == TextDirection.rtl;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: _gestures(
+            context,
+            transcript,
+            child: Semantics(
+              container: true,
+              label: _words?.text,
+              textDirection: _words?.painter.textDirection,
+              onLongPress: transcript.opensLanguagesOnHold
+                  ? () => _openFromField(byHold: false)
+                  : null,
+              onLongPressHint: transcript.opensLanguagesOnHold
+                  ? ChromeStringsScope.recordOf(
+                      context,
+                    ).speech?.language(_languageOf(context, transcript))
+                  : null,
               child: CustomPaint(
-                painter: _GlowPainter(
-                  skin: _skin,
-                  spec: spec,
-                  color: ChromeThemeScope.recordOf(context).button,
-                  strength: transcript.isListening ? shown : 0,
-                ),
-                child: GlassSurface(
-                  material: GlassMaterial.island,
-                  cornerRadius: spec.radius,
-                  opacity: shown,
-                  child: Opacity(opacity: shown, child: child),
+                painter: RecordFieldWordsPainter(
+                  motion: _motion,
+                  words: _words,
+                  old: _old,
+                  start: isMirrored ? _endRoom(transcript) : _spec.padding,
+                  accent: tokens.button,
+                  isGlowing:
+                      ChromeThemeScope.paletteOf(context).brightness ==
+                      Brightness.dark,
+                  frame: _frame,
                 ),
               ),
             ),
           ),
-        );
-      },
-      child: ChatRecordInside(controller: _skin.record, child: content),
+        ),
+        if (transcript.note != null)
+          PositionedDirectional(
+            start: _spec.padding + _noteInset,
+            end: _endRoom(transcript),
+            top: _motion.padding,
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: _spec.noteAlpha * _motion.newText,
+                child: _note(context, transcript),
+              ),
+            ),
+          ),
+        PositionedDirectional(
+          end: _spec.sendInset,
+          top: _spec.sendInset,
+          child: _send(context, tokens),
+        ),
+      ],
     );
   }
 
-  Widget _text(BuildContext context, RecordTranscript transcript) {
-    final spec = _spec;
-    final tokens = ChromeThemeScope.recordOf(context);
-    final style = ChromeTypography.of(
-      context,
-    ).copyWith(fontSize: spec.textSize, color: tokens.time);
-    final words = transcript.words;
-    final line = TextPainter(
-      text: TextSpan(text: ' ', style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final lineHeight = line.height;
-    line.dispose();
-    final above = math.max(6, (spec.height - lineHeight) / 2).toDouble();
-    if (words.isEmpty) {
-      final strings = ChromeStringsScope.recordOf(context);
-      return Container(
-        constraints: BoxConstraints(minHeight: spec.height),
-        padding: EdgeInsets.symmetric(vertical: above),
-        alignment: AlignmentDirectional.centerStart,
+  static const double _noteInset = 4;
+
+  String? _languageOf(BuildContext context, RecordTranscript transcript) =>
+      switch (transcript.language) {
+        final language? => RecordSpeechWords.of(context).nameOf(language),
+        null => null,
+      };
+
+  String _noteOf(BuildContext context, RecordTranscript transcript) =>
+      switch (transcript.note) {
+        final note? => RecordSpeechWords.of(
+          context,
+        ).note(note, download: _skin.record.policy.liveText.download),
+        null => '',
+      };
+
+  /// What the user has to read may take a second line; what only passes stays
+  /// in one.
+  static int _noteLines(RecordTranscript transcript) =>
+      _isForUser(transcript) ? 3 : 1;
+
+  static bool _isForUser(RecordTranscript transcript) =>
+      switch (transcript.note) {
+        RecordTranscriptNote$Failed() ||
+        RecordTranscriptNote$NeedsModel() => true,
+        _ => false,
+      };
+
+  Widget _note(BuildContext context, RecordTranscript transcript) {
+    final text = _noteOf(context, transcript);
+    final style = _style(context);
+    if (_isForUser(transcript)) {
+      return Semantics(
+        liveRegion: true,
         child: Text(
-          transcript.isListening ? strings.listening : strings.noWords,
-          maxLines: 1,
+          text,
+          maxLines: _noteLines(transcript),
           overflow: TextOverflow.ellipsis,
-          style: style.copyWith(color: tokens.hint),
+          style: style,
         ),
       );
     }
-    return Container(
-      constraints: BoxConstraints(
-        minHeight: spec.height,
-        maxHeight: lineHeight * spec.maxLines + above * 2,
-      ),
-      width: double.infinity,
-      // The last line stays in sight until the user looks at another.
-      child: SingleChildScrollView(
-        controller: _scroll,
-        primary: false,
-        reverse: true,
-        padding: EdgeInsets.symmetric(vertical: above),
-        child: ValueListenableBuilder(
-          valueListenable: _now,
-          builder: (context, now, child) => CustomPaint(
-            painter: _MarksPainter(
-              paragraph: _paragraph,
-              marked: _marked(transcript),
-              color: tokens.button.withValues(alpha: spec.markAlpha),
-              radius: spec.markRadius,
-            ),
-            foregroundPainter: _CaretPainter(
-              paragraph: _paragraph,
-              at: _lengthOf(words),
-              color: tokens.button.withValues(
-                alpha: transcript.isListening ? _caret(now) : 0,
-              ),
-            ),
-            child: Text.rich(
-              key: _paragraph,
-              TextSpan(
-                children: [
-                  for (final (i, word) in words.words.indexed)
-                    TextSpan(
-                      text: i == 0 ? word.text.trimLeft() : word.text,
-                      style: TextStyle(
-                        color: transcript.isMarked(word)
-                            ? tokens.button
-                            : _colorOf(i, now, tokens),
-                      ),
-                    ),
-                ],
-              ),
-              style: style,
-            ),
-          ),
-        ),
+    // The numbers of a download are at its end: it gets smaller rather than
+    // lose them.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: ChromeRollingText(
+        text: text,
+        style: style,
+        motion: ChromeRollingMotion(_spec.note),
+        // Of a download only the numbers change.
+        split: ChromeRollingSplit.words,
+        restart: true,
+        animate: !_speed.isInstant,
       ),
     );
   }
 
-  static int _lengthOf(SpokenText text) => switch (text.words) {
-    [] => 0,
-    [final first, ...final rest] => rest.fold(
-      first.text.trimLeft().length,
-      (length, word) => length + word.text.length,
-    ),
-  };
-
-  /// The marked words that stand side by side, as ranges of the whole text.
-  static List<TextRange> _marked(RecordTranscript transcript) {
-    final marked = <TextRange>[];
-    var at = 0;
-    for (final (i, word) in transcript.words.words.indexed) {
-      final text = i == 0 ? word.text.trimLeft() : word.text;
-      final start = at;
-      at += text.length;
-      if (!transcript.isMarked(word)) continue;
-      if (marked.lastOrNull case final last? when last.end == start) {
-        marked.last = TextRange(start: last.start, end: at);
-      } else {
-        marked.add(
-          TextRange(
-            start: start + text.length - text.trimLeft().length,
-            end: at,
-          ),
+  Widget _gestures(
+    BuildContext context,
+    RecordTranscript transcript, {
+    required Widget child,
+  }) {
+    final holds = transcript.opensLanguagesOnHold;
+    return Listener(
+      onPointerSignal: (event) {
+        if (event is! PointerScrollEvent || _motion.scrollEnd <= 0) return;
+        GestureBinding.instance.pointerSignalResolver.register(
+          event,
+          (event) => _scrollBy((event as PointerScrollEvent).scrollDelta.dy),
         );
-      }
-    }
-    return marked;
-  }
-
-  /// A new word fades in with the colour of the button and takes its own.
-  Color _colorOf(int word, Duration now, RecordTokens tokens) {
-    final arrival = _arrivals[word];
-    if (arrival == null) return tokens.time;
-    double shareOf(Duration whole) => whole <= Duration.zero
-        ? 1
-        : ((now - arrival.at).inMicroseconds / whole.inMicroseconds).clamp(
-            0.0,
-            1.0,
-          );
-    final enter = _spec.wordEnter;
-    final came = enter.curve.transform(shareOf(_speed.scale(enter.duration)));
-    final settles = const Interval(
-      0.2,
-      1,
-      curve: Curves.easeInOut,
-    ).transform(shareOf(_speed.scale(_spec.wordSettles)));
-    final color = Color.lerp(tokens.button, tokens.time, settles)!;
-    return color.withValues(
-      alpha: color.a * (arrival.from + (1 - arrival.from) * came),
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onVerticalDragUpdate: (drag) =>
+            _scrollBy(-drag.delta.dy, isDragging: true),
+        onVerticalDragEnd: (_) => _endScroll(),
+        onVerticalDragCancel: _endScroll,
+        onLongPressStart: holds ? (_) => _openFromField(byHold: true) : null,
+        onLongPressMoveUpdate: holds
+            ? (press) => _menu.track(press.globalPosition)
+            : null,
+        onLongPressEnd: holds ? (_) => _menu.release() : null,
+        onLongPressCancel: holds ? _menu.cancel : null,
+        onSecondaryTap: holds ? () => _openFromField(byHold: false) : null,
+        child: child,
+      ),
     );
   }
 
-  double _caret(Duration now) {
-    if (_speed.isInstant) return 1;
-    final turn = now.inMicroseconds / _spec.caretPeriod.inMicroseconds;
-    return math.min(1, (0.5 + 0.5 * math.cos(turn * 2 * math.pi)) * 1.6);
+  void _endScroll() {
+    _motion.endScroll();
+    _run();
   }
 
-  Widget _send(BuildContext context, {required bool isShown}) {
-    final spec = _spec;
-    final tokens = ChromeThemeScope.recordOf(context);
-    final duration = _speed.scale(spec.resize.duration);
+  void _openFromField({required bool byHold}) {
+    final box = _fieldBox.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    _openLanguages(box.localToGlobal(Offset.zero) & box.size, byHold: byHold);
+  }
+
+  final GlobalKey _fieldBox = GlobalKey();
+
+  Widget _send(BuildContext context, RecordTokens tokens) {
+    final share = _motion.send;
+    if (share <= 0) return const SizedBox.shrink();
+    final isThere = share > 0.6 && (_skin.transcript.value?.canSend ?? false);
     return IgnorePointer(
-      ignoring: !isShown,
+      ignoring: !isThere,
       child: ExcludeSemantics(
-        excluding: !isShown,
-        child: AnimatedOpacity(
-          opacity: isShown ? 1 : 0,
-          duration: duration,
-          curve: Curves.easeInOut,
-          child: AnimatedScale(
-            scale: isShown ? 1 : 0.6,
-            duration: duration,
-            curve: Curves.easeInOut,
+        excluding: !isThere,
+        child: Opacity(
+          opacity: share.clamp(0.0, 1.0),
+          child: Transform.scale(
+            scale: _motion.sendScale,
             child: Semantics(
               container: true,
               button: true,
               label: ChromeStringsScope.recordOf(context).sendAsText,
               child: SizedBox.square(
-                dimension: spec.sendSize,
+                dimension: _spec.sendSize,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: tokens.button,
@@ -390,12 +538,12 @@ class _ChatRecordTranscriptState extends State<ChatRecordTranscript>
                   child: ChromeInk(
                     key: ChatRecordTranscript.sendKey,
                     color: tokens.onButton.withValues(alpha: 0.2),
-                    circleRadius: spec.sendSize / 2,
+                    circleRadius: _spec.sendSize / 2,
                     onTap: _skin.record.sendText,
                     child: Center(
                       child: ChromeIcon(
-                        spec.sendIcon,
-                        size: spec.sendIconSize,
+                        _spec.sendIcon,
+                        size: _spec.sendIconSize,
                         color: tokens.onButton,
                       ),
                     ),
@@ -465,26 +613,24 @@ class ChatRecordTranscriptPlace extends StatelessWidget {
 /// The light around the field while it listens, stronger the louder it is.
 final class _GlowPainter extends CustomPainter {
   _GlowPainter({
-    required this.skin,
-    required this.spec,
+    required this.motion,
     required this.color,
-    required this.strength,
-  }) : super(repaint: skin);
+    required Listenable frame,
+  }) : super(repaint: frame);
 
-  final ChatRecordSkin skin;
-  final RecordTranscriptSpec spec;
+  final RecordFieldMotion motion;
   final Color color;
-  final double strength;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final strength = motion.listening * motion.alpha;
     if (strength <= 0) return;
-    final level = skin.moment.level.clamp(0.0, 1.0);
-    final alpha = spec.glowAlpha * (1 + 2 * level) / 3 * strength;
+    final spec = motion.spec;
+    final alpha = spec.glowAlpha * (1 + 2 * motion.level) / 3 * strength;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Offset.zero & size,
-        Radius.circular(math.min(spec.radius, size.height / 2)),
+        Radius.circular(motion.radius),
       ),
       Paint()
         ..color = color.withValues(alpha: alpha)
@@ -494,105 +640,5 @@ final class _GlowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GlowPainter oldDelegate) =>
-      oldDelegate.skin != skin ||
-      oldDelegate.spec != spec ||
-      oldDelegate.color != color ||
-      oldDelegate.strength != strength;
+      oldDelegate.motion != motion || oldDelegate.color != color;
 }
-
-/// The marks behind the words a trim takes away.
-final class _MarksPainter extends CustomPainter {
-  const _MarksPainter({
-    required this.paragraph,
-    required this.marked,
-    required this.color,
-    required this.radius,
-  });
-
-  final GlobalKey paragraph;
-  final List<TextRange> marked;
-  final Color color;
-  final double radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (marked.isEmpty) return;
-    final words = _paragraphOf(paragraph);
-    if (words == null) return;
-    final paint = Paint()..color = color;
-    for (final range in marked) {
-      final lines = <double, Rect>{};
-      for (final box in words.getBoxesForSelection(
-        TextSelection(baseOffset: range.start, extentOffset: range.end),
-      )) {
-        final rect = box.toRect();
-        lines[rect.top] = lines[rect.top]?.expandToInclude(rect) ?? rect;
-      }
-      for (final line in lines.values) {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTRB(
-              line.left - 3,
-              line.top + 1,
-              line.right + 3,
-              line.bottom - 1,
-            ),
-            Radius.circular(radius),
-          ),
-          paint,
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_MarksPainter oldDelegate) =>
-      !listEquals(oldDelegate.marked, marked) ||
-      oldDelegate.color != color ||
-      oldDelegate.radius != radius;
-}
-
-/// The caret behind the last word.
-final class _CaretPainter extends CustomPainter {
-  const _CaretPainter({
-    required this.paragraph,
-    required this.at,
-    required this.color,
-  });
-
-  final GlobalKey paragraph;
-  final int at;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (color.a <= 0) return;
-    final words = _paragraphOf(paragraph);
-    if (words == null) return;
-    final position = TextPosition(offset: at);
-    final place = words.getOffsetForCaret(position, Rect.zero);
-    final height = words.getFullHeightForCaret(position);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(
-          math.min(place.dx + 2, size.width + 4),
-          place.dy + 2,
-          2,
-          height - 4,
-        ),
-        const Radius.circular(1),
-      ),
-      Paint()..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_CaretPainter oldDelegate) =>
-      oldDelegate.at != at || oldDelegate.color != color;
-}
-
-RenderParagraph? _paragraphOf(GlobalKey key) =>
-    switch (key.currentContext?.findRenderObject()) {
-      final RenderParagraph paragraph when paragraph.hasSize => paragraph,
-      _ => null,
-    };

@@ -46,13 +46,21 @@ void main() {
           'locked',
           RecordPhase.recordingLocked(_live()),
           null,
-          const RecordTranscript(words: _words, isListening: true),
+          const RecordTranscript(
+            words: _words,
+            isListening: true,
+            actions: [RecordTranscriptAction.sendText],
+          ),
         ),
         (
           'locked, nothing heard yet',
           RecordPhase.recordingLocked(_live(transcript: const SpokenText())),
           null,
-          const RecordTranscript(words: SpokenText(), isListening: true),
+          const RecordTranscript(
+            words: SpokenText(),
+            note: RecordTranscriptNote.listening(),
+            isListening: true,
+          ),
         ),
         (
           'locked, not written down',
@@ -76,7 +84,11 @@ void main() {
           'a cut take waits',
           _waits(trim: _range),
           null,
-          RecordTranscript(words: _words.within(_range), canSend: true),
+          RecordTranscript(
+            words: _words.within(_range),
+            trim: _range,
+            canSend: true,
+          ),
         ),
         (
           'a handle is held',
@@ -88,13 +100,17 @@ void main() {
           'a handle is held back at the end',
           _waits(trim: _range),
           (range: null),
-          const RecordTranscript(words: _words, canSend: true),
+          const RecordTranscript(words: _words, trim: _range, canSend: true),
         ),
         (
           'only silence is kept',
           _waits(trim: _nothing),
           null,
-          const RecordTranscript(words: SpokenText()),
+          const RecordTranscript(
+            words: SpokenText(),
+            note: RecordTranscriptNote.noWords(),
+            trim: _nothing,
+          ),
         ),
         (
           'a take that was not written down',
