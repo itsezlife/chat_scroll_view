@@ -99,6 +99,10 @@
 /// as their messages come into view; a side control
 /// (`UnreadReactionsControl`) counts them and goes to the next.
 ///
+/// The text of a voice message or a round video (`ClipTranscription`) is
+/// written on the device or by a server, by a policy
+/// (`TranscriptionRoutePolicy`), and kept by the host (`TranscriptStore`).
+///
 /// A playing round video floats over the app while no row can show it
 /// (`FloatingMediaController`, `FloatingMediaHost`, `FloatingRound`).
 library;
@@ -358,6 +362,10 @@ export 'src/sound_picker/sound_picker_policy.dart';
 export 'src/sound_picker/sound_picker_scope.dart';
 export 'src/sound_picker/sound_picker_state.dart';
 export 'src/sound_picker/tone_saver.dart';
+export 'src/transcription/clip_transcription.dart';
+export 'src/transcription/clip_transcription_op.dart';
+export 'src/transcription/transcript_store.dart';
+export 'src/transcription/transcription_route_policy.dart';
 export 'src/view_once/media_deadlines.dart';
 export 'src/view_once/message_row_form.dart';
 export 'src/view_once/skin/spent_media_line.dart';

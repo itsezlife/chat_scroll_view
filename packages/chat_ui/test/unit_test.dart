@@ -290,6 +290,9 @@ import 'sound_picker/sound_picker_controller_test.dart'
 import 'sound_picker/sound_picker_policy_test.dart' as sound_picker_policy_test;
 import 'sound_picker/sound_picker_scope_test.dart' as sound_picker_scope_test;
 import 'sound_picker/tone_saver_test.dart' as sound_picker_tone_saver_test;
+import 'transcription/clip_transcription_test.dart' as clip_transcription_test;
+import 'transcription/transcription_route_policy_test.dart'
+    as transcription_route_policy_test;
 import 'view_once/media_deadlines_test.dart' as media_deadlines_test;
 import 'view_once/skin/spent_media_row_test.dart' as spent_media_row_test;
 import 'view_once/skin/view_once_motion_test.dart' as view_once_motion_test;
@@ -546,6 +549,11 @@ void main() {
   );
   group('record/chat_record_input_test.dart', chat_record_input_test.main);
   group('record/record_preview_slot_test.dart', record_preview_slot_test.main);
+  group('clip_transcription_test', clip_transcription_test.main);
+  group(
+    'transcription_route_policy_test',
+    transcription_route_policy_test.main,
+  );
   group(
     'view_once/view_once_hint_store_test.dart',
     view_once_hint_store_test.main,

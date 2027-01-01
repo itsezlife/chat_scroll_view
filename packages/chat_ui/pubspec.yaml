@@ -60,6 +60,9 @@ dependencies:
   # entry points never import it.
   flutter_test:
     sdk: flutter
+  # What a Transcription of content_model answers with: its seams are pure
+  # Dart.
+  listen: ^1.0.1
   meta: ^1.17.0
   # The viewer and its seams; mpx is consumed from git, pinned to one commit
   # (see the root pubspec).

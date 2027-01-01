@@ -680,6 +680,48 @@ records one; lowering the phone turns that recording into a take that waits.
 (`copyWith`, or `off`); the user's switches are the arbiter's `SoundInputs`. A
 volume key starts the round video on screen with its sound.
 
+### Transcribing recordings
+
+`ClipTranscription` writes down voice messages and round videos behind the
+`Transcription` seam, for the rows of `message_media`. Make one for the account,
+above the chats: a recording is heard on when its chat is closed.
+
+```dart
+final transcription = ClipTranscription(
+  device: deviceRecogniser, // give it also where its library may be missing
+  server: serverRecogniser, // or none
+  policy: TranscriptionRoutePolicy.device,
+  store: transcripts,
+  recordingOf: (item) => switch (mediaOf(item)) {
+    final media? => TranscribedRecording(
+      key: media.descriptor.key,
+      mimeType: media.descriptor.mimeType ?? 'audio/ogg',
+      open: () => lend(media),
+      isSecret: isSecret(item.chat),
+      mayBeKept: !media.lifetime.isLimited,
+    ),
+    null => null,
+  },
+);
+```
+
+| `TranscriptionRoutePolicy` | Hears a recording |
+| --- | --- |
+| `device` | the device alone |
+| `deviceThenServer` | the device; a server for what the device cannot hear at all |
+| `serverThenDevice` | a server; the device for what may not go there or is refused |
+
+A secret chat's recording never goes to a server, by any policy, and nothing
+goes to one after the device failed. **A server wired without a device
+recogniser hears everything else**: wiring it alone is your word for that. Set
+`policy` at any time, as from a setting.
+
+`accessOf` adds rules of your own (a plan, a longest recording); tell
+`accessChanges` when they change. `TranscriptStore` keeps texts between
+launches: answer a `read` at once where you can, and a row has its text in its
+first frame. Hold your store to `TranscriptStoreContract`. Close the recognisers
+after `dispose`.
+
 ### What plays once
 
 A voice message or a round video of `MediaLifetime.once` never plays in its

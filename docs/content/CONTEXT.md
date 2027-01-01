@@ -421,15 +421,24 @@ _Avoid_: Read receipt (that is for messages), listen report (that is the heard r
 
 ### Transcription
 
-Decisions: [ADR 063](../adr/063-audio-in-the-chat.md) (proposed).
+Decisions: [ADR 063](../adr/063-audio-in-the-chat.md) (proposed),
+[ADR 065](../adr/065-speech-in-the-chat.md).
 
 **Transcription seam**:
 The seam that takes "transcribe this item" and gives a watchable **transcription state** per item key. The host backs it with its recogniser and decides what it keeps on disk. The message, the cache and sync do not carry transcripts.
 _Avoid_: Speech service, transcript store
 
 **Transcription state**:
-One item's state: none, pending, partial text, done, or failed with a typed reason. The host's access rules map to reasons (locked, hidden, too long).
+One item's state: none, pending, downloading (the model it needs arrives), partial text, done (in a language), or failed with a typed reason. The host's access rules map to reasons (locked, hidden, too long).
 _Avoid_: Transcript status flag, loading flag
+
+**Transcription route**:
+Where a recording is heard, as a policy answers it: the device, a server, or nowhere, with the reason. Read before a recording is heard, never changed by a failure.
+_Avoid_: Fallback, recogniser selection
+
+**Kept transcript**:
+A transcript the host keeps by the recording's content key, with its language and who wrote it. It is used whatever the route is now.
+_Avoid_: Transcript cache, message text
 
 ### Presence
 

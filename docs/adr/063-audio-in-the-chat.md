@@ -27,6 +27,8 @@ action), [ADR 047](047-message-media.md) (rows that play),
 [ADR 051](051-local-message-cache.md) (the content opened column),
 [ADR 053](053-account-sync.md) (the content opened update),
 [ADR 058](058-message-notifications.md) (the sound choice)  
+**Amended by**: [ADR 065](065-speech-in-the-chat.md) (transcription on the
+device)  
 **Relates to**: [ADR 049](049-chat-capabilities.md) (entry and denials),
 [ADR 055](055-chat-list-engine.md) (`MessagePreview`),
 [ADR 057](057-presence.md) (the send action while recording),
@@ -436,3 +438,11 @@ Settled since:
   (ChatMessageCell.java 10067–10085); with reactions the time is on their
   line. While the bubble grows only the words it has room for are seen,
   without the corner of the time.
+- Transcription on the device (amended 2027-01-01,
+  [ADR 065](065-speech-in-the-chat.md)). The seam has a state for a model that
+  downloads and failures about a model or a language; a transcript has its
+  language and is heard again in another. Two rows above are replaced: the
+  recogniser may be on the device, and where a recording is heard is a policy of
+  the ready implementation in `chat_ui`, not the host's access rule. A request
+  is no longer dropped as its text or its chat closes, and the reason of a
+  failure shows on Android too.
