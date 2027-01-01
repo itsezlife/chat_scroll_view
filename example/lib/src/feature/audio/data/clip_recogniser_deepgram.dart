@@ -3,34 +3,35 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:l/l.dart';
 import 'package:mpx_core/mpx_core.dart';
 
-/// In which language a recording is heard.
+/// How the service is told the language of a recording.
 @immutable
-sealed class SpeechLanguage {
-  const SpeechLanguage._();
+sealed class DeepgramLanguage {
+  const DeepgramLanguage._();
 
   /// In [code], such as `ru`, whatever is spoken.
-  const factory SpeechLanguage.only(String code) = SpeechLanguage$Only;
+  const factory DeepgramLanguage.only(String code) = DeepgramLanguage$Only;
 
   /// In the one of [among] it is found to be in.
-  const factory SpeechLanguage.detected(List<String> among) =
-      SpeechLanguage$Detected;
+  const factory DeepgramLanguage.detected(List<String> among) =
+      DeepgramLanguage$Detected;
 }
 
-/// See [SpeechLanguage.only].
-final class SpeechLanguage$Only extends SpeechLanguage {
-  /// See [SpeechLanguage.only].
-  const SpeechLanguage$Only(this.code) : super._();
+/// See [DeepgramLanguage.only].
+final class DeepgramLanguage$Only extends DeepgramLanguage {
+  /// See [DeepgramLanguage.only].
+  const DeepgramLanguage$Only(this.code) : super._();
 
   /// The language.
   final String code;
 }
 
-/// See [SpeechLanguage.detected].
-final class SpeechLanguage$Detected extends SpeechLanguage {
-  /// See [SpeechLanguage.detected].
-  const SpeechLanguage$Detected(this.among) : super._();
+/// See [DeepgramLanguage.detected].
+final class DeepgramLanguage$Detected extends DeepgramLanguage {
+  /// See [DeepgramLanguage.detected].
+  const DeepgramLanguage$Detected(this.among) : super._();
 
   /// The languages it is chosen from.
   final List<String> among;
@@ -51,7 +52,7 @@ final class ClipRecogniser$Deepgram implements ClipRecogniser {
   ClipRecogniser$Deepgram({
     required String key,
     required http.Client client,
-    this.language = const SpeechLanguage.detected(['en', 'ru']),
+    this.language = const DeepgramLanguage.detected(['en', 'ru']),
     this.model = 'nova-3',
     this.patience = const Duration(minutes: 2),
   }) : _key = key,
@@ -61,7 +62,7 @@ final class ClipRecogniser$Deepgram implements ClipRecogniser {
   final http.Client _client;
 
   /// The language heard.
-  final SpeechLanguage language;
+  final DeepgramLanguage language;
 
   /// The service's model.
   final String model;
@@ -161,7 +162,9 @@ final class ClipRecogniser$Deepgram implements ClipRecogniser {
     try {
       file = await clip.open();
       return await file.read();
-    } on Object {
+    } on Object catch (error, stackTrace) {
+      // Its words may name the file.
+      l.w('A recording did not open: ${error.runtimeType}', stackTrace);
       throw const _NotHeard(SpeechFailure.unreachable());
     } finally {
       await file?.release();
@@ -170,9 +173,12 @@ final class ClipRecogniser$Deepgram implements ClipRecogniser {
 
   Uri _address(String? asked) => Uri.https('api.deepgram.com', '/v1/listen', {
     'model': model,
-    ...switch (asked == null ? language : SpeechLanguage.only(asked)) {
-      SpeechLanguage$Only(:final code) => {'language': code},
-      SpeechLanguage$Detected(:final among) => {'detect_language': among},
+    ...switch ((asked, language)) {
+      (final code?, _) ||
+      (null, DeepgramLanguage$Only(:final code)) => {'language': code},
+      (null, DeepgramLanguage$Detected(:final among)) => {
+        'detect_language': among,
+      },
     },
     'smart_format': 'true',
     // The recording is not kept to train models on.

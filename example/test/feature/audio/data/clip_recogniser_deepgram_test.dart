@@ -24,7 +24,7 @@ void main() {
 
   ClipRecogniser$Deepgram over(
     FutureOr<http.Response> Function(http.Request request) answer, {
-    SpeechLanguage language = const SpeechLanguage.detected(['en', 'ru']),
+    DeepgramLanguage language = const DeepgramLanguage.detected(['en', 'ru']),
     Duration patience = const Duration(seconds: 30),
   }) {
     sent = [];
@@ -172,7 +172,7 @@ void main() {
 
     await over(
       nothing,
-      language: const SpeechLanguage.only('ru'),
+      language: const DeepgramLanguage.only('ru'),
     ).hear(voice()).drain<void>();
     query = sent.single.url.queryParametersAll;
     expect(query['language'], ['ru']);
