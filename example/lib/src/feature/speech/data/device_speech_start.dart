@@ -48,7 +48,7 @@ abstract final class DeviceSpeechStart {
     required LastHeardLanguage lastHeard,
     required ValueGetter<bool> isKeyboardUp,
   }) {
-    if (folder == null && !kIsWeb) return DeviceSpeech.none();
+    if (folder == null && !kIsWeb) return const DeviceSpeech.none();
     return DeviceSpeech(
       policy: policyOf(platform, fetchesOn: fetchesOn),
       storage: SpeechModelStorage(folder == null ? place : '$folder/$place'),

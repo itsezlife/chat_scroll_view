@@ -10,7 +10,7 @@ final class DeviceSpeech$Fake implements DeviceSpeech {
     ClipRecogniser? recogniser,
     RecordRecogniser? live,
     this.models,
-  }) : recogniser = recogniser ?? DeviceSpeech.none().recogniser,
+  }) : recogniser = recogniser ?? const DeviceSpeech.none().recogniser,
        live = ValueNotifier(live);
 
   @override

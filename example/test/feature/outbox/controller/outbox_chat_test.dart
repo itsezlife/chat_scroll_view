@@ -111,7 +111,7 @@ void main() {
         ChatCapabilities(
           slowMode: SlowMode.active(
             interval: const Duration(seconds: 30),
-            nextSendAt: DateTime.now().add(const Duration(seconds: 20)),
+            nextSendAt: DateTime.now().add(const Duration(days: 1)),
           ),
         ),
         false,

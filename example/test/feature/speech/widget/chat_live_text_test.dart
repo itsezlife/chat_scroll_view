@@ -275,6 +275,34 @@ void main() {
       await rig.leave();
     });
 
+    testWidgets('go behind it in a chat that was left and is opened again', (
+      tester,
+    ) async {
+      final storage = _HeldStorage();
+      await DraftStore$Stored(
+        storage,
+      ).write(SoundScreenRig.chat, const ComposerDraft(markdown: 'See you'));
+      final rig = await SoundScreenRig.pump(
+        tester,
+        live: FakeRecordRecogniser(),
+        storage: storage,
+      );
+      await rig.leave();
+      final held = storage.hold(
+        DraftStore$Stored.namespace,
+        SoundScreenRig.chat.value,
+      );
+      rig.recordSpeech.sink.keep(SoundScreenRig.chat, 'at six');
+      await tester.runAsync(pumpEventQueue);
+      await rig.open();
+      expect(composerOf(tester).text.text, isEmpty);
+      held.complete();
+      await tester.runAsync(pumpEventQueue);
+      await rig.settle();
+      expect(composerOf(tester).text.text, 'See you at six');
+      await rig.leave();
+    });
+
     testWidgets('are not lost when the chat is closed first', (tester) async {
       final (rig, held) = await early(tester);
       await rig.leave();
