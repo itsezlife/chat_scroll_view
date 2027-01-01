@@ -10,16 +10,14 @@ typedef SpeechRefusalOf = SpeechFailure? Function();
 /// | --- | --- | --- | --- |
 /// | The device takes it | device | device | server; device where the server refuses it |
 /// | The device refuses it | nowhere | server | server |
-/// | Only a server is wired | server | server | server |
+/// | Only a server is wired | nowhere | server | server |
 /// | Of a secret chat | device, or nowhere | device, or nowhere | device, or nowhere |
 ///
 /// The answer is read before a recording is heard. Nothing moves to another
 /// place once a recogniser has begun and failed.
 ///
-/// A host that wires a server alone has said with that that recordings may go
-/// there. One that has a recogniser on the device gives it on every platform,
-/// also where its library is missing: there it refuses each recording, and the
-/// policy decides.
+/// A server hears nothing by being wired: only a policy that names it lets
+/// recordings go there.
 @immutable
 final class TranscriptionRoutePolicy {
   /// Tries [places] in order.
@@ -49,9 +47,7 @@ final class TranscriptionRoutePolicy {
     required bool isSecret,
   }) {
     var reason = const SpeechFailure.unavailable();
-    final isServerAlone =
-        wired.length == 1 && wired.containsKey(SpeechPlace.server);
-    for (final place in isServerAlone ? const [SpeechPlace.server] : places) {
+    for (final place in places) {
       if (isSecret && place == SpeechPlace.server) continue;
       final refusalOf = wired[place];
       if (refusalOf == null) continue;

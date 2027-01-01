@@ -712,9 +712,9 @@ final transcription = ClipTranscription(
 | `serverThenDevice` | a server; the device for what may not go there or is refused |
 
 A secret chat's recording never goes to a server, by any policy, and nothing
-goes to one after the device failed. **A server wired without a device
-recogniser hears everything else**: wiring it alone is your word for that. Set
-`policy` at any time, as from a setting.
+goes to one after the device failed. A server hears nothing by being wired: with
+no recogniser on the device, give `serverThenDevice` too. Set `policy` at any
+time, as from a setting.
 
 `accessOf` adds rules of your own (a plan, a longest recording); tell
 `accessChanges` when they change. `TranscriptStore` keeps texts between

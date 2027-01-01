@@ -25,7 +25,7 @@ Notes: the reference survey and the decision tickets are in
 | --- | --- |
 | Transcription seam | A model that downloads is a state; four failures are about a model or a language, and name it. Partial text may carry words, a word may have an end, a text that is done has its language and is heard again in a named one. |
 | Ready implementation | `ClipTranscription` in `chat_ui`, without widgets, over `ClipRecogniser` of `mpx_core`: routes, access, kept texts. The host gives the recognisers, a store and the recording of an item. |
-| Route | `TranscriptionRoutePolicy`, an ordered list of places. The device alone by default; a server only where the host puts it in the list, or wires nothing else. A secret chat never leaves the device. Nothing moves after a failure. |
+| Route | `TranscriptionRoutePolicy`, an ordered list of places. The device alone by default; a server only where the host puts it in the list. A secret chat never leaves the device. Nothing moves after a failure. |
 | Kept text | By content key, with its language, where it was written and by what. It is used whoever wrote it, also after the policy changed. |
 | Live text | On in every platform's preset. Behaviour per platform, one look for now, styled by the host. (Not built here.) |
 | Settings | Rows and the privacy sheet are parts of `chat_ui` over an interface of `mpx_core`. (Not built here.) |
@@ -44,7 +44,7 @@ the implementation that needs it.
 | --- | --- | --- | --- |
 | The device takes it | device | device | server; device where the server refuses |
 | The device refuses it | nowhere | server | server |
-| Only a server is wired | server | server | server |
+| Only a server is wired | nowhere | server | server |
 | Of a secret chat | device, or nowhere | device, or nowhere | device, or nowhere |
 
 - "Refuses" is `ClipRecogniser.refusalOf`, known without trying. A model that
@@ -55,9 +55,9 @@ the implementation that needs it.
 - The route is read when the recording is heard, after the store was. A server
   that loses its leave while it hears is stopped, and the recording is routed
   anew.
-- Wiring a server alone is the host's word that recordings go there. So a host
-  with a recogniser on the device gives it everywhere, also where its library is
-  missing.
+- Wiring a server is not yet the host's word that recordings go there: a host
+  that forgets its recogniser on the device, or has none on one platform, must
+  not send them away unasked. One with a server alone says so by its policy.
 
 ### Access
 

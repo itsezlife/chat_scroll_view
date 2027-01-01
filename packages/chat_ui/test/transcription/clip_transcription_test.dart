@@ -381,7 +381,11 @@ void main() {
         rig.transcription.transcribe(other);
         expect(rig.server!.listenings, isEmpty);
       }
-      final alone = _Rig(hasDevice: false, hasServer: true);
+      final alone = _Rig(
+        hasDevice: false,
+        hasServer: true,
+        policy: TranscriptionRoutePolicy.serverThenDevice,
+      );
       final item = _item('a', chat: _secret);
       expect(
         alone.transcription.accessTo(item).value,

@@ -85,7 +85,7 @@ void main() {
         (
           device: _absent,
           server: _takes,
-          byDevice: _server,
+          byDevice: _nowhere(const SpeechFailure.unavailable()),
           byDeviceThenServer: _server,
           byServerThenDevice: _server,
           ofSecret: _nowhere(const SpeechFailure.unavailable()),
@@ -125,11 +125,7 @@ void main() {
       expect(serverAsked, 0, reason: 'a secret one is not even described');
 
       expect(of(TranscriptionRoutePolicy.device), row.byDevice);
-      expect(
-        serverAsked,
-        row.device.isWired ? 0 : lessThanOrEqualTo(1),
-        reason: 'not without the word of the host',
-      );
+      expect(serverAsked, 0, reason: 'not without the word of the host');
       expect(
         of(TranscriptionRoutePolicy.deviceThenServer),
         row.byDeviceThenServer,
