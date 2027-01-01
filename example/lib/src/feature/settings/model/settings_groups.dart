@@ -11,6 +11,7 @@ import 'package:chat_scroll_view_example/src/feature/message/data/quick_reaction
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notice_sound_pickers.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/controller/notification_access_port.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/notification_settings_store.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/controller/app_speech.dart';
 import 'package:content_model/content_model.dart' show RichClipboard;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
@@ -28,6 +29,7 @@ final class SettingsGroups {
     this.notifications,
     this.audio,
     this.once,
+    this.speech,
     this.language,
     this.pictures,
     this.data = const DataSettingsGroup(),
@@ -50,6 +52,9 @@ final class SettingsGroups {
 
   /// What is opened once.
   final OnceSettings? once;
+
+  /// Speech turned into text.
+  final AppSpeech? speech;
 
   /// The app's language.
   final StoredSetting<AppLanguage>? language;

@@ -69,6 +69,7 @@ start-up work composes itself in `data/<feature>_composition.dart`.
 | `wallpaper/` | the chats' wallpaper | `AppWallpaper`, `AppWallpaperScope` | `WallpaperChoice` |
 | `notifications/` | message notifications, the permission, their settings | `NotificationsComposition` | `PlatformNotifications`, `NotifySettingsServer` |
 | `audio/` | who may sound or record; the short sounds and haptics; the one player with its bar, full player and floating round video; the recorder and its place in the composer; what is played once; the transcripts; the tones | `AudioComposition`, `PlaybackComposition`, `RecordingComposition`, `TranscriptionComposition`; `AppAudio`, `AppPlayback`, `AppRecording`, `AppTranscription` | `SoundPorts`, `SpeechRecogniser` |
+| `speech/` | speech turned into text on the device: its models, its settings and their page | `SpeechComposition`, `AppSpeech`, `SpeechSettingsPage` | `SpeechModelsStarter` |
 | `settings/` | the settings page and its row widgets | `SettingsPage` | `SettingsGroups`; a group left out hides its section |
 | `contacts/` | the contacts page | `ContactsController` | `AccountCommands` |
 | `diagnostics/` | the journal and the Logs screen | `DiagnosticsJournal`, `DiagnosticsPage` | `JournalStore` |
@@ -781,6 +782,19 @@ asks the service: `SpeechRecogniser` is the one class to write for that.
 | the key is refused, the balance is spent, the file does not read | `other` |
 
 A browser may ask the service too: it answers a page of any origin.
+
+#### Languages on the device
+
+*Settings › Speech to text* lists the languages that can be written down on the
+device (`SpeechModelStore` of `mpx_speech`, in `speech-models/` beside the app's
+own files). A download begins with a tap and comes from Hugging Face, which sees
+the address. The folder is left out of backups on Android, iOS and macOS.
+
+**The recogniser that uses them is not wired yet.** Until it is, a downloaded
+language writes nothing down, and the switch of text while recording is only
+kept. With `DEEPGRAM_SECRET` the page also has the choice between the device and
+the server: on the device nothing is sent, and a tap on a voice's button opens
+this page.
 
 `integration_test/transcripts_test.dart` transcribes a voice and a round video
 on a device. Each run is two paid requests; give it speech a machine made.

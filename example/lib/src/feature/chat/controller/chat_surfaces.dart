@@ -36,7 +36,8 @@ import 'package:content_model/content_model.dart'
         PackKind,
         PackSource,
         PastedMedia,
-        SemanticKind;
+        SemanticKind,
+        TranscribedLanguage;
 import 'package:flutter/foundation.dart'
     show ValueChanged, ValueGetter, VoidCallback;
 import 'package:flutter/widgets.dart' show BuildContext, Widget;
@@ -173,6 +174,10 @@ abstract interface class ChatSurfaces {
     JournalFilter filter, {
     required listen.ValueListenable<ChatCapabilities> capabilities,
   });
+
+  /// Opens the settings of speech turned into text, at [language] where its
+  /// model is the one that is missing; completes once they closed.
+  Future<void> openSpeechSettings(TranscribedLanguage? language);
 
   /// Speaks where a send stands to assistive technology.
   void announce(DeliveryGlyph delivery);

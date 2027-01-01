@@ -68,6 +68,7 @@ import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_composit
 import 'package:chat_scroll_view_example/src/feature/outbox/platform/local_file.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/data/speech_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/data/app_wallpaper.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ValueListenableBridge;
@@ -497,6 +498,7 @@ _dependencySteps = <String, _InitializationStep>{
         ? await environment.databaseDirectory?.call()
         : null;
     context
+      ..filesFolder = folder
       ..keepsEdits = folder != null
       ..editFiles = MediaEditorComposition.filesIn(folder);
   },
@@ -942,6 +944,20 @@ _dependencySteps = <String, _InitializationStep>{
       onMade: dependencies.playback.showPreviewsOf,
     );
   },
+  // Nothing is awaited: the models are made when they are first asked for.
+  'Compose the speech': (dependencies, context) {
+    context.recogniser = context.environment.speech(dependencies.config);
+    dependencies.speech = SpeechComposition.compose(
+      teardowns: context.teardowns,
+      start: context.start,
+      storage: dependencies.keyValueStore,
+      models: context.environment.speechModels,
+      folder: context.filesFolder,
+      network: context.network,
+      signals: context.signals,
+      hasServer: context.recogniser != null,
+    );
+  },
   // Nothing is awaited, and nothing is asked before a tap on a voice's button.
   'Compose the transcripts': (dependencies, context) {
     dependencies.transcription = TranscriptionComposition.compose(
@@ -952,7 +968,8 @@ _dependencySteps = <String, _InitializationStep>{
         context.backend.session.account,
         user: context.backend.session.user?.id.value,
       ),
-      recogniser: context.environment.speech(dependencies.config),
+      recogniser: context.recogniser,
+      route: dependencies.speech.route,
       read: context.soundBytes.of,
     );
   },
@@ -1138,6 +1155,7 @@ _dependencySteps = <String, _InitializationStep>{
         audio: dependencies.audio,
         playback: dependencies.playback,
         transcription: dependencies.transcription,
+        speech: dependencies.speech,
         recording: dependencies.recording,
         stores: dependencies.chatStores,
         reactions: context.reactions,

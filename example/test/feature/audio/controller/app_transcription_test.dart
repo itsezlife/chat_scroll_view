@@ -11,6 +11,7 @@ import 'package:chat_scroll_view_example/src/feature/audio/data/kept_transcripts
 import 'package:chat_scroll_view_example/src/feature/audio/data/speech_recogniser.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/speech_recogniser_deepgram.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/transcription_composition.dart';
+import 'package:chat_ui/chat_ui.dart' show TranscriptionRoutePolicy;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
@@ -39,6 +40,7 @@ void main() {
     SpeechRecogniser? recogniser, {
     KeyValueStore? storage,
     TranscribedMedia? mediaOf,
+    ValueListenable<TranscriptionRoutePolicy>? route,
   }) async {
     final kept = KeptTranscripts(
       storage: storage ?? FakeKeyValueStore(),
@@ -48,6 +50,7 @@ void main() {
       recogniser: recogniser,
       kept: kept,
       read: (key) async => Uint8List.fromList([1, 2, 3]),
+      route: route,
     );
     addTearDown(transcription.dispose);
     transcription.open(
@@ -89,6 +92,29 @@ void main() {
       transcription.stateOf(item('a')).value,
       const TranscriptionState.failed(TranscriptionFailure.hidden),
     );
+  });
+
+  test('on this device alone, nothing goes to the server: the model of the '
+      'language is missing', () async {
+    final recogniser = SpeechRecogniser$Fake();
+    final route = ValueNotifier(TranscriptionRoutePolicy.device);
+    final transcription = await over(recogniser, route: route);
+    const uzbek = TranscribedLanguage('uz');
+    transcription.transcribe(item('a'), language: uzbek);
+    expect(
+      transcription.stateOf(item('a')).value,
+      const TranscriptionState.failed(
+        TranscriptionFailure.modelMissing,
+        language: uzbek,
+      ),
+    );
+    expect(recogniser.languages, isEmpty);
+
+    // The server allowed again, the same tap asks it.
+    route.value = TranscriptionRoutePolicy.serverThenDevice;
+    transcription.transcribe(item('a'));
+    await pumpEventQueue();
+    expect(recogniser.languages, hasLength(1));
   });
 
   test('a build with a key has a recogniser, one without has none', () {

@@ -35,6 +35,7 @@ import 'package:chat_scroll_view_example/src/feature/settings/widget/notes_dialo
 import 'package:chat_scroll_view_example/src/feature/settings/widget/pictures_settings_section.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_page_frame.dart';
 import 'package:chat_scroll_view_example/src/feature/settings/widget/settings_rows.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/widget/speech_settings_link.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/widget/app_wallpaper_scope.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatListSwipePreview;
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -174,6 +175,7 @@ class SettingsPage extends StatelessWidget {
           sounds: notifications.sounds,
         ),
       if (groups.audio case final audio?) CueSettingsSection(audio: audio),
+      if (groups.speech case final speech?) SpeechSettingsLink(speech: speech),
       if (groups.once case final once?) OnceSettingsSection(settings: once),
       if (groups.language case final language?)
         _languageSection(context, language),

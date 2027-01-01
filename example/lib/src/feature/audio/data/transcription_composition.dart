@@ -8,9 +8,10 @@ import 'package:chat_scroll_view_example/src/feature/audio/controller/app_transc
 import 'package:chat_scroll_view_example/src/feature/audio/data/kept_transcripts.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/speech_recogniser.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/speech_recogniser_deepgram.dart';
+import 'package:chat_ui/chat_ui.dart' show TranscriptionRoutePolicy;
 import 'package:content_model/content_model.dart'
     show ContentKey, KeyValueStore;
-import 'package:flutter/foundation.dart' show Uint8List;
+import 'package:flutter/foundation.dart' show Uint8List, ValueListenable;
 import 'package:http/http.dart' as http;
 
 /// Makes the recogniser a build is configured with; null for none.
@@ -26,7 +27,8 @@ abstract final class TranscriptionComposition {
       : SpeechRecogniser$Deepgram(key: config.speechKey, client: http.Client());
 
   /// Composes the transcripts [recogniser] hears in the files [read] gives,
-  /// those of [account] kept in [storage].
+  /// those of [account] kept in [storage], where the user's [route] lets a
+  /// server hear them.
   ///
   /// Nothing is awaited: what was kept is read behind the first frame,
   /// started through [start]; without a [recogniser] it is not read.
@@ -37,13 +39,19 @@ abstract final class TranscriptionComposition {
     required AccountCacheOwner account,
     required SpeechRecogniser? recogniser,
     required Future<Uint8List?> Function(ContentKey key) read,
+    required ValueListenable<TranscriptionRoutePolicy> route,
   }) {
     final kept = KeptTranscripts(storage: storage, account: account);
     if (recogniser != null) {
       unawaited(start('the kept transcripts', kept.load));
     }
     return teardowns.own(
-      AppTranscription(recogniser: recogniser, kept: kept, read: read),
+      AppTranscription(
+        recogniser: recogniser,
+        kept: kept,
+        read: read,
+        route: route,
+      ),
       (transcription) => transcription.dispose(),
     );
   }

@@ -220,7 +220,8 @@ class SpeechPrivacyRow extends StatelessWidget {
             children: [
               const TextSpan(text: ' '),
               TextSpan(
-                text: strings.learnMore,
+                // Kept whole at the end of a line.
+                text: strings.learnMore.replaceAll(' ', '\u00A0'),
                 style: TextStyle(color: view.colors.accent),
               ),
             ],

@@ -915,6 +915,15 @@ packages:
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
+  mpx_speech:
+    dependency: transitive
+    description:
+      path: "packages/mpx_speech"
+      ref: cff79a4db27c0d6bf3ca7005a59d88069dafa0c6
+      resolved-ref: cff79a4db27c0d6bf3ca7005a59d88069dafa0c6
+      url: "https://github.com/itsezlife/mpx.git"
+    source: git
+    version: "0.0.1"
   mpx_svg:
     dependency: transitive
     description:

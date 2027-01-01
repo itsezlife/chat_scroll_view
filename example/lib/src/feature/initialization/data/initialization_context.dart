@@ -10,6 +10,7 @@ import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/message_sound_bytes.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/page_recordings.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/speech_recogniser.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/media_editor/data/attach_edits.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_composition.dart'
@@ -209,6 +210,10 @@ final class InitializationContext {
   /// See [editFiles].
   late final bool keepsEdits;
 
+  /// The folder of the app's own files, which the platform does not empty;
+  /// null where nothing is kept in files.
+  late final String? filesFolder;
+
   /// When this run began to write the files of its sends and edits: older ones
   /// are an earlier run's.
   late final DateTime workStartedAt;
@@ -252,6 +257,9 @@ final class InitializationContext {
   /// The platform's side of the sound, which the player and the recorder are
   /// made over too.
   late final SoundPorts sound;
+
+  /// The server that hears recordings; null in a build without one.
+  late final SpeechRecogniser? recogniser;
 
   /// The platform's transfer envelope, made with the outbox; on Android its
   /// notification permission is the message notices' too.

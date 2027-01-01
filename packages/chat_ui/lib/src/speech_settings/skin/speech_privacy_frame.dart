@@ -34,15 +34,22 @@ final class SpeechPrivacyFrame {
     final marks = <SpeechPrivacyMark>[];
     for (var i = 0; i < _words.length; i++) {
       final from = 0.36 + 0.18 * i / (_words.length - 1);
-      final lies = Curves.easeInOutCubic.transform(
-        _part(time, from, from + .08),
-      );
+      final part = _part(time, from, from + 0.08);
+      final lies = Curves.easeInOutCubic.transform(part);
+      // It shrinks to a dot before it grows into a word, so that it is never
+      // a blot.
+      final falls = Curves.easeOut.transform(_part(part, 0, 0.5));
+      final spreads = Curves.easeOut.transform(_part(part, 0.5, 1));
       final beat = Rect.fromCenter(
         center: Offset((i - (_words.length - 1) / 2) * _beatGap, 0),
         width: _beatWidth,
         height: _beatHeight(time, i) * grows,
       );
-      final rect = Rect.lerp(beat, _words[i], lies)!;
+      final rect = Rect.fromCenter(
+        center: Offset.lerp(beat.center, _words[i].center, lies)!,
+        width: lerpDouble(beat.width, _words[i].width, spreads)!,
+        height: lerpDouble(beat.height, _words[i].height, falls)!,
+      );
       final placed = Rect.fromLTWH(
         device.center.dx + rect.left * unit,
         device.center.dy + rect.top * unit,

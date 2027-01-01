@@ -115,6 +115,7 @@ class SpeechLanguageTile extends StatefulWidget {
 
 class _SpeechLanguageTileState extends State<SpeechLanguageTile>
     with SingleTickerProviderStateMixin {
+  final GlobalKey<ChromeMenuAnchorState> _menu = GlobalKey();
   late final AnimationController _light = AnimationController(vsync: this);
 
   @override
@@ -252,8 +253,11 @@ class _SpeechLanguageTileState extends State<SpeechLanguageTile>
                 if (hasControl)
                   slots.control?.call(context, view, row, control) ?? control,
                 if (hasMenu)
-                  Builder(
-                    builder: (context) => Semantics(
+                  ChromeMenuAnchor(
+                    key: _menu,
+                    look: style.menu,
+                    entries: _entries,
+                    child: Semantics(
                       container: true,
                       button: true,
                       label: strings.speech!.more,
@@ -262,8 +266,7 @@ class _SpeechLanguageTileState extends State<SpeechLanguageTile>
                         color: colors.press,
                         hoverColor: colors.hover,
                         circleRadius: style.control / 2,
-                        onTap: () =>
-                            unawaited(ChromeMenuAnchor.of(context).open()),
+                        onTap: () => unawaited(_menu.currentState?.open()),
                         child: SizedBox.square(
                           dimension: style.control,
                           child: Center(
@@ -288,11 +291,18 @@ class _SpeechLanguageTileState extends State<SpeechLanguageTile>
         color: colors.lit.withValues(alpha: colors.lit.a * _light.value),
         child: child,
       ),
+      // The menu stands at its button, which a held press on the row opens
+      // too; the finger goes on to the row it wants.
       child: hasMenu
-          ? ChromeMenuAnchor(
-              look: style.menu,
-              entries: _entries,
-              child: ChromeMenuTrigger(child: tile),
+          ? GestureDetector(
+              onLongPressStart: (_) =>
+                  unawaited(_menu.currentState?.open(byHold: true)),
+              onLongPressMoveUpdate: (details) =>
+                  _menu.currentState?.track(details.globalPosition),
+              onLongPressEnd: (_) => _menu.currentState?.release(),
+              onLongPressCancel: () => _menu.currentState?.untrack(),
+              onSecondaryTap: () => unawaited(_menu.currentState?.open()),
+              child: tile,
             )
           : tile,
     );

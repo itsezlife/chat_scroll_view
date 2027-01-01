@@ -6,6 +6,7 @@ library;
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -191,6 +192,24 @@ void main() {
     await tester.tap(find.text('Cyrillic'));
     await tester.pumpAndSettle();
     expect(rig.inRow(uzbek, '500 B · Cyrillic'), findsOneWidget);
+    expect(rig.chosen, isEmpty);
+  });
+
+  testWidgets('a held press on the row opens its menu, and the row stays', (
+    tester,
+  ) async {
+    final rig = SpeechSettingsRig(tester);
+    await rig.pump();
+    await tester.longPress(rig.inRow(uzbek, 'Uzbek'));
+    await tester.pumpAndSettle();
+    expect(find.text('Write it as'), findsOneWidget);
+    expect(rig.inRow(uzbek, 'Uzbek'), findsOneWidget);
+    expect(rig.chosen, isEmpty);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tester.tap(rig.inRow(uzbek, 'Uzbek'), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Write it as'), findsOneWidget);
     expect(rig.chosen, isEmpty);
   });
 

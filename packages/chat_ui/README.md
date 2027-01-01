@@ -722,6 +722,43 @@ launches: answer a `read` at once where you can, and a row has its text in its
 first frame. Hold your store to `TranscriptStoreContract`. Close the recognisers
 after `dispose`.
 
+### Settings of speech
+
+What a person decides about speech turned into text: which languages are on the
+device and used, text while recording, the device or a server.
+
+```dart
+final settings = SpeechSettingsController(
+  models: models, // a SpeechModels of mpx_core
+  liveText: SpeechSwitchSetting(value: liveText, onChanged: keepLiveText),
+  preferred: [SpokenLanguage(appLanguage)], // shown first
+);
+
+// On a page of yours that scrolls.
+SpeechSettingsSections(settings: settings, openedAt: missingLanguage);
+```
+
+- A tap on a language chooses it, and fetches it when it is not here. With none
+  chosen the language is told from the sound
+- One file may serve several languages: they are fetched together, and the
+  question before a deletion names the ones that go too
+- `openedAt` brings a language into view and lights it, for a transcript whose
+  model is missing (`MediaTranscripts.onModelMissing`)
+- Give `place` only where you have a server and allow it. The privacy text then
+  no longer says that speech stays on the device
+- "Learn more" opens `SpeechPrivacySurface`. It asks for no consent
+
+| To change | Use |
+| --- | --- |
+| what a tap does, pausing, deleting without a question | `SpeechSettingsPolicy` |
+| sizes, colours, glyphs, motion, the menu's look | `SpeechSettingsStyle` |
+| one part, or how sections are laid out | `SpeechSettingsSlots` |
+| where models come from, for the privacy text | `origin`, or your own `privacyPoints` |
+| the words | `ChromeStrings.speech` |
+
+`FakeSpeechModels` (`package:mpx_core/testing.dart`) is enough to build and test
+a page: no recogniser and no native library are needed.
+
 ### What plays once
 
 A voice message or a round video of `MediaLifetime.once` never plays in its

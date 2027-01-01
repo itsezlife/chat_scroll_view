@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/feature/audio/data/kept_transcripts.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/speech_recogniser.dart';
+import 'package:chat_ui/chat_ui.dart' show TranscriptionRoutePolicy;
 import 'package:content_model/content_model.dart';
-import 'package:flutter/foundation.dart' show Uint8List, VoidCallback;
+import 'package:flutter/foundation.dart'
+    show Uint8List, ValueListenable, VoidCallback;
 import 'package:l/l.dart';
 import 'package:listen/listen.dart' as listen;
+import 'package:mpx_core/mpx_core.dart' show SpeechPlace;
 
 /// Finds an item of an open chat; null for one that is gone.
 typedef TranscribedMedia = MediaItem? Function(int message, MediaItemId item);
@@ -18,13 +21,18 @@ typedef TranscribedMedia = MediaItem? Function(int message, MediaItemId item);
 final class AppTranscription implements Transcription {
   /// Heard by [recogniser], over the files [read] gives; what was heard is in
   /// [kept]. Without a recogniser there is no access to any item.
+  ///
+  /// The recogniser is a server's: where the user's [route] leaves servers
+  /// out, an item is not sent and its model is said to be missing.
   AppTranscription({
     required SpeechRecogniser? recogniser,
     required KeptTranscripts kept,
     required Future<Uint8List?> Function(ContentKey key) read,
+    ValueListenable<TranscriptionRoutePolicy>? route,
   }) : _recogniser = recogniser,
        _kept = kept,
        _read = read,
+       _route = route,
        _$access = listen.ValueNotifier(
          recogniser == null
              ? TranscriptionAccess.hidden
@@ -34,6 +42,7 @@ final class AppTranscription implements Transcription {
   final SpeechRecogniser? _recogniser;
   final KeptTranscripts _kept;
   final Future<Uint8List?> Function(ContentKey key) _read;
+  final ValueListenable<TranscriptionRoutePolicy>? _route;
   final listen.ValueNotifier<TranscriptionAccess> _$access;
 
   final TranscriptionBoard _board = TranscriptionBoard();
@@ -99,6 +108,10 @@ final class AppTranscription implements Transcription {
     if (recogniser == null) return;
     final run = _board.start(item, language: language);
     if (run == null) return;
+    if (!(_route?.value.places.contains(SpeechPlace.server) ?? true)) {
+      run.fail(TranscriptionFailure.modelMissing, language: language);
+      return;
+    }
     final media = _mediaOf(item);
     if (media == null) {
       run.fail(TranscriptionFailure.mediaMissing);

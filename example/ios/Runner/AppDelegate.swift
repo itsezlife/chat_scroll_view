@@ -12,7 +12,25 @@ import flutter_local_notifications
     // The message notifications' taps, actions and in-front presentation
     // reach the plugin.
     UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
+    leaveSpeechModelsOutOfBackups()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  // The models of speech can be fetched again, so no backup holds them: the
+  // folder is there, marked, before the app puts anything in it.
+  private func leaveSpeechModelsOutOfBackups() {
+    let files = FileManager.default
+    guard
+      let support = files.urls(
+        for: .applicationSupportDirectory, in: .userDomainMask
+      ).first
+    else { return }
+    var folder = support.appendingPathComponent(
+      "speech-models", isDirectory: true)
+    try? files.createDirectory(at: folder, withIntermediateDirectories: true)
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try? folder.setResourceValues(values)
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {

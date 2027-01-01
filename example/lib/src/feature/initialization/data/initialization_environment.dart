@@ -16,6 +16,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/lottie_pla
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/platform_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/data/speech_models_start.dart';
 import 'package:content_model/content_model.dart'
     show KeyValueStore, RichClipboard;
 import 'package:emoji_data/emoji_data.dart' show EmojiAssetLoader;
@@ -73,6 +74,7 @@ final class InitializationEnvironment {
     this.notifications = PlatformNotifications.platform,
     this.sound = SoundPorts.device,
     this.speech = TranscriptionComposition.recogniser,
+    this.speechModels = SpeechModelsStart.platform,
     this.startSaver = ChatSaveWiring.platform,
     this.fileOpener,
     this.mediaLibrary,
@@ -157,6 +159,10 @@ final class InitializationEnvironment {
   /// Makes what hears the voices the user asks the words of; the service
   /// [config] has a key for, unless given.
   final SpeechRecogniserStarter speech;
+
+  /// Makes the models that turn speech into text on the device, when they are
+  /// first asked for; the ones that ship unless given.
+  final SpeechModelsStarter speechModels;
 
   /// The transport Giphy sends through; one is made (and closed) when null.
   final http.Client? giphyHttpClient;
