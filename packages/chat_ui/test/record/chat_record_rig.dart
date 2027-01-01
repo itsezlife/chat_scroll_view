@@ -260,6 +260,9 @@ final class ToldRecordSession implements RecordSession {
       RecordDictationOffer.none;
 
   @override
+  Listenable? get dictationChanges => null;
+
+  @override
   Future<void> restore(Object ownerKey) async {}
 
   @override
