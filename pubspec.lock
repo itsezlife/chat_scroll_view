@@ -492,7 +492,7 @@ packages:
   flutter_md:
     dependency: "direct main"
     description:
-      path: "../md"
+      path: "../../../md"
       relative: true
     source: path
     version: "0.9.3"

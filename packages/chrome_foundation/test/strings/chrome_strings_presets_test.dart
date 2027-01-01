@@ -63,7 +63,7 @@ void main() {
         'viewOnce': 'lib/src/strings/view_once_strings.dart',
         'soundPicker': 'lib/src/strings/sound_picker_strings.dart',
       };
-      final field = RegExp(r'^  final .+ (\w+);$', multiLine: true);
+      final field = RegExp(r'^  final [^;]+?\s(\w+);$', multiLine: true);
       for (final group in groups.entries) {
         final declared = field
             .allMatches(File(group.value).readAsStringSync())
