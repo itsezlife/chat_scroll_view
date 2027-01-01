@@ -806,14 +806,12 @@ import 'feature/settings/widget/quick_reaction_settings_test.dart'
     as quick_reaction_settings_test;
 import 'feature/settings/widget/settings_page_test.dart' as settings_page_test;
 import 'feature/speech/controller/app_speech_test.dart' as app_speech_test;
-import 'feature/speech/data/device_speech_engine_test.dart'
-    as device_speech_engine_test;
+import 'feature/speech/data/device_speech_start_test.dart'
+    as device_speech_start_test;
 import 'feature/speech/data/last_heard_language_stored_test.dart'
     as last_heard_language_stored_test;
 import 'feature/speech/data/likely_languages_test.dart'
     as likely_languages_test;
-import 'feature/speech/data/speech_models_start_test.dart'
-    as speech_models_start_test;
 import 'feature/speech/widget/chat_live_text_test.dart' as chat_live_text_test;
 import 'feature/speech/widget/chat_speech_settings_test.dart'
     as chat_speech_settings_test;
@@ -2254,8 +2252,8 @@ void main() {
   );
   group('feature/speech/controller/app_speech_test.dart', app_speech_test.main);
   group(
-    'feature/speech/data/speech_models_start_test.dart',
-    speech_models_start_test.main,
+    'feature/speech/data/device_speech_start_test.dart',
+    device_speech_start_test.main,
   );
   group(
     'feature/speech/widget/chat_speech_settings_test.dart',
@@ -2520,9 +2518,5 @@ void main() {
   group(
     'feature/audio/widget/chat_transcript_time_test.dart',
     chat_transcript_time_test.main,
-  );
-  group(
-    'feature/speech/data/device_speech_engine_test.dart',
-    device_speech_engine_test.main,
   );
 }

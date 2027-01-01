@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/common/storage/setting_codecs.dart';
 import 'package:chat_scroll_view_example/src/common/storage/stored_setting.dart';
-import 'package:chat_scroll_view_example/src/feature/speech/data/device_speech.dart';
 import 'package:chat_ui/chat_ui.dart'
     show
         SpeechPlaceSetting,
@@ -13,6 +12,7 @@ import 'package:content_model/content_model.dart' show KeyValueStore;
 import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart'
     show SpeechModels, SpeechPlace, SpokenLanguage;
+import 'package:mpx_speech/mpx_speech.dart' show DeviceSpeech;
 
 /// The app's speech turned into text, as the user set it: what the device has
 /// for it, whether a recording is written down while it is made, and whether a
@@ -61,8 +61,8 @@ final class AppSpeech {
     hasServer ? _routeOf(placeSetting.fallback) : .device,
   );
 
-  /// The models; null until the device is known, and where none can be kept.
-  ValueListenable<SpeechModels?> get models => device.models;
+  /// The models; null where none can be kept.
+  SpeechModels? get models => device.models;
 
   /// Whether a recording is written down while it is made.
   ValueListenable<bool> get liveText => _$writesLiveText;
@@ -108,7 +108,7 @@ final class AppSpeech {
   /// first; null while there are no [models].
   SpeechSettingsController? settings({
     List<SpokenLanguage> preferred = const [],
-  }) => switch (models.value) {
+  }) => switch (models) {
     final models? => SpeechSettingsController(
       models: models,
       preferred: preferred,

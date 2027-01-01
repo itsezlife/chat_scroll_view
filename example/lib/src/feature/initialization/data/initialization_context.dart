@@ -41,7 +41,8 @@ import 'package:emoji_data/emoji_data.dart'
 import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:l/l.dart';
-import 'package:mpx/mpx.dart' show IDeviceSignals, NetworkClass;
+import 'package:mpx/mpx.dart'
+    show IDeviceSignals, NetworkAutoDownloadPolicy, NetworkClass;
 import 'package:mpx_core/mpx_core.dart' hide DiagnosticOp;
 import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_transfer/mpx_transfer.dart'
@@ -162,6 +163,9 @@ final class InitializationContext {
 
   /// The device's network, power and memory signals.
   late final IDeviceSignals signals;
+
+  /// What of the media comes by itself, and on which networks.
+  late final NetworkAutoDownloadPolicy downloads;
 
   /// The network the connection, the server and the transfer engine follow:
   /// the device's, through the lab's switch where there is one.

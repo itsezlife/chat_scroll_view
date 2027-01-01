@@ -38,38 +38,25 @@ class SpeechSettingsPage extends StatefulWidget {
 
 class _SpeechSettingsPageState extends State<SpeechSettingsPage> {
   SpeechSettingsController? _settings;
-  // What the user reads and types in comes first: the app's language, then the
-  // device's.
-  late List<SpokenLanguage> _preferred;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.speech.models.addListener(_follow);
-  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _preferred = [
-      for (final locale in {
-        Localizations.localeOf(context),
-        ...WidgetsBinding.instance.platformDispatcher.locales,
-      })
-        SpokenLanguage(locale.languageCode),
-    ];
-    _settings ??= widget.speech.settings(preferred: _preferred);
-  }
-
-  // The page may be open before the device's engine answered.
-  void _follow() {
-    if (_settings != null) return;
-    setState(() => _settings = widget.speech.settings(preferred: _preferred));
+    // What the user reads and types in comes first: the app's language, then the
+    // device's.
+    _settings ??= widget.speech.settings(
+      preferred: [
+        for (final locale in {
+          Localizations.localeOf(context),
+          ...WidgetsBinding.instance.platformDispatcher.locales,
+        })
+          SpokenLanguage(locale.languageCode),
+      ],
+    );
   }
 
   @override
   void dispose() {
-    widget.speech.models.removeListener(_follow);
     _settings?.dispose();
     super.dispose();
   }

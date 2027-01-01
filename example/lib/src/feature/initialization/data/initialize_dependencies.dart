@@ -11,6 +11,7 @@ import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/platform/database.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
+import 'package:chat_scroll_view_example/src/common/util/mapped_value_listenable.dart';
 import 'package:chat_scroll_view_example/src/common/util/server_return_watch.dart';
 import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_facts.dart';
@@ -71,6 +72,7 @@ import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_composit
 import 'package:chat_scroll_view_example/src/feature/outbox/platform/local_file.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/data/device_speech_start.dart';
 import 'package:chat_scroll_view_example/src/feature/speech/data/last_heard_language_stored.dart';
 import 'package:chat_scroll_view_example/src/feature/speech/data/likely_languages.dart';
 import 'package:chat_scroll_view_example/src/feature/speech/data/speech_composition.dart';
@@ -480,7 +482,7 @@ _dependencySteps = <String, _InitializationStep>{
           DeviceSignals(),
           (signals) => signals.dispose(),
         );
-    final policy = teardowns.own(
+    final policy = context.downloads = teardowns.own(
       MediaStackComposition.autoDownload(signals),
       (policy) => policy.dispose(),
     );
@@ -892,6 +894,11 @@ _dependencySteps = <String, _InitializationStep>{
       ],
     );
     final lastHeard = LastHeardLanguage$Stored(dependencies.keyValueStore);
+    final signals = context.signals;
+    final isHot = context.teardowns.own(
+      signals.thermal.map((heat) => heat.index >= ThermalStatus.serious.index),
+      (isHot) => isHot.dispose(),
+    );
     dependencies.speech = SpeechComposition.compose(
       teardowns: context.teardowns,
       start: context.start,
@@ -899,8 +906,12 @@ _dependencySteps = <String, _InitializationStep>{
       device: context.environment.deviceSpeech(
         platform: context.sound.platform,
         folder: context.filesFolder,
-        signals: context.signals,
-        network: context.network,
+        conditions: () => DeviceSpeechStart.conditionsOf(
+          context.network.value,
+          isSavingPower: signals.powerSaving.value,
+        ),
+        fetchesOn: DeviceSpeechStart.networksOf(context.downloads.presets),
+        isHot: isHot,
         memoryWarning: context.media.memoryPressure,
         candidates: () => languages.ofRecording,
         lastHeard: lastHeard,

@@ -13,20 +13,18 @@ import 'package:mpx_core/testing.dart';
 import '../../../support/device_speech_fake.dart';
 
 void main() {
-  late DeviceSpeech$Fake device;
-
   AppSpeech speechOf({bool hasServer = false, SpeechModels? models}) {
-    device = DeviceSpeech$Fake(models: models);
-    final speech = AppSpeech(device: device, hasServer: hasServer);
+    final speech = AppSpeech(
+      device: DeviceSpeech$Fake(models: models),
+      hasServer: hasServer,
+    );
     addTearDown(speech.dispose);
     return speech;
   }
 
-  test('there are settings once the device has its models', () {
-    final speech = speechOf();
-    expect(speech.settings(), isNull);
-    device.models.value = FakeSpeechModels();
-    final settings = speech.settings();
+  test('there are settings where the device keeps models', () {
+    expect(speechOf().settings(), isNull);
+    final settings = speechOf(models: FakeSpeechModels()).settings();
     addTearDown(() => settings?.dispose());
     expect(settings, isNotNull);
   });

@@ -19,8 +19,7 @@ import 'package:chat_scroll_view_example/src/feature/initialization/data/initial
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_markdown_theme.dart';
-import 'package:chat_scroll_view_example/src/feature/speech/data/device_speech.dart';
-import 'package:chat_scroll_view_example/src/feature/speech/data/device_speech_engine.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/data/device_speech_start.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -31,6 +30,7 @@ import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart'
     show ClipRecogniser, RecordRecogniser, SpeechModels, SpokenText, SpokenWord;
 import 'package:mpx_core/testing.dart' show FakeClipRecogniser;
+import 'package:mpx_speech/mpx_speech.dart' show DeviceSpeech;
 
 /// A voice (Ogg with Opus) and a round video (MP4) with speech, written down by
 /// this device's engine: the words open under each. On Android, whose look has
@@ -77,7 +77,7 @@ void main() {
   Future<Dependencies> open(
     WidgetTester tester,
     List<({BundledSound like, String? bytes, String ending})> samples, {
-    DeviceSpeechStarter speech = DeviceSpeech$Engine.platform,
+    DeviceSpeechStarter speech = DeviceSpeechStart.platform,
   }) async {
     final folder = Directory.systemTemp.createTempSync('transcripts_');
     addTearDown(() => folder.deleteSync(recursive: true));
@@ -221,8 +221,9 @@ void main() {
           ({
             required platform,
             required folder,
-            required signals,
-            required network,
+            required conditions,
+            required fetchesOn,
+            required isHot,
             required memoryWarning,
             required candidates,
             required lastHeard,
@@ -288,7 +289,7 @@ final class _Heard implements DeviceSpeech {
   final ValueNotifier<RecordRecogniser?> live = ValueNotifier(null);
 
   @override
-  final ValueNotifier<SpeechModels?> models = ValueNotifier(null);
+  SpeechModels? get models => null;
 
   @override
   Future<void> start() async {}

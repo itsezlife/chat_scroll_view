@@ -16,8 +16,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/lottie_pla
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/platform_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/speech/data/device_speech.dart';
-import 'package:chat_scroll_view_example/src/feature/speech/data/device_speech_engine.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/data/device_speech_start.dart';
 import 'package:content_model/content_model.dart'
     show KeyValueStore, RichClipboard;
 import 'package:emoji_data/emoji_data.dart' show EmojiAssetLoader;
@@ -77,7 +76,7 @@ final class InitializationEnvironment {
     this.notifications = PlatformNotifications.platform,
     this.sound = SoundPorts.device,
     this.serverSpeech = TranscriptionComposition.server,
-    this.deviceSpeech = DeviceSpeech$Engine.platform,
+    this.deviceSpeech = DeviceSpeechStart.platform,
     this.keyboards = PlatformKeyboardLanguages.new,
     this.startSaver = ChatSaveWiring.platform,
     this.fileOpener,

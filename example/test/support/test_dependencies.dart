@@ -24,7 +24,6 @@ import 'package:chat_scroll_view_example/src/feature/notifications/data/notifica
 import 'package:chat_scroll_view_example/src/feature/notifications/data/platform_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
-import 'package:chat_scroll_view_example/src/feature/speech/data/device_speech.dart';
 import 'package:content_model/content_model.dart'
     show KeyValueStore, NoticeStrings, NotificationPolicy, RichClipboard;
 import 'package:content_model/testing.dart';
@@ -45,6 +44,7 @@ import 'package:mpx_library/mpx_library.dart' show MediaLibrary, MediaSaver;
 import 'package:mpx_library/testing.dart';
 import 'package:mpx_lottie/mpx_lottie.dart' show LottieEngine;
 import 'package:mpx_player/mpx_player.dart' show PlayerPool;
+import 'package:mpx_speech/mpx_speech.dart' show DeviceSpeech;
 import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
 import 'package:mpx_video_decoder/mpx_video_decoder.dart' show VideoEngine;
 
@@ -172,8 +172,9 @@ InitializationEnvironment testEnvironment({
       ({
         required platform,
         required folder,
-        required signals,
-        required network,
+        required conditions,
+        required fetchesOn,
+        required isHot,
         required memoryWarning,
         required candidates,
         required lastHeard,
@@ -222,7 +223,7 @@ InitializationEnvironment testEnvironment({
 /// tests; see there for what each part is.
 Future<Dependencies> createTestDependencies({
   AppConfig config = testConfig,
-  FakeKeyValueStore? storage,
+  KeyValueStore? storage,
   EmojiAssetLoader? loader,
   LottiePlaybackStarter startLottie = _noLottie,
   VideoPlaybackStarter startVideo = _noVideo,

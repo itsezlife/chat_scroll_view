@@ -749,7 +749,7 @@ On a phone it takes the installed app's place, and its data with it.
 #### Words while you speak
 
 A voice is written down on the device while it is recorded (`RecordingSpeech`,
-over the live recogniser of `DeviceSpeech`). Its words can go as a message in
+over the live recogniser of `mpx_speech`'s `DeviceSpeech`). Its words can go as a message in
 its place. Where a chat lets you write but send no voice, the button dictates:
 the words go into the field.
 The demo chat "Moderated group" is such a chat, and *Chat rights* in a chat's
@@ -774,9 +774,10 @@ down **on this device**: no key is needed, and nothing is sent. The first one
 fetches the models of its language, some tens of megabytes, from a public
 repository; after that it works without a network.
 
-`AppSpeech` is what the user set, over one `DeviceSpeech`: the engine, its
-models and the recogniser over both. It is made at the start and looked at
-behind the first frame. A build without the engine's library runs, and shows no
+`AppSpeech` is what the user set, over one `DeviceSpeech` of `mpx_speech`: the
+engine, its models and the recogniser over both. `DeviceSpeechStart` gives it
+what the app knows of the device. It is made at the start and looked at behind
+the first frame. A build without the engine's library runs, and shows no
 button.
 
 - The models are in the folder `speech-models` of the app's own files, or a
@@ -811,8 +812,10 @@ class to write for that.
 *Settings › Speech to text* lists the languages that can be written down on the
 device (`SpeechModelStore` of `mpx_speech`, in `speech-models/` beside the app's
 own files). They come from Hugging Face, which sees the address: with a tap here,
-or with the first recording in a language, which opens this page where its model
-may not be fetched unasked. With `DEEPGRAM_SECRET` the page also has the choice
+or with the first recording in a language, by the rules of the platform
+(`DeviceSpeechPolicy`) and only on the networks where the app's media policy lets
+files come by themselves. Elsewhere the recording opens this page. An iPhone and
+a browser take the tap on a voice's button for the asking itself. With `DEEPGRAM_SECRET` the page also has the choice
 between the device and the server.
 
 `integration_test/transcripts_test.dart` transcribes a voice and a round video

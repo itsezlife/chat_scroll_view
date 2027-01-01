@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:chat_scroll_view_example/src/common/util/start_work.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/speech/controller/app_speech.dart';
-import 'package:chat_scroll_view_example/src/feature/speech/data/device_speech.dart';
 import 'package:chat_scroll_view_example/src/feature/speech/data/last_heard_language_stored.dart';
 import 'package:content_model/content_model.dart' show KeyValueStore;
+import 'package:mpx_speech/mpx_speech.dart' show DeviceSpeech;
 
 /// The app's speech turned into text.
 abstract final class SpeechComposition {
