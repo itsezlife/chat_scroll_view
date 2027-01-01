@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `ChatRecordController` follows `RecordSession.dictationChanges`: its button dictates as soon as it can.
+- The trim line of a take no longer fails to paint while its place grows.
 - The field of a recording that is written down has every state of its recogniser: a model that arrives or waits to be asked for, nothing said yet, a failure with its reason, the wait for the last words with a skip and a way back. Over it are the language with its menu, the settings (`ChatRecordController.onSpeechSettings`) and a button that sends the words before the pause. What a platform shows is `RecordLiveTextPolicy` in `ChatRecordPolicy.liveText`; the strings are `RecordStrings.speech`.
 - New words come in without moving the others, the field grows and scrolls with them (`RecordFieldMotion`). `RecordSpeechWords` says why nothing was written down. `ChatRecordController` has `pickLanguage`, `skipLastWords`, `takeTextBack` and `openSpeechSettings`, and `sendText` also works while it records.
 - Ready settings of speech turned into text, over the `SpeechModels` of `mpx_core`: `SpeechSettingsSections` has the languages with their downloads, updates and deletion, the switch of text while recording, the device or a server, and what becomes of the sound. `SpeechSettingsController` is the same without widgets. Every size, colour and glyph is in `SpeechSettingsStyle`, every part can be your own (`SpeechSettingsSlots`), and the privacy text takes your points (`privacyPoints`). The words are `ChromeStrings.speech`.

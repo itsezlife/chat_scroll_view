@@ -6,6 +6,7 @@ library;
 
 import 'package:chat_ui/chat_ui.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
@@ -88,6 +89,29 @@ void main() {
         expect(sink.sent, isEmpty);
       });
     }
+  });
+
+  test('the button dictates once there is who writes down, and no longer once '
+      'there is not', () {
+    fakeAsync((async) {
+      final access = ValueNotifier(RecordSpeechAccess.none);
+      final rig = ChatRecordRig(
+        async,
+        speech: RecordSpeech(
+          recogniser: FakeRecordRecogniser(),
+          sink: FakeRecordTextSink(),
+          accessFor: (_) => access.value,
+          changes: access,
+        ),
+      );
+      expect(rig.record.value.dictation, RecordDictationOffer.none);
+      access.value = RecordSpeechAccess.insteadOfVoice;
+      expect(rig.record.value.dictation, RecordDictationOffer.hold);
+      access.value = RecordSpeechAccess.none;
+      expect(rig.record.value.dictation, RecordDictationOffer.none);
+      rig.record.dispose();
+      access.value = RecordSpeechAccess.insteadOfVoice;
+    });
   });
 
   group('the words go at once', () {

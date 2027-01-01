@@ -172,6 +172,7 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
     session.phase.addListener(_onPhase);
     _$cues = session.cues.listen(_onCue);
     capabilities?.addListener(_refresh);
+    session.dictationChanges?.addListener(_refresh);
     enter();
   }
 
@@ -559,6 +560,7 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
     _session.phase.removeListener(_onPhase);
     unawaited(_$cues.cancel());
     _capabilities?.removeListener(_refresh);
+    _session.dictationChanges?.removeListener(_refresh);
     _$requestListeners.close();
     _regions.clear();
     _inside.clear();

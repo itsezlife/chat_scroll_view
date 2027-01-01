@@ -252,6 +252,8 @@ import 'record/chat_record_side_hint_test.dart'
     as record_chat_record_side_hint_test;
 import 'record/chat_record_skin_test.dart' as record_chat_record_skin_test;
 import 'record/chat_record_speech_test.dart' as record_chat_record_speech_test;
+import 'record/chat_record_strip_wave_test.dart'
+    as record_chat_record_strip_wave_test;
 import 'record/chat_record_transcript_states_test.dart'
     as record_chat_record_transcript_states_test;
 import 'record/chat_record_transcript_test.dart'
@@ -691,6 +693,10 @@ void main() {
   group(
     'record_record_strip_motion_test',
     record_record_strip_motion_test.main,
+  );
+  group(
+    'record_chat_record_strip_wave_test',
+    record_chat_record_strip_wave_test.main,
   );
   group('record_chat_record_flight_test', record_chat_record_flight_test.main);
   group(

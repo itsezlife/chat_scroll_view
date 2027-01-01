@@ -191,7 +191,16 @@ class _ChatRecordStripWaveState extends State<ChatRecordStripWave>
     _textWidth = painter.width;
     painter.dispose();
 
-    final frame = _frame();
+    _lay(_frame());
+    if (isInstant) _motion.finish();
+    if (_isMoving && !_ticker.isActive) {
+      _ticked = Duration.zero;
+      unawaited(_ticker.start());
+    }
+  }
+
+  /// Gives the motion the bars of [frame].
+  void _lay(RecordStripFrame frame) {
     if (_heightsFor != frame.count) {
       _heightsFor = frame.count;
       _heights = RecordStripFrame.heightsOf(widget.take.waveform, frame.count);
@@ -203,11 +212,6 @@ class _ChatRecordStripWaveState extends State<ChatRecordStripWave>
       isPressed: widget.isPressed,
       held: widget.held,
     );
-    if (isInstant) _motion.finish();
-    if (_isMoving && !_ticker.isActive) {
-      _ticked = Duration.zero;
-      unawaited(_ticker.start());
-    }
   }
 
   RecordStripFrame _frame() {
@@ -242,6 +246,8 @@ class _ChatRecordStripWaveState extends State<ChatRecordStripWave>
           return const SizedBox.expand();
         }
         final frame = _frame();
+        // Its place may have grown since the last build.
+        if (frame.count != _heightsFor) _lay(frame);
         final wave = widget.wave;
         final isMirrored = Directionality.of(context) == TextDirection.rtl;
         final words = frame.contentAlpha * frame.chipAlpha * frame.chipFull;
