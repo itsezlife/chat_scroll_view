@@ -18,6 +18,7 @@ import 'package:chrome_foundation/src/strings/reaction_strings.dart';
 import 'package:chrome_foundation/src/strings/record_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 import 'package:chrome_foundation/src/strings/sound_picker_strings.dart';
+import 'package:chrome_foundation/src/strings/speech_strings.dart';
 import 'package:chrome_foundation/src/strings/view_once_strings.dart';
 import 'package:flutter/widgets.dart';
 
@@ -180,6 +181,17 @@ class ChromeStringsScope extends InheritedWidget {
       'Choosing a sound needs its words: supply ChromeStrings.soundPicker.',
     );
     return soundPicker!;
+  }
+
+  /// The strings of the speech settings at [context]; see [of]. A host that
+  /// shows them supplies `ChromeStrings.speech`.
+  static SpeechStrings speechOf(BuildContext context) {
+    final speech = of(context).speech;
+    assert(
+      speech != null,
+      'The speech settings need their words: supply ChromeStrings.speech.',
+    );
+    return speech!;
   }
 
   /// The semantics strings at [context]; see [of].

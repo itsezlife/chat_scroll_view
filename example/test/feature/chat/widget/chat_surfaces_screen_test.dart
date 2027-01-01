@@ -74,6 +74,7 @@ void main() {
       clipboard: dependencies.clipboard,
       editor: dependencies.editor,
       pictures: dependencies.pictures,
+      speech: dependencies.speech,
     );
   }
 

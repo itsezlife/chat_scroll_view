@@ -24,6 +24,7 @@ import 'package:chat_scroll_view_example/src/feature/notifications/data/notifica
 import 'package:chat_scroll_view_example/src/feature/notifications/data/platform_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/data/speech_models_start.dart';
 import 'package:content_model/content_model.dart'
     show KeyValueStore, NoticeStrings, NotificationPolicy, RichClipboard;
 import 'package:content_model/testing.dart';
@@ -36,12 +37,13 @@ import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:mpx/mpx.dart' show IDeviceSignals;
 import 'package:mpx/testing.dart' show FakeDeviceSignals;
 import 'package:mpx_core/mpx_core.dart';
-import 'package:mpx_core/testing.dart' show FakeSoundHands;
+import 'package:mpx_core/testing.dart' show FakeSoundHands, FakeSpeechModels;
 import 'package:mpx_cues/testing.dart' show FakeHapticPlayer, FakeSampleHands;
 import 'package:mpx_library/mpx_library.dart' show MediaLibrary, MediaSaver;
 import 'package:mpx_library/testing.dart';
 import 'package:mpx_lottie/mpx_lottie.dart' show LottieEngine;
 import 'package:mpx_player/mpx_player.dart' show PlayerPool;
+import 'package:mpx_speech/mpx_speech.dart' show SpeechFetchConditions;
 import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
 import 'package:mpx_video_decoder/mpx_video_decoder.dart' show VideoEngine;
 
@@ -117,6 +119,7 @@ InitializationEnvironment testEnvironment({
   PlatformNotificationsStarter notifications = _fakeNotifications,
   SoundPorts Function() sound = _fakeSound,
   SpeechRecogniserStarter speech = _noSpeech,
+  SpeechModelsStarter speechModels = _fakeSpeechModels,
   Future<void> Function()? firstFrame,
   Duration serverLatency = Duration.zero,
   Map<ChatServerRequest, String> serverRefusals = const {},
@@ -161,6 +164,8 @@ InitializationEnvironment testEnvironment({
   sound: sound,
   // Nobody hears, and nothing is sent.
   speech: speech,
+  // Models in memory, and nothing to fetch.
+  speechModels: speechModels,
   // No frame of the app is pumped: the work for after it runs at once,
   // unless a test holds it.
   firstFrame: firstFrame,
@@ -220,6 +225,7 @@ Future<Dependencies> createTestDependencies({
   PlatformNotificationsStarter notifications = _fakeNotifications,
   SoundPorts Function() sound = _fakeSound,
   SpeechRecogniserStarter speech = _noSpeech,
+  SpeechModelsStarter speechModels = _fakeSpeechModels,
   SupabaseProject? supabase,
   IDeviceSignals? deviceSignals,
   Duration serverLatency = Duration.zero,
@@ -236,6 +242,7 @@ Future<Dependencies> createTestDependencies({
     notifications: notifications,
     sound: sound,
     speech: speech,
+    speechModels: speechModels,
     storage: storage,
     loader: loader,
     startLottie: startLottie,
@@ -265,6 +272,11 @@ PlatformNotifications _fakeNotifications({
 }) => HeadlessNotifications(FakeNotificationSink());
 
 SpeechRecogniser? _noSpeech(AppConfig config) => null;
+
+StartedSpeechModels? _fakeSpeechModels({
+  required String? folder,
+  required SpeechFetchConditions Function() conditions,
+}) => (models: FakeSpeechModels(), dispose: () {});
 
 SoundPorts _fakeSound() => SoundPorts(
   platform: SoundPlatform.desktop,

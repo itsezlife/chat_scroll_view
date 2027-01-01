@@ -915,6 +915,15 @@ packages:
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
+  mpx_speech:
+    dependency: transitive
+    description:
+      path: "packages/mpx_speech"
+      ref: b0e36811d2c8c2e4853360d8852ef3b1cbd05573
+      resolved-ref: b0e36811d2c8c2e4853360d8852ef3b1cbd05573
+      url: "https://github.com/itsezlife/mpx.git"
+    source: git
+    version: "0.0.1"
   mpx_svg:
     dependency: transitive
     description:
@@ -1476,6 +1485,15 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.11.2"
+  tinyasr:
+    dependency: transitive
+    description:
+      path: "packages/tinyasr"
+      ref: b0e36811d2c8c2e4853360d8852ef3b1cbd05573
+      resolved-ref: b0e36811d2c8c2e4853360d8852ef3b1cbd05573
+      url: "https://github.com/itsezlife/mpx.git"
+    source: git
+    version: "0.0.1"
   typed_data:
     dependency: transitive
     description:

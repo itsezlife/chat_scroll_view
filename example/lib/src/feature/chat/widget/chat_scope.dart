@@ -193,6 +193,7 @@ class _ChatScopeState extends State<ChatScope> {
     clipboard: widget.dependencies.composer.clipboard,
     editor: widget.dependencies.attach.editor,
     pictures: widget.dependencies.pictures,
+    speech: widget.dependencies.speech,
   );
 
   @override

@@ -24,6 +24,7 @@ import 'package:chrome_foundation/src/strings/record_speech_strings.dart';
 import 'package:chrome_foundation/src/strings/record_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 import 'package:chrome_foundation/src/strings/sound_picker_strings.dart';
+import 'package:chrome_foundation/src/strings/speech_strings.dart';
 import 'package:chrome_foundation/src/strings/spent_media_strings.dart';
 import 'package:chrome_foundation/src/strings/veiled_media_strings.dart';
 import 'package:chrome_foundation/src/strings/view_once_strings.dart';
@@ -461,6 +462,7 @@ abstract final class ChromeStringsPresets {
         'en' => 'English',
         'de' => 'German',
         'ru' => 'Russian',
+        'uz' => 'Uzbek',
         _ => null,
       },
       roundKind: 'Video message',
@@ -849,6 +851,80 @@ abstract final class ChromeStringsPresets {
       closeCover: 'Close cover',
       nothingFoundFor: (query) => 'There is no music that matches “$query”.',
       castingTo: (device) => 'Playing on $device',
+    ),
+    speech: SpeechStrings(
+      title: 'Speech to text',
+      learnMore: 'Learn more',
+      privateTitle: 'Speech stays on this device',
+      privateText: 'Words are written down here and sent nowhere.',
+      serverTitle: 'A server may hear recordings',
+      serverText: 'It depends on what is chosen below.',
+      liveText: 'Text while recording',
+      liveTextHint:
+          'Your words appear as you speak. You can send them instead of the recording.',
+      languagesTitle: 'Languages',
+      languagesHint:
+          'Some languages share one file: they are downloaded and deleted together.',
+      detectLanguage: 'Detect automatically',
+      detectLanguageHint: 'Tap a language to use only the ones you choose.',
+      waiting: 'Waiting…',
+      unpacking: 'Getting ready…',
+      ready: 'On this device',
+      download: 'Download',
+      pause: 'Pause',
+      resume: 'Continue',
+      update: 'Update',
+      retry: 'Try again',
+      more: 'More',
+      variants: 'Write it as',
+      looking: 'Looking for languages…',
+      listFailed: "Couldn't load the list of languages",
+      unavailable: 'This device cannot turn speech into text.',
+      delete: 'Delete',
+      deleteAll: 'Delete all languages',
+      deleteAllTitle: 'Delete all languages?',
+      cancel: 'Cancel',
+      placeTitle: 'Text of voice messages',
+      onDevice: 'On this device',
+      onServer: 'On the server',
+      placeHint:
+          'Recordings of secret chats are never sent to the server for this.',
+      privacyTitle: 'Your voice stays with you',
+      privacyServerTitle: 'Where your voice goes',
+      privacyDone: 'Got it',
+      pointDeviceTitle: 'Heard on your device',
+      pointDeviceText:
+          'Your device listens and writes the words down by itself. Neither the sound nor the text is sent anywhere for this.',
+      pointServerTitle: 'A server can hear recordings',
+      pointServerText:
+          'With the server chosen, or when this device cannot do it, a voice message is sent to the server to be written down. Secret chats are left out.',
+      pointPublicModelsTitle: 'Languages come from Hugging Face',
+      pointPublicModelsText:
+          'A language is a file from a public library of that site. The site sees your network address and which file you download, but never what you say.',
+      pointHostModelsTitle: 'Languages come from our server',
+      pointHostModelsText:
+          'The server sees your network address and which language you download, but never what you say.',
+      pointChoiceTitle: 'Only what you need',
+      pointChoiceText:
+          'Languages stay until you delete them, and each can be downloaded again.',
+      downloading: (received, total) => '$received of $total',
+      paused: (received, total) => 'Paused, $received of $total',
+      outdated: (size) => 'Update available, $size',
+      failed: (size) => "Didn't download, $size",
+      languageReady: (language) => '$language is ready',
+      deleteTitle: (language) => 'Delete $language?',
+      deleteText: (others) => others == null
+          ? 'You can download it again at any time.'
+          : 'One file serves several languages. These will be deleted too: '
+                '$others.',
+      deleteAllText: (languages) => 'These will be deleted: $languages.',
+      names: (names, more) =>
+          more > 0 ? '${names.join(', ')} and $more more' : names.join(', '),
+      variantName: (tag) => switch (tag.toLowerCase()) {
+        'uz-latn' => 'Latin',
+        'uz-cyrl' => 'Cyrillic',
+        _ => null,
+      },
     ),
     soundPicker: SoundPickerStrings(
       title: 'Notification sound',
@@ -1418,6 +1494,7 @@ abstract final class ChromeStringsPresets {
         'en' => 'английский',
         'de' => 'немецкий',
         'ru' => 'русский',
+        'uz' => 'узбекский',
         _ => null,
       },
       roundKind: 'Видеосообщение',
@@ -1803,6 +1880,81 @@ abstract final class ChromeStringsPresets {
       closeCover: 'Закрыть обложку',
       nothingFoundFor: (query) => 'Нет музыки по запросу «$query».',
       castingTo: (device) => 'Играет на $device',
+    ),
+    speech: SpeechStrings(
+      title: 'Речь в текст',
+      learnMore: 'Подробнее',
+      privateTitle: 'Речь остаётся на этом устройстве',
+      privateText: 'Слова записываются здесь и никуда не отправляются.',
+      serverTitle: 'Записи может слушать сервер',
+      serverText: 'Это зависит от выбора ниже.',
+      liveText: 'Текст во время записи',
+      liveTextHint:
+          'Слова появляются, пока вы говорите. Их можно отправить вместо записи.',
+      languagesTitle: 'Языки',
+      languagesHint:
+          'У некоторых языков общий файл: они загружаются и удаляются вместе.',
+      detectLanguage: 'Определять автоматически',
+      detectLanguageHint:
+          'Коснитесь языка, чтобы использовать только выбранные.',
+      waiting: 'Ожидание…',
+      unpacking: 'Подготовка…',
+      ready: 'На устройстве',
+      download: 'Загрузить',
+      pause: 'Приостановить',
+      resume: 'Продолжить',
+      update: 'Обновить',
+      retry: 'Повторить',
+      more: 'Ещё',
+      variants: 'Как записывать',
+      looking: 'Поиск языков…',
+      listFailed: 'Не удалось загрузить список языков',
+      unavailable: 'Это устройство не умеет переводить речь в текст.',
+      delete: 'Удалить',
+      deleteAll: 'Удалить все языки',
+      deleteAllTitle: 'Удалить все языки?',
+      cancel: 'Отмена',
+      placeTitle: 'Текст голосовых сообщений',
+      onDevice: 'На этом устройстве',
+      onServer: 'На сервере',
+      placeHint:
+          'Записи из секретных чатов для этого на сервер не отправляются.',
+      privacyTitle: 'Ваш голос остаётся у вас',
+      privacyServerTitle: 'Куда попадает ваш голос',
+      privacyDone: 'Понятно',
+      pointDeviceTitle: 'Распознаётся на устройстве',
+      pointDeviceText:
+          'Устройство само слушает и записывает слова. Ни звук, ни текст для этого никуда не отправляются.',
+      pointServerTitle: 'Записи может слушать сервер',
+      pointServerText:
+          'Если выбран сервер или устройство не справляется, голосовое сообщение отправляется на сервер, чтобы получить текст. Секретных чатов это не касается.',
+      pointPublicModelsTitle: 'Языки загружаются с Hugging Face',
+      pointPublicModelsText:
+          'Язык — это файл из открытой библиотеки этого сайта. Сайт видит ваш сетевой адрес и то, какой файл вы загружаете, но не то, что вы говорите.',
+      pointHostModelsTitle: 'Языки загружаются с нашего сервера',
+      pointHostModelsText:
+          'Сервер видит ваш сетевой адрес и то, какой язык вы загружаете, но не то, что вы говорите.',
+      pointChoiceTitle: 'Только нужное',
+      pointChoiceText:
+          'Языки хранятся, пока вы их не удалите, и любой можно загрузить снова.',
+      downloading: (received, total) => '$received из $total',
+      paused: (received, total) => 'Пауза, $received из $total',
+      outdated: (size) => 'Есть обновление, $size',
+      failed: (size) => 'Не загрузилось, $size',
+      languageReady: (language) => 'Язык готов: $language',
+      deleteTitle: (language) => 'Удалить $language?',
+      deleteText: (others) => others == null
+          ? 'Его можно загрузить снова в любое время.'
+          : 'У нескольких языков один файл. Вместе с этим будут удалены: '
+                '$others.',
+      deleteAllText: (languages) => 'Будут удалены: $languages.',
+      names: (names, more) =>
+          more > 0 ? '${names.join(', ')} и ещё $more' : names.join(', '),
+      variantName: (tag) => switch (tag.toLowerCase()) {
+        'uz-latn' => 'латиница',
+        'uz-cyrl' => 'кириллица',
+        _ => null,
+      },
     ),
     soundPicker: SoundPickerStrings(
       title: 'Звук уведомлений',

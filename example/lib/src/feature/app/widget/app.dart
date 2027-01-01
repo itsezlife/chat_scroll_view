@@ -329,6 +329,7 @@ class _AppState extends State<App> {
     },
     audio: _dependencies.audio,
     once: _dependencies.playback.onceSettings,
+    speech: _dependencies.speech,
     language: _dependencies.language,
     pictures: PicturesSettingsGroup(
       pictures: _dependencies.pictures,

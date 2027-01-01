@@ -38,6 +38,8 @@ import 'package:chat_scroll_view_example/src/feature/outbox/widget/source_lost_p
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_confirm_box.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/widget/chat_pack_sheets.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/controller/app_speech.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/widget/speech_settings_page.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
@@ -51,11 +53,13 @@ import 'package:content_model/content_model.dart'
         PackSource,
         RichClipboard,
         PastedMedia,
-        SemanticKind;
+        SemanticKind,
+        TranscribedLanguage;
 import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/widgets.dart';
 import 'package:listen/listen.dart' as listen;
 import 'package:message_media/message_media.dart' show MediaViewerRequest;
+import 'package:mpx_core/mpx_core.dart' show SpokenLanguage;
 import 'package:mpx_library/mpx_library.dart' show PlatformIntake;
 import 'package:mpx_transfer/mpx_transfer.dart' show SourceBytes;
 import 'package:panel_pages/panel_pages.dart' show PackEditRequest;
@@ -75,11 +79,13 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
     required RichClipboard clipboard,
     required EditorDependencies editor,
     required AppPictures pictures,
+    required AppSpeech speech,
   }) : _context = context,
        _l10n = l10n,
        _packs = packs,
        _journal = journal,
        _pictures = pictures,
+       _speech = speech,
        attach = AttachSurfaces$Screen(editor),
        _linkPrompt = LinkUrlDialog.promptOver(clipboard);
 
@@ -89,6 +95,7 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
   final DiagnosticsJournal _journal;
   final ComposerLinkPrompt _linkPrompt;
   final AppPictures _pictures;
+  final AppSpeech _speech;
 
   @override
   final AttachSurfaces attach;
@@ -104,6 +111,17 @@ final class ChatSurfaces$Screen implements ChatSurfaces {
   @override
   Future<ContentKey?> createSticker() => overChat(
     (context) => _pictures.createSticker(context, surfaces: attach.editor),
+  );
+
+  @override
+  Future<void> openSpeechSettings(TranscribedLanguage? language) => overChat(
+    (context) => AppNavigator.push(
+      context,
+      SpeechSettingsPage.routeOf(
+        _speech,
+        language: language == null ? null : SpokenLanguage(language.tag),
+      ),
+    ),
   );
 
   @override

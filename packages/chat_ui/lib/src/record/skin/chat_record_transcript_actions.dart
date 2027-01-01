@@ -59,16 +59,27 @@ class ChatRecordTranscriptActions extends StatelessWidget {
       child: Padding(
         padding: EdgeInsetsDirectional.only(start: spec.actionInset),
         child: Wrap(
-          spacing: spec.actionGap,
           runSpacing: spec.actionGap,
           // What does not fit beside the others goes over them.
           verticalDirection: VerticalDirection.up,
           children: [
             for (final action in motion.actions)
-              SizedBox(
-                key: keyOf(action),
-                height: spec.actionHeight,
-                child: _action(context, action),
+              // One that goes gives its room up as it does: those after it
+              // move up with it, not once it is gone.
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: transcript.actions.contains(action)
+                    ? 1
+                    : motion.shareOf(action),
+                heightFactor: 1,
+                child: Padding(
+                  padding: EdgeInsetsDirectional.only(end: spec.actionGap),
+                  child: SizedBox(
+                    key: keyOf(action),
+                    height: spec.actionHeight,
+                    child: _action(context, action),
+                  ),
+                ),
               ),
           ],
         ),

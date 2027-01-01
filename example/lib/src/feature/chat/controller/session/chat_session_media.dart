@@ -29,6 +29,7 @@ import 'package:content_model/content_model.dart'
         LinkPreview,
         LinkPreviewResolver,
         MediaItem,
+        TranscribedLanguage,
         TranscriptionFailure,
         TranscriptionState$Done,
         TranscriptionState$Partial;
@@ -146,6 +147,8 @@ final class ChatSession$Media implements MessageMediaTaps {
               transcription: transcription,
               state: state,
               rows: host.policy.rows,
+              onModelMissing: (_, language) =>
+                  unawaited(_openSpeechSettings(language)),
               onRefused: (_, reason) => feedback.showNotice(
                 reason == TranscriptionFailure.tooLong
                     ? feedback.l10n.mediaTranscriptTooLong
@@ -158,6 +161,19 @@ final class ChatSession$Media implements MessageMediaTaps {
   }
 
   late final AppTranscription _transcription;
+
+  bool _$isSpeechOpen = false;
+
+  // Asked of two voices in a row, or twice of one, the settings open once.
+  Future<void> _openSpeechSettings(TranscribedLanguage? language) async {
+    if (_$isSpeechOpen) return;
+    _$isSpeechOpen = true;
+    try {
+      await _surfaces.openSpeechSettings(language);
+    } finally {
+      _$isSpeechOpen = false;
+    }
+  }
 
   /// The buttons that ask for the words of the chat's voices and round
   /// videos; null where nothing hears them.

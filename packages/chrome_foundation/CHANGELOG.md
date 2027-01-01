@@ -12,6 +12,12 @@ package is pre-1.0.
   of the words, and its actions. Without it the field has no actions.
 - `ChromeIconId.language`, a globe.
 
+### Added (the settings of speech)
+
+- `SpeechStrings` (`ChromeStrings.speech`, `ChromeStringsScope.speechOf`): the
+  words of the settings of speech turned into text and of their privacy text.
+  Null in a host without them.
+
 ### Added (transcripts made on the device)
 
 - `MediaStrings.transcriptDownloading`, `transcriptModelMissing`,

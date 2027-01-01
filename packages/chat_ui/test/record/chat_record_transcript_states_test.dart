@@ -346,6 +346,29 @@ void main() {
       rig.stop();
     });
 
+    testWidgets('bring their actions without a jump', (tester) async {
+      final rig = await pump(tester);
+      rig.session.holdsWords = true;
+      await rig.lock();
+      rig.session.hear(_words);
+      await rig.run(const Duration(milliseconds: 100));
+      rig.record.tap(RecordButton.pause);
+      await rig.run(const Duration(milliseconds: 900));
+      await tester.tap(send);
+      await tester.pump();
+      var before = double.infinity;
+      for (var i = 0; i < 50; i++) {
+        await rig.run(const Duration(milliseconds: 16));
+        final cancel = _action(RecordTranscriptAction.takeBack);
+        if (cancel.evaluate().isEmpty) continue;
+        final left = tester.getTopLeft(cancel).dx;
+        if (before.isFinite) expect(before - left, inInclusiveRange(0, 9));
+        before = left;
+      }
+      expect(before, tester.getTopLeft(box).dx + 2);
+      rig.stop();
+    });
+
     testWidgets('are skipped, a burst of taps once', (tester) async {
       final rig = await waits(tester);
       for (var i = 0; i < 4; i++) {
