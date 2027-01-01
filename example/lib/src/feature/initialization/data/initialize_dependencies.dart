@@ -79,12 +79,14 @@ import 'package:emoji_catalog_pack/emoji_catalog_pack.dart'
 import 'package:emoji_data/emoji_data.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:kv_shared_preferences/kv_shared_preferences.dart';
 import 'package:l/l.dart';
 import 'package:mpx/mpx.dart';
 import 'package:mpx_capture/mpx_capture.dart' show CaptureCache;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_library/mpx_library.dart';
+import 'package:mpx_speech/mpx_speech.dart' show SpeechCandidates;
 import 'package:mpx_transfer/mpx_transfer.dart' show TransferDownloads;
 import 'package:panel_pages/panel_pages.dart';
 
@@ -497,6 +499,7 @@ _dependencySteps = <String, _InitializationStep>{
         ? await environment.databaseDirectory?.call()
         : null;
     context
+      ..filesFolder = folder
       ..keepsEdits = folder != null
       ..editFiles = MediaEditorComposition.filesIn(folder);
   },
@@ -942,6 +945,38 @@ _dependencySteps = <String, _InitializationStep>{
       onMade: dependencies.playback.showPreviewsOf,
     );
   },
+  // Made, not started: what there is of it is looked at behind the first
+  // frame, or for the first voice the user asks about. A settings surface has
+  // its models from here.
+  'Compose the speech': (dependencies, context) {
+    final speech = dependencies.deviceSpeech = context.teardowns.ownAsync(
+      context.environment.deviceSpeech(
+        platform: context.sound.platform,
+        folder: context.filesFolder,
+        signals: context.signals,
+        network: context.network,
+        memoryWarning: context.media.memoryPressure,
+        candidates: () => SpeechCandidates.of(
+          app: [
+            for (final locale in [
+              ?dependencies.language.value.value.locale,
+              ...WidgetsBinding.instance.platformDispatcher.locales,
+            ])
+              SpokenLanguage(locale.toLanguageTag()),
+          ],
+        ),
+      ),
+      (speech) => speech.dispose(),
+      what: 'the speech of the device',
+    );
+    unawaited(
+      context.start(
+        'the speech of the device',
+        speech.start,
+        afterFirstFrame: true,
+      ),
+    );
+  },
   // Nothing is awaited, and nothing is asked before a tap on a voice's button.
   'Compose the transcripts': (dependencies, context) {
     dependencies.transcription = TranscriptionComposition.compose(
@@ -952,8 +987,12 @@ _dependencySteps = <String, _InitializationStep>{
         context.backend.session.account,
         user: context.backend.session.user?.id.value,
       ),
-      recogniser: context.environment.speech(dependencies.config),
-      read: context.soundBytes.of,
+      device: dependencies.deviceSpeech.recogniser,
+      server: context.environment.serverSpeech(
+        dependencies.config,
+        context.teardowns,
+      ),
+      lend: context.soundBytes.lend,
     );
   },
   // Over the pipeline, the decoders and the outbox's transfers. The device's

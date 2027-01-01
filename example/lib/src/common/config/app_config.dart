@@ -150,8 +150,8 @@ final class AppConfig {
   /// the saved GIFs alone. Never logged.
   final String giphyApiKey;
 
-  /// The speech service's key, which turns the transcripts of voices and
-  /// round videos on; empty hides their buttons. Never logged. For the
+  /// The key of a service that may write down voices and round videos, where
+  /// the user chose it; empty leaves that to this device. Never logged. For the
   /// example only: whoever has the app has it, so a product's own server
   /// holds the key and asks the service.
   final String speechKey;
@@ -410,8 +410,8 @@ abstract final class _Defines {
   /// The Giphy API key; without it the GIF page lists the saved GIFs alone.
   static const String giphyApiKey = String.fromEnvironment('GIPHY_API_KEY');
 
-  /// The Deepgram key, for the transcripts of voices and round videos; without
-  /// it their button does not show.
+  /// The Deepgram key, a service that may write down voices and round videos
+  /// where the user chose it; without it this device alone does.
   static const String deepgramSecret = String.fromEnvironment(
     'DEEPGRAM_SECRET',
   );

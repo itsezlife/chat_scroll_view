@@ -39,7 +39,9 @@
          and later); MainActivity's pre-IME back registers its own
          OnBackInvokedCallback for the same path. -->
     <application
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
+        android:fullBackupContent="@xml/backup_rules"
         android:largeHeap="true"
         android:label="chat_scroll_view_example"
         android:name="${applicationName}"

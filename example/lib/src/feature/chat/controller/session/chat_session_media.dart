@@ -136,40 +136,49 @@ final class ChatSession$Media implements MessageMediaTaps {
       transcription.open(
         chat.chatId,
         (message, id) =>
-            _itemsOf(message).where((item) => item.id == id).firstOrNull,
+            switch (_itemsOf(message).where((item) => item.id == id)) {
+              Iterable(firstOrNull: final item?) => (
+                item: item,
+                caption: switch (chat.source.getMessage(message)) {
+                  ChatMessage$User(:final content) => content,
+                  _ => '',
+                },
+              ),
+              _ => null,
+            },
+        title: title,
+        // No chat of this app is a secret one.
+        isSecret: false,
       ),
     );
-    transcripts = transcription.isOn
-        ? teardowns.own<MediaTranscripts>(
-            MediaTranscripts(
-              chat: chat.chatId,
-              transcription: transcription,
-              state: state,
-              rows: host.policy.rows,
-              onRefused: (_, reason) => feedback.showNotice(
-                reason == TranscriptionFailure.tooLong
-                    ? feedback.l10n.mediaTranscriptTooLong
-                    : feedback.l10n.mediaTranscriptFailed,
-              ),
-            ),
-            (transcripts) => transcripts.dispose(),
-          )
-        : null;
+    transcripts = teardowns.own(
+      MediaTranscripts(
+        chat: chat.chatId,
+        transcription: transcription.transcripts,
+        state: state,
+        rows: host.policy.rows,
+        onRefused: (_, reason) => feedback.showNotice(
+          reason == TranscriptionFailure.tooLong
+              ? feedback.l10n.mediaTranscriptTooLong
+              : feedback.l10n.mediaTranscriptFailed,
+        ),
+      ),
+      (transcripts) => transcripts.dispose(),
+    );
   }
 
   late final AppTranscription _transcription;
 
   /// The buttons that ask for the words of the chat's voices and round
-  /// videos; null where nothing hears them.
-  late final MediaTranscripts? transcripts;
+  /// videos; an item nothing hears has none.
+  late final MediaTranscripts transcripts;
 
   /// What Copy takes of the words open in the message [messageId]; null for
   /// none.
   String? copiedWordsOf(int messageId) {
-    if (transcripts == null) return null;
     for (final item in _itemsOf(messageId)) {
       if (!state.isTranscriptOpen(item.id)) continue;
-      final heard = switch (_transcription.stateOf((
+      final heard = switch (_transcription.transcripts.stateOf((
         chat: _chat.chatId,
         message: messageId,
         item: item.id,

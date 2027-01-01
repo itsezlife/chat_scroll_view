@@ -22,7 +22,6 @@ import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_width_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/data/speech_recogniser.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/sound_layer.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
@@ -54,6 +53,7 @@ import 'package:mpx_player/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart'
     show PublishFailureReason, PublishJobState, PublishStage;
 
+import 'device_speech_fake.dart';
 import 'soft_keyboard_port_fake.dart';
 import 'test_account.dart';
 import 'test_dependencies.dart';
@@ -115,7 +115,7 @@ final class SoundScreenRig {
     MediaLifetime? endsInPicture,
     FakeVoiceRecorder? voice,
     SoundPlatform platform = SoundPlatform.android,
-    SpeechRecogniser? speech,
+    FakeClipRecogniser? speech,
     ChatDeliveryKind kind = ChatDeliveryKind.standard,
     Duration? peerReadDelay,
     FakePlayerBackend? videos,
@@ -142,7 +142,7 @@ final class SoundScreenRig {
         serverRefusals: refusals,
         startVideo: startVideo ?? _noVideo,
         peerReadDelay: peerReadDelay,
-        speech: (_) => speech,
+        deviceSpeech: DeviceSpeech$Fake(speech),
         outboxTransfers: transfers,
         mediaLibrary: () => FakeMediaLibrary(assets: 1),
         videoPlayers: pool == null ? null : () => pool,

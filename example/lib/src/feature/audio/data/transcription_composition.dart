@@ -5,45 +5,57 @@ import 'package:chat_scroll_view_example/src/common/util/start_work.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_transcription.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/clip_recogniser_deepgram.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/kept_transcripts.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/data/speech_recogniser.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/data/speech_recogniser_deepgram.dart';
+import 'package:chat_ui/chat_ui.dart' show TranscriptionRoutePolicy;
 import 'package:content_model/content_model.dart'
     show ContentKey, KeyValueStore;
-import 'package:flutter/foundation.dart' show Uint8List;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:http/http.dart' as http;
+import 'package:mpx_core/mpx_core.dart' show ClipFile, ClipRecogniser;
 
-/// Makes the recogniser a build is configured with; null for none.
-typedef SpeechRecogniserStarter = SpeechRecogniser? Function(AppConfig config);
+/// Makes the recogniser on a server a build is configured with, freed with
+/// `teardowns`; null for none.
+typedef ServerSpeechStarter =
+    ClipRecogniser? Function(AppConfig config, TeardownStack teardowns);
 
 /// The transcripts of voices and round videos.
 abstract final class TranscriptionComposition {
-  /// The recogniser over [AppConfig.speechKey], or null without a key:
-  /// nothing is transcribed then.
-  static SpeechRecogniser? recogniser(AppConfig config) =>
+  /// The service over [AppConfig.speechKey], or null without a key.
+  static ClipRecogniser? server(AppConfig config, TeardownStack teardowns) =>
       config.speechKey.isEmpty
       ? null
-      : SpeechRecogniser$Deepgram(key: config.speechKey, client: http.Client());
+      : teardowns.own<ClipRecogniser$Deepgram>(
+          ClipRecogniser$Deepgram(key: config.speechKey, client: http.Client()),
+          (recogniser) => recogniser.close(),
+        );
 
-  /// Composes the transcripts [recogniser] hears in the files [read] gives,
-  /// those of [account] kept in [storage].
+  /// Composes the transcripts of the files [lend] gives, those of [account]
+  /// kept in [storage]. [device] hears them, and [server] where [route] says
+  /// so: without a [route] none leaves the device.
   ///
-  /// Nothing is awaited: what was kept is read behind the first frame,
-  /// started through [start]; without a [recogniser] it is not read.
+  /// Nothing is awaited: what was kept is read behind the first frame, started
+  /// through [start], or with the first chat that asks for it.
   static AppTranscription compose({
     required TeardownStack teardowns,
     required StartWork start,
     required KeyValueStore storage,
     required AccountCacheOwner account,
-    required SpeechRecogniser? recogniser,
-    required Future<Uint8List?> Function(ContentKey key) read,
+    required ClipRecogniser device,
+    required ClipRecogniser? server,
+    required Future<ClipFile> Function(ContentKey key) lend,
+    ValueListenable<TranscriptionRoutePolicy>? route,
   }) {
     final kept = KeptTranscripts(storage: storage, account: account);
-    if (recogniser != null) {
-      unawaited(start('the kept transcripts', kept.load));
-    }
+    unawaited(start('the kept transcripts', kept.load, afterFirstFrame: true));
     return teardowns.own(
-      AppTranscription(recogniser: recogniser, kept: kept, read: read),
+      AppTranscription(
+        device: device,
+        server: server,
+        route: route,
+        store: kept,
+        lend: lend,
+      ),
       (transcription) => transcription.dispose(),
     );
   }

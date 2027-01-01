@@ -22,6 +22,7 @@ import 'package:chat_scroll_view_example/src/feature/media_editor/model/editor_d
 import 'package:chat_scroll_view_example/src/feature/media_save/model/device_files.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/data/device_speech.dart';
 import 'package:content_assets/content_assets.dart' show ContentAssetScope;
 import 'package:content_model/content_model.dart'
     show KeyValueStore, MessageCache, RichClipboard;
@@ -116,6 +117,9 @@ class Dependencies {
   /// The one player of the chats' voices, music and round videos, and what
   /// stands over it: the bar, the full player, the floating round video.
   late final AppPlayback playback;
+
+  /// Speech turned into text on this device, and the models it does it with.
+  late final DeviceSpeech deviceSpeech;
 
   /// The words of the chats' voices and round videos, asked for one by one.
   late final AppTranscription transcription;

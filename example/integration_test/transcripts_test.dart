@@ -12,8 +12,6 @@ import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_width_theme.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/data/speech_recogniser.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/data/transcription_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/sound_layer.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
@@ -21,6 +19,8 @@ import 'package:chat_scroll_view_example/src/feature/initialization/data/initial
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/lab/data/chat_repository_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/message/widget/message_markdown_theme.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/data/device_speech.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/data/device_speech_engine.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -28,20 +28,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:message_media/message_media.dart';
+import 'package:mpx_core/mpx_core.dart'
+    show ClipRecogniser, SpeechModels, SpokenText, SpokenWord;
+import 'package:mpx_core/testing.dart' show FakeClipRecogniser;
 
-/// A voice (Ogg with Opus) and a round video (MP4) with speech, transcribed
-/// by the real service: the words open under each. On Android, whose look has
+/// A voice (Ogg with Opus) and a round video (MP4) with speech, written down by
+/// this device's engine: the words open under each. On Android, whose look has
 /// it, the word being said is marked while the voice plays, muted; that one
 /// has not run yet.
 ///
-/// **A run with a key is two requests somebody pays for**, and sends the two samples
-/// to the service: give it speech a machine made, never a person's. The key
-/// comes with the app's own define; without it and the samples that test is
-/// skipped, and the other sends nothing.
+/// The first needs the two samples and, for the models, a network: give it
+/// speech a machine made, never a person's. Without them it is skipped.
 ///
 /// ```shell
 /// flutter test integration_test/transcripts_test.dart -d <device-id> \
-///   --dart-define-from-file=<the file with DEEPGRAM_SECRET> \
 ///   --dart-define=VOICE="$(base64 -i voice.ogg)" \
 ///   --dart-define=ROUND="$(base64 -i round.mp4)"
 /// ```
@@ -54,7 +54,6 @@ void main() {
   const voice = String.fromEnvironment('VOICE');
   const round = String.fromEnvironment('ROUND');
   const chat = ChatId('chat');
-  final config = AppConfig(speechKey: AppConfig.fromEnvironment().speechKey);
 
   Finder inRow(int message, Type type) => find.descendant(
     of: find.byWidgetPredicate(
@@ -66,7 +65,7 @@ void main() {
 
   Future<bool> until(WidgetTester tester, bool Function() done) async {
     final clock = Stopwatch()..start();
-    while (!done() && clock.elapsed < const Duration(seconds: 40)) {
+    while (!done() && clock.elapsed < const Duration(minutes: 5)) {
       await tester.pump(const Duration(milliseconds: 50));
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
@@ -78,20 +77,21 @@ void main() {
   Future<Dependencies> open(
     WidgetTester tester,
     List<({BundledSound like, String? bytes, String ending})> samples, {
-    SpeechRecogniserStarter speech = TranscriptionComposition.recogniser,
+    DeviceSpeechStarter speech = DeviceSpeech$Engine.platform,
   }) async {
     final folder = Directory.systemTemp.createTempSync('transcripts_');
     addTearDown(() => folder.deleteSync(recursive: true));
     await tester.pumpWidget(const SizedBox());
     final dependencies = await $initializeDependencies(
       environment: InitializationEnvironment(
-        config: config,
+        config: const AppConfig(),
         ownsProcess: false,
         cacheDirectory: (name) async =>
             (Directory('${folder.path}/$name')..createSync()).path,
-        databaseDirectory: null,
+        // The models are kept beside the database.
+        databaseDirectory: () async => folder.path,
         sound: () => SoundPorts.device(recordsSilence: true),
-        speech: speech,
+        deviceSpeech: speech,
         keyValueStore: FakeKeyValueStore(),
       ),
     );
@@ -175,7 +175,7 @@ void main() {
     final button = inRow(message, MediaTranscriptGlyph);
     expect(await until(tester, () => button.evaluate().isNotEmpty), isTrue);
     await tester.tap(button);
-    final state = dependencies.transcription.stateOf((
+    final state = dependencies.transcription.transcripts.stateOf((
       chat: chat,
       message: message,
       item: MediaItemId('$message.0'),
@@ -209,7 +209,7 @@ void main() {
         expect(done.words, isNotEmpty);
       }
     },
-    skip: config.speechKey.isEmpty || voice.isEmpty || round.isEmpty,
+    skip: voice.isEmpty || round.isEmpty,
   );
 
   testWidgets('the word being said is marked while the voice plays; nothing '
@@ -217,21 +217,15 @@ void main() {
     final dependencies = await open(
       tester,
       [(like: BundledSounds.hello, bytes: null, ending: '')],
-      speech: (_) => const _Heard(
-        HeardSpeech(
-          'one two three',
-          isFinal: true,
-          words: [
-            TranscribedWord(start: 0, end: 3, from: Duration.zero),
-            TranscribedWord(
-              start: 4,
-              end: 7,
-              from: Duration(milliseconds: 500),
-            ),
-            TranscribedWord(start: 8, end: 13, from: Duration(seconds: 1)),
-          ],
-        ),
-      ),
+      speech:
+          ({
+            required platform,
+            required folder,
+            required signals,
+            required network,
+            required memoryWarning,
+            required candidates,
+          }) => _Heard(),
     );
     await transcribe(tester, dependencies, 10);
     final row = tester.getRect(
@@ -269,15 +263,31 @@ void main() {
   }, skip: !Platform.isAndroid);
 }
 
-/// A recogniser that has its answer.
-final class _Heard implements SpeechRecogniser {
-  const _Heard(this.speech);
-
-  final HeardSpeech speech;
+/// Speech that has its answer.
+final class _Heard implements DeviceSpeech {
+  @override
+  final ClipRecogniser recogniser = FakeClipRecogniser(
+    text: const SpokenText([
+      SpokenWord('one', start: Duration.zero, end: Duration(milliseconds: 500)),
+      SpokenWord(
+        ' two',
+        start: Duration(milliseconds: 500),
+        end: Duration(seconds: 1),
+      ),
+      SpokenWord(
+        ' three',
+        start: Duration(seconds: 1),
+        end: Duration(milliseconds: 1500),
+      ),
+    ]),
+  );
 
   @override
-  Stream<HeardSpeech> hear(SpokenRecording recording) => Stream.value(speech);
+  final ValueNotifier<SpeechModels?> models = ValueNotifier(null);
 
   @override
-  void close() {}
+  Future<void> start() async {}
+
+  @override
+  Future<void> dispose() async {}
 }

@@ -7,10 +7,10 @@ recordings. Where a recording is heard is a **route**: a policy with one rule,
 which a host swaps for another.
 
 **Status**: Proposed (2027-01-01, decided with the maintainer in the speech
-map). Built: the seam, its row, the ready implementation and its route. Not
-built: live text on every platform, the settings rows and the privacy sheet,
-the example on the new seam. No part was checked on a device or with a real
-model.  
+map). Built: the seam, its row, the ready implementation and its route, and the
+example over it, run on macOS with the real models. Not built: live text on
+every platform, the settings rows and the privacy sheet. No part was checked on
+a phone.  
 **Date**: 2027-01-01  
 **Amends**: [ADR 063](063-audio-in-the-chat.md) (its transcription rows)  
 **Relates to**: [ADR 020](020-package-topology.md) (no new edge between

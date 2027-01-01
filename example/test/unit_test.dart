@@ -199,6 +199,8 @@ import 'feature/audio/data/audio_composition_test.dart'
     as audio_composition_test;
 import 'feature/audio/data/chrome_cue_sink_samples_test.dart'
     as chrome_cue_sink_samples_test;
+import 'feature/audio/data/clip_recogniser_deepgram_test.dart'
+    as clip_recogniser_deepgram_test;
 import 'feature/audio/data/cue_settings_test.dart' as cue_settings_test;
 import 'feature/audio/data/hint_counts_test.dart' as hint_counts_test;
 import 'feature/audio/data/kept_transcripts_test.dart' as kept_transcripts_test;
@@ -220,8 +222,6 @@ import 'feature/audio/data/player_backend_on_demand_test.dart'
     as player_backend_on_demand_test;
 import 'feature/audio/data/record_takes_test.dart' as record_takes_test;
 import 'feature/audio/data/sound_ports_test.dart' as sound_ports_test;
-import 'feature/audio/data/speech_recogniser_deepgram_test.dart'
-    as speech_recogniser_deepgram_test;
 import 'feature/audio/data/spent_content_test.dart' as spent_content_test;
 import 'feature/audio/data/tone_catalog_device_test.dart'
     as tone_catalog_device_test;
@@ -801,6 +801,8 @@ import 'feature/settings/widget/notes_dialog_test.dart' as notes_dialog_test;
 import 'feature/settings/widget/quick_reaction_settings_test.dart'
     as quick_reaction_settings_test;
 import 'feature/settings/widget/settings_page_test.dart' as settings_page_test;
+import 'feature/speech/data/device_speech_engine_test.dart'
+    as device_speech_engine_test;
 import 'feature/wallpaper/data/downloaded_pattern_test.dart'
     as downloaded_pattern_test;
 import 'flicker/gif_return_test.dart' as gif_return_test;
@@ -2457,8 +2459,8 @@ void main() {
     message_menu_save_tone_test.main,
   );
   group(
-    'feature/audio/data/speech_recogniser_deepgram_test.dart',
-    speech_recogniser_deepgram_test.main,
+    'feature/audio/data/clip_recogniser_deepgram_test.dart',
+    clip_recogniser_deepgram_test.main,
   );
   group(
     'feature/audio/data/kept_transcripts_test.dart',
@@ -2475,5 +2477,9 @@ void main() {
   group(
     'feature/audio/widget/chat_transcript_time_test.dart',
     chat_transcript_time_test.main,
+  );
+  group(
+    'feature/speech/data/device_speech_engine_test.dart',
+    device_speech_engine_test.main,
   );
 }

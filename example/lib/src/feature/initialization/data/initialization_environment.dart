@@ -16,6 +16,8 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/lottie_pla
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/video_playback.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/data/platform_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/data/device_speech.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/data/device_speech_engine.dart';
 import 'package:content_model/content_model.dart'
     show KeyValueStore, RichClipboard;
 import 'package:emoji_data/emoji_data.dart' show EmojiAssetLoader;
@@ -72,7 +74,8 @@ final class InitializationEnvironment {
     this.presence = true,
     this.notifications = PlatformNotifications.platform,
     this.sound = SoundPorts.device,
-    this.speech = TranscriptionComposition.recogniser,
+    this.serverSpeech = TranscriptionComposition.server,
+    this.deviceSpeech = DeviceSpeech$Engine.platform,
     this.startSaver = ChatSaveWiring.platform,
     this.fileOpener,
     this.mediaLibrary,
@@ -154,9 +157,12 @@ final class InitializationEnvironment {
   /// [startLottieEngine].
   final Future<VideoEngine> Function() startVideoEngine;
 
-  /// Makes what hears the voices the user asks the words of; the service
-  /// [config] has a key for, unless given.
-  final SpeechRecogniserStarter speech;
+  /// Makes what hears voices on a server, where the user's settings send them
+  /// there; the service [config] has a key for, unless given.
+  final ServerSpeechStarter serverSpeech;
+
+  /// Makes what hears voices on this device; the platform's unless given.
+  final DeviceSpeechStarter deviceSpeech;
 
   /// The transport Giphy sends through; one is made (and closed) when null.
   final http.Client? giphyHttpClient;

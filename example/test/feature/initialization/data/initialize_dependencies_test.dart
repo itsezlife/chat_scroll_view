@@ -107,6 +107,7 @@ const _steps = [
   'Ask for the reactions',
   'Show the notifications',
   'Compose the playback',
+  'Compose the speech',
   'Compose the transcripts',
   'Open the asset cache',
   'Follow the pause policies',

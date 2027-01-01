@@ -495,15 +495,11 @@ class _ChatLayoutState extends State<_ChatLayout> {
     ],
   );
 
-  /// [history] with the words of its voices, where something hears them.
-  Widget _withTranscripts(Widget history) =>
-      switch (_session.media.transcripts) {
-        final transcripts? => MediaTranscriptsScope(
-          transcripts: transcripts,
-          child: history,
-        ),
-        null => history,
-      };
+  /// [history] with the words of its voices.
+  Widget _withTranscripts(Widget history) => MediaTranscriptsScope(
+    transcripts: _session.media.transcripts,
+    child: history,
+  );
 
   /// [history] with the reactions over it: those on their way to their chips,
   /// and the quick reaction's control beside a message under the pointer.

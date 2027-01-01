@@ -7,10 +7,10 @@ import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_accou
 import 'package:chat_scroll_view_example/src/backend/fake/sync_source.dart';
 import 'package:chat_scroll_view_example/src/backend/supabase/supabase_project.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
+import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_sync.dart';
 import 'package:chat_scroll_view_example/src/feature/account/model/account.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/data/speech_recogniser.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/tone_catalog_device.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/transcription_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
@@ -24,6 +24,7 @@ import 'package:chat_scroll_view_example/src/feature/notifications/data/notifica
 import 'package:chat_scroll_view_example/src/feature/notifications/data/platform_notifications.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/corpus_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/data/device_speech.dart';
 import 'package:content_model/content_model.dart'
     show KeyValueStore, NoticeStrings, NotificationPolicy, RichClipboard;
 import 'package:content_model/testing.dart';
@@ -44,6 +45,8 @@ import 'package:mpx_lottie/mpx_lottie.dart' show LottieEngine;
 import 'package:mpx_player/mpx_player.dart' show PlayerPool;
 import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
 import 'package:mpx_video_decoder/mpx_video_decoder.dart' show VideoEngine;
+
+import 'device_speech_fake.dart';
 
 /// The configuration of a test that names none: the bundled comments, each
 /// chat of the list with its own history.
@@ -116,7 +119,8 @@ InitializationEnvironment testEnvironment({
   bool presence = false,
   PlatformNotificationsStarter notifications = _fakeNotifications,
   SoundPorts Function() sound = _fakeSound,
-  SpeechRecogniserStarter speech = _noSpeech,
+  ServerSpeechStarter serverSpeech = _noServerSpeech,
+  DeviceSpeech? deviceSpeech,
   Future<void> Function()? firstFrame,
   Duration serverLatency = Duration.zero,
   Map<ChatServerRequest, String> serverRefusals = const {},
@@ -159,8 +163,17 @@ InitializationEnvironment testEnvironment({
   notifications: notifications,
   // No sound and no channel.
   sound: sound,
-  // Nobody hears, and nothing is sent.
-  speech: speech,
+  // Nobody hears, and nothing is sent or fetched.
+  serverSpeech: serverSpeech,
+  deviceSpeech:
+      ({
+        required platform,
+        required folder,
+        required signals,
+        required network,
+        required memoryWarning,
+        required candidates,
+      }) => deviceSpeech ?? DeviceSpeech$Fake(),
   // No frame of the app is pumped: the work for after it runs at once,
   // unless a test holds it.
   firstFrame: firstFrame,
@@ -219,7 +232,8 @@ Future<Dependencies> createTestDependencies({
   bool presence = false,
   PlatformNotificationsStarter notifications = _fakeNotifications,
   SoundPorts Function() sound = _fakeSound,
-  SpeechRecogniserStarter speech = _noSpeech,
+  ServerSpeechStarter serverSpeech = _noServerSpeech,
+  DeviceSpeech? deviceSpeech,
   SupabaseProject? supabase,
   IDeviceSignals? deviceSignals,
   Duration serverLatency = Duration.zero,
@@ -235,7 +249,8 @@ Future<Dependencies> createTestDependencies({
     deviceSignals: deviceSignals,
     notifications: notifications,
     sound: sound,
-    speech: speech,
+    serverSpeech: serverSpeech,
+    deviceSpeech: deviceSpeech,
     storage: storage,
     loader: loader,
     startLottie: startLottie,
@@ -264,7 +279,8 @@ PlatformNotifications _fakeNotifications({
   NoticeToneUri? toneUri,
 }) => HeadlessNotifications(FakeNotificationSink());
 
-SpeechRecogniser? _noSpeech(AppConfig config) => null;
+ClipRecogniser? _noServerSpeech(AppConfig config, TeardownStack teardowns) =>
+    null;
 
 SoundPorts _fakeSound() => SoundPorts(
   platform: SoundPlatform.desktop,

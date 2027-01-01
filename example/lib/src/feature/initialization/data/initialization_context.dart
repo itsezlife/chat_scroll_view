@@ -162,6 +162,10 @@ final class InitializationContext {
   /// The device's network, power and memory signals.
   late final IDeviceSignals signals;
 
+  /// The app's own folder for what is not to be purged under it, the database's
+  /// beside it; null where there are no files, and in a run that keeps nothing.
+  late final String? filesFolder;
+
   /// The network the connection, the server and the transfer engine follow:
   /// the device's, through the lab's switch where there is one.
   late final ValueListenable<NetworkClass> network;

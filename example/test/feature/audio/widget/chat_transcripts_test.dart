@@ -6,14 +6,15 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
+import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_core/testing.dart' show FakeClipRecogniser;
 
+import '../../../support/heard_clips.dart';
 import '../../../support/sound_screen_rig.dart';
-import '../../../support/speech_recogniser_fake.dart';
 
 void main() {
   Finder button(SoundScreenRig rig, int message) => find.descendant(
@@ -51,18 +52,24 @@ void main() {
   testWidgets('a tap asks once, and the words open under the voice', (
     tester,
   ) async {
-    final speech = SpeechRecogniser$Fake();
+    final speech = FakeClipRecogniser(holds: true);
     final rig = await SoundScreenRig.pump(tester, speech: speech);
     expect(button(rig, 58), findsOneWidget);
-    expect(speech.asked, 0, reason: 'nothing leaves before the tap');
+    expect(
+      speech.listenings.length,
+      0,
+      reason: 'nothing leaves before the tap',
+    );
 
     await tester.tap(button(rig, 58));
     await tester.pump(const Duration(milliseconds: 50));
     await tester.tap(button(rig, 58));
     await rig.settle();
-    expect(speech.asked, 1);
+    expect(speech.listenings.length, 1);
 
-    await tester.runAsync(() => speech.answer('Привет, Ада', isFinal: true));
+    await tester.runAsync(
+      () => speech.last.tell(HeardClips.heard('Привет, Ада')),
+    );
     await rig.settle();
     expect(textOf(tester, words(rig, 58)), 'Привет, Ада');
     expect(words(rig, 59), findsNothing);
@@ -77,7 +84,7 @@ void main() {
   testWidgets('Copy takes the open words, and is not offered without them', (
     tester,
   ) async {
-    final speech = SpeechRecogniser$Fake();
+    final speech = FakeClipRecogniser(holds: true);
     final rig = await SoundScreenRig.pump(tester, speech: speech);
     final copy = find.text('Copy');
     await openMenu(rig, 58);
@@ -88,7 +95,9 @@ void main() {
 
     await tester.tap(button(rig, 58));
     await rig.settle();
-    await tester.runAsync(() => speech.answer('2 * 2 * 2 _', isFinal: true));
+    await tester.runAsync(
+      () => speech.last.tell(HeardClips.heard('2 * 2 * 2 _')),
+    );
     await rig.settle();
     await openMenu(rig, 58);
     expect(copy, findsOneWidget);
@@ -103,11 +112,13 @@ void main() {
   testWidgets('a recording the service finds too long is said over the chat', (
     tester,
   ) async {
-    final speech = SpeechRecogniser$Fake();
+    final speech = FakeClipRecogniser(holds: true);
     final rig = await SoundScreenRig.pump(tester, speech: speech);
     await tester.tap(button(rig, 58));
     await rig.settle();
-    await tester.runAsync(() => speech.refuse(TranscriptionFailure.tooLong));
+    await tester.runAsync(
+      () => speech.last.tell(const ClipHearing.failed(SpeechFailure.tooLong())),
+    );
     await rig.settle(4);
     expect(
       find.text('This recording is too long to transcribe.'),
@@ -119,12 +130,14 @@ void main() {
   testWidgets(
     'on a desktop a failure stands where the words would',
     (tester) async {
-      final speech = SpeechRecogniser$Fake();
+      final speech = FakeClipRecogniser(holds: true);
       final rig = await SoundScreenRig.pump(tester, speech: speech);
       await tester.tap(button(rig, 58));
       await rig.settle();
       await tester.runAsync(
-        () => speech.refuse(TranscriptionFailure.unreachable),
+        () => speech.last.tell(
+          const ClipHearing.failed(SpeechFailure.unreachable()),
+        ),
       );
       await rig.settle();
       expect(textOf(tester, words(rig, 58)), 'Could not transcribe.');
@@ -136,20 +149,11 @@ void main() {
   testWidgets('the word being said is marked as the voice plays', (
     tester,
   ) async {
-    final speech = SpeechRecogniser$Fake();
+    final speech = FakeClipRecogniser(holds: true);
     final rig = await SoundScreenRig.pump(tester, speech: speech);
     await tester.tap(button(rig, 58));
     await rig.settle();
-    await tester.runAsync(
-      () => speech.answer(
-        'one two',
-        isFinal: true,
-        words: const [
-          TranscribedWord(start: 0, end: 3, from: Duration.zero),
-          TranscribedWord(start: 4, end: 7, from: Duration(seconds: 1)),
-        ],
-      ),
-    );
+    await tester.runAsync(() => speech.last.tell(HeardClips.heard('one two')));
     await rig.settle();
     final tint = tester.widget<ChatPlainTextBody>(words(rig, 58)).underlay;
     expect(tint, isNotNull);

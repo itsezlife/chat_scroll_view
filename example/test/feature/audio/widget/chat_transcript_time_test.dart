@@ -14,9 +14,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
+import 'package:mpx_core/testing.dart' show FakeClipRecogniser;
 
+import '../../../support/heard_clips.dart';
 import '../../../support/sound_screen_rig.dart';
-import '../../../support/speech_recogniser_fake.dart';
 import '../../../support/test_account.dart';
 
 void main() {
@@ -138,7 +139,7 @@ void main() {
     if (linesOf(tester, rig).isNotEmpty) whole(tester, rig, when);
   }
 
-  Future<(SoundScreenRig, SpeechRecogniser$Fake)> pump(
+  Future<(SoundScreenRig, FakeClipRecogniser)> pump(
     WidgetTester tester, {
     required MediaItemKind kind,
     required bool isOwn,
@@ -151,7 +152,7 @@ void main() {
       ..devicePixelRatio = 1
       ..physicalSize = const Size(412, 832);
     addTearDown(tester.view.reset);
-    final speech = SpeechRecogniser$Fake();
+    final speech = FakeClipRecogniser(holds: true);
     final sound = kind == MediaItemKind.round
         ? BundledSounds.sunrise
         : BundledSounds.hello;
@@ -201,10 +202,14 @@ void main() {
 
   Future<void> hear(
     WidgetTester tester,
-    SpeechRecogniser$Fake speech,
+    FakeClipRecogniser speech,
     String text, {
     bool isFinal = true,
-  }) => tester.runAsync(() => speech.answer(text, isFinal: isFinal));
+  }) => tester.runAsync(
+    () => speech.last.tell(
+      isFinal ? HeardClips.heard(text) : HeardClips.hearing(text),
+    ),
+  );
 
   const texts = {
     'a word': 'Hello',

@@ -1,234 +1,222 @@
-/// The app's transcripts over a recogniser.
+/// The app's transcripts: which recording an item of an open chat is, and who
+/// hears it.
 ///
-/// **Seam:** `AppTranscription`: the seam's contract over a recogniser the
-/// test answers for, then the whole way over a fake HTTP client.
+/// **Seam:** `AppTranscription` over recognisers the test answers for, then the
+/// whole way to the service over a fake HTTP client.
 library;
 
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
-import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
+import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_transcription.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/data/kept_transcripts.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/data/speech_recogniser.dart';
-import 'package:chat_scroll_view_example/src/feature/audio/data/speech_recogniser_deepgram.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/clip_recogniser_deepgram.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/transcription_composition.dart';
+import 'package:chat_ui/chat_ui.dart';
+import 'package:chat_ui/testing.dart';
 import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_core/testing.dart';
 
 import '../../../support/deepgram_answers.dart';
-import '../../../support/speech_recogniser_fake.dart';
+import '../../../support/heard_clips.dart';
 
 void main() {
   const chat = CachedChatId('chat');
-  TranscribedItem item(String name, {int message = 1}) =>
-      (chat: chat, message: message, item: MediaItemId(name));
+  const key = ContentKey.document('file');
+  const item = (chat: chat, message: 1, item: MediaItemId('a'));
 
-  MediaItem voice(String name, {String? file}) => MediaItem(
-    id: MediaItemId(name),
-    kind: MediaItemKind.voice,
+  late FakeClipRecogniser device;
+  late FakeClipRecogniser server;
+  late FakeTranscriptStore store;
+  late ValueNotifier<TranscriptionRoutePolicy> route;
+
+  setUp(() {
+    device = FakeClipRecogniser(holds: true);
+    server = FakeClipRecogniser(holds: true);
+    store = FakeTranscriptStore();
+    route = ValueNotifier(TranscriptionRoutePolicy.device);
+    addTearDown(route.dispose);
+  });
+
+  MediaItem media({
+    MediaItemKind kind = MediaItemKind.voice,
+    MediaLifetime lifetime = MediaLifetime.none,
+    String? mimeType,
+  }) => MediaItem(
+    id: const MediaItemId('a'),
+    kind: kind,
+    lifetime: lifetime,
     descriptor: ContentDescriptor(
-      key: ContentKey.document(file ?? name),
-      mimeType: 'audio/ogg',
+      key: key,
+      mimeType: mimeType,
+      duration: const Duration(seconds: 4),
     ),
   );
 
-  Future<AppTranscription> over(
-    SpeechRecogniser? recogniser, {
-    KeyValueStore? storage,
-    TranscribedMedia? mediaOf,
-  }) async {
-    final kept = KeptTranscripts(
-      storage: storage ?? FakeKeyValueStore(),
-      account: AccountCacheOwner.demo,
-    );
+  AppTranscription over({ClipRecogniser? onServer}) {
     final transcription = AppTranscription(
-      recogniser: recogniser,
-      kept: kept,
-      read: (key) async => Uint8List.fromList([1, 2, 3]),
+      device: device,
+      server: onServer ?? server,
+      route: route,
+      store: store,
+      lend: (key) async => ClipFile.bytes(Uint8List.fromList([1, 2, 3])),
     );
     addTearDown(transcription.dispose);
-    transcription.open(
-      chat,
-      mediaOf ?? (_, id) => voice((id as MediaItemId$Host).value),
-    );
-    await kept.load();
     return transcription;
   }
 
-  TranscriptionContract.run(() async {
-    final recogniser = SpeechRecogniser$Fake();
-    final transcription = await over(recogniser);
-    return TranscriptionHarness(
-      transcription: transcription,
-      item: item('a'),
-      other: item('b'),
-      setAccess: (_, access) => transcription.access = access,
-      hear: (_, text, {required isFinal, words = const [], language}) =>
-          recogniser.answer(
-            text,
-            isFinal: isFinal,
-            words: words,
-            language: language,
-          ),
-      fail: (_, reason, {language}) => recogniser.refuse(reason),
-      // A service needs no model, and names no language in a failure.
-      download: null,
-      requests: () => recogniser.languages,
-    );
-  });
-
-  test('without a recogniser there is no access', () async {
-    final transcription = await over(null);
-    expect(transcription.isOn, isFalse);
-    expect(transcription.accessTo(item('a')).value, TranscriptionAccess.hidden);
-    transcription.transcribe(item('a'));
-    expect(
-      transcription.stateOf(item('a')).value,
-      const TranscriptionState.failed(TranscriptionFailure.hidden),
-    );
-  });
-
-  test('a build with a key has a recogniser, one without has none', () {
-    expect(TranscriptionComposition.recogniser(const AppConfig()), isNull);
-    final recogniser = TranscriptionComposition.recogniser(
-      const AppConfig(speechKey: 'the-key'),
-    );
-    addTearDown(() => recogniser?.close());
-    expect(recogniser, isNotNull);
-  });
-
-  test('a cancelled request is stopped', () async {
-    final recogniser = SpeechRecogniser$Fake();
-    final transcription = await over(recogniser);
-    transcription.transcribe(item('a'));
-    expect(recogniser.stopped, 0);
-    transcription.cancel(item('a'));
-    await pumpEventQueue();
-    expect(recogniser.stopped, 1);
-    expect(transcription.stateOf(item('a')).value, TranscriptionState.none);
-  });
-
-  test('one kept is there after a restart, and nothing is asked', () async {
-    final storage = FakeKeyValueStore();
-    final recogniser = SpeechRecogniser$Fake();
-    final first = await over(recogniser, storage: storage)
-      ..transcribe(item('a'));
-    await recogniser.answer('Привет', isFinal: true);
-    expect(
-      first.stateOf(item('a')).value,
-      const TranscriptionState.done('Привет'),
-    );
-    await pumpEventQueue();
-
-    final next = SpeechRecogniser$Fake();
-    final after = await over(next, storage: storage);
-    expect(
-      after.stateOf(item('a')).value,
-      const TranscriptionState.done('Привет'),
-    );
-    after.transcribe(item('a'));
-    expect(next.asked, 0);
-  });
-
-  test('a row shown before what was kept is read has it once it is', () async {
-    final storage = FakeKeyValueStore();
-    final recogniser = SpeechRecogniser$Fake();
-    (await over(recogniser, storage: storage)).transcribe(item('a'));
-    await recogniser.answer('Привет', isFinal: true);
-    await pumpEventQueue();
-
-    final next = SpeechRecogniser$Fake();
-    final kept = KeptTranscripts(
-      storage: storage,
-      account: AccountCacheOwner.demo,
-    );
-    final early = AppTranscription(
-      recogniser: next,
-      kept: kept,
-      read: (_) async => null,
-    )..open(chat, (_, id) => voice((id as MediaItemId$Host).value));
-    addTearDown(early.dispose);
-    final state = early.stateOf(item('a'));
-    expect(state.value, TranscriptionState.none);
-    early
-      ..transcribe(item('a'))
-      ..transcribe(item('b'));
-    await pumpEventQueue();
-    expect(state.value, const TranscriptionState.done('Привет'));
-    expect(next.asked, 1, reason: 'the other one, which was not kept');
-  });
-
-  test(
-    'the same recording in another message is not asked for again',
-    () async {
-      final recogniser = SpeechRecogniser$Fake();
-      final transcription = await over(
-        recogniser,
-        mediaOf: (_, id) =>
-            voice((id as MediaItemId$Host).value, file: 'the same'),
+  test('a recording is described as its message has it', () async {
+    final transcription = over()
+      ..open(
+        chat,
+        (_, _) => (item: media(), caption: 'from the harbour'),
+        isSecret: false,
+        title: 'Ada',
       );
-      final forwarded = transcription.stateOf(item('b', message: 2));
-      transcription.transcribe(item('a'));
-      await recogniser.answer('Привет', isFinal: true);
-      await pumpEventQueue();
-
-      transcription.transcribe(item('b', message: 2));
-      await pumpEventQueue();
-      expect(forwarded.value, const TranscriptionState.done('Привет'));
-      expect(recogniser.asked, 1);
-    },
-  );
-
-  test('an item that is gone has no recording', () async {
-    final recogniser = SpeechRecogniser$Fake();
-    final transcription = await over(recogniser, mediaOf: (_, _) => null)
-      ..transcribe(item('a'));
+    transcription.transcripts.transcribe(item);
     await pumpEventQueue();
+
+    final clip = device.last.clip;
+    expect(clip.mimeType, 'audio/ogg');
+    expect(clip.duration, const Duration(seconds: 4));
     expect(
-      transcription.stateOf(item('a')).value,
-      const TranscriptionState.failed(TranscriptionFailure.mediaMissing),
+      clip.context,
+      const SpeechContext(title: 'Ada', caption: 'from the harbour'),
     );
-    expect(recogniser.asked, 0);
+    expect(await (await clip.open()).read(), [1, 2, 3]);
+
+    await device.last.tell(HeardClips.heard('Hello there'));
+    expect(
+      transcription.transcripts.stateOf(item).value,
+      isA<TranscriptionState$Done>().having(
+        (done) => done.text,
+        'text',
+        'Hello there',
+      ),
+    );
+    expect((await store.read(key))?.text, 'Hello there');
+  });
+
+  test('a round video is a film, unless its file says what it is', () async {
+    for (final (mimeType, expected) in const [
+      (null, 'video/mp4'),
+      ('video/webm', 'video/webm'),
+    ]) {
+      final transcription = over()
+        ..open(
+          chat,
+          (_, _) => (
+            item: media(kind: MediaItemKind.round, mimeType: mimeType),
+            caption: '',
+          ),
+          isSecret: false,
+        );
+      transcription.transcripts.transcribe(item);
+      await pumpEventQueue();
+      expect(device.last.clip.mimeType, expected);
+    }
+  });
+
+  test('the words of what is heard once are not kept', () async {
+    final transcription = over()
+      ..open(
+        chat,
+        (_, _) => (item: media(lifetime: MediaLifetime.once), caption: ''),
+        isSecret: false,
+      );
+    transcription.transcripts.transcribe(item);
+    await pumpEventQueue();
+    await device.last.tell(HeardClips.heard('Once'));
+    await pumpEventQueue();
+    expect(await store.read(key), isNull);
+  });
+
+  test('nothing is sent before the user says so, and nothing of a secret chat '
+      'after', () async {
+    final transcription = over();
+    final close = transcription.open(
+      chat,
+      (_, _) => (item: media(), caption: ''),
+      isSecret: false,
+    );
+    transcription.transcripts.transcribe(item);
+    await pumpEventQueue();
+    expect(server.listenings, isEmpty);
+    transcription.transcripts.cancel(item);
+
+    route.value = TranscriptionRoutePolicy.serverThenDevice;
+    transcription.transcripts.transcribe(item);
+    await pumpEventQueue();
+    expect(server.listenings, hasLength(1));
+    transcription.transcripts.cancel(item);
+    close();
+
+    transcription
+      ..open(chat, (_, _) => (item: media(), caption: ''), isSecret: true)
+      ..transcripts.transcribe(item);
+    await pumpEventQueue();
+    expect(server.listenings, hasLength(1));
+    expect(device.listenings, hasLength(2));
   });
 
   test('a request goes on after its chat is closed', () async {
-    final recogniser = SpeechRecogniser$Fake();
-    final transcription = await over(recogniser);
-    const other = CachedChatId('other');
-    const there = (chat: other, message: 1, item: MediaItemId('a'));
-    final close = transcription.open(other, (_, _) => voice('there'));
-    transcription.transcribe(there);
+    final transcription = over();
+    final close = transcription.open(
+      chat,
+      (_, _) => (item: media(), caption: ''),
+      isSecret: false,
+    );
+    transcription.transcripts.transcribe(item);
     close();
-    await recogniser.answer('heard', isFinal: true);
+    await pumpEventQueue();
+    await device.last.tell(HeardClips.heard('heard'));
     expect(
-      transcription.stateOf(there).value,
-      const TranscriptionState.done('heard'),
+      transcription.transcripts.stateOf(item).value,
+      isA<TranscriptionState$Done>(),
     );
   });
 
-  test('over the service: asked once, heard with its words; a failure is '
-      'its state', () async {
+  test('a build with a key has the service, one without has none', () {
+    final teardowns = TeardownStack();
+    addTearDown(teardowns.dispose);
+    expect(
+      TranscriptionComposition.server(const AppConfig(), teardowns),
+      isNull,
+    );
+    expect(
+      TranscriptionComposition.server(
+        const AppConfig(speechKey: 'the-key'),
+        teardowns,
+      ),
+      isNotNull,
+    );
+  });
+
+  test('over the service: asked with a tap, and a failure is its state; asked '
+      'again it is heard with its words', () async {
     var status = 429;
     final sent = <http.Request>[];
-    final transcription = await over(
-      SpeechRecogniser$Deepgram(
-        key: 'the-key',
-        client: MockClient((request) async {
-          sent.add(request);
-          return status == 200
-              ? DeepgramAnswers.heard('Привет', const [('Привет', 0.5)])
-              : DeepgramAnswers.refused(status);
-        }),
-      ),
+    final service = ClipRecogniser$Deepgram(
+      key: 'the-key',
+      client: MockClient((request) async {
+        sent.add(request);
+        return status == 200
+            ? DeepgramAnswers.heard('Привет', const [('Привет', 0.5)])
+            : DeepgramAnswers.refused(status);
+      }),
     );
-    expect(transcription.isOn, isTrue);
-    final state = transcription.stateOf(item('a'));
+    addTearDown(service.close);
+    route.value = TranscriptionRoutePolicy.serverThenDevice;
+    final transcription = over(onServer: service)
+      ..open(chat, (_, _) => (item: media(), caption: ''), isSecret: false);
+    final state = transcription.transcripts.stateOf(item);
+    await pumpEventQueue();
     expect(sent, isEmpty, reason: 'nothing goes before a tap');
 
-    transcription.transcribe(item('a'));
+    transcription.transcripts.transcribe(item);
     await pumpEventQueue();
     expect(
       state.value,
@@ -236,17 +224,24 @@ void main() {
     );
 
     status = 200;
-    transcription.transcribe(item('a'));
+    transcription.transcripts.transcribe(item);
     await pumpEventQueue();
     expect(
       state.value,
       const TranscriptionState.done(
         'Привет',
         words: [
-          TranscribedWord(start: 0, end: 6, from: Duration(milliseconds: 500)),
+          TranscribedWord(
+            start: 0,
+            end: 6,
+            from: Duration(milliseconds: 500),
+            to: Duration(milliseconds: 800),
+          ),
         ],
+        language: TranscribedLanguage('ru'),
       ),
     );
     expect(sent, hasLength(2));
+    expect(device.listenings, isEmpty);
   });
 }

@@ -68,7 +68,8 @@ start-up work composes itself in `data/<feature>_composition.dart`.
 | `capabilities/` | the open chat's rights and content protection | `ChatCapabilitiesBinding` | the chat's `ChatRights`, live in `OpenedChat.rights` |
 | `wallpaper/` | the chats' wallpaper | `AppWallpaper`, `AppWallpaperScope` | `WallpaperChoice` |
 | `notifications/` | message notifications, the permission, their settings | `NotificationsComposition` | `PlatformNotifications`, `NotifySettingsServer` |
-| `audio/` | who may sound or record; the short sounds and haptics; the one player with its bar, full player and floating round video; the recorder and its place in the composer; what is played once; the transcripts; the tones | `AudioComposition`, `PlaybackComposition`, `RecordingComposition`, `TranscriptionComposition`; `AppAudio`, `AppPlayback`, `AppRecording`, `AppTranscription` | `SoundPorts`, `SpeechRecogniser` |
+| `audio/` | who may sound or record; the short sounds and haptics; the one player with its bar, full player and floating round video; the recorder and its place in the composer; what is played once; the transcripts; the tones | `AudioComposition`, `PlaybackComposition`, `RecordingComposition`, `TranscriptionComposition`; `AppAudio`, `AppPlayback`, `AppRecording`, `AppTranscription` | `SoundPorts`, `ClipRecogniser` on a server |
+| `speech/` | speech turned into text on this device, and its models | `DeviceSpeech` | `DeviceSpeechStarter` |
 | `settings/` | the settings page and its row widgets | `SettingsPage` | `SettingsGroups`; a group left out hides its section |
 | `contacts/` | the contacts page | `ContactsController` | `AccountCommands` |
 | `diagnostics/` | the journal and the Logs screen | `DiagnosticsJournal`, `DiagnosticsPage` | `JournalStore` |
@@ -98,7 +99,7 @@ against the comments there.
 | `MESSAGE_LENGTH_MAX` | The most code points of plain text a message may have; 4096 by default. |
 | `CHAT_UPLOAD_SERVER` | The development upload server's address; without it uploads stay in the process. |
 | `GIPHY_API_KEY` | The Giphy API key; without it the GIF page lists the saved GIFs alone. |
-| `DEEPGRAM_SECRET` | The Deepgram key, for the transcripts of voices and round videos; without it their button does not show. |
+| `DEEPGRAM_SECRET` | The Deepgram key, a service that may write down voices and round videos where the user chose it; without it this device alone does. |
 | `CHAT_CORPUS_DIR` | A directory of sticker pack folders, read from disk (desktop only). |
 | `RESOLVE_HISTORY_LINK_PREVIEWS` | `true` looks up the links of received messages that came without a preview. |
 | `WALLPAPER` | The chats' wallpaper: `mask` (the default), `softLight`, `freeform`, `linear`, `solid` or `none`. |
@@ -741,8 +742,7 @@ one; its two switches are in the settings (Android listens by default and does
 not record; an iPhone has one switch for both). A volume key starts the round
 video on screen.
 
-Not built: dictation and the words of a recording (no recogniser, so neither
-shows).
+Not built: dictation.
 
 `integration_test/chat_audio_test.dart` plays one of each on a device, muted,
 and records a voice of silence, so that nobody is asked for the microphone.
@@ -750,40 +750,47 @@ On a phone it takes the installed app's place, and its data with it.
 
 ### Transcripts
 
-With `DEEPGRAM_SECRET` a voice and a round video have a button that opens their
-words (`AppTranscription`). **The audio of a message leaves the device for a
-third party**, Deepgram; nothing is sent before the button is tapped, and the
-request says the audio is not to be kept for training. Without the key the
-button does not show.
+A voice and a round video have a button that opens their words
+(`AppTranscription`, over `chat_ui`'s `ClipTranscription`). They are written
+down **on this device**: no key is needed, and nothing is sent. The first one
+fetches the models of its language, some tens of megabytes, from a public
+repository; after that it works without a network.
 
-**A key inside a client is for this example only.** Whoever has the app has the
-key. A product sends the recording to its own server, which holds the key and
-asks the service: `SpeechRecogniser` is the one class to write for that.
+`DeviceSpeech` is the device's side, one for the app: the engine, its models and
+the recogniser over both. It is made at the start and looked at behind the first
+frame. A build without the engine's library runs, and shows no button.
+`Dependencies.deviceSpeech` has the models for a settings surface, and
+`TranscriptionComposition.compose` takes the `route` the user chose.
 
-- The file goes as it is, Ogg with Opus or MP4: the service reads both.
-- The answer comes once, with the whole text and when each word is said. On
-  Android the word being said is marked while the voice plays. Nothing comes in
-  parts.
-- `SpeechRecogniser$Deepgram.language` is the language: found among English and
-  Russian by default, or one of your choice. Russian comes without punctuation.
+- The models are in the folder `speech-models` of the app's own files, or a
+  cache of the browser's. No backup holds them: the Android rules and the Apple
+  runners name that folder.
+- What is heard goes on when its chat is closed.
 - What was heard is kept on this device by the recording, the 200 newest, so a
   restart or a forwarded copy asks for nothing. It is one record of the
   key-value store rather than a table: a cache this small needs no schema.
   Another account's are dropped; a deleted message's stay until newer ones push
-  them out.
+  them out. The words of what is played once are not kept.
 
-| What went wrong | `TranscriptionFailure` |
+With `DEEPGRAM_SECRET` a build also has a service to ask, Deepgram: **the audio
+of a message then leaves the device for a third party**. That takes a route the
+user chose; without one the device alone is asked. The request says the audio is
+not to be kept for training.
+
+**A key inside a client is for this example only.** Whoever has the app has the
+key. A product sends the recording to its own server, which holds the key and
+asks the service: a `ClipRecogniser` like `ClipRecogniser$Deepgram` is the one
+class to write for that.
+
+| What the service answered | `SpeechFailure` |
 | --- | --- |
-| no network, no answer in two minutes, the service is down | `unreachable` |
+| no network, no answer in two minutes, it is down | `unreachable` |
 | too many requests | `tooMany` |
 | the file is too large, or took too long to hear | `tooLong` |
-| the recording is gone | `mediaMissing` |
-| the key is refused, the balance is spent, the file does not read | `other` |
-
-A browser may ask the service too: it answers a page of any origin.
+| the key is refused, the balance is spent, the file does not read | `failed` |
 
 `integration_test/transcripts_test.dart` transcribes a voice and a round video
-on a device. Each run is two paid requests; give it speech a machine made.
+on a device, with the engine itself. Give it speech a machine made.
 
 ## Account sync on the demo chats
 
