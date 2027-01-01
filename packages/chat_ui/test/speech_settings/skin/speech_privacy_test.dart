@@ -84,7 +84,7 @@ void main() {
 
   for (final (size, isSheet) in [
     (const Size(360, 560), true),
-    (const Size(1100, 700), false),
+    (const Size(1100, 500), false),
   ]) {
     testWidgets('${isSheet ? 'a sheet' : 'a box'} at ${size.width}', (
       tester,
@@ -94,6 +94,9 @@ void main() {
       await tester.tap(find.text('Речь остаётся на этом устройстве'));
       await _settle(tester);
       expect(tester.takeException(), isNull);
+      // The words scroll in a low window; the button is whole.
+      final done = tester.getRect(find.byKey(SpeechPrivacySurface.doneKey));
+      expect(done.bottom, lessThanOrEqualTo(size.height - 16));
       expect(find.byType(ChromeSheet), isSheet ? findsOneWidget : findsNothing);
       expect(find.byType(ChromeBox), isSheet ? findsNothing : findsOneWidget);
       expectChromeText(tester, within: find.byType(SpeechPrivacySurface));

@@ -94,6 +94,7 @@ class SpeechPrivacySurface extends StatelessWidget {
     required this.onDone,
     this.mayLeaveDevice = false,
     this.style = const SpeechSettingsStyle(),
+    this.physics,
     super.key,
   });
 
@@ -109,6 +110,9 @@ class SpeechPrivacySurface extends StatelessWidget {
   /// How it looks.
   final SpeechSettingsStyle style;
 
+  /// How the words scroll in a low window; the button stays under them.
+  final ScrollPhysics? physics;
+
   /// The key of its button.
   static const ValueKey<String> doneKey = ValueKey('speech-privacy-done');
 
@@ -121,22 +125,24 @@ class SpeechPrivacySurface extends StatelessWidget {
   }) {
     final barrier = style.colors(ChromeThemeScope.paletteOf(context)).barrier;
     final look = style.privacy;
-    Widget text(BuildContext context) => SpeechPrivacySurface(
-      points: points,
-      mayLeaveDevice: mayLeaveDevice,
-      style: style,
-      onDone: () => OwnRoute.leave(context),
-    );
+    Widget text(BuildContext context, [ScrollPhysics? physics]) =>
+        SpeechPrivacySurface(
+          physics: physics,
+          points: points,
+          mayLeaveDevice: mayLeaveDevice,
+          style: style,
+          onDone: () => OwnRoute.leave(context),
+        );
     if (ChromeWidthClass.of(context).isCompact) {
       return ChromeSheetRoute.show<void>(
         context,
         opening: look.opening,
         barrierColor: barrier,
-        builder: (context) => ChromeSheet(
+        builder: (context) => ChromeSheet.builder(
           grabHandle: true,
           radius: look.radius,
           maxWidth: look.maxWidth * 1.5,
-          child: text(context),
+          builder: text,
         ),
       );
     }
@@ -152,7 +158,7 @@ class SpeechPrivacySurface extends StatelessWidget {
           builder: (context) => ChromeBox(
             maxWidth: look.maxWidth,
             maxHeight: MediaQuery.sizeOf(context).height - 48,
-            child: SingleChildScrollView(child: text(context)),
+            child: text(context),
           ),
         ),
       ),
@@ -165,10 +171,10 @@ class SpeechPrivacySurface extends StatelessWidget {
     final base = ChromeTypography.of(context);
     final colors = style.colors(ChromeThemeScope.paletteOf(context));
     final look = style.privacy;
-    return Padding(
-      padding: look.padding,
+    final words = SingleChildScrollView(
+      physics: physics,
+      padding: look.padding.copyWith(bottom: 0),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SpeechPrivacyPicture(style: style),
@@ -229,8 +235,22 @@ class SpeechPrivacySurface extends StatelessWidget {
                 ),
               ),
             ),
-          const SizedBox(height: 4),
-          ChromePillButton(
+        ],
+      ),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Flexible(child: words),
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            look.padding.left,
+            8,
+            look.padding.right,
+            look.padding.bottom + MediaQuery.paddingOf(context).bottom,
+          ),
+          child: ChromePillButton(
             key: doneKey,
             onPressed: onDone,
             padding: 20,
@@ -245,8 +265,8 @@ class SpeechPrivacySurface extends StatelessWidget {
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
