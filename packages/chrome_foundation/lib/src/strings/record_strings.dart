@@ -1,10 +1,12 @@
+import 'package:chrome_foundation/src/strings/record_speech_strings.dart';
+
 /// Strings of the record control: what the composer's row says while a voice or
 /// a round video is recorded, and the spoken names of its buttons.
 ///
 /// Supplied by the host as part of `ChromeStrings`; this package ships no
 /// translation.
 final class RecordStrings {
-  /// Record strings with every member given.
+  /// Record strings with every member but [speech] given.
   const RecordStrings({
     required this.slideToCancel,
     required this.releaseToSend,
@@ -48,6 +50,7 @@ final class RecordStrings {
     required this.listening,
     required this.noWords,
     required this.sendAsText,
+    this.speech,
   });
 
   /// Tells that a slide along the row cancels. Where it contains [cancel], the
@@ -179,4 +182,9 @@ final class RecordStrings {
 
   /// Spoken name of the button that sends the words in place of the voice.
   final String sendAsText;
+
+  /// What is told and offered while the words are written down. Null in a host
+  /// without that, and then the field says no more than [listening] and
+  /// [noWords], and its actions have no names and are left out.
+  final RecordSpeechStrings? speech;
 }

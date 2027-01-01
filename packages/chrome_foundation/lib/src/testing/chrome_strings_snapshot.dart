@@ -670,6 +670,31 @@ abstract final class ChromeStringsSnapshot {
         'record.trimTitle': record.trimTitle,
         'record.trimText': record.trimText,
         'record.trimConfirm': record.trimConfirm,
+        'record.listening': record.listening,
+        'record.noWords': record.noWords,
+        'record.sendAsText': record.sendAsText,
+      },
+      if (record?.speech case final speech?) ...{
+        'recordSpeech.downloading[3, 20]': speech.downloading(3, 20),
+        'recordSpeech.downloadingShare[15]': speech.downloadingShare(15),
+        for (final name in ['Name', null]) ...{
+          'recordSpeech.modelMissing[$name]': speech.modelMissing(name),
+          'recordSpeech.downloadModel[$name]': speech.downloadModel(name),
+          'recordSpeech.language[$name]': speech.language(name),
+          'recordSpeech.noModel[$name]': speech.noModel(name),
+          'recordSpeech.languageNotSupported[$name]': speech
+              .languageNotSupported(name),
+        },
+        'recordSpeech.lastWords': speech.lastWords,
+        'recordSpeech.skip': speech.skip,
+        'recordSpeech.detecting': speech.detecting,
+        'recordSpeech.detectLanguage': speech.detectLanguage,
+        'recordSpeech.settings': speech.settings,
+        'recordSpeech.send': speech.send,
+        'recordSpeech.failed': speech.failed,
+        'recordSpeech.downloadFailed': speech.downloadFailed,
+        'recordSpeech.languageUnknown': speech.languageUnknown,
+        'recordSpeech.tooLong': speech.tooLong,
       },
       for (final (reaction, name) in [('👍', 'emoji'), (null, 'custom')])
         for (final mine in [false, true])

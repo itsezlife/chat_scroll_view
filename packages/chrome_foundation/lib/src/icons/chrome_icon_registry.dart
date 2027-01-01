@@ -1,6 +1,7 @@
 import 'package:chrome_foundation/src/icons/chrome_camera_glyphs.dart';
 import 'package:chrome_foundation/src/icons/chrome_icon_id.dart';
 import 'package:chrome_foundation/src/icons/chrome_icon_painter.dart';
+import 'package:chrome_foundation/src/icons/chrome_language_glyph.dart';
 import 'package:chrome_foundation/src/icons/chrome_mark_glyphs.dart';
 import 'package:chrome_foundation/src/icons/chrome_player_glyphs.dart';
 import 'package:chrome_foundation/src/icons/lucide/lucide_icons.dart';
@@ -171,6 +172,7 @@ final class ChromeIconRegistry {
     ),
     ChromeIconId.flame: ChromeIconPainter.stroke(ChromeViewOnceGlyph.flame),
     ChromeIconId.add: ChromeIconPainter.stroke(ChromeAddGlyph.outline),
+    ChromeIconId.language: ChromeIconPainter.stroke(ChromeLanguageGlyph.globe),
     ChromeIconId.reaction: ChromeIconPainter.paint(ChromeReactionGlyph.paint),
   });
 
