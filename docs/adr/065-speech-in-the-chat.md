@@ -114,7 +114,8 @@ its field shows: words or a note in their place, and the actions over it.
   their way in are drawn apart, by clipping, so no colour or fade moves a
   letter. The motion is `RecordFieldMotion`, without widgets.
 - The desktop's dictation is sent or thrown away and never goes into the field
-  (`RecordSpeechPolicy.keepsText`).
+  (`RecordSpeechPolicy.keepsText`). The example turns that on: words that vanish
+  when the button is let go help nobody.
 - A screen reader finds the whole text and is not told of each new word; it is
   told of a missing model and of a failure.
 

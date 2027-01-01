@@ -21,6 +21,7 @@ import 'package:chat_scroll_view_example/src/common/model/outgoing_payload.dart'
 import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_width_theme.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/device_recorder.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/widget/sound_layer.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/widget/chat_screen.dart';
@@ -188,7 +189,7 @@ final class SoundScreenRig {
                     store: takes,
                     rules: desk.rules,
                     sender: desk,
-                    policy: RecordSessionPolicy.of(platform),
+                    policy: DeviceRecorder.policyOf(platform),
                     createPath: createPath,
                     lifecycle: lifecycle,
                     startSound: startSound,
@@ -201,7 +202,7 @@ final class SoundScreenRig {
                   recordsOn: const {RecordKind.voice},
                   skin: RecordSkinPolicies.of(platform),
                   speech: speech,
-                  speechPolicy: RecordSessionPolicy.of(platform).speech,
+                  speechPolicy: DeviceRecorder.policyOf(platform).speech,
                 );
               },
         ),

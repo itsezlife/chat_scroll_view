@@ -121,8 +121,12 @@ void main() {
   });
 
   group('where no voices may be sent', () {
-    Future<SoundScreenRig> banned(WidgetTester tester) => SoundScreenRig.pump(
+    Future<SoundScreenRig> banned(
+      WidgetTester tester, {
+      SoundPlatform platform = SoundPlatform.android,
+    }) => SoundScreenRig.pump(
       tester,
+      platform: platform,
       live: FakeRecordRecogniser(),
       chatId: const ChatId('moderated'),
     );
@@ -137,17 +141,17 @@ void main() {
       return press;
     }
 
-    testWidgets('the button writes into the field and sends nothing', (
-      tester,
-    ) async {
-      final rig = await banned(tester);
-      final press = await dictate(rig);
-      await press.up();
-      await rig.settle(30);
-      expect(composerOf(tester).text.text, 'See example.com');
-      expect(rig.own, isEmpty);
-      await rig.leave();
-    });
+    for (final platform in [SoundPlatform.android, SoundPlatform.desktop])
+      testWidgets('the button writes into the field and sends nothing, '
+          '${platform.name}', (tester) async {
+        final rig = await banned(tester, platform: platform);
+        final press = await dictate(rig);
+        await press.up();
+        await rig.settle(30);
+        expect(composerOf(tester).text.text, 'See example.com');
+        expect(rig.own, isEmpty);
+        await rig.leave();
+      });
 
     testWidgets('a chat that is left keeps the words in its draft', (
       tester,

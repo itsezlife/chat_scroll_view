@@ -43,6 +43,14 @@ final class DeviceRecorder {
     _ => SoundPlatform.desktop,
   };
 
+  /// How this app records on [platform]: the preset, with the words of a
+  /// dictation that is let go put into the field everywhere. The desktop's
+  /// preset throws them away.
+  static RecordSessionPolicy policyOf(SoundPlatform platform) {
+    final policy = RecordSessionPolicy.of(platform);
+    return policy.copyWith(speech: policy.speech.copyWith(keepsText: true));
+  }
+
   PcmCaptureHand? _hand() => isSilent
       ? const PlatformCaptureHand(isSilent: true)
       : WebCaptureHand.create() ??
@@ -99,7 +107,7 @@ final class DeviceRecorder {
       store: takes,
       sender: desk,
       rules: desk.rules,
-      policy: RecordSessionPolicy.of(_platform),
+      policy: policyOf(_platform),
       createPath: createPath,
       lifecycle: lifecycle,
       startSound: startSound,

@@ -751,7 +751,7 @@ On a phone it takes the installed app's place, and its data with it.
 A voice is written down on the device while it is recorded (`RecordingSpeech`,
 over the live recogniser of `DeviceSpeech`). Its words can go as a message in
 its place. Where a chat lets you write but send no voice, the button dictates:
-the words go into the field, or on a desktop stay over it until they are sent.
+the words go into the field.
 The demo chat "Moderated group" is such a chat, and *Chat rights* in a chat's
 debug menu makes any other one.
 
