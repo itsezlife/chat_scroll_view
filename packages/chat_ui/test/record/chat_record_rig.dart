@@ -23,6 +23,7 @@ final class ChatRecordRig {
     RecordLeave onLeave = RecordLeave.mayLeave,
     this.maySend,
     this.speech,
+    RecordSpeechPolicy speechPolicy = RecordSpeechPolicy.android,
     Duration minimum = Duration.zero,
   }) : policy = policy.copyWith(
          moments: {
@@ -36,6 +37,7 @@ final class ChatRecordRig {
       rules: desk.rules,
       onLeave: onLeave,
       speech: speech,
+      speechPolicy: speechPolicy,
       minimum: minimum,
       skin: RecordSkinPolicies.android,
     );

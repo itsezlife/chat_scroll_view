@@ -895,6 +895,7 @@ void main() {
       FakeAsync async, {
       required RecordSpeechAccess access,
       ChatCapabilities? capabilities,
+      RecordSpeechPolicy policy = RecordSpeechPolicy.android,
     }) {
       final sink = FakeRecordTextSink();
       final rig = ChatRecordRig(
@@ -907,6 +908,7 @@ void main() {
           accessFor: (_) => access,
           wantsTranscript: () => false,
         ),
+        speechPolicy: policy,
       );
       return (rig: rig, sink: sink);
     }
@@ -981,6 +983,7 @@ void main() {
       final (:rig, sink: _) = open(
         async,
         access: RecordSpeechAccess.besideVoice,
+        policy: RecordSpeechPolicy.android.copyWith(slides: true),
       );
       expect(rig.record.value.dictation, RecordDictationOffer.slide);
       rig

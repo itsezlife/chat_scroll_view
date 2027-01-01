@@ -1077,6 +1077,7 @@ final class ChatRecordController implements ValueListenable<ChatRecordState> {
             RecordIntent$Pause() ||
             RecordIntent$KeepText() ||
             RecordIntent$SendText() ||
+            RecordIntent$SkipLastWords() ||
             RecordIntent$TogglePreview():
           _applyToMine(intent);
         case RecordIntent$ShowHint() || RecordIntent$OfferKinds():

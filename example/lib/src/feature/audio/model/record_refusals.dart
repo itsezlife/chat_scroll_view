@@ -16,6 +16,7 @@ extension RecordRefusals on RecordRefusal {
       SoundRefusal.microphoneTaken => l10n.recordRefusedTaken,
       SoundRefusal.activationFailed => l10n.recordRefusedFailed,
     },
+    RecordRefusal$Speech() ||
     RecordRefusal$Failed() => l10n.recordRefusedFailed,
   };
 }

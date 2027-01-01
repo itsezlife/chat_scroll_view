@@ -18,7 +18,7 @@ const _nothing = RecordTrim(Duration(seconds: 3), Duration(seconds: 4));
 LiveRecording _live({SpokenText? transcript = _words}) => LiveRecording(
   ownerKey: 'chat',
   kind: RecordKind.voice,
-  transcript: transcript,
+  speech: transcript == null ? null : LiveSpeech(text: transcript),
 );
 
 RecordPhase _waits({RecordTrim? trim, SpokenText? transcript = _words}) =>
@@ -34,7 +34,10 @@ RecordPhase _waits({RecordTrim? trim, SpokenText? transcript = _words}) =>
     );
 
 void main() {
-  const dictation = LiveDictation(ownerKey: 'chat', text: _words);
+  const dictation = LiveDictation(
+    ownerKey: 'chat',
+    speech: LiveSpeech(text: _words),
+  );
   for (final (name, phase, trimming, expected)
       in <(String, RecordPhase, ({RecordTrim? range})?, RecordTranscript?)>[
         ('idle', const RecordPhase.idle(), null, null),
