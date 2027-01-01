@@ -144,10 +144,10 @@ final class ClipTranscription implements Transcription {
       job
         ..events = null
         ..last = null;
-      for (final run in job.runs.values) {
+      for (final run in job.runs.values.toList()) {
         run.wait();
       }
-      _hear(job);
+      if (_isLive(job)) _hear(job);
     }
   }
 
@@ -218,7 +218,7 @@ final class ClipTranscription implements Transcription {
         return _hear(job);
       }
       _$jobs.remove(key);
-      for (final run in job.runs.values) {
+      for (final run in job.runs.values.toList()) {
         run.hear(
           kept.text,
           isFinal: true,
