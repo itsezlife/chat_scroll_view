@@ -157,6 +157,7 @@ export 'src/strings/reaction_strings.dart';
 export 'src/strings/record_strings.dart';
 export 'src/strings/semantics_strings.dart';
 export 'src/strings/sound_picker_strings.dart';
+export 'src/strings/speech_strings.dart';
 export 'src/strings/spent_media_strings.dart';
 export 'src/strings/veiled_media_strings.dart';
 export 'src/strings/view_once_strings.dart';

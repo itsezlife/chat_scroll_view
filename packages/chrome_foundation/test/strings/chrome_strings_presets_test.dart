@@ -62,6 +62,7 @@ void main() {
         'fullPlayer': 'lib/src/strings/full_player_strings.dart',
         'viewOnce': 'lib/src/strings/view_once_strings.dart',
         'soundPicker': 'lib/src/strings/sound_picker_strings.dart',
+        'speech': 'lib/src/strings/speech_strings.dart',
       };
       final field = RegExp(r'^  final [^;]+?\s(\w+);$', multiLine: true);
       for (final group in groups.entries) {
