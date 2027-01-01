@@ -6,7 +6,6 @@ import 'package:chat_ui/src/transcription/transcript_store.dart';
 import 'package:chat_ui/src/transcription/transcription_route_policy.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart';
 
 /// The recording behind an item, as the host describes it.
@@ -107,8 +106,6 @@ final class ClipTranscription implements Transcription {
   final Listenable? accessChanges;
 
   final TranscriptionBoard _board = TranscriptionBoard();
-  final Map<TranscribedItem, listen.ValueNotifier<TranscriptionAccess>>
-  _$access = {};
   // The items whose kept transcript was looked for.
   final Set<TranscribedItem> _$sought = {};
   final Map<_JobKey, _Job> _$jobs = {};
@@ -152,19 +149,17 @@ final class ClipTranscription implements Transcription {
   }
 
   @override
-  listen.ValueListenable<TranscriptionAccess> accessTo(TranscribedItem item) =>
-      _$access.putIfAbsent(
-        item,
-        () => listen.ValueNotifier(
-          _accessTo(item) ??
-              (_wired.isEmpty
-                  ? TranscriptionAccess.hidden
-                  : TranscriptionAccess.allowed),
-        ),
-      );
+  WatchedTranscriptionAccess accessTo(TranscribedItem item) => _board.accessTo(
+    item,
+    () =>
+        _accessTo(item) ??
+        (_wired.isEmpty
+            ? TranscriptionAccess.hidden
+            : TranscriptionAccess.allowed),
+  );
 
   @override
-  listen.ValueListenable<TranscriptionState> stateOf(TranscribedItem item) {
+  WatchedTranscriptionState stateOf(TranscribedItem item) {
     // Sought once, before anyone watches the state: a row reads it as it is
     // built, and may not be told of a change then.
     if (!_$disposed && _$sought.add(item)) _seek(item);
@@ -190,15 +185,21 @@ final class ClipTranscription implements Transcription {
   @override
   void transcribe(TranscribedItem item, {TranscribedLanguage? language}) {
     if (_$disposed) return;
-    final recording = recordingOf(item);
-    final refusal = recording == null
-        ? (_wired.isEmpty
+    final TranscribedRecording recording;
+    switch (recordingOf(item)) {
+      case null:
+        return _board.refuse(
+          item,
+          _wired.isEmpty
               ? TranscriptionFailure.hidden
-              : TranscriptionFailure.mediaMissing)
-        : _accessOf(item, recording).refusal;
-    if (recording == null || refusal != null) {
-      _board.refuse(item, refusal!, asked: language);
-      return;
+              : TranscriptionFailure.mediaMissing,
+          asked: language,
+        );
+      case final found:
+        recording = found;
+    }
+    if (_accessOf(item, recording).refusal case final refusal?) {
+      return _board.refuse(item, refusal, asked: language);
     }
     final run = _board.start(item, language: language);
     if (run == null) return;
@@ -246,9 +247,6 @@ final class ClipTranscription implements Transcription {
     _changes.removeListener(_readAccess);
     _$jobs.values.toList().forEach(_letGo);
     _board.dispose();
-    for (final access in _$access.values) {
-      access.dispose();
-    }
   }
 
   // Where it is heard is read here, as late as can be: the policy or the host's
@@ -456,13 +454,7 @@ final class ClipTranscription implements Transcription {
     },
   };
 
-  // An item that is not found keeps the answer it had.
-  void _readAccess() {
-    for (final MapEntry(key: item, value: access)
-        in _$access.entries.toList()) {
-      if (_accessTo(item) case final now?) access.value = now;
-    }
-  }
+  void _readAccess() => _board.readAccess(_accessTo);
 }
 
 /// What makes two requests one: the recording, the language it is asked for

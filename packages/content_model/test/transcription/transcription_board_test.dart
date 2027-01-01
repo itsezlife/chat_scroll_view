@@ -181,4 +181,22 @@ void main() {
       expect(state(), done, reason: 'what is there needs no access');
     });
   });
+
+  test('who may have an item is asked once, and again when the rules change; '
+      'without an answer it stays', () {
+    var asked = 0;
+    TranscriptionAccess now() {
+      asked++;
+      return TranscriptionAccess.locked;
+    }
+
+    final access = board.accessTo(item, now);
+    expect(board.accessTo(item, now), same(access));
+    expect((access.value, asked), (TranscriptionAccess.locked, 1));
+
+    board.readAccess((_) => TranscriptionAccess.allowed);
+    expect(access.value, TranscriptionAccess.allowed);
+    board.readAccess((_) => null);
+    expect(access.value, TranscriptionAccess.allowed);
+  });
 }

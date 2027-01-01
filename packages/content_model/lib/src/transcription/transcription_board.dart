@@ -2,8 +2,9 @@ import 'package:content_model/src/transcription/transcription.dart';
 import 'package:content_model/src/transcription/transcription_state.dart';
 import 'package:listen/listen.dart';
 
-/// The states of a [Transcription]'s items, for an implementation of it:
-/// keeps the rules of the seam, so each host does not write them again.
+/// The states of a [Transcription]'s items and who may have them, for an
+/// implementation of it: keeps the rules of the seam, so each host does not
+/// write them again.
 ///
 /// | Call | none, failed | pending, downloading, partial | done |
 /// | --- | --- | --- | --- |
@@ -23,13 +24,29 @@ import 'package:listen/listen.dart';
 /// answer of the recogniser needs no check.
 final class TranscriptionBoard {
   final Map<TranscribedItem, ValueNotifier<TranscriptionState>> _$states = {};
+  final Map<TranscribedItem, ValueNotifier<TranscriptionAccess>> _$access = {};
   final Map<TranscribedItem, TranscriptionRun> _$runs = {};
   // What was done before the item was asked for in another language.
   final Map<TranscribedItem, TranscriptionState$Done> _$before = {};
 
   /// The state of [item], to watch.
-  ValueListenable<TranscriptionState> stateOf(TranscribedItem item) =>
-      _of(item);
+  WatchedTranscriptionState stateOf(TranscribedItem item) => _of(item);
+
+  /// Whether [item] may be transcribed, to watch: as [now] says the first time
+  /// it is asked for, and then as [readAccess] finds it.
+  WatchedTranscriptionAccess accessTo(
+    TranscribedItem item,
+    TranscriptionAccess Function() now,
+  ) => _$access.putIfAbsent(item, () => ValueNotifier(now()));
+
+  /// The host's rules changed: [now] says what each item asked for has. One it
+  /// has no answer for keeps what it had.
+  void readAccess(TranscriptionAccess? Function(TranscribedItem item) now) {
+    for (final MapEntry(key: item, value: access)
+        in _$access.entries.toList()) {
+      if (now(item) case final now?) access.value = now;
+    }
+  }
 
   /// Puts a transcript the host kept: [item] is done with [text], heard in
   /// [language] where that was kept too.
@@ -82,7 +99,7 @@ final class TranscriptionBoard {
     return true;
   }
 
-  /// Drops every run and state.
+  /// Drops every run, state and access.
   void dispose() {
     _$runs.clear();
     _$before.clear();
@@ -90,6 +107,10 @@ final class TranscriptionBoard {
       state.dispose();
     }
     _$states.clear();
+    for (final access in _$access.values) {
+      access.dispose();
+    }
+    _$access.clear();
   }
 
   bool _isSettled(TranscribedItem item, TranscribedLanguage? asked) =>

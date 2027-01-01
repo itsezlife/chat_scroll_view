@@ -30,6 +30,13 @@ enum TranscriptionAccess {
 /// The item a transcript is of: [item] of the message [message] in [chat].
 typedef TranscribedItem = ({CachedChatId chat, int message, MediaItemId item});
 
+/// What the user may have transcribed, to watch ([Transcription.accessTo]): an
+/// implementation names it without a dependency of its own.
+typedef WatchedTranscriptionAccess = ValueListenable<TranscriptionAccess>;
+
+/// A transcript, to watch ([Transcription.stateOf]).
+typedef WatchedTranscriptionState = ValueListenable<TranscriptionState>;
+
 /// Turns the speech of a media item into text.
 ///
 /// The host backs it with its recogniser, on a server or on the device, and
@@ -42,15 +49,16 @@ typedef TranscribedItem = ({CachedChatId chat, int message, MediaItemId item});
 /// watches it. A recogniser on the device may have to fetch a model first.
 /// Text heard so far replaces the text before it. A failure carries a
 /// [TranscriptionFailure], and [transcribe] asks again after one.
-/// `TranscriptionBoard` keeps these rules for an implementation.
+/// `TranscriptionBoard` keeps these rules for an implementation, and what it
+/// answers for [accessTo].
 abstract interface class Transcription {
   /// Whether the user may have [item] transcribed. It changes as the host's
   /// rules do (a trial runs out).
-  ValueListenable<TranscriptionAccess> accessTo(TranscribedItem item);
+  WatchedTranscriptionAccess accessTo(TranscribedItem item);
 
   /// Where the transcript of [item] stands. An item whose transcript the
   /// host kept starts at [TranscriptionState.done].
-  ValueListenable<TranscriptionState> stateOf(TranscribedItem item);
+  WatchedTranscriptionState stateOf(TranscribedItem item);
 
   /// Asks for the transcript of [item].
   ///

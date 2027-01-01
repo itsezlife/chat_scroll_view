@@ -16,6 +16,10 @@ package is pre-1.0.
 - A transcript can be heard again in a language the user names:
   `Transcription.transcribe(item, language:)`. The old text is back after a
   cancel, and after a failure with the next ask.
+- `TranscriptionBoard` also keeps who may have an item transcribed (`accessTo`,
+  `readAccess`). An implementation outside this package names what it answers
+  with (`WatchedTranscriptionAccess`, `WatchedTranscriptionState`) and needs no
+  `listen` of its own.
 - **Breaking**, for a host's own `Transcription`:
   - `transcribe` takes `{TranscribedLanguage? language}`. Hand it to
     `TranscriptionBoard.start(language:)` and `refuse(asked:)`, then to your
