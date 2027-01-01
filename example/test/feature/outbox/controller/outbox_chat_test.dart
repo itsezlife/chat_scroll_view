@@ -94,6 +94,39 @@ void main() {
     );
   });
 
+  group('a text for a closed chat', () {
+    for (final (what, capabilities, goes) in [
+      ('goes with every right', const ChatCapabilities(), true),
+      (
+        'stays where no text may be sent',
+        const ChatCapabilities(
+          sending: SendingCapabilities(
+            text: Capability.denied(DenialReason.restricted()),
+          ),
+        ),
+        false,
+      ),
+      (
+        'stays in slow mode before its time',
+        ChatCapabilities(
+          slowMode: SlowMode.active(
+            interval: const Duration(seconds: 30),
+            nextSendAt: DateTime.now().add(const Duration(seconds: 20)),
+          ),
+        ),
+        false,
+      ),
+    ]) {
+      test(what, () {
+        final bound = outbox.chat(chat);
+        final sent = bound.sendTextClosed('hello', capabilities: capabilities);
+        expect(sent, goes ? isNotNull : isNull);
+        // What the chat weighs for itself is as it was.
+        expect(bound.sendText('again'), isNotNull);
+      });
+    }
+  });
+
   group('notices', () {
     late List<OutboxNotice> heard;
 

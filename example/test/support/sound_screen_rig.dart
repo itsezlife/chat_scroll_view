@@ -45,6 +45,7 @@ import 'package:mpx_core/mpx_core.dart'
         RecordKind,
         RecordRecogniser,
         RecordSkinPolicies,
+        RecordSpeech,
         SoundPlatform;
 import 'package:mpx_core/mpx_core.dart' show PreparedKind, PreparedMedia;
 import 'package:mpx_core/testing.dart';
@@ -90,7 +91,9 @@ final class SoundScreenRig {
     required this.ear,
     required this.volumeKeys,
     required this.samples,
-  }) : _chatId = chatId;
+    required RecordSpeech? Function() recordSpeech,
+  }) : _chatId = chatId,
+       _recordSpeech = recordSpeech;
 
   /// The chat.
   static const ChatId chat = ChatId('chat');
@@ -105,6 +108,7 @@ final class SoundScreenRig {
   /// The viewers play videos on [videos].
   /// With [ending] the last messages are what it makes of the device's files
   /// and the user's id.
+  /// What the device keeps is in [storage].
   /// Clips play in their rows with [startVideo], and stay their covers without.
   /// With [onServer] the voices are not on the device: the server has them,
   /// and it refuses what [refusals] names.
@@ -128,6 +132,7 @@ final class SoundScreenRig {
     List<ChatMessage> Function(SoundScreenFiles files, UserId self)? ending,
     TextDirection? direction,
     ChatId chatId = chat,
+    KeyValueStore? storage,
   }) async {
     final engines = FakePlayerBackend();
     final toneFiles = FakeToneFiles();
@@ -137,6 +142,7 @@ final class SoundScreenRig {
     final volumeKeys = FakePlaybackVolumeKeys();
     final samples = FakeSampleHands();
     FakeRecordSession? session;
+    RecordSpeech? recordSpeech;
     final pool = switch (videos) {
       final videos? => PlayerPool(backend: videos, arbiter: FakeSoundArbiter()),
       null => null,
@@ -145,6 +151,7 @@ final class SoundScreenRig {
     final dependencies = (await tester.runAsync(
       () => createTestDependencies(
         accountSync: true,
+        storage: storage,
         serverRefusals: refusals,
         startVideo: startVideo ?? _noVideo,
         peerReadDelay: peerReadDelay,
@@ -182,6 +189,7 @@ final class SoundScreenRig {
                 required startSound,
                 required speech,
               }) {
+                recordSpeech = speech;
                 if (voice != null) {
                   return CaptureRecordSession(
                     voice: voice,
@@ -297,6 +305,7 @@ final class SoundScreenRig {
       ear: ear,
       volumeKeys: volumeKeys,
       samples: samples,
+      recordSpeech: () => recordSpeech,
     );
     await rig.open();
     return rig;
@@ -363,6 +372,7 @@ final class SoundScreenRig {
   final SoftKeyboardPort$Fake keyboard;
 
   final FakeRecordSession Function() _session;
+  final RecordSpeech? Function() _recordSpeech;
   final ChatDataSource _source;
   final ChatDeliveryKind _kind;
   final TextDirection? _direction;
@@ -451,6 +461,9 @@ final class SoundScreenRig {
 
   /// The recorder, made with the screen.
   FakeRecordSession get session => _session();
+
+  /// What the recorder was given for words.
+  RecordSpeech get recordSpeech => _recordSpeech()!;
 
   /// Pumps [frames] of 50 ms.
   Future<void> settle([int frames = 20]) async {

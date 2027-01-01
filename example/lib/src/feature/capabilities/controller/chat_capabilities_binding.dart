@@ -125,17 +125,35 @@ final class ChatCapabilitiesBinding {
   /// reaction rights, read on their own ([followReactionRights]), stay, and a
   /// slow mode that goes on keeps the wait it is in.
   void takeRights(ChatCapabilities rights) => update(
-    (held) => rights.copyWith(
-      reactions: held.reactions,
-      slowMode: switch ((rights.slowMode, held.slowMode)) {
-        (final SlowMode$Active next, final SlowMode$Active held) =>
-          next.copyWith(nextSendAt: held.nextSendAt, pending: held.pending),
-        (final SlowMode$Active next, SlowMode$None()) => next.copyWith(
-          pending: _$inFlight?.value ?? false,
-        ),
-        (final SlowMode$None none, _) => none,
+    (held) => carried(
+      rights,
+      held: held,
+      pending: switch (held.slowMode) {
+        SlowMode$Active(:final pending) => pending,
+        SlowMode$None() => _$inFlight?.value ?? false,
       },
     ),
+  );
+
+  /// [rights] with what they do not say, from the value [held] before them: the
+  /// reaction rights, and the wait a slow mode that goes on is in. [pending] is
+  /// whether a message is still sending.
+  static ChatCapabilities carried(
+    ChatCapabilities rights, {
+    required ChatCapabilities held,
+    required bool pending,
+  }) => rights.copyWith(
+    reactions: held.reactions,
+    slowMode: switch ((rights.slowMode, held.slowMode)) {
+      (final SlowMode$Active next, final SlowMode$Active held) => next.copyWith(
+        nextSendAt: held.nextSendAt,
+        pending: pending,
+      ),
+      (final SlowMode$Active next, SlowMode$None()) => next.copyWith(
+        pending: pending,
+      ),
+      (final SlowMode$None none, _) => none,
+    },
   );
 
   // --- Slow mode -------------------------------------------------------------

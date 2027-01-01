@@ -94,6 +94,7 @@ void main() {
     WidgetTester tester, {
     ComposerDraft? saved,
     GeneratedChatDataSource? messages,
+    bool readsLater = false,
   }) async {
     final app = (await tester.runAsync(TestComposer.open))!;
     addTearDown(app.dispose);
@@ -111,7 +112,7 @@ void main() {
       chat: ComposerChat(
         id: _chat,
         messages: messages,
-        drafts: ComposerDrafts(store: drafts, saved: saved),
+        drafts: readsLater ? null : ComposerDrafts(store: drafts, saved: saved),
       ),
       actions: _Actions(sent: sent, edited: edited),
       surfaces: _NoSurfaces(),
@@ -162,5 +163,34 @@ void main() {
     session.dispose();
     expect(drafts.writes, [null]);
     expect(edited, isEmpty);
+  });
+
+  testWidgets('spoken words that come before the draft go behind it', (
+    tester,
+  ) async {
+    const saved = ComposerDraft(markdown: 'See you');
+    final session = await open(tester, saved: saved, readsLater: true);
+    session
+      ..awaitDraft()
+      ..addSpoken('at six')
+      ..addSpoken('or seven');
+    expect(session.composer.text.text, isEmpty);
+
+    session.takeDrafts(ComposerDrafts(store: drafts, saved: saved));
+    expect(session.composer.text.text, 'See you at six or seven');
+    session.addSpoken('then');
+    session.dispose();
+    await tester.pump();
+    expect(drafts.drafts[_chat]?.markdown, 'See you at six or seven then');
+  });
+
+  testWidgets('words whose draft never came are given back', (tester) async {
+    final session = await open(tester, readsLater: true);
+    session
+      ..awaitDraft()
+      ..addSpoken('at six');
+    expect(session.takeHeldWords(), ['at six']);
+    expect(session.takeHeldWords(), isEmpty);
+    session.dispose();
   });
 }

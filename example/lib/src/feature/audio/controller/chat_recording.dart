@@ -9,6 +9,7 @@ import 'package:chat_scroll_view_example/src/feature/audio/data/outgoing_recordi
 import 'package:chat_scroll_view_example/src/feature/audio/data/take_player.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/model/record_refusals.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/platform/recorded_files.dart';
+import 'package:chat_scroll_view_example/src/feature/capabilities/controller/closed_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_chat.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_ui/chat_ui.dart';
@@ -30,7 +31,8 @@ final class ChatRecording implements RecordingChat {
   /// [offersViewOnce]: whether what is recorded here may be opened only once.
   /// [recordsRound] is told while a round video is recorded. [notice] says
   /// why nothing records, in the words of [l10n]; [onActivity] hears what the
-  /// user does, for the chat's peers. Spoken words go to [onKeepText] for the
+  /// user does, for the chat's peers. [closedRights] are those the chat leaves
+  /// behind for words that come after it closed. Spoken words go to [onKeepText] for the
   /// field and to [onSendText] as a message. [onSpeechSettings] opens the
   /// settings of speech over the recording.
   ChatRecording({
@@ -40,6 +42,7 @@ final class ChatRecording implements RecordingChat {
     required OutgoingMedia media,
     required bool offersViewOnce,
     required this.capabilities,
+    required ValueGetter<ClosedChatRights> closedRights,
     required CapabilityFeedback feedback,
     required ValueNotifier<bool> recordsRound,
     required ValueChanged<String> notice,
@@ -54,6 +57,7 @@ final class ChatRecording implements RecordingChat {
        _offersViewOnce = offersViewOnce,
        _recordsRound = recordsRound,
        _notice = notice,
+       _closedRights = closedRights,
        _onKeepText = onKeepText,
        _onSendText = onSendText,
        _l10n = l10n {
@@ -90,6 +94,7 @@ final class ChatRecording implements RecordingChat {
   final ValueNotifier<bool> _recordsRound;
   final ValueChanged<String> _notice;
   final AppLocalizations Function() _l10n;
+  final ValueGetter<ClosedChatRights> _closedRights;
   final ValueChanged<String> _onKeepText;
   final Future<bool> Function(String text) _onSendText;
   late final VoidCallback _close;
@@ -161,6 +166,9 @@ final class ChatRecording implements RecordingChat {
     );
     return message != null;
   }
+
+  @override
+  ClosedChatRights closedRights() => _closedRights();
 
   @override
   void keepText(String text) => _onKeepText(text);

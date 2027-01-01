@@ -22,6 +22,7 @@ import 'package:chat_scroll_view_example/src/feature/account/model/account.dart'
 import 'package:chat_scroll_view_example/src/feature/account/model/chat_facts_state.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/chat_recording.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/controller/chat_capabilities_binding.dart';
+import 'package:chat_scroll_view_example/src/feature/capabilities/controller/closed_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/capabilities/model/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_actions.dart';
 import 'package:chat_scroll_view_example/src/feature/chat/controller/chat_open_state.dart';
@@ -272,7 +273,15 @@ final class ChatLead implements ComposerMedia {
       ),
       (attach) => attach.dispose(),
     );
-    recording = switch (dependencies.recording) {
+    final recorder = dependencies.recording;
+    if (keepsDraft) input.awaitDraft();
+    // After the recording is over, and before the field is.
+    teardowns.add(() {
+      for (final words in input.takeHeldWords()) {
+        recorder.keepClosed(chatId, words);
+      }
+    });
+    recording = switch (recorder) {
       final app when app.kinds.isNotEmpty => teardowns.own<ChatRecording>(
         ChatRecording(
           chatId: chatId,
@@ -281,6 +290,7 @@ final class ChatLead implements ComposerMedia {
           media: dependencies.account.outbox.media,
           offersViewOnce: kind == ChatDeliveryKind.privateChat,
           capabilities: host.capabilities,
+          closedRights: _closedRights,
           feedback: host.feedback,
           recordsRound: dependencies.playback.recordingRound,
           notice: feedback.showNotice,
@@ -329,12 +339,25 @@ final class ChatLead implements ComposerMedia {
   /// shows an attempt as a bulletin.
   late final ChatCapabilitiesBinding host;
 
-  ChatCapabilities _resolve() => _rights!.value.resolve(
+  ChatCapabilities _resolve() => _resolveOf(_rights!, _facts!);
+
+  ChatCapabilities _resolveOf(
+    ValueListenable<ChatRights> rights,
+    ValueListenable<ChatFactsState> facts,
+  ) => rights.value.resolve(
     DateTime.now(),
     kind: _kind,
     messageLength: _dependencies.messageLengthMax,
-    slowMode: _facts!.value.facts.slowMode,
+    slowMode: facts.value.facts.slowMode,
   );
+
+  ClosedChatRights _closedRights() {
+    final (rights, facts) = (_rights!, _facts!);
+    return ClosedChatRights(
+      last: host.value,
+      resolve: () => _resolveOf(rights, facts),
+    );
+  }
 
   // A `Listenable.merge` cannot be told that only the slow mode counts.
   Duration? _$slowMode;
@@ -444,7 +467,7 @@ final class ChatLead implements ComposerMedia {
   // --- The draft --------------------------------------------------------------
 
   /// Reads the unsent text of the chat into the composer. One that cannot be
-  /// read comes with the chat ([join]).
+  /// read comes with the chat ([join]); spoken words wait for either.
   Future<void> readDraft() async {
     if (!_keepsDraft) return;
     final store = _dependencies.stores.drafts;

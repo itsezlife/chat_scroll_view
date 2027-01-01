@@ -1004,8 +1004,18 @@ _dependencySteps = <String, _InitializationStep>{
           drafts: dependencies.config.chatsOutliveLaunch
               ? context.stores.drafts
               : null,
-          send: (chat, body) =>
-              account.outbox.chat(chat).sendText(body) != null,
+          // Weighed as in the open chat: one the chat would not take goes
+          // into its draft.
+          send: (chat, body) {
+            final rights = dependencies.recording.closedRightsOf(chat);
+            if (rights == null) return false;
+            final sent = account.outbox
+                .chat(chat)
+                .sendTextClosed(body, capabilities: rights.value);
+            if (sent == null) return false;
+            rights.startInterval();
+            return true;
+          },
           isOpen: (chat) => dependencies.recording.chatOf(chat) != null,
           onReopened: (chat, text) =>
               dependencies.recording.chatOf(chat)?.keepText(text),

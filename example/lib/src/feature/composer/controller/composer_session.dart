@@ -850,6 +850,23 @@ final class ComposerSession implements AttachUnderlay {
     null => false,
   };
 
+  bool _awaitsDraft = false;
+  final List<String> _heldWords = [];
+
+  /// The chat's draft is on its way ([takeDrafts]): spoken words wait for it,
+  /// since a draft goes only into an empty field.
+  void awaitDraft() {
+    if (!keepsDraft) _awaitsDraft = true;
+  }
+
+  /// The spoken words that wait for the draft, which are the caller's from now
+  /// on.
+  List<String> takeHeldWords() {
+    final words = [..._heldWords];
+    _heldWords.clear();
+    return words;
+  }
+
   /// Whether the chat's draft is in the field and kept from there.
   bool get keepsDraft => _draftSync != null;
 
@@ -859,7 +876,8 @@ final class ComposerSession implements AttachUnderlay {
   /// the record, and [dispose] saves what is pending.
   ///
   /// What was typed before the record was read stays, and is the draft. Once:
-  /// a record given later is not taken.
+  /// a record given later is not taken. Spoken words that came before it go
+  /// behind it.
   void takeDrafts(ComposerDrafts drafts) {
     if (_disposed || keepsDraft) return;
     if (drafts.saved case final saved?
@@ -878,6 +896,8 @@ final class ComposerSession implements AttachUnderlay {
       linkPreview: linkPreview,
       saved: drafts.saved,
     );
+    _awaitsDraft = false;
+    takeHeldWords().forEach(addSpoken);
   }
 
   // The message being edited was deleted (by the user, or by a change that
@@ -1023,9 +1043,11 @@ final class ComposerSession implements AttachUnderlay {
 
   /// Puts spoken [words] into the field, at the caret or behind what is
   /// selected: nothing the user wrote is taken away. The field takes them also
-  /// while it takes no typing.
+  /// while it takes no typing. While the draft is on its way they wait for it
+  /// ([awaitDraft]).
   void addSpoken(String words) {
     if (_disposed) return;
+    if (_awaitsDraft) return _heldWords.add(words);
     final selection = composer.selection;
     final offset = selection.isValid ? selection.end : _text.text.length;
     final inserted = SpokenInsertion.at(_text.text, offset, words);

@@ -4,7 +4,11 @@ import 'dart:ui' show Rect;
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart' show AttachSentEdits;
 import 'package:chat_capabilities/chat_capabilities.dart'
-    show CapabilityFeedback, ChatCapabilities, ChatCapabilitiesSource;
+    show
+        CapabilityAction,
+        CapabilityFeedback,
+        ChatCapabilities,
+        ChatCapabilitiesSource;
 import 'package:chat_outbox/chat_outbox.dart' hide ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/backend/backend.dart';
@@ -22,6 +26,7 @@ import 'package:chat_ui/chat_ui.dart'
     show ChatReactions, UnreadReactionsController;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show VoidCallback;
+import 'package:listen/listen.dart' show ValueNotifier;
 import 'package:mpx_core/mpx_core.dart' show PreparedMedia;
 import 'package:mpx_transfer/mpx_transfer.dart';
 
@@ -441,6 +446,26 @@ final class OutboxChat {
     ),
     atBottom: atBottom,
   );
+
+  /// As [sendText], for a chat that is closed: [capabilities] are what the user
+  /// may do there. Null when they refuse it.
+  OutgoingMessage? sendTextClosed(
+    String body, {
+    required ChatCapabilities capabilities,
+  }) {
+    if (!capabilities.writeAccess.canWrite ||
+        capabilities.sending.reasonFor(CapabilityAction.sendText) != null) {
+      return null;
+    }
+    final weighed = ValueNotifier(capabilities);
+    final unfollow = followCapabilities(weighed);
+    try {
+      return sendText(body);
+    } finally {
+      unfollow();
+      weighed.dispose();
+    }
+  }
 
   OutgoingMessage? _send(
     OutboxStagedSend<OutgoingPayload> staged, {

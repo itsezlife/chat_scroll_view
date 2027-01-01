@@ -9,6 +9,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/model/outgoing_source.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_recording.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/sound_ports.dart';
+import 'package:chat_scroll_view_example/src/feature/capabilities/controller/closed_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/data/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/model/dependencies.dart';
@@ -172,6 +173,12 @@ final class _Chat implements RecordingChat {
 
   @override
   final ChatCapabilitiesSource capabilities = FakeChatCapabilitiesSource();
+
+  @override
+  ClosedChatRights closedRights() => ClosedChatRights(
+    last: capabilities.value,
+    resolve: () => capabilities.value,
+  );
 
   @override
   bool offersOnce(RecordKind kind) => false;

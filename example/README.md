@@ -762,7 +762,10 @@ debug menu makes any other one.
   may not leave the device, so a language known from it alone is never fetched
   unasked.
 - A chat that was closed gets its dictated words at the end of its draft
-  (`LeftChatTexts`).
+  (`LeftChatTexts`). Words that were to go as a message still do, by the rights
+  the chat has then (`ClosedChatRights`); refused, they are in the draft too.
+- Words that come before an opened chat has read its draft wait for it, and go
+  behind it.
 - A recording never waits for the engine: one begun before the engine is known
   has no words.
 

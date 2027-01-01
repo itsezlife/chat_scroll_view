@@ -4,13 +4,20 @@
 /// hears what the test says.
 library;
 
+import 'dart:async';
+
 import 'package:chat_composer/chat_composer.dart';
+import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/data/draft_store_stored.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/widget/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/feature/speech/widget/speech_settings_page.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/testing.dart';
-import 'package:flutter/widgets.dart';
+import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
+import 'package:flutter/widgets.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
@@ -185,4 +192,128 @@ void main() {
       await rig.leave();
     });
   });
+
+  group('words for a chat that was left', () {
+    Future<SoundScreenRig> leave(
+      WidgetTester tester, [
+      ChatId chatId = SoundScreenRig.chat,
+      ChatDeliveryKind kind = ChatDeliveryKind.standard,
+    ]) async {
+      final rig = await SoundScreenRig.pump(
+        tester,
+        live: FakeRecordRecogniser(),
+        chatId: chatId,
+        kind: kind,
+      );
+      await rig.leave();
+      return rig;
+    }
+
+    Future<bool> send(
+      SoundScreenRig rig,
+      String text, [
+      ChatId chatId = SoundScreenRig.chat,
+    ]) async {
+      final sent = await rig.tester.runAsync(
+        () => rig.recordSpeech.sink.send(chatId, text),
+      );
+      await rig.settle();
+      return sent!;
+    }
+
+    testWidgets('go as a message where the user may write', (tester) async {
+      final rig = await leave(tester);
+      expect(await send(rig, 'See you'), isTrue);
+    });
+
+    testWidgets('are refused where the user may not write', (tester) async {
+      const channel = ChatId('release-train');
+      final rig = await leave(tester, channel, ChatDeliveryKind.channel);
+      expect(await send(rig, 'See you', channel), isFalse);
+    });
+
+    testWidgets('are refused when the text is too long', (tester) async {
+      final rig = await leave(tester);
+      expect(await send(rig, 'word ' * 2000), isFalse);
+    });
+
+    testWidgets('wait their turn in slow mode', (tester) async {
+      const slow = ChatId('slow-lane');
+      final rig = await leave(tester, slow);
+      expect(await send(rig, 'one', slow), isTrue);
+      await rig.publish();
+      expect(await send(rig, 'two', slow), isFalse);
+    });
+  });
+
+  group('words that come before the chat has read its draft', () {
+    Future<(SoundScreenRig, Completer<void>)> early(WidgetTester tester) async {
+      final storage = _HeldStorage();
+      await DraftStore$Stored(
+        storage,
+      ).write(SoundScreenRig.chat, const ComposerDraft(markdown: 'See you'));
+      final held = storage.hold(
+        DraftStore$Stored.namespace,
+        SoundScreenRig.chat.value,
+      );
+      final rig = await SoundScreenRig.pump(
+        tester,
+        live: FakeRecordRecogniser(),
+        storage: storage,
+      );
+      rig.recordSpeech.sink.keep(SoundScreenRig.chat, 'at six');
+      await rig.settle();
+      expect(composerOf(tester).text.text, isEmpty);
+      return (rig, held);
+    }
+
+    testWidgets('go behind it', (tester) async {
+      final (rig, held) = await early(tester);
+      held.complete();
+      await rig.settle();
+      expect(composerOf(tester).text.text, 'See you at six');
+      await rig.leave();
+    });
+
+    testWidgets('are not lost when the chat is closed first', (tester) async {
+      final (rig, held) = await early(tester);
+      await rig.leave();
+      held.complete();
+      // What the app made before the test's clock goes on in real time.
+      await tester.runAsync(pumpEventQueue);
+      await rig.open();
+      await rig.settle();
+      expect(composerOf(tester).text.text, 'See you at six');
+      await rig.leave();
+    });
+  });
+}
+
+/// Storage whose reads a test may hold.
+final class _HeldStorage implements KeyValueStore {
+  final FakeKeyValueStore _inner = FakeKeyValueStore();
+  ((String, String), Completer<void>)? _held;
+
+  /// Reads of [key] in [namespace] wait for the answer.
+  Completer<void> hold(String namespace, String key) {
+    final release = Completer<void>();
+    _held = ((namespace, key), release);
+    return release;
+  }
+
+  @override
+  Future<StoredValue?> read(String namespace, String key) async {
+    if (_held case (final held, final release) when held == (namespace, key)) {
+      await release.future;
+    }
+    return _inner.read(namespace, key);
+  }
+
+  @override
+  Future<void> write(String namespace, String key, StoredValue value) =>
+      _inner.write(namespace, key, value);
+
+  @override
+  Future<void> remove(String namespace, String key) =>
+      _inner.remove(namespace, key);
 }
