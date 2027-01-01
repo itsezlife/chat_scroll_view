@@ -137,7 +137,7 @@ from `packages/` has not landed yet. `scripts/check` enforces the rules.
 | Media editor wiring: the editor's result in `attach_model`, entries, host slots, replacing sent media (the editor itself: mpx ADR 0014) | [ADR 060](docs/adr/060-media-editor-wiring.md) |
 | Audio in the chat (proposed): voice, audio and round items, waveform, content opened, view once, transcription, rows over an item playback seam, the record control, the full player, the cue door (the headless parts: mpx ADR 0015 to 0018) | [ADR 063](docs/adr/063-audio-in-the-chat.md) |
 | Header panel stack (built) and floating media host (proposed): the player bar as one row, a tap as a navigation intent, the round's float | [ADR 064](docs/adr/064-header-panel-stack-and-floating-media-host.md) |
-| Speech in the chat (proposed; transcription and settings built): model and language states of a transcript, the route between the device and a server, kept transcripts, the settings rows and the privacy text | [ADR 065](docs/adr/065-speech-in-the-chat.md) |
+| Speech in the chat (built; not checked on a phone): model and language states of a transcript, the route between the device and a server, kept transcripts, the field of live text over a recording, the words of a chat that was left, the settings rows and the privacy text; the engine and its models are mpx ADR 0019 and 0020 | [ADR 065](docs/adr/065-speech-in-the-chat.md) |
 | Native media decoding (moved to mpx: `mpx_lottie`, `mpx_video_decoder`; mpx ADR 0003)    | [ADR 042](docs/adr/042-native-media-decoding.md)                      |
 | Platform texture frames (moved to mpx: `mpx_core`; mpx ADR 0003)                         | [ADR 043](docs/adr/043-platform-texture-frames.md) |
 

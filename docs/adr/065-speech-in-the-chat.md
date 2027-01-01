@@ -119,6 +119,23 @@ its field shows: words or a note in their place, and the actions over it.
 - A screen reader finds the whole text and is not told of each new word; it is
   told of a missing model and of a failure.
 
+### The words of a chat that is opened or was left
+
+- Words that come before the chat's draft is read wait for it and go behind it:
+  a draft goes only into an empty field. A draft whose first reading failed
+  comes with the chat's messages, so they wait for that. A chat closed meanwhile
+  has them in its draft.
+- A dictation that was to be sent is weighed by what the user may do in the
+  closed chat then: the right to write there, the right to send text, slow mode,
+  the length. Refused, the words go into the draft.
+
+### When a model comes by itself
+
+By the platform's `SpeechFetchPolicy` of the media set, and only on the networks
+where the app's own media policy lets files come by themselves. A tap by the user
+is a request where the platform treats it as one (iOS and the web); elsewhere,
+where nothing may come unasked, the tap opens the settings at the language.
+
 ## The settings as built
 
 `SpeechSettingsController` decides, `SpeechSettingsSections` draws. Both know
