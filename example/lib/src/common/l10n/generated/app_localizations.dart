@@ -7121,6 +7121,360 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Видео не будет удалено.'**
   String get attachTimerVideoKept;
+
+  /// No description provided for @settingsSpeechSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Речь'**
+  String get settingsSpeechSection;
+
+  /// No description provided for @settingsSpeechDetail.
+  ///
+  /// In ru, this message translates to:
+  /// **'Языки, загрузки и конфиденциальность'**
+  String get settingsSpeechDetail;
+
+  /// Over the whole of the settings.
+  ///
+  /// In ru, this message translates to:
+  /// **'Речь в текст'**
+  String get speechTitle;
+
+  /// Opens the text about privacy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подробнее'**
+  String get speechLearnMore;
+
+  /// What becomes of speech, where none of it leaves the device.
+  ///
+  /// In ru, this message translates to:
+  /// **'Речь остаётся на этом устройстве'**
+  String get speechPrivateTitle;
+
+  /// The same in a few more words.
+  ///
+  /// In ru, this message translates to:
+  /// **'Слова записываются здесь и никуда не отправляются.'**
+  String get speechPrivateText;
+
+  /// What becomes of speech, where a server may hear recordings.
+  ///
+  /// In ru, this message translates to:
+  /// **'Записи может слушать сервер'**
+  String get speechServerTitle;
+
+  /// The same in a few more words.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это зависит от выбора ниже.'**
+  String get speechServerText;
+
+  /// The switch of writing a recording down while it is made.
+  ///
+  /// In ru, this message translates to:
+  /// **'Текст во время записи'**
+  String get speechLiveText;
+
+  /// What liveText does.
+  ///
+  /// In ru, this message translates to:
+  /// **'Слова появляются, пока вы говорите. Их можно отправить вместо записи.'**
+  String get speechLiveTextHint;
+
+  /// Over the languages.
+  ///
+  /// In ru, this message translates to:
+  /// **'Языки'**
+  String get speechLanguagesTitle;
+
+  /// Under the languages.
+  ///
+  /// In ru, this message translates to:
+  /// **'У некоторых языков общий файл: они загружаются и удаляются вместе.'**
+  String get speechLanguagesHint;
+
+  /// The choice of no language: it is told from the sound.
+  ///
+  /// In ru, this message translates to:
+  /// **'Определять автоматически'**
+  String get speechDetectLanguage;
+
+  /// What detectLanguage does.
+  ///
+  /// In ru, this message translates to:
+  /// **'Коснитесь языка, чтобы использовать только выбранные.'**
+  String get speechDetectLanguageHint;
+
+  /// The model of a language was asked for and nothing of it is here.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ожидание…'**
+  String get speechWaiting;
+
+  /// It has arrived and is made ready.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подготовка…'**
+  String get speechUnpacking;
+
+  /// It is here.
+  ///
+  /// In ru, this message translates to:
+  /// **'На устройстве'**
+  String get speechReady;
+
+  /// Fetches it.
+  ///
+  /// In ru, this message translates to:
+  /// **'Загрузить'**
+  String get speechDownload;
+
+  /// Stops fetching it for now.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приостановить'**
+  String get speechPause;
+
+  /// Goes on fetching it.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продолжить'**
+  String get speechResume;
+
+  /// Fetches the newer one.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновить'**
+  String get speechUpdate;
+
+  /// Tries again what did not arrive.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повторить'**
+  String get speechRetry;
+
+  /// Opens what else can be done with a language.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ещё'**
+  String get speechMore;
+
+  /// Over the ways a language can be written.
+  ///
+  /// In ru, this message translates to:
+  /// **'Как записывать'**
+  String get speechVariants;
+
+  /// There is no list of languages yet.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиск языков…'**
+  String get speechLooking;
+
+  /// The list did not arrive.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось загрузить список языков'**
+  String get speechListFailed;
+
+  /// Speech cannot be written down here.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это устройство не умеет переводить речь в текст.'**
+  String get speechUnavailable;
+
+  /// Deletes a language.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить'**
+  String get speechDelete;
+
+  /// Deletes every language.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить все языки'**
+  String get speechDeleteAll;
+
+  /// Asks whether to.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить все языки?'**
+  String get speechDeleteAllTitle;
+
+  /// Leaves it as it is.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отмена'**
+  String get speechCancel;
+
+  /// Over the choice between the device and a server.
+  ///
+  /// In ru, this message translates to:
+  /// **'Текст голосовых сообщений'**
+  String get speechPlaceTitle;
+
+  /// Recordings are heard on the device.
+  ///
+  /// In ru, this message translates to:
+  /// **'На этом устройстве'**
+  String get speechOnDevice;
+
+  /// They are heard by a server.
+  ///
+  /// In ru, this message translates to:
+  /// **'На сервере'**
+  String get speechOnServer;
+
+  /// Under that choice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Записи из секретных чатов для этого на сервер не отправляются.'**
+  String get speechPlaceHint;
+
+  /// Over the text about privacy, where nothing leaves the device.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ваш голос остаётся у вас'**
+  String get speechPrivacyTitle;
+
+  /// The same where a server may hear recordings.
+  ///
+  /// In ru, this message translates to:
+  /// **'Куда попадает ваш голос'**
+  String get speechPrivacyServerTitle;
+
+  /// Closes that text.
+  ///
+  /// In ru, this message translates to:
+  /// **'Понятно'**
+  String get speechPrivacyDone;
+
+  /// Speech is written down here.
+  ///
+  /// In ru, this message translates to:
+  /// **'Распознаётся на устройстве'**
+  String get speechPointDeviceTitle;
+
+  /// The same in full.
+  ///
+  /// In ru, this message translates to:
+  /// **'Устройство само слушает и записывает слова. Ни звук, ни текст для этого никуда не отправляются.'**
+  String get speechPointDeviceText;
+
+  /// A server may hear recordings.
+  ///
+  /// In ru, this message translates to:
+  /// **'Записи может слушать сервер'**
+  String get speechPointServerTitle;
+
+  /// The same in full.
+  ///
+  /// In ru, this message translates to:
+  /// **'Если выбран сервер или устройство не справляется, голосовое сообщение отправляется на сервер, чтобы получить текст. Секретных чатов это не касается.'**
+  String get speechPointServerText;
+
+  /// The models come from Hugging Face.
+  ///
+  /// In ru, this message translates to:
+  /// **'Языки загружаются с Hugging Face'**
+  String get speechPointPublicModelsTitle;
+
+  /// The same in full.
+  ///
+  /// In ru, this message translates to:
+  /// **'Язык — это файл из открытой библиотеки этого сайта. Сайт видит ваш сетевой адрес и то, какой файл вы загружаете, но не то, что вы говорите.'**
+  String get speechPointPublicModelsText;
+
+  /// The models come from the app's own server.
+  ///
+  /// In ru, this message translates to:
+  /// **'Языки загружаются с нашего сервера'**
+  String get speechPointHostModelsTitle;
+
+  /// The same in full.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервер видит ваш сетевой адрес и то, какой язык вы загружаете, но не то, что вы говорите.'**
+  String get speechPointHostModelsText;
+
+  /// The user decides what is kept.
+  ///
+  /// In ru, this message translates to:
+  /// **'Только нужное'**
+  String get speechPointChoiceTitle;
+
+  /// The same in full.
+  ///
+  /// In ru, this message translates to:
+  /// **'Языки хранятся, пока вы их не удалите, и любой можно загрузить снова.'**
+  String get speechPointChoiceText;
+
+  /// A model being fetched; both sizes are formatted.
+  ///
+  /// In ru, this message translates to:
+  /// **'{received} из {total}'**
+  String speechDownloading(String received, String total);
+
+  /// No description provided for @speechPaused.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пауза, {received} из {total}'**
+  String speechPaused(String received, String total);
+
+  /// No description provided for @speechOutdated.
+  ///
+  /// In ru, this message translates to:
+  /// **'Есть обновление, {size}'**
+  String speechOutdated(String size);
+
+  /// No description provided for @speechFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не загрузилось, {size}'**
+  String speechFailed(String size);
+
+  /// Spoken when a model has arrived.
+  ///
+  /// In ru, this message translates to:
+  /// **'Язык готов: {language}'**
+  String speechLanguageReady(String language);
+
+  /// No description provided for @speechDeleteTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить {language}?'**
+  String speechDeleteTitle(String language);
+
+  /// No description provided for @speechDeleteText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Его можно загрузить снова в любое время.'**
+  String get speechDeleteText;
+
+  /// What goes along with a deleted language; others is a list already.
+  ///
+  /// In ru, this message translates to:
+  /// **'У нескольких языков один файл. Вместе с этим будут удалены: {others}.'**
+  String speechDeleteTextOthers(String others);
+
+  /// No description provided for @speechDeleteAllText.
+  ///
+  /// In ru, this message translates to:
+  /// **'Будут удалены: {languages}.'**
+  String speechDeleteAllText(String languages);
+
+  /// A list of languages, and how many more there are.
+  ///
+  /// In ru, this message translates to:
+  /// **'{names} и ещё {more}'**
+  String speechNamesMore(String names, int more);
+
+  /// A way to write a language, by its tag with _ for -; empty for one without a name here.
+  ///
+  /// In ru, this message translates to:
+  /// **'{tag, select, no_Bokmal{букмол} no_Nynorsk{нюнорск} sr{кириллица} sr_Latn{латиница} hi_Deva{деванагари} mr_Deva{деванагари} zh_Hans{упрощённое письмо} zh_Hant{традиционное письмо} ja_Hira{хирагана} ja_Kana{катакана} ar{литературный} ar_EG{египетский} ar_Levantine{левантийский} ar_Gulf{диалект Залива} ar_IQ{иракский} ar_MA{марокканский} ar_DZ{алжирский} ar_TN{тунисский} ar_LY{ливийский} ar_SD{суданский} ar_YE{йеменский} ar_MR{мавританский} ku_Kurmanji{курманджи} ku_Sorani{сорани} uz_Latn{латиница} uz_Latin_Russian{латиница, русские слова кириллицей} uz_Cyrl{кириллица} other{}}'**
+  String speechVariantName(String tag);
 }
 
 class _AppLocalizationsDelegate

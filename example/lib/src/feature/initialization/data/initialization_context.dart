@@ -162,10 +162,6 @@ final class InitializationContext {
   /// The device's network, power and memory signals.
   late final IDeviceSignals signals;
 
-  /// The app's own folder for what is not to be purged under it, the database's
-  /// beside it; null where there are no files, and in a run that keeps nothing.
-  late final String? filesFolder;
-
   /// The network the connection, the server and the transfer engine follow:
   /// the device's, through the lab's switch where there is one.
   late final ValueListenable<NetworkClass> network;
@@ -213,6 +209,10 @@ final class InitializationContext {
   /// See [editFiles].
   late final bool keepsEdits;
 
+  /// The folder of the app's own files, which the platform does not empty;
+  /// null where nothing is kept in files.
+  late final String? filesFolder;
+
   /// When this run began to write the files of its sends and edits: older ones
   /// are an earlier run's.
   late final DateTime workStartedAt;
@@ -256,6 +256,9 @@ final class InitializationContext {
   /// The platform's side of the sound, which the player and the recorder are
   /// made over too.
   late final SoundPorts sound;
+
+  /// The server that hears recordings; null in a build without one.
+  late final ClipRecogniser? serverSpeech;
 
   /// The platform's transfer envelope, made with the outbox; on Android its
   /// notification permission is the message notices' too.

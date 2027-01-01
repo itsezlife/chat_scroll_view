@@ -2815,5 +2815,286 @@
     }
   },
   "attachTimerPhotoKept": "Фотография не будет удалена.",
-  "attachTimerVideoKept": "Видео не будет удалено."
+  "attachTimerVideoKept": "Видео не будет удалено.",
+  "settingsSpeechSection": "Речь",
+  "settingsSpeechDetail": "Языки, загрузки и конфиденциальность",
+  "speechTitle": "Речь в текст",
+  "@speechTitle": {
+    "description": "Over the whole of the settings."
+  },
+  "speechLearnMore": "Подробнее",
+  "@speechLearnMore": {
+    "description": "Opens the text about privacy."
+  },
+  "speechPrivateTitle": "Речь остаётся на этом устройстве",
+  "@speechPrivateTitle": {
+    "description": "What becomes of speech, where none of it leaves the device."
+  },
+  "speechPrivateText": "Слова записываются здесь и никуда не отправляются.",
+  "@speechPrivateText": {
+    "description": "The same in a few more words."
+  },
+  "speechServerTitle": "Записи может слушать сервер",
+  "@speechServerTitle": {
+    "description": "What becomes of speech, where a server may hear recordings."
+  },
+  "speechServerText": "Это зависит от выбора ниже.",
+  "@speechServerText": {
+    "description": "The same in a few more words."
+  },
+  "speechLiveText": "Текст во время записи",
+  "@speechLiveText": {
+    "description": "The switch of writing a recording down while it is made."
+  },
+  "speechLiveTextHint": "Слова появляются, пока вы говорите. Их можно отправить вместо записи.",
+  "@speechLiveTextHint": {
+    "description": "What liveText does."
+  },
+  "speechLanguagesTitle": "Языки",
+  "@speechLanguagesTitle": {
+    "description": "Over the languages."
+  },
+  "speechLanguagesHint": "У некоторых языков общий файл: они загружаются и удаляются вместе.",
+  "@speechLanguagesHint": {
+    "description": "Under the languages."
+  },
+  "speechDetectLanguage": "Определять автоматически",
+  "@speechDetectLanguage": {
+    "description": "The choice of no language: it is told from the sound."
+  },
+  "speechDetectLanguageHint": "Коснитесь языка, чтобы использовать только выбранные.",
+  "@speechDetectLanguageHint": {
+    "description": "What detectLanguage does."
+  },
+  "speechWaiting": "Ожидание…",
+  "@speechWaiting": {
+    "description": "The model of a language was asked for and nothing of it is here."
+  },
+  "speechUnpacking": "Подготовка…",
+  "@speechUnpacking": {
+    "description": "It has arrived and is made ready."
+  },
+  "speechReady": "На устройстве",
+  "@speechReady": {
+    "description": "It is here."
+  },
+  "speechDownload": "Загрузить",
+  "@speechDownload": {
+    "description": "Fetches it."
+  },
+  "speechPause": "Приостановить",
+  "@speechPause": {
+    "description": "Stops fetching it for now."
+  },
+  "speechResume": "Продолжить",
+  "@speechResume": {
+    "description": "Goes on fetching it."
+  },
+  "speechUpdate": "Обновить",
+  "@speechUpdate": {
+    "description": "Fetches the newer one."
+  },
+  "speechRetry": "Повторить",
+  "@speechRetry": {
+    "description": "Tries again what did not arrive."
+  },
+  "speechMore": "Ещё",
+  "@speechMore": {
+    "description": "Opens what else can be done with a language."
+  },
+  "speechVariants": "Как записывать",
+  "@speechVariants": {
+    "description": "Over the ways a language can be written."
+  },
+  "speechLooking": "Поиск языков…",
+  "@speechLooking": {
+    "description": "There is no list of languages yet."
+  },
+  "speechListFailed": "Не удалось загрузить список языков",
+  "@speechListFailed": {
+    "description": "The list did not arrive."
+  },
+  "speechUnavailable": "Это устройство не умеет переводить речь в текст.",
+  "@speechUnavailable": {
+    "description": "Speech cannot be written down here."
+  },
+  "speechDelete": "Удалить",
+  "@speechDelete": {
+    "description": "Deletes a language."
+  },
+  "speechDeleteAll": "Удалить все языки",
+  "@speechDeleteAll": {
+    "description": "Deletes every language."
+  },
+  "speechDeleteAllTitle": "Удалить все языки?",
+  "@speechDeleteAllTitle": {
+    "description": "Asks whether to."
+  },
+  "speechCancel": "Отмена",
+  "@speechCancel": {
+    "description": "Leaves it as it is."
+  },
+  "speechPlaceTitle": "Текст голосовых сообщений",
+  "@speechPlaceTitle": {
+    "description": "Over the choice between the device and a server."
+  },
+  "speechOnDevice": "На этом устройстве",
+  "@speechOnDevice": {
+    "description": "Recordings are heard on the device."
+  },
+  "speechOnServer": "На сервере",
+  "@speechOnServer": {
+    "description": "They are heard by a server."
+  },
+  "speechPlaceHint": "Записи из секретных чатов для этого на сервер не отправляются.",
+  "@speechPlaceHint": {
+    "description": "Under that choice."
+  },
+  "speechPrivacyTitle": "Ваш голос остаётся у вас",
+  "@speechPrivacyTitle": {
+    "description": "Over the text about privacy, where nothing leaves the device."
+  },
+  "speechPrivacyServerTitle": "Куда попадает ваш голос",
+  "@speechPrivacyServerTitle": {
+    "description": "The same where a server may hear recordings."
+  },
+  "speechPrivacyDone": "Понятно",
+  "@speechPrivacyDone": {
+    "description": "Closes that text."
+  },
+  "speechPointDeviceTitle": "Распознаётся на устройстве",
+  "@speechPointDeviceTitle": {
+    "description": "Speech is written down here."
+  },
+  "speechPointDeviceText": "Устройство само слушает и записывает слова. Ни звук, ни текст для этого никуда не отправляются.",
+  "@speechPointDeviceText": {
+    "description": "The same in full."
+  },
+  "speechPointServerTitle": "Записи может слушать сервер",
+  "@speechPointServerTitle": {
+    "description": "A server may hear recordings."
+  },
+  "speechPointServerText": "Если выбран сервер или устройство не справляется, голосовое сообщение отправляется на сервер, чтобы получить текст. Секретных чатов это не касается.",
+  "@speechPointServerText": {
+    "description": "The same in full."
+  },
+  "speechPointPublicModelsTitle": "Языки загружаются с Hugging Face",
+  "@speechPointPublicModelsTitle": {
+    "description": "The models come from Hugging Face."
+  },
+  "speechPointPublicModelsText": "Язык — это файл из открытой библиотеки этого сайта. Сайт видит ваш сетевой адрес и то, какой файл вы загружаете, но не то, что вы говорите.",
+  "@speechPointPublicModelsText": {
+    "description": "The same in full."
+  },
+  "speechPointHostModelsTitle": "Языки загружаются с нашего сервера",
+  "@speechPointHostModelsTitle": {
+    "description": "The models come from the app's own server."
+  },
+  "speechPointHostModelsText": "Сервер видит ваш сетевой адрес и то, какой язык вы загружаете, но не то, что вы говорите.",
+  "@speechPointHostModelsText": {
+    "description": "The same in full."
+  },
+  "speechPointChoiceTitle": "Только нужное",
+  "@speechPointChoiceTitle": {
+    "description": "The user decides what is kept."
+  },
+  "speechPointChoiceText": "Языки хранятся, пока вы их не удалите, и любой можно загрузить снова.",
+  "@speechPointChoiceText": {
+    "description": "The same in full."
+  },
+  "speechDownloading": "{received} из {total}",
+  "@speechDownloading": {
+    "description": "A model being fetched; both sizes are formatted.",
+    "placeholders": {
+      "received": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "speechPaused": "Пауза, {received} из {total}",
+  "@speechPaused": {
+    "placeholders": {
+      "received": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "speechOutdated": "Есть обновление, {size}",
+  "@speechOutdated": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "speechFailed": "Не загрузилось, {size}",
+  "@speechFailed": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "speechLanguageReady": "Язык готов: {language}",
+  "@speechLanguageReady": {
+    "description": "Spoken when a model has arrived.",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "speechDeleteTitle": "Удалить {language}?",
+  "@speechDeleteTitle": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "speechDeleteText": "Его можно загрузить снова в любое время.",
+  "speechDeleteTextOthers": "У нескольких языков один файл. Вместе с этим будут удалены: {others}.",
+  "@speechDeleteTextOthers": {
+    "description": "What goes along with a deleted language; others is a list already.",
+    "placeholders": {
+      "others": {
+        "type": "String"
+      }
+    }
+  },
+  "speechDeleteAllText": "Будут удалены: {languages}.",
+  "@speechDeleteAllText": {
+    "placeholders": {
+      "languages": {
+        "type": "String"
+      }
+    }
+  },
+  "speechNamesMore": "{names} и ещё {more}",
+  "@speechNamesMore": {
+    "description": "A list of languages, and how many more there are.",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "more": {
+        "type": "int"
+      }
+    }
+  },
+  "speechVariantName": "{tag, select, no_Bokmal{букмол} no_Nynorsk{нюнорск} sr{кириллица} sr_Latn{латиница} hi_Deva{деванагари} mr_Deva{деванагари} zh_Hans{упрощённое письмо} zh_Hant{традиционное письмо} ja_Hira{хирагана} ja_Kana{катакана} ar{литературный} ar_EG{египетский} ar_Levantine{левантийский} ar_Gulf{диалект Залива} ar_IQ{иракский} ar_MA{марокканский} ar_DZ{алжирский} ar_TN{тунисский} ar_LY{ливийский} ar_SD{суданский} ar_YE{йеменский} ar_MR{мавританский} ku_Kurmanji{курманджи} ku_Sorani{сорани} uz_Latn{латиница} uz_Latin_Russian{латиница, русские слова кириллицей} uz_Cyrl{кириллица} other{}}",
+  "@speechVariantName": {
+    "description": "A way to write a language, by its tag with _ for -; empty for one without a name here.",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  }
 }

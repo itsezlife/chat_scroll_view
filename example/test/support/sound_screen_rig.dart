@@ -142,7 +142,10 @@ final class SoundScreenRig {
         serverRefusals: refusals,
         startVideo: startVideo ?? _noVideo,
         peerReadDelay: peerReadDelay,
-        deviceSpeech: DeviceSpeech$Fake(speech),
+        deviceSpeech: DeviceSpeech$Fake(
+          recogniser: speech,
+          models: FakeSpeechModels(),
+        ),
         outboxTransfers: transfers,
         mediaLibrary: () => FakeMediaLibrary(assets: 1),
         videoPlayers: pool == null ? null : () => pool,

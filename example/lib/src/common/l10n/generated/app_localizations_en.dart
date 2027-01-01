@@ -4831,4 +4831,241 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get attachTimerVideoKept => 'Video will be kept.';
+
+  @override
+  String get settingsSpeechSection => 'Speech';
+
+  @override
+  String get settingsSpeechDetail => 'Languages, downloads and privacy';
+
+  @override
+  String get speechTitle => 'Speech to text';
+
+  @override
+  String get speechLearnMore => 'Learn more';
+
+  @override
+  String get speechPrivateTitle => 'Speech stays on this device';
+
+  @override
+  String get speechPrivateText =>
+      'Words are written down here and sent nowhere.';
+
+  @override
+  String get speechServerTitle => 'A server may hear recordings';
+
+  @override
+  String get speechServerText => 'It depends on what is chosen below.';
+
+  @override
+  String get speechLiveText => 'Text while recording';
+
+  @override
+  String get speechLiveTextHint =>
+      'Your words appear as you speak. You can send them instead of the recording.';
+
+  @override
+  String get speechLanguagesTitle => 'Languages';
+
+  @override
+  String get speechLanguagesHint =>
+      'Some languages share one file: they are downloaded and deleted together.';
+
+  @override
+  String get speechDetectLanguage => 'Detect automatically';
+
+  @override
+  String get speechDetectLanguageHint =>
+      'Tap a language to use only the ones you choose.';
+
+  @override
+  String get speechWaiting => 'Waiting…';
+
+  @override
+  String get speechUnpacking => 'Getting ready…';
+
+  @override
+  String get speechReady => 'On this device';
+
+  @override
+  String get speechDownload => 'Download';
+
+  @override
+  String get speechPause => 'Pause';
+
+  @override
+  String get speechResume => 'Continue';
+
+  @override
+  String get speechUpdate => 'Update';
+
+  @override
+  String get speechRetry => 'Try again';
+
+  @override
+  String get speechMore => 'More';
+
+  @override
+  String get speechVariants => 'Write it as';
+
+  @override
+  String get speechLooking => 'Looking for languages…';
+
+  @override
+  String get speechListFailed => 'Couldn\'t load the list of languages';
+
+  @override
+  String get speechUnavailable => 'This device cannot turn speech into text.';
+
+  @override
+  String get speechDelete => 'Delete';
+
+  @override
+  String get speechDeleteAll => 'Delete all languages';
+
+  @override
+  String get speechDeleteAllTitle => 'Delete all languages?';
+
+  @override
+  String get speechCancel => 'Cancel';
+
+  @override
+  String get speechPlaceTitle => 'Text of voice messages';
+
+  @override
+  String get speechOnDevice => 'On this device';
+
+  @override
+  String get speechOnServer => 'On the server';
+
+  @override
+  String get speechPlaceHint =>
+      'Recordings of secret chats are never sent to the server for this.';
+
+  @override
+  String get speechPrivacyTitle => 'Your voice stays with you';
+
+  @override
+  String get speechPrivacyServerTitle => 'Where your voice goes';
+
+  @override
+  String get speechPrivacyDone => 'Got it';
+
+  @override
+  String get speechPointDeviceTitle => 'Heard on your device';
+
+  @override
+  String get speechPointDeviceText =>
+      'Your device listens and writes the words down by itself. Neither the sound nor the text is sent anywhere for this.';
+
+  @override
+  String get speechPointServerTitle => 'A server can hear recordings';
+
+  @override
+  String get speechPointServerText =>
+      'With the server chosen, or when this device cannot do it, a voice message is sent to the server to be written down. Secret chats are left out.';
+
+  @override
+  String get speechPointPublicModelsTitle => 'Languages come from Hugging Face';
+
+  @override
+  String get speechPointPublicModelsText =>
+      'A language is a file from a public library of that site. The site sees your network address and which file you download, but never what you say.';
+
+  @override
+  String get speechPointHostModelsTitle => 'Languages come from our server';
+
+  @override
+  String get speechPointHostModelsText =>
+      'The server sees your network address and which language you download, but never what you say.';
+
+  @override
+  String get speechPointChoiceTitle => 'Only what you need';
+
+  @override
+  String get speechPointChoiceText =>
+      'Languages stay until you delete them, and each can be downloaded again.';
+
+  @override
+  String speechDownloading(String received, String total) {
+    return '$received of $total';
+  }
+
+  @override
+  String speechPaused(String received, String total) {
+    return 'Paused, $received of $total';
+  }
+
+  @override
+  String speechOutdated(String size) {
+    return 'Update available, $size';
+  }
+
+  @override
+  String speechFailed(String size) {
+    return 'Didn\'t download, $size';
+  }
+
+  @override
+  String speechLanguageReady(String language) {
+    return '$language is ready';
+  }
+
+  @override
+  String speechDeleteTitle(String language) {
+    return 'Delete $language?';
+  }
+
+  @override
+  String get speechDeleteText => 'You can download it again at any time.';
+
+  @override
+  String speechDeleteTextOthers(String others) {
+    return 'One file serves several languages. These will be deleted too: $others.';
+  }
+
+  @override
+  String speechDeleteAllText(String languages) {
+    return 'These will be deleted: $languages.';
+  }
+
+  @override
+  String speechNamesMore(String names, int more) {
+    return '$names and $more more';
+  }
+
+  @override
+  String speechVariantName(String tag) {
+    String _temp0 = intl.Intl.selectLogic(tag, {
+      'no_Bokmal': 'Bokmål',
+      'no_Nynorsk': 'Nynorsk',
+      'sr': 'Cyrillic',
+      'sr_Latn': 'Latin',
+      'hi_Deva': 'Devanagari',
+      'mr_Deva': 'Devanagari',
+      'zh_Hans': 'Simplified',
+      'zh_Hant': 'Traditional',
+      'ja_Hira': 'Hiragana',
+      'ja_Kana': 'Katakana',
+      'ar': 'Standard',
+      'ar_EG': 'Egyptian',
+      'ar_Levantine': 'Levantine',
+      'ar_Gulf': 'Gulf',
+      'ar_IQ': 'Iraqi',
+      'ar_MA': 'Moroccan',
+      'ar_DZ': 'Algerian',
+      'ar_TN': 'Tunisian',
+      'ar_LY': 'Libyan',
+      'ar_SD': 'Sudanese',
+      'ar_YE': 'Yemeni',
+      'ar_MR': 'Mauritanian',
+      'ku_Kurmanji': 'Kurmanji',
+      'ku_Sorani': 'Sorani',
+      'uz_Latn': 'Latin',
+      'uz_Latin_Russian': 'Latin, Russian words in Cyrillic',
+      'uz_Cyrl': 'Cyrillic',
+      'other': '',
+    });
+    return '$_temp0';
+  }
 }

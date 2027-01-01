@@ -5,15 +5,16 @@ import 'package:mpx_core/mpx_core.dart';
 
 /// Speech over a recogniser a test answers for.
 final class DeviceSpeech$Fake implements DeviceSpeech {
-  /// [recogniser] hears; without one this device has no engine.
-  DeviceSpeech$Fake([ClipRecogniser? recogniser])
-    : recogniser = recogniser ?? const _NoEngine();
+  /// [recogniser] hears, with [models]; without one this device has no engine.
+  DeviceSpeech$Fake({ClipRecogniser? recogniser, SpeechModels? models})
+    : recogniser = recogniser ?? const _NoEngine(),
+      models = ValueNotifier(models);
 
   @override
   final ClipRecogniser recogniser;
 
   @override
-  final ValueNotifier<SpeechModels?> models = ValueNotifier(null);
+  final ValueNotifier<SpeechModels?> models;
 
   @override
   Future<void> start() async {}

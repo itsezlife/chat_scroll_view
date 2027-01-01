@@ -33,6 +33,7 @@ import 'package:chat_scroll_view_example/src/feature/outbox/controller/app_outbo
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/sent_files.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/controller/app_speech.dart';
 import 'package:content_assets/content_assets.dart' show ContentAssetScope;
 import 'package:content_model/content_model.dart'
     show KeyValueStore, MessageCache, MessageCatchUp, RichClipboard, SyncEngine;
@@ -105,6 +106,7 @@ abstract final class ChatComposition {
     required AppAudio audio,
     required AppPlayback playback,
     required AppTranscription transcription,
+    required AppSpeech speech,
     required AppRecording recording,
     required ChatStores stores,
     required AppReactionSet reactions,
@@ -130,6 +132,7 @@ abstract final class ChatComposition {
     audio: audio,
     playback: playback,
     transcription: transcription,
+    speech: speech,
     recording: recording,
     stores: stores,
     reactions: reactions,

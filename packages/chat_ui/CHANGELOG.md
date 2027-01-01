@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Ready settings of speech turned into text, over the `SpeechModels` of `mpx_core`: `SpeechSettingsSections` has the languages with their downloads, updates and deletion, the switch of text while recording, the device or a server, and what becomes of the sound. `SpeechSettingsController` is the same without widgets. Every size, colour and glyph is in `SpeechSettingsStyle`, every part can be your own (`SpeechSettingsSlots`), and the privacy text takes your points (`privacyPoints`). The words are `ChromeStrings.speech`.
 - The text of a voice message or a round video is written on the device, by a server, or by both: `ClipTranscription` is a `Transcription` over `ClipRecogniser`s of `mpx_core`, with `TranscriptionRoutePolicy` for which of them hears a recording (the device alone by default, a secret chat never on a server) and `TranscriptStore` for what the host keeps. `FakeTranscriptStore` and `TranscriptStoreContract` are in `testing.dart`.
 - Changing the camera of a round video is lighter: the last picture of the old camera is blurred once and stays until the new one is there. A `ChatRecordRound.pictureBuilder` of the host's is a still under that cover.
 - A photo or a video opened once leaves its row and comes back smoothly: its cover fades itself (`MediaCoverFade`) instead of a layer as large as the screen; a cover of the host's own is faded as before. Hidden thumbs in the chat list are blurred once.

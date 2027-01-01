@@ -8,7 +8,7 @@ library;
 import 'package:chat_scroll_view_example/src/feature/speech/data/device_speech_engine.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mpx/mpx.dart' show NetworkClass, ThermalStatus;
+import 'package:mpx/mpx.dart' show ThermalStatus;
 import 'package:mpx/testing.dart' show FakeDeviceSignals;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
@@ -30,7 +30,7 @@ void main() {
     opens = 0;
   });
 
-  DeviceSpeech$Engine make({bool hasStorage = true}) {
+  DeviceSpeech$Engine make({bool keepsModels = true}) {
     final speech = DeviceSpeech$Engine(
       engine: ({required discard, required isHot, required memoryWarning}) =>
           SpeechEngine(
@@ -44,14 +44,23 @@ void main() {
               return library.recognizer();
             },
           ),
-      storage: hasStorage ? FakeSpeechModelStorage() : null,
+      models:
+          ({required folder, required engineVersion, required conditions}) =>
+              keepsModels
+              ? SpeechModelStore(
+                  storage: FakeSpeechModelStorage(),
+                  source: source,
+                  engineVersion: engineVersion,
+                  conditions: conditions,
+                )
+              : null,
+      folder: null,
       signals: signals,
       network: signals.network,
       memoryWarning: ChangeNotifier(),
       candidates: () => const [SpokenLanguage('en')],
       codec: FakeOggOpusCodec(),
       sounds: FakeClipSounds(),
-      source: source,
     );
     addTearDown(speech.dispose);
     return speech;
@@ -130,10 +139,9 @@ void main() {
     );
   });
 
-  test('where nothing can be kept the engine is not started', () async {
-    final speech = make(hasStorage: false);
+  test('where nothing can be kept nothing is heard', () async {
+    final speech = make(keepsModels: false);
     await speech.start();
-    expect(opens, 0);
     expect(
       speech.recogniser.refusalOf(clip()),
       const SpeechFailure.unavailable(),
@@ -171,21 +179,5 @@ void main() {
     final starting = speech.start();
     await Future.wait([speech.dispose(), speech.dispose(), starting]);
     expect(library.running, 0);
-  });
-
-  test('downloads go by the network and the power the device has', () {
-    for (final (network, expected) in const [
-      (NetworkClass.none, SpeechNetwork.none),
-      (NetworkClass.unmetered, SpeechNetwork.unmetered),
-      (NetworkClass.metered, SpeechNetwork.metered),
-      (NetworkClass.roaming, SpeechNetwork.roaming),
-    ]) {
-      final conditions = DeviceSpeech$Engine.conditionsOf(
-        network,
-        savesPower: true,
-      );
-      expect(conditions.network, expected);
-      expect(conditions.isSavingPower, isTrue);
-    }
   });
 }

@@ -186,7 +186,10 @@ const _asked = {
     'start what was opened',
     'start the recordings folder',
   ],
-  'Compose the speech': ['start the speech of the device'],
+  'Compose the speech': [
+    'start the speech settings',
+    'start the speech of the device',
+  ],
   'Compose the transcripts': ['start the kept transcripts'],
   'Open the asset cache': ['start the device memory read'],
   'Probe the glyphs': ['start the emoji font wait'],

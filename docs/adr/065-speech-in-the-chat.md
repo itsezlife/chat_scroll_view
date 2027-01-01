@@ -7,9 +7,9 @@ recordings. Where a recording is heard is a **route**: a policy with one rule,
 which a host swaps for another.
 
 **Status**: Proposed (2027-01-01, decided with the maintainer in the speech
-map). Built: the seam, its row, the ready implementation and its route, and the
-example over it, run on macOS with the real models. Not built: live text on
-every platform, the settings rows and the privacy sheet. No part was checked on
+map). Built: the seam, its row, the ready implementation and its route, the
+settings rows and the privacy text, and the example over them, run on macOS with
+the real models. Not built: live text on every platform. No part was checked on
 a phone.  
 **Date**: 2027-01-01  
 **Amends**: [ADR 063](063-audio-in-the-chat.md) (its transcription rows)  
@@ -28,7 +28,7 @@ Notes: the reference survey and the decision tickets are in
 | Route | `TranscriptionRoutePolicy`, an ordered list of places. The device alone by default; a server only where the host puts it in the list. A secret chat never leaves the device. Nothing moves after a failure. |
 | Kept text | By content key, with its language, where it was written and by what. It is used whoever wrote it, also after the policy changed. |
 | Live text | On in every platform's preset. Behaviour per platform, one look for now, styled by the host. (Not built here.) |
-| Settings | Rows and the privacy sheet are parts of `chat_ui` over an interface of `mpx_core`. (Not built here.) |
+| Settings | Rows and the privacy sheet are parts of `chat_ui` over an interface of `mpx_core`. The sheet informs; it is no consent. |
 | Dependency | `chat_ui` never depends on the recogniser's package: a host without speech bundles no native library. |
 | Cache and sync | Unchanged: a transcript is the host's, outside the message. |
 
@@ -87,7 +87,45 @@ look's flag (`MediaTranscriptLook.showsFailure`). A transcript that needs a
 model the user has to fetch calls `MediaTranscripts.onModelMissing`, for the
 host to open its settings there.
 
+## The settings as built
+
+`SpeechSettingsController` decides, `SpeechSettingsSections` draws. Both know
+`SpeechModels` only.
+
+| The model of a language | The row says | Its control | A tap on the row |
+| --- | --- | --- | --- |
+| not here | the size | download | chooses and fetches it |
+| did not arrive | so, and the size | again | chooses and fetches it |
+| asked for, nothing yet | waiting | pause | chooses, or no longer |
+| on its way | how much of how much | pause, in a ring | the same |
+| paused | the same, paused | go on, in a ring | chooses and goes on |
+| arrived | getting ready | none | chooses, or no longer |
+| here | so | none | chooses, or no longer |
+| here, a newer one is there | the newer one's size | update | chooses, or no longer |
+
+- A file serves several languages: each of its rows shows the same progress, and
+  the question before a deletion names the others, at most six and then a count.
+- Detecting the language is the first row of the list, marked while no language
+  is chosen, so that there is one answer to "which language is used".
+- "Delete all" is there as soon as a part of a file is.
+- The ways to write a language and its deletion are in a menu, from a button
+  and from a held press.
+- Live text is not offered where speech cannot be written down at all.
+- The device or a server shows only where the host gives that choice. Then the
+  row on top and the privacy text change their words: they never say that speech
+  stays here while the route may take it away.
+- The privacy text says that the public repository sees the address, or that the
+  host's server does, or has the host's own points.
+- Its picture is a frame function of time: a sound in the outline of a device
+  that lies down into lines of text, with nothing crossing the outline. It
+  stops when it is not seen and stands at the text under reduced motion.
+- A burst of taps on a row is one (300 ms per language), and one surface is open
+  at a time.
+
 ## Rejected
+
+- **Detection as a switch** over the list: with a language chosen it would be off
+  by itself, and turning it off alone would mean nothing.
 
 - **A fallback to a server after a failure.** The user would not know that the
   recording left the device.

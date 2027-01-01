@@ -342,6 +342,10 @@ _Avoid_: Music screen, player page
 The surface that edits one **sound choice** for a scope (chat or chat type): the catalog's list, default and none, add from a file, remove, a volume where the policy has one. A tap previews a tone; the preview stops on another row and on leaving.
 _Avoid_: Ringtone picker
 
+**Speech settings**:
+What the user decides about speech turned into text: the languages whose models are on the device and the ones used, text while recording, and the device or a server where the host allows one. Their **privacy text** tells what becomes of the sound and where the models come from; it informs and asks for no consent.
+_Avoid_: Model manager, consent sheet
+
 ### Composer
 
 **Composer spec**:

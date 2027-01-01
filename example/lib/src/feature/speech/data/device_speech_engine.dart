@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/feature/speech/data/device_speech.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/data/speech_models_start.dart';
 import 'package:flutter/foundation.dart';
 import 'package:l/l.dart';
 import 'package:mpx/mpx.dart' show IDeviceSignals, NetworkClass, ThermalStatus;
@@ -18,31 +19,31 @@ typedef SpeechEngineMaker =
       required Listenable memoryWarning,
     });
 
-/// [DeviceSpeech] over the media set's engine, the models it ships with and the
-/// recogniser over both.
+/// [DeviceSpeech] over the media set's engine, the app's models and the
+/// recogniser over both: one of each.
 final class DeviceSpeech$Engine implements DeviceSpeech {
   /// Composes it; nothing is opened, read or fetched before [start].
   ///
-  /// Models are kept in [storage], without which there are none. They come from
-  /// [source], the public repository unless given. [codec] reads voices and
-  /// [sounds] every other file.
+  /// [models] makes the models in [folder] once the engine said which it reads;
+  /// where it makes none, nothing is heard. [codec] reads voices and [sounds]
+  /// every other file.
   DeviceSpeech$Engine({
     required SpeechEngineMaker engine,
-    required SpeechModelStorage? storage,
+    required SpeechModelsStarter models,
+    required String? folder,
     required IDeviceSignals signals,
     required ValueListenable<NetworkClass> network,
     required Listenable memoryWarning,
     required List<SpokenLanguage> Function() candidates,
     required OggOpusCodec codec,
     required ClipSounds sounds,
-    SpeechModelSource? source,
-  }) : _storage = storage,
+  }) : _startModels = models,
+       _folder = folder,
        _signals = signals,
        _network = network,
        _candidates = candidates,
        _codec = codec,
-       _sounds = sounds,
-       _source = source {
+       _sounds = sounds {
     _engine = engine(
       discard: (file) async => _$store?.discard(file),
       isHot: _isHot,
@@ -52,8 +53,7 @@ final class DeviceSpeech$Engine implements DeviceSpeech {
     _readHeat();
   }
 
-  /// The one of this device, its models in the folder [place] of [folder]; in a
-  /// browser in a cache of that name.
+  /// The one of this device, its models those of [SpeechModelsStart.platform].
   factory DeviceSpeech$Engine.platform({
     required SoundPlatform platform,
     required String? folder,
@@ -70,11 +70,8 @@ final class DeviceSpeech$Engine implements DeviceSpeech {
           memoryWarning: memoryWarning,
           onError: _log,
         ),
-    storage: switch (folder) {
-      final folder? => SpeechModelStorage('$folder/$place'),
-      null when kIsWeb => SpeechModelStorage(place),
-      null => null,
-    },
+    models: SpeechModelsStart.platform,
+    folder: folder,
     signals: signals,
     network: network,
     memoryWarning: memoryWarning,
@@ -83,19 +80,13 @@ final class DeviceSpeech$Engine implements DeviceSpeech {
     sounds: PlatformClipSounds(),
   );
 
-  /// What the models' folder is called, and their cache in a browser.
-  ///
-  /// The Android backup rules and the Apple runners leave it out of the
-  /// device's backups by this name: the files can be fetched again.
-  static const String place = 'speech-models';
-
-  final SpeechModelStorage? _storage;
+  final SpeechModelsStarter _startModels;
+  final String? _folder;
   final IDeviceSignals _signals;
   final ValueListenable<NetworkClass> _network;
   final List<SpokenLanguage> Function() _candidates;
   final OggOpusCodec _codec;
   final ClipSounds _sounds;
-  final SpeechModelSource? _source;
 
   late final SpeechEngine _engine;
   final ValueNotifier<bool> _isHot = ValueNotifier(false);
@@ -117,8 +108,7 @@ final class DeviceSpeech$Engine implements DeviceSpeech {
   Future<void> start() => _$started ??= _start();
 
   Future<void> _start() async {
-    final storage = _storage;
-    if (storage == null || _$disposed != null) return _recogniser.miss();
+    if (_$disposed != null) return;
     final int version;
     try {
       switch (await _engine.checkAvailability()) {
@@ -133,14 +123,15 @@ final class DeviceSpeech$Engine implements DeviceSpeech {
       rethrow;
     }
     if (_$disposed != null) return;
-    final store = _$store = SpeechModelStore(
-      storage: storage,
-      source: _source,
+    final store = _$store = _startModels(
+      folder: _folder,
       engineVersion: version,
-      conditions: () =>
-          conditionsOf(_network.value, savesPower: _signals.powerSaving.value),
-      onError: _log,
+      conditions: () => SpeechModelsStart.conditionsOf(
+        _network.value,
+        isSavingPower: _signals.powerSaving.value,
+      ),
     );
+    if (store == null) return _recogniser.miss();
     _recogniser.meet(
       _$heard = DeviceClipRecogniser(
         engine: _engine,
@@ -156,20 +147,6 @@ final class DeviceSpeech$Engine implements DeviceSpeech {
 
   void _readHeat() => _isHot.value =
       _signals.thermal.value.index >= ThermalStatus.serious.index;
-
-  /// What downloads nobody asked for go by.
-  static SpeechFetchConditions conditionsOf(
-    NetworkClass network, {
-    required bool savesPower,
-  }) => SpeechFetchConditions(
-    network: switch (network) {
-      NetworkClass.none => SpeechNetwork.none,
-      NetworkClass.unmetered => SpeechNetwork.unmetered,
-      NetworkClass.metered => SpeechNetwork.metered,
-      NetworkClass.roaming => SpeechNetwork.roaming,
-    },
-    isSavingPower: savesPower,
-  );
 
   static void _log(Object error, StackTrace stackTrace) =>
       l.w('Speech on the device: $error', stackTrace);

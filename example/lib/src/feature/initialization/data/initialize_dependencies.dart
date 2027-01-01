@@ -68,6 +68,7 @@ import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_composit
 import 'package:chat_scroll_view_example/src/feature/outbox/platform/local_file.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/data/speech_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/data/app_wallpaper.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ValueListenableBridge;
@@ -945,12 +946,18 @@ _dependencySteps = <String, _InitializationStep>{
       onMade: dependencies.playback.showPreviewsOf,
     );
   },
-  // Made, not started: what there is of it is looked at behind the first
-  // frame, or for the first voice the user asks about. A settings surface has
-  // its models from here.
+  // Made, not started: what there is of the device's is looked at behind the
+  // first frame, or for the first voice the user asks about.
   'Compose the speech': (dependencies, context) {
-    final speech = dependencies.deviceSpeech = context.teardowns.ownAsync(
-      context.environment.deviceSpeech(
+    final server = context.serverSpeech = context.environment.serverSpeech(
+      dependencies.config,
+      context.teardowns,
+    );
+    dependencies.speech = SpeechComposition.compose(
+      teardowns: context.teardowns,
+      start: context.start,
+      storage: dependencies.keyValueStore,
+      device: context.environment.deviceSpeech(
         platform: context.sound.platform,
         folder: context.filesFolder,
         signals: context.signals,
@@ -966,15 +973,7 @@ _dependencySteps = <String, _InitializationStep>{
           ],
         ),
       ),
-      (speech) => speech.dispose(),
-      what: 'the speech of the device',
-    );
-    unawaited(
-      context.start(
-        'the speech of the device',
-        speech.start,
-        afterFirstFrame: true,
-      ),
+      hasServer: server != null,
     );
   },
   // Nothing is awaited, and nothing is asked before a tap on a voice's button.
@@ -987,11 +986,9 @@ _dependencySteps = <String, _InitializationStep>{
         context.backend.session.account,
         user: context.backend.session.user?.id.value,
       ),
-      device: dependencies.deviceSpeech.recogniser,
-      server: context.environment.serverSpeech(
-        dependencies.config,
-        context.teardowns,
-      ),
+      device: dependencies.speech.device.recogniser,
+      server: context.serverSpeech,
+      route: dependencies.speech.route,
       lend: context.soundBytes.lend,
     );
   },
@@ -1177,6 +1174,7 @@ _dependencySteps = <String, _InitializationStep>{
         audio: dependencies.audio,
         playback: dependencies.playback,
         transcription: dependencies.transcription,
+        speech: dependencies.speech,
         recording: dependencies.recording,
         stores: dependencies.chatStores,
         reactions: context.reactions,

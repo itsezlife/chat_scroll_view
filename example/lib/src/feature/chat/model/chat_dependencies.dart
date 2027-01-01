@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/feature/diagnostics/data/diagnostic
 import 'package:chat_scroll_view_example/src/feature/media_editor/controller/app_pictures.dart';
 import 'package:chat_scroll_view_example/src/feature/media_save/model/device_files.dart';
 import 'package:chat_scroll_view_example/src/feature/notifications/model/notifications_group.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/controller/app_speech.dart';
 import 'package:content_assets/content_assets.dart' show ContentAssetScope;
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:mpx_core/mpx_core.dart' show MediaKey;
@@ -27,6 +28,7 @@ final class ChatDependencies {
     required this.audio,
     required this.playback,
     required this.transcription,
+    required this.speech,
     required this.recording,
     required this.stores,
     required this.reactions,
@@ -56,6 +58,9 @@ final class ChatDependencies {
 
   /// The words of the chats' voices and round videos.
   final AppTranscription transcription;
+
+  /// Where the user gets what those words need.
+  final AppSpeech speech;
 
   /// The app's one recorder.
   final AppRecording recording;

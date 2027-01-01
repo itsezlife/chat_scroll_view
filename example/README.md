@@ -69,7 +69,7 @@ start-up work composes itself in `data/<feature>_composition.dart`.
 | `wallpaper/` | the chats' wallpaper | `AppWallpaper`, `AppWallpaperScope` | `WallpaperChoice` |
 | `notifications/` | message notifications, the permission, their settings | `NotificationsComposition` | `PlatformNotifications`, `NotifySettingsServer` |
 | `audio/` | who may sound or record; the short sounds and haptics; the one player with its bar, full player and floating round video; the recorder and its place in the composer; what is played once; the transcripts; the tones | `AudioComposition`, `PlaybackComposition`, `RecordingComposition`, `TranscriptionComposition`; `AppAudio`, `AppPlayback`, `AppRecording`, `AppTranscription` | `SoundPorts`, `ClipRecogniser` on a server |
-| `speech/` | speech turned into text on this device, and its models | `DeviceSpeech` | `DeviceSpeechStarter` |
+| `speech/` | speech turned into text on the device: its engine and models, its settings and their page | `SpeechComposition`, `AppSpeech`, `SpeechSettingsPage` | `DeviceSpeechStarter` |
 | `settings/` | the settings page and its row widgets | `SettingsPage` | `SettingsGroups`; a group left out hides its section |
 | `contacts/` | the contacts page | `ContactsController` | `AccountCommands` |
 | `diagnostics/` | the journal and the Logs screen | `DiagnosticsJournal`, `DiagnosticsPage` | `JournalStore` |
@@ -756,11 +756,10 @@ down **on this device**: no key is needed, and nothing is sent. The first one
 fetches the models of its language, some tens of megabytes, from a public
 repository; after that it works without a network.
 
-`DeviceSpeech` is the device's side, one for the app: the engine, its models and
-the recogniser over both. It is made at the start and looked at behind the first
-frame. A build without the engine's library runs, and shows no button.
-`Dependencies.deviceSpeech` has the models for a settings surface, and
-`TranscriptionComposition.compose` takes the `route` the user chose.
+`AppSpeech` is what the user set, over one `DeviceSpeech`: the engine, its
+models and the recogniser over both. It is made at the start and looked at
+behind the first frame. A build without the engine's library runs, and shows no
+button.
 
 - The models are in the folder `speech-models` of the app's own files, or a
   cache of the browser's. No backup holds them: the Android rules and the Apple
@@ -773,9 +772,9 @@ frame. A build without the engine's library runs, and shows no button.
   them out. The words of what is played once are not kept.
 
 With `DEEPGRAM_SECRET` a build also has a service to ask, Deepgram: **the audio
-of a message then leaves the device for a third party**. That takes a route the
-user chose; without one the device alone is asked. The request says the audio is
-not to be kept for training.
+of a message then leaves the device for a third party**. That takes the server
+chosen in the settings; without one the device alone is asked, as it is before anyone chose. The
+request says the audio is not to be kept for training.
 
 **A key inside a client is for this example only.** Whoever has the app has the
 key. A product sends the recording to its own server, which holds the key and
@@ -788,6 +787,16 @@ class to write for that.
 | too many requests | `tooMany` |
 | the file is too large, or took too long to hear | `tooLong` |
 | the key is refused, the balance is spent, the file does not read | `failed` |
+
+#### Languages on the device
+
+*Settings › Speech to text* lists the languages that can be written down on the
+device (`SpeechModelStore` of `mpx_speech`, in `speech-models/` beside the app's
+own files). They come from Hugging Face, which sees the address: with a tap here,
+or with the first recording in a language, which opens this page where its model
+may not be fetched unasked. The switch of text while recording is only kept
+yet. With `DEEPGRAM_SECRET` the page also has the choice between the device and
+the server.
 
 `integration_test/transcripts_test.dart` transcribes a voice and a round video
 on a device, with the engine itself. Give it speech a machine made.
