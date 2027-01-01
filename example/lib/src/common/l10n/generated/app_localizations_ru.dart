@@ -4250,6 +4250,92 @@ class AppLocalizationsRu extends AppLocalizations {
   String get recordSendAsText => 'Отправить текстом';
 
   @override
+  String recordSpeechDownloading(int received, int total) {
+    return 'Загрузка модели речи… $received / $total МБ';
+  }
+
+  @override
+  String recordSpeechDownloadingShare(int percent) {
+    return 'Загрузка модели речи… $percent%';
+  }
+
+  @override
+  String recordSpeechModelMissing(String language) {
+    return 'Этого языка ещё нет на устройстве: $language';
+  }
+
+  @override
+  String get recordSpeechModelMissingUnnamed =>
+      'Этого языка ещё нет на устройстве';
+
+  @override
+  String recordSpeechDownload(String language) {
+    return 'Скачать: $language';
+  }
+
+  @override
+  String get recordSpeechDownloadUnnamed => 'Скачать';
+
+  @override
+  String get recordSpeechLastWords => 'Дописываем последние слова…';
+
+  @override
+  String get recordSpeechSkip => 'Пропустить';
+
+  @override
+  String recordSpeechLanguage(String language) {
+    return 'Язык: $language';
+  }
+
+  @override
+  String get recordSpeechLanguageUnnamed => 'Язык определяется';
+
+  @override
+  String get recordSpeechDetecting => 'Определение…';
+
+  @override
+  String get recordSpeechDetectLanguage => 'Определять автоматически';
+
+  @override
+  String get recordSpeechSettings => 'Настройки речи';
+
+  @override
+  String get recordSpeechSend => 'Отправить';
+
+  @override
+  String get recordSpeechFailed => 'Не удалось записать слова';
+
+  @override
+  String get recordSpeechDownloadFailed => 'Не удалось скачать модель речи';
+
+  @override
+  String recordSpeechNoModel(String language) {
+    return 'Чтобы видеть слова, скачайте язык: $language';
+  }
+
+  @override
+  String get recordSpeechNoModelUnnamed => 'Чтобы видеть слова, скачайте язык';
+
+  @override
+  String get recordSpeechLanguageUnknown => 'Не удалось определить язык';
+
+  @override
+  String recordSpeechNotSupported(String language) {
+    return 'Этот язык пока не записывается: $language';
+  }
+
+  @override
+  String get recordSpeechNotSupportedUnnamed =>
+      'Этот язык пока не записывается';
+
+  @override
+  String get recordSpeechTooLong =>
+      'Запись слишком длинная, чтобы записать слова';
+
+  @override
+  String get recordSpeechTextTooLong => 'Текст не помещается в одно сообщение.';
+
+  @override
   String get playerYou => 'Вы';
 
   @override

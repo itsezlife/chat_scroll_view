@@ -9,8 +9,7 @@ which a host swaps for another.
 **Status**: Proposed (2027-01-01, decided with the maintainer in the speech
 map). Built: the seam, its row, the ready implementation and its route, the
 settings rows and the privacy text, the field of live text, and the example over
-them but for live text, run on macOS with the real models. Not built: live text
-in the example. No part was checked on a phone.  
+them, run on macOS with the real models. No part was checked on a phone.  
 **Date**: 2027-01-01  
 **Amends**: [ADR 063](063-audio-in-the-chat.md) (its transcription rows)  
 **Relates to**: [ADR 020](020-package-topology.md) (no new edge between

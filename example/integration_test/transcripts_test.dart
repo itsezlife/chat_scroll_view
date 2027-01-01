@@ -29,7 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart'
-    show ClipRecogniser, SpeechModels, SpokenText, SpokenWord;
+    show ClipRecogniser, RecordRecogniser, SpeechModels, SpokenText, SpokenWord;
 import 'package:mpx_core/testing.dart' show FakeClipRecogniser;
 
 /// A voice (Ogg with Opus) and a round video (MP4) with speech, written down by
@@ -225,6 +225,8 @@ void main() {
             required network,
             required memoryWarning,
             required candidates,
+            required lastHeard,
+            required isKeyboardUp,
           }) => _Heard(),
     );
     await transcribe(tester, dependencies, 10);
@@ -281,6 +283,9 @@ final class _Heard implements DeviceSpeech {
       ),
     ]),
   );
+
+  @override
+  final ValueNotifier<RecordRecogniser?> live = ValueNotifier(null);
 
   @override
   final ValueNotifier<SpeechModels?> models = ValueNotifier(null);

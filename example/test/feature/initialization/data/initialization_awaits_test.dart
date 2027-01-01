@@ -177,6 +177,11 @@ const _asked = {
     'start the notification launch',
     'store notification_settings',
   ],
+  'Compose the speech': [
+    'start the speech settings',
+    'start the last heard language',
+    'start the speech of the device',
+  ],
   'Compose the playback': [
     'start the playback memory',
     'start the spent content',
@@ -185,10 +190,6 @@ const _asked = {
     'start the floating places',
     'start what was opened',
     'start the recordings folder',
-  ],
-  'Compose the speech': [
-    'start the speech settings',
-    'start the speech of the device',
   ],
   'Compose the transcripts': ['start the kept transcripts'],
   'Open the asset cache': ['start the device memory read'],

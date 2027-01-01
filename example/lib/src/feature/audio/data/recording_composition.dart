@@ -4,6 +4,7 @@ import 'dart:developer' as dev;
 import 'package:chat_scroll_view_example/src/common/util/start_work.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/controller/app_recording.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/controller/recording_speech.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/hint_counts.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/last_round_camera.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/page_recordings.dart';
@@ -34,7 +35,7 @@ abstract final class RecordingComposition {
   /// [storage] and the folder of the files is asked for behind the first
   /// frame. [cues] is the door the tone of a raised start goes through,
   /// [pages] takes the recordings a web page holds, and [hints] counts the
-  /// hints shown. [onMade] is given the recorder once a chat needs it.
+  /// hints shown. [speech] writes down what is said. [onMade] is given the recorder once a chat needs it.
   static AppRecording compose({
     required TeardownStack teardowns,
     required StartWork start,
@@ -46,6 +47,7 @@ abstract final class RecordingComposition {
     required PageRecordings pages,
     required HintCounts hints,
     required PlaybackLifecycleSource lifecycle,
+    required RecordingSpeech speech,
     void Function(RecordSession session)? onMade,
   }) {
     final recorderOf = ports.recorderOf;
@@ -60,7 +62,7 @@ abstract final class RecordingComposition {
       AppRecording(
         platform: ports.platform,
         kinds: kinds,
-        make: (desk) => recorderOf!(
+        make: (desk, speech) => recorderOf!(
           arbiter: arbiter,
           desk: desk,
           takes: takes,
@@ -78,10 +80,12 @@ abstract final class RecordingComposition {
             cues.raise(ChromeMoment.recordRaised);
             return Future<void>.delayed(_raisedTone);
           },
+          speech: speech,
         ),
         sizeOf: ports.recordingSize,
         pages: pages,
         hints: hints,
+        speech: speech,
         onMade: onMade,
       ),
       (recording) => recording.dispose(),

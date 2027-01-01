@@ -19,14 +19,14 @@ typedef SpeechEngineMaker =
       required Listenable memoryWarning,
     });
 
-/// [DeviceSpeech] over the media set's engine, the app's models and the
-/// recogniser over both: one of each.
+/// [DeviceSpeech] over the media set's engine, the app's models and the two
+/// recognisers over both, of recordings and of who speaks now.
 final class DeviceSpeech$Engine implements DeviceSpeech {
   /// Composes it; nothing is opened, read or fetched before [start].
   ///
   /// [models] makes the models in [folder] once the engine said which it reads;
   /// where it makes none, nothing is heard. [codec] reads voices and [sounds]
-  /// every other file.
+  /// every other file. Live speech follows the rules of [livePolicy].
   DeviceSpeech$Engine({
     required SpeechEngineMaker engine,
     required SpeechModelsStarter models,
@@ -35,6 +35,9 @@ final class DeviceSpeech$Engine implements DeviceSpeech {
     required ValueListenable<NetworkClass> network,
     required Listenable memoryWarning,
     required List<SpokenLanguage> Function() candidates,
+    required LiveSpeechPolicy livePolicy,
+    required LastHeardLanguage lastHeard,
+    required ValueGetter<bool> isKeyboardUp,
     required OggOpusCodec codec,
     required ClipSounds sounds,
   }) : _startModels = models,
@@ -42,6 +45,9 @@ final class DeviceSpeech$Engine implements DeviceSpeech {
        _signals = signals,
        _network = network,
        _candidates = candidates,
+       _livePolicy = livePolicy,
+       _lastHeard = lastHeard,
+       _isKeyboardUp = isKeyboardUp,
        _codec = codec,
        _sounds = sounds {
     _engine = engine(
@@ -61,6 +67,8 @@ final class DeviceSpeech$Engine implements DeviceSpeech {
     required ValueListenable<NetworkClass> network,
     required Listenable memoryWarning,
     required List<SpokenLanguage> Function() candidates,
+    required LastHeardLanguage lastHeard,
+    required ValueGetter<bool> isKeyboardUp,
   }) => DeviceSpeech$Engine(
     engine: ({required discard, required isHot, required memoryWarning}) =>
         SpeechEngine(
@@ -76,6 +84,9 @@ final class DeviceSpeech$Engine implements DeviceSpeech {
     network: network,
     memoryWarning: memoryWarning,
     candidates: candidates,
+    livePolicy: LiveSpeechPolicy.of(platform),
+    lastHeard: lastHeard,
+    isKeyboardUp: isKeyboardUp,
     codec: LibopusCodec(),
     sounds: PlatformClipSounds(),
   );
@@ -85,12 +96,16 @@ final class DeviceSpeech$Engine implements DeviceSpeech {
   final IDeviceSignals _signals;
   final ValueListenable<NetworkClass> _network;
   final List<SpokenLanguage> Function() _candidates;
+  final LiveSpeechPolicy _livePolicy;
+  final LastHeardLanguage _lastHeard;
+  final ValueGetter<bool> _isKeyboardUp;
   final OggOpusCodec _codec;
   final ClipSounds _sounds;
 
   late final SpeechEngine _engine;
   final ValueNotifier<bool> _isHot = ValueNotifier(false);
   final ValueNotifier<SpeechModels?> _models = ValueNotifier(null);
+  final ValueNotifier<RecordRecogniser?> _live = ValueNotifier(null);
   late final _LateRecogniser _recogniser = _LateRecogniser(start);
 
   SpeechModelStore? _$store;
@@ -100,6 +115,9 @@ final class DeviceSpeech$Engine implements DeviceSpeech {
 
   @override
   ClipRecogniser get recogniser => _recogniser;
+
+  @override
+  ValueListenable<RecordRecogniser?> get live => _live;
 
   @override
   ValueListenable<SpeechModels?> get models => _models;
@@ -143,6 +161,14 @@ final class DeviceSpeech$Engine implements DeviceSpeech {
       ),
     );
     _models.value = store;
+    if (version == 0) return;
+    _live.value = DeviceRecordRecogniser(
+      engine: _engine,
+      models: store,
+      policy: _livePolicy,
+      lastHeard: _lastHeard,
+      isKeyboardUp: _isKeyboardUp,
+    );
   }
 
   void _readHeat() => _isHot.value =
@@ -156,12 +182,14 @@ final class DeviceSpeech$Engine implements DeviceSpeech {
 
   Future<void> _dispose() async {
     _signals.thermal.removeListener(_readHeat);
+    _live.value = null;
     _recogniser.miss();
     await _$heard?.dispose();
     await _engine.dispose();
     _$store?.dispose();
     _recogniser.dispose();
     _models.dispose();
+    _live.dispose();
     _isHot.dispose();
   }
 }

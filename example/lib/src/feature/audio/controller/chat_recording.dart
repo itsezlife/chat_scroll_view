@@ -30,18 +30,23 @@ final class ChatRecording implements RecordingChat {
   /// [offersViewOnce]: whether what is recorded here may be opened only once.
   /// [recordsRound] is told while a round video is recorded. [notice] says
   /// why nothing records, in the words of [l10n]; [onActivity] hears what the
-  /// user does, for the chat's peers.
+  /// user does, for the chat's peers. Spoken words go to [onKeepText] for the
+  /// field and to [onSendText] as a message. [onSpeechSettings] opens the
+  /// settings of speech over the recording.
   ChatRecording({
     required this.chatId,
     required AppRecording app,
     required OutboxChat outbox,
     required OutgoingMedia media,
     required bool offersViewOnce,
-    required ChatCapabilitiesSource capabilities,
+    required this.capabilities,
     required CapabilityFeedback feedback,
     required ValueNotifier<bool> recordsRound,
     required ValueChanged<String> notice,
     required AppLocalizations Function() l10n,
+    required ValueChanged<String> onKeepText,
+    required Future<bool> Function(String text) onSendText,
+    required VoidCallback onSpeechSettings,
     ValueChanged<SendActionKind?>? onActivity,
   }) : _app = app,
        _outbox = outbox,
@@ -49,6 +54,8 @@ final class ChatRecording implements RecordingChat {
        _offersViewOnce = offersViewOnce,
        _recordsRound = recordsRound,
        _notice = notice,
+       _onKeepText = onKeepText,
+       _onSendText = onSendText,
        _l10n = l10n {
     _close = app.open(chatId, this);
     control = ChatRecordController(
@@ -62,6 +69,7 @@ final class ChatRecording implements RecordingChat {
       feedback: feedback,
       onActivity: onActivity,
       onRefused: _onRefused,
+      onSpeechSettings: onSpeechSettings,
       hintsShown: app.hints.ofRecording,
       onHintShown: app.hints.keepRecording,
     )..addListener(_onControl);
@@ -72,6 +80,9 @@ final class ChatRecording implements RecordingChat {
   /// The chat.
   final ChatId chatId;
 
+  @override
+  final ChatCapabilitiesSource capabilities;
+
   final AppRecording _app;
   final OutboxChat _outbox;
   final OutgoingMedia _media;
@@ -79,6 +90,8 @@ final class ChatRecording implements RecordingChat {
   final ValueNotifier<bool> _recordsRound;
   final ValueChanged<String> _notice;
   final AppLocalizations Function() _l10n;
+  final ValueChanged<String> _onKeepText;
+  final Future<bool> Function(String text) _onSendText;
   late final VoidCallback _close;
   bool _$disposed = false;
 
@@ -148,6 +161,12 @@ final class ChatRecording implements RecordingChat {
     );
     return message != null;
   }
+
+  @override
+  void keepText(String text) => _onKeepText(text);
+
+  @override
+  Future<bool> sendText(String text) => _onSendText(text);
 
   /// The chat is gone; its recording is kept as the platform keeps one.
   /// Idempotent.

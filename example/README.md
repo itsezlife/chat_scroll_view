@@ -742,11 +742,29 @@ one; its two switches are in the settings (Android listens by default and does
 not record; an iPhone has one switch for both). A volume key starts the round
 video on screen.
 
-Not built: dictation.
-
 `integration_test/chat_audio_test.dart` plays one of each on a device, muted,
 and records a voice of silence, so that nobody is asked for the microphone.
 On a phone it takes the installed app's place, and its data with it.
+
+#### Words while you speak
+
+A voice is written down on the device while it is recorded (`RecordingSpeech`,
+over the live recogniser of `DeviceSpeech`). Its words can go as a message in
+its place. Where a chat lets you write but send no voice, the button dictates:
+the words go into the field, or on a desktop stay over it until they are sent.
+The demo chat "Moderated group" is such a chat, and *Chat rights* in a chat's
+debug menu makes any other one.
+
+- The switch is *Text while recording* in the speech settings; it counts from
+  the next recording on.
+- The likely languages are the keyboards', then the app's and the device's
+  (`LikelyLanguages`). Only the live words use the keyboards': on iOS that list
+  may not leave the device, so a language known from it alone is never fetched
+  unasked.
+- A chat that was closed gets its dictated words at the end of its draft
+  (`LeftChatTexts`).
+- A recording never waits for the engine: one begun before the engine is known
+  has no words.
 
 ### Transcripts
 
@@ -794,9 +812,8 @@ class to write for that.
 device (`SpeechModelStore` of `mpx_speech`, in `speech-models/` beside the app's
 own files). They come from Hugging Face, which sees the address: with a tap here,
 or with the first recording in a language, which opens this page where its model
-may not be fetched unasked. The switch of text while recording is only kept
-yet. With `DEEPGRAM_SECRET` the page also has the choice between the device and
-the server.
+may not be fetched unasked. With `DEEPGRAM_SECRET` the page also has the choice
+between the device and the server.
 
 `integration_test/transcripts_test.dart` transcribes a voice and a round video
 on a device, with the engine itself. Give it speech a machine made.

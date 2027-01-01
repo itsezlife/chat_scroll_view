@@ -4281,6 +4281,94 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recordSendAsText => 'Send as text';
 
   @override
+  String recordSpeechDownloading(int received, int total) {
+    return 'Downloading the speech model… $received / $total MB';
+  }
+
+  @override
+  String recordSpeechDownloadingShare(int percent) {
+    return 'Downloading the speech model… $percent%';
+  }
+
+  @override
+  String recordSpeechModelMissing(String language) {
+    return '$language is not on this device yet';
+  }
+
+  @override
+  String get recordSpeechModelMissingUnnamed =>
+      'This language is not on this device yet';
+
+  @override
+  String recordSpeechDownload(String language) {
+    return 'Download $language';
+  }
+
+  @override
+  String get recordSpeechDownloadUnnamed => 'Download';
+
+  @override
+  String get recordSpeechLastWords => 'Writing the last words…';
+
+  @override
+  String get recordSpeechSkip => 'Skip';
+
+  @override
+  String recordSpeechLanguage(String language) {
+    return 'Language: $language';
+  }
+
+  @override
+  String get recordSpeechLanguageUnnamed => 'Language: detecting';
+
+  @override
+  String get recordSpeechDetecting => 'Detecting…';
+
+  @override
+  String get recordSpeechDetectLanguage => 'Detect automatically';
+
+  @override
+  String get recordSpeechSettings => 'Speech settings';
+
+  @override
+  String get recordSpeechSend => 'Send';
+
+  @override
+  String get recordSpeechFailed => 'Could not write down the words';
+
+  @override
+  String get recordSpeechDownloadFailed =>
+      'Could not download the speech model';
+
+  @override
+  String recordSpeechNoModel(String language) {
+    return 'Download $language to see the words';
+  }
+
+  @override
+  String get recordSpeechNoModelUnnamed =>
+      'Download a language to see the words';
+
+  @override
+  String get recordSpeechLanguageUnknown => 'Could not tell the language';
+
+  @override
+  String recordSpeechNotSupported(String language) {
+    return '$language cannot be written down yet';
+  }
+
+  @override
+  String get recordSpeechNotSupportedUnnamed =>
+      'This language cannot be written down yet';
+
+  @override
+  String get recordSpeechTooLong => 'This recording is too long to write down';
+
+  @override
+  String get recordSpeechTextTooLong =>
+      'The text does not fit into one message.';
+
+  @override
   String get playerYou => 'You';
 
   @override

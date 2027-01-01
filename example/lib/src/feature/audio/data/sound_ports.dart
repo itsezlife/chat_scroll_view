@@ -35,7 +35,7 @@ typedef PlayerEnginesOf =
 /// A take is heard with [previewPlayer]; null hears none. [lifecycle]
 /// says when the app is out of sight. [createPath] names
 /// the file of each recording, and [startSound] is the tone of one the raised
-/// phone starts.
+/// phone starts. What is said is written down with [speech], if there is one.
 typedef RecordSessionOf =
     RecordSession Function({
       required SoundArbiter arbiter,
@@ -46,6 +46,7 @@ typedef RecordSessionOf =
       required PlaybackLifecycleSource lifecycle,
       required String Function(RecordKind kind) createPath,
       required Future<void> Function() startSound,
+      required RecordSpeech? speech,
     });
 
 /// The platform's side of the app's sound, which a test replaces with fakes.

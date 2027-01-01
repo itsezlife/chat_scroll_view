@@ -9,6 +9,7 @@ import 'package:chat_capabilities/chat_capabilities.dart'
 import 'package:chat_outbox/chat_outbox.dart' show OutboxSendPhase;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatSelectionController, IChatMessage;
+import 'package:chat_scroll_view_example/src/common/model/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_delivery_kind.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_message.dart';
@@ -54,7 +55,7 @@ import 'package:chat_scroll_view_example/src/feature/outbox/controller/outbox_ch
 import 'package:chat_scroll_view_example/src/feature/outbox/model/outbox_notice.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/controller/library_actions.dart';
 import 'package:content_model/content_model.dart'
-    show LinkPreviewResolver, MediaItemId, MediaItemKind, PastedMedia;
+    show LinkPreviewResolver, MediaItemId, MediaItemKind, PastedMedia, RichText;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show BuildContext, EdgeInsets, Rect;
 import 'package:http/http.dart' as http;
@@ -284,6 +285,9 @@ final class ChatLead implements ComposerMedia {
           recordsRound: dependencies.playback.recordingRound,
           notice: feedback.showNotice,
           l10n: () => feedback.l10n,
+          onKeepText: input.addSpoken,
+          onSendText: _sendSpoken,
+          onSpeechSettings: () => unawaited(surfaces.openSpeechSettings(null)),
           onActivity: presence == null
               ? null
               : (activity) => activity == null
@@ -419,6 +423,22 @@ final class ChatLead implements ComposerMedia {
     input.insets
       ..setHeaderBar(GlassHeaderMetrics.barHeight)
       ..setComposerShown(shown: !previewing);
+  }
+
+  // --- What was said ---------------------------------------------------------
+
+  // Sends spoken words as the composer sends what is typed, and leaves what is
+  // typed alone. Nothing is cut to fit.
+  Future<bool> _sendSpoken(String words) async {
+    final text = RichText.plain(words.trim());
+    final limit = input.messageLengthLimit;
+    if (limit != null && text.plain.runes.length > limit) {
+      feedback.showNotice(feedback.l10n.recordSpeechTextTooLong);
+      return false;
+    }
+    final outcome = sends.sendText(ChatBodyMarkdown.send(text));
+    unawaited(outcomes.carryOut(outcome));
+    return outcome is! ChatActionOutcome$Denied;
   }
 
   // --- The draft --------------------------------------------------------------

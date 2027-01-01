@@ -46,6 +46,7 @@ import 'package:chat_scroll_view_example/src/feature/composer/model/composer_dep
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_link_previews.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/composer_panel_tokens.dart';
 import 'package:chat_scroll_view_example/src/feature/composer/model/mention_token.dart';
+import 'package:chat_scroll_view_example/src/feature/composer/model/spoken_insertion.dart';
 import 'package:chat_scroll_view_example/src/feature/message/model/message_editability.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/model/panel_content.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -1018,6 +1019,18 @@ final class ComposerSession implements AttachUnderlay {
     } finally {
       if (!_disposed) _busy.value = false;
     }
+  }
+
+  /// Puts spoken [words] into the field, at the caret or behind what is
+  /// selected: nothing the user wrote is taken away. The field takes them also
+  /// while it takes no typing.
+  void addSpoken(String words) {
+    if (_disposed) return;
+    final selection = composer.selection;
+    final offset = selection.isValid ? selection.end : _text.text.length;
+    final inserted = SpokenInsertion.at(_text.text, offset, words);
+    if (inserted.isEmpty) return;
+    _text.replaceRange(offset, offset, inserted);
   }
 
   // --- Formatting menu ------------------------------------------------------

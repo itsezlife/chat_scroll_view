@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
 import 'package:chat_scroll_view_example/src/common/platform/database.dart';
 import 'package:chat_scroll_view_example/src/common/storage/database.dart';
 import 'package:chat_scroll_view_example/src/common/util/server_return_watch.dart';
+import 'package:chat_scroll_view_example/src/common/util/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_facts.dart';
 import 'package:chat_scroll_view_example/src/feature/account/controller/account_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/feature/account/data/account_cache_owner.dart';
@@ -21,8 +22,10 @@ import 'package:chat_scroll_view_example/src/feature/app/controller/frame_rate_b
 import 'package:chat_scroll_view_example/src/feature/app/controller/pre_ime_back.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/app/model/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/controller/recording_speech.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/audio_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/hint_counts.dart';
+import 'package:chat_scroll_view_example/src/feature/audio/data/left_chat_texts.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/message_sound_files.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/opened_content_report.dart';
 import 'package:chat_scroll_view_example/src/feature/audio/data/page_recordings.dart';
@@ -68,6 +71,8 @@ import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_composit
 import 'package:chat_scroll_view_example/src/feature/outbox/platform/local_file.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/data/last_heard_language_stored.dart';
+import 'package:chat_scroll_view_example/src/feature/speech/data/likely_languages.dart';
 import 'package:chat_scroll_view_example/src/feature/speech/data/speech_composition.dart';
 import 'package:chat_scroll_view_example/src/feature/wallpaper/data/app_wallpaper.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
@@ -87,7 +92,6 @@ import 'package:mpx/mpx.dart';
 import 'package:mpx_capture/mpx_capture.dart' show CaptureCache;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_library/mpx_library.dart';
-import 'package:mpx_speech/mpx_speech.dart' show SpeechCandidates;
 import 'package:mpx_transfer/mpx_transfer.dart' show TransferDownloads;
 import 'package:panel_pages/panel_pages.dart';
 
@@ -868,6 +872,44 @@ _dependencySteps = <String, _InitializationStep>{
     );
     dependencies.audio.follow(dependencies.notifications);
   },
+  // Made, not started: what there is of the device's is looked at behind the
+  // first frame, or for the first voice the user asks about.
+  'Compose the speech': (dependencies, context) {
+    final server = context.serverSpeech = context.environment.serverSpeech(
+      dependencies.config,
+      context.teardowns,
+    );
+    final keyboards = context.teardowns.own(
+      context.environment.keyboards(),
+      (keyboards) => keyboards.dispose(),
+    );
+    final languages = context.likelyLanguages = LikelyLanguages(
+      platform: context.sound.platform,
+      keyboards: keyboards,
+      app: () => [
+        ?dependencies.language.value.value.locale,
+        ...WidgetsBinding.instance.platformDispatcher.locales,
+      ],
+    );
+    final lastHeard = LastHeardLanguage$Stored(dependencies.keyValueStore);
+    dependencies.speech = SpeechComposition.compose(
+      teardowns: context.teardowns,
+      start: context.start,
+      storage: dependencies.keyValueStore,
+      device: context.environment.deviceSpeech(
+        platform: context.sound.platform,
+        folder: context.filesFolder,
+        signals: context.signals,
+        network: context.network,
+        memoryWarning: context.media.memoryPressure,
+        candidates: () => languages.ofRecording,
+        lastHeard: lastHeard,
+        isKeyboardUp: () => const PlatformSoftKeyboard().restingHeight > 0,
+      ),
+      lastHeard: lastHeard,
+      hasServer: server != null,
+    );
+  },
   // The one player of the chats' voices, music and round videos. Nothing is
   // awaited: what it remembers is read behind the first frame, and no engine
   // is made before something plays.
@@ -943,37 +985,22 @@ _dependencySteps = <String, _InitializationStep>{
       pages: pages,
       hints: hints,
       lifecycle: context.lifecycle,
-      onMade: dependencies.playback.showPreviewsOf,
-    );
-  },
-  // Made, not started: what there is of the device's is looked at behind the
-  // first frame, or for the first voice the user asks about.
-  'Compose the speech': (dependencies, context) {
-    final server = context.serverSpeech = context.environment.serverSpeech(
-      dependencies.config,
-      context.teardowns,
-    );
-    dependencies.speech = SpeechComposition.compose(
-      teardowns: context.teardowns,
-      start: context.start,
-      storage: dependencies.keyValueStore,
-      device: context.environment.deviceSpeech(
-        platform: context.sound.platform,
-        folder: context.filesFolder,
-        signals: context.signals,
-        network: context.network,
-        memoryWarning: context.media.memoryPressure,
-        candidates: () => SpeechCandidates.of(
-          app: [
-            for (final locale in [
-              ?dependencies.language.value.value.locale,
-              ...WidgetsBinding.instance.platformDispatcher.locales,
-            ])
-              SpokenLanguage(locale.toLanguageTag()),
-          ],
+      speech: RecordingSpeech(
+        recogniser: dependencies.speech.device.live,
+        wantsText: dependencies.speech.liveText,
+        languages: () => context.likelyLanguages.ofSpeaker,
+        left: LeftChatTexts(
+          drafts: dependencies.config.chatsOutliveLaunch
+              ? context.stores.drafts
+              : null,
+          send: (chat, body) =>
+              account.outbox.chat(chat).sendText(body) != null,
+          isOpen: (chat) => dependencies.recording.chatOf(chat) != null,
+          onReopened: (chat, text) =>
+              dependencies.recording.chatOf(chat)?.keepText(text),
         ),
       ),
-      hasServer: server != null,
+      onMade: dependencies.playback.showPreviewsOf,
     );
   },
   // Nothing is awaited, and nothing is asked before a tap on a voice's button.

@@ -2414,6 +2414,108 @@
   "recordListening": "Слушаю…",
   "recordNoWords": "Текст не распознан",
   "recordSendAsText": "Отправить текстом",
+  "recordSpeechDownloading": "Загрузка модели речи… {received} / {total} МБ",
+  "@recordSpeechDownloading": {
+    "description": "Under a recording whose words wait for a model, in megabytes.",
+    "placeholders": {
+      "received": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "recordSpeechDownloadingShare": "Загрузка модели речи… {percent}%",
+  "@recordSpeechDownloadingShare": {
+    "description": "The same where there is little room.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "recordSpeechModelMissing": "Этого языка ещё нет на устройстве: {language}",
+  "@recordSpeechModelMissing": {
+    "description": "A recording cannot be written down before the language is downloaded.",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "recordSpeechModelMissingUnnamed": "Этого языка ещё нет на устройстве",
+  "@recordSpeechModelMissingUnnamed": {
+    "description": "The same where the language has no name."
+  },
+  "recordSpeechDownload": "Скачать: {language}",
+  "@recordSpeechDownload": {
+    "description": "The button beside it.",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "recordSpeechDownloadUnnamed": "Скачать",
+  "recordSpeechLastWords": "Дописываем последние слова…",
+  "@recordSpeechLastWords": {
+    "description": "The recording is over and its text is not."
+  },
+  "recordSpeechSkip": "Пропустить",
+  "@recordSpeechSkip": {
+    "description": "Does not wait for the last words."
+  },
+  "recordSpeechLanguage": "Язык: {language}",
+  "@recordSpeechLanguage": {
+    "description": "The button that chooses the language of a recording, for a screen reader.",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "recordSpeechLanguageUnnamed": "Язык определяется",
+  "recordSpeechDetecting": "Определение…",
+  "@recordSpeechDetecting": {
+    "description": "On that button while the language is not known."
+  },
+  "recordSpeechDetectLanguage": "Определять автоматически",
+  "@recordSpeechDetectLanguage": {
+    "description": "The first choice of its menu."
+  },
+  "recordSpeechSettings": "Настройки речи",
+  "recordSpeechSend": "Отправить",
+  "@recordSpeechSend": {
+    "description": "Sends the text of a dictation."
+  },
+  "recordSpeechFailed": "Не удалось записать слова",
+  "recordSpeechDownloadFailed": "Не удалось скачать модель речи",
+  "recordSpeechNoModel": "Чтобы видеть слова, скачайте язык: {language}",
+  "@recordSpeechNoModel": {
+    "description": "Why a recording has no text.",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "recordSpeechNoModelUnnamed": "Чтобы видеть слова, скачайте язык",
+  "recordSpeechLanguageUnknown": "Не удалось определить язык",
+  "recordSpeechNotSupported": "Этот язык пока не записывается: {language}",
+  "@recordSpeechNotSupported": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "recordSpeechNotSupportedUnnamed": "Этот язык пока не записывается",
+  "recordSpeechTooLong": "Запись слишком длинная, чтобы записать слова",
+  "recordSpeechTextTooLong": "Текст не помещается в одно сообщение.",
+  "@recordSpeechTextTooLong": {
+    "description": "Spoken words are longer than a message may be."
+  },
   "playerYou": "Вы",
   "playerVoiceKind": "Голосовое сообщение",
   "playerRoundKind": "Видеосообщение",

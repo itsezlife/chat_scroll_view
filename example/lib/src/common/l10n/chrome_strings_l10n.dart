@@ -672,6 +672,40 @@ abstract final class ChromeStringsL10n {
       listening: l10n.recordListening,
       noWords: l10n.recordNoWords,
       sendAsText: l10n.recordSendAsText,
+      speech: RecordSpeechStrings(
+        downloading: l10n.recordSpeechDownloading,
+        downloadingShare: l10n.recordSpeechDownloadingShare,
+        modelMissing: (language) => switch (language) {
+          final language? => l10n.recordSpeechModelMissing(language),
+          null => l10n.recordSpeechModelMissingUnnamed,
+        },
+        downloadModel: (language) => switch (language) {
+          final language? => l10n.recordSpeechDownload(language),
+          null => l10n.recordSpeechDownloadUnnamed,
+        },
+        lastWords: l10n.recordSpeechLastWords,
+        skip: l10n.recordSpeechSkip,
+        language: (language) => switch (language) {
+          final language? => l10n.recordSpeechLanguage(language),
+          null => l10n.recordSpeechLanguageUnnamed,
+        },
+        detecting: l10n.recordSpeechDetecting,
+        detectLanguage: l10n.recordSpeechDetectLanguage,
+        settings: l10n.recordSpeechSettings,
+        send: l10n.recordSpeechSend,
+        failed: l10n.recordSpeechFailed,
+        downloadFailed: l10n.recordSpeechDownloadFailed,
+        noModel: (language) => switch (language) {
+          final language? => l10n.recordSpeechNoModel(language),
+          null => l10n.recordSpeechNoModelUnnamed,
+        },
+        languageUnknown: l10n.recordSpeechLanguageUnknown,
+        languageNotSupported: (language) => switch (language) {
+          final language? => l10n.recordSpeechNotSupported(language),
+          null => l10n.recordSpeechNotSupportedUnnamed,
+        },
+        tooLong: l10n.recordSpeechTooLong,
+      ),
     ),
     soundPicker: SoundPickerStrings(
       title: l10n.soundPickerTitle,

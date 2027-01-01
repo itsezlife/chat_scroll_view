@@ -62,17 +62,27 @@ final class DeviceRecorder {
     required PlaybackLifecycleSource lifecycle,
     required String Function(RecordKind kind) createPath,
     required Future<void> Function() startSound,
+    required RecordSpeech? speech,
   }) {
     final hand = _hand();
     if (hand == null) {
       throw StateError('Nothing records on $defaultTargetPlatform.');
     }
+    final policy = VoiceRecordPolicy.of(_platform);
+    final claim = SoundPolicies.of(_platform).arbitration.dictation;
     return CaptureRecordSession(
       voice: CodecVoiceRecorder(
         hand: hand,
         codec: LibopusCodec(),
         arbiter: arbiter,
-        policy: VoiceRecordPolicy.of(_platform),
+        policy: policy,
+      ),
+      speech: speech,
+      dictation: DictationRecorder(
+        hand: hand,
+        arbiter: arbiter,
+        readClaim: () => claim,
+        policy: policy,
       ),
       round: _hasCamera
           ? RoundTakeRecorder(

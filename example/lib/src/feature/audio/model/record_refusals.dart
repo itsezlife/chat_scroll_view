@@ -1,4 +1,6 @@
+import 'package:chat_scroll_view_example/src/common/l10n/chrome_strings_l10n.dart';
 import 'package:chat_scroll_view_example/src/common/l10n/generated/app_localizations.dart';
+import 'package:chat_ui/chat_ui.dart' show RecordSpeechWords;
 import 'package:mpx_core/mpx_core.dart';
 
 /// Why a recording did not start, or could not go on, in words.
@@ -16,7 +18,12 @@ extension RecordRefusals on RecordRefusal {
       SoundRefusal.microphoneTaken => l10n.recordRefusedTaken,
       SoundRefusal.activationFailed => l10n.recordRefusedFailed,
     },
-    RecordRefusal$Speech() ||
+    RecordRefusal$Speech(:final reason) => _wordsOf(l10n).failure(reason),
     RecordRefusal$Failed() => l10n.recordRefusedFailed,
   };
+
+  static RecordSpeechWords _wordsOf(AppLocalizations l10n) {
+    final strings = ChromeStringsL10n.of(l10n);
+    return RecordSpeechWords(record: strings.record!, media: strings.media);
+  }
 }

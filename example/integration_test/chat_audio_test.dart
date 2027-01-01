@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chat_capabilities/testing.dart';
 import 'package:chat_scroll_view_example/src/backend/fake/fixtures/bundled_sounds.dart';
 import 'package:chat_scroll_view_example/src/common/config/app_config.dart';
 import 'package:chat_scroll_view_example/src/common/model/chat_id.dart';
@@ -169,7 +171,16 @@ final class _Chat implements RecordingChat {
   final List<RecordedTake> takes = [];
 
   @override
+  final ChatCapabilitiesSource capabilities = FakeChatCapabilitiesSource();
+
+  @override
   bool offersOnce(RecordKind kind) => false;
+
+  @override
+  void keepText(String text) {}
+
+  @override
+  Future<bool> sendText(String text) async => false;
 
   @override
   Future<bool> send(RecordedTake take) async {

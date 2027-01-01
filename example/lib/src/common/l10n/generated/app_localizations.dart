@@ -6222,6 +6222,144 @@ abstract class AppLocalizations {
   /// **'Отправить текстом'**
   String get recordSendAsText;
 
+  /// Under a recording whose words wait for a model, in megabytes.
+  ///
+  /// In ru, this message translates to:
+  /// **'Загрузка модели речи… {received} / {total} МБ'**
+  String recordSpeechDownloading(int received, int total);
+
+  /// The same where there is little room.
+  ///
+  /// In ru, this message translates to:
+  /// **'Загрузка модели речи… {percent}%'**
+  String recordSpeechDownloadingShare(int percent);
+
+  /// A recording cannot be written down before the language is downloaded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Этого языка ещё нет на устройстве: {language}'**
+  String recordSpeechModelMissing(String language);
+
+  /// The same where the language has no name.
+  ///
+  /// In ru, this message translates to:
+  /// **'Этого языка ещё нет на устройстве'**
+  String get recordSpeechModelMissingUnnamed;
+
+  /// The button beside it.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скачать: {language}'**
+  String recordSpeechDownload(String language);
+
+  /// No description provided for @recordSpeechDownloadUnnamed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скачать'**
+  String get recordSpeechDownloadUnnamed;
+
+  /// The recording is over and its text is not.
+  ///
+  /// In ru, this message translates to:
+  /// **'Дописываем последние слова…'**
+  String get recordSpeechLastWords;
+
+  /// Does not wait for the last words.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пропустить'**
+  String get recordSpeechSkip;
+
+  /// The button that chooses the language of a recording, for a screen reader.
+  ///
+  /// In ru, this message translates to:
+  /// **'Язык: {language}'**
+  String recordSpeechLanguage(String language);
+
+  /// No description provided for @recordSpeechLanguageUnnamed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Язык определяется'**
+  String get recordSpeechLanguageUnnamed;
+
+  /// On that button while the language is not known.
+  ///
+  /// In ru, this message translates to:
+  /// **'Определение…'**
+  String get recordSpeechDetecting;
+
+  /// The first choice of its menu.
+  ///
+  /// In ru, this message translates to:
+  /// **'Определять автоматически'**
+  String get recordSpeechDetectLanguage;
+
+  /// No description provided for @recordSpeechSettings.
+  ///
+  /// In ru, this message translates to:
+  /// **'Настройки речи'**
+  String get recordSpeechSettings;
+
+  /// Sends the text of a dictation.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить'**
+  String get recordSpeechSend;
+
+  /// No description provided for @recordSpeechFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось записать слова'**
+  String get recordSpeechFailed;
+
+  /// No description provided for @recordSpeechDownloadFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось скачать модель речи'**
+  String get recordSpeechDownloadFailed;
+
+  /// Why a recording has no text.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чтобы видеть слова, скачайте язык: {language}'**
+  String recordSpeechNoModel(String language);
+
+  /// No description provided for @recordSpeechNoModelUnnamed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чтобы видеть слова, скачайте язык'**
+  String get recordSpeechNoModelUnnamed;
+
+  /// No description provided for @recordSpeechLanguageUnknown.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось определить язык'**
+  String get recordSpeechLanguageUnknown;
+
+  /// No description provided for @recordSpeechNotSupported.
+  ///
+  /// In ru, this message translates to:
+  /// **'Этот язык пока не записывается: {language}'**
+  String recordSpeechNotSupported(String language);
+
+  /// No description provided for @recordSpeechNotSupportedUnnamed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Этот язык пока не записывается'**
+  String get recordSpeechNotSupportedUnnamed;
+
+  /// No description provided for @recordSpeechTooLong.
+  ///
+  /// In ru, this message translates to:
+  /// **'Запись слишком длинная, чтобы записать слова'**
+  String get recordSpeechTooLong;
+
+  /// Spoken words are longer than a message may be.
+  ///
+  /// In ru, this message translates to:
+  /// **'Текст не помещается в одно сообщение.'**
+  String get recordSpeechTextTooLong;
+
   /// No description provided for @playerYou.
   ///
   /// In ru, this message translates to:

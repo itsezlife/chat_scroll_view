@@ -195,6 +195,8 @@ import 'feature/audio/controller/app_playback_test.dart' as app_playback_test;
 import 'feature/audio/controller/app_transcription_test.dart'
     as app_transcription_test;
 import 'feature/audio/controller/notice_sounds_test.dart' as notice_sounds_test;
+import 'feature/audio/controller/recording_speech_test.dart'
+    as recording_speech_test;
 import 'feature/audio/data/audio_composition_test.dart'
     as audio_composition_test;
 import 'feature/audio/data/chrome_cue_sink_samples_test.dart'
@@ -443,6 +445,8 @@ import 'feature/composer/data/sent_document_history_test.dart'
     as sent_document_history_test;
 import 'feature/composer/model/chat_drop_zones_test.dart'
     as chat_drop_zones_test;
+import 'feature/composer/model/spoken_insertion_test.dart'
+    as spoken_insertion_test;
 import 'feature/composer/widget/chat_box_album_test.dart'
     as chat_box_album_test;
 import 'feature/composer/widget/chat_composer_menu_test.dart'
@@ -804,8 +808,13 @@ import 'feature/settings/widget/settings_page_test.dart' as settings_page_test;
 import 'feature/speech/controller/app_speech_test.dart' as app_speech_test;
 import 'feature/speech/data/device_speech_engine_test.dart'
     as device_speech_engine_test;
+import 'feature/speech/data/last_heard_language_stored_test.dart'
+    as last_heard_language_stored_test;
+import 'feature/speech/data/likely_languages_test.dart'
+    as likely_languages_test;
 import 'feature/speech/data/speech_models_start_test.dart'
     as speech_models_start_test;
+import 'feature/speech/widget/chat_live_text_test.dart' as chat_live_text_test;
 import 'feature/speech/widget/chat_speech_settings_test.dart'
     as chat_speech_settings_test;
 import 'feature/wallpaper/data/downloaded_pattern_test.dart'
@@ -2222,6 +2231,26 @@ void main() {
   group(
     'feature/outbox/controller/message_reactions_test.dart',
     message_reactions_test.main,
+  );
+  group(
+    'feature/speech/data/last_heard_language_stored_test.dart',
+    last_heard_language_stored_test.main,
+  );
+  group(
+    'feature/speech/data/likely_languages_test.dart',
+    likely_languages_test.main,
+  );
+  group(
+    'feature/speech/widget/chat_live_text_test.dart',
+    chat_live_text_test.main,
+  );
+  group(
+    'feature/composer/model/spoken_insertion_test.dart',
+    spoken_insertion_test.main,
+  );
+  group(
+    'feature/audio/controller/recording_speech_test.dart',
+    recording_speech_test.main,
   );
   group('feature/speech/controller/app_speech_test.dart', app_speech_test.main);
   group(

@@ -21,6 +21,7 @@ void main() {
   late FakeSpeechModelSource source;
   late FakeDeviceSignals signals;
   late int opens;
+  late LastHeardLanguage lastHeard;
 
   setUp(() {
     library = FakeTinyasr(languages: ['en', 'de']);
@@ -28,9 +29,13 @@ void main() {
     signals = FakeDeviceSignals();
     addTearDown(signals.dispose);
     opens = 0;
+    lastHeard = LastHeardLanguage.inMemory();
   });
 
-  DeviceSpeech$Engine make({bool keepsModels = true}) {
+  DeviceSpeech$Engine make({
+    bool keepsModels = true,
+    LiveSpeechPolicy live = LiveSpeechPolicy.android,
+  }) {
     final speech = DeviceSpeech$Engine(
       engine: ({required discard, required isHot, required memoryWarning}) =>
           SpeechEngine(
@@ -59,6 +64,9 @@ void main() {
       network: signals.network,
       memoryWarning: ChangeNotifier(),
       candidates: () => const [SpokenLanguage('en')],
+      livePolicy: live,
+      lastHeard: lastHeard,
+      isKeyboardUp: () => false,
       codec: FakeOggOpusCodec(),
       sounds: FakeClipSounds(),
     );
@@ -147,6 +155,77 @@ void main() {
       const SpeechFailure.unavailable(),
     );
     expect(speech.models.value, isNull);
+  });
+
+  group('who speaks now', () {
+    List<Float32List> speech(int seconds) => [
+      for (var block = 0; block < seconds * 50; block++)
+        Float32List.fromList([
+          for (var i = 0; i < 960; i++)
+            if ((block * 960 + i) % 24000 < 18000)
+              (i ~/ 60).isEven ? .3 : -.3
+            else
+              0,
+        ]),
+    ];
+
+    test('is written down once the engine is known, with a model that is '
+        'fetched for it', () async {
+      final device = make();
+      expect(device.live.value, isNull);
+      await device.start();
+      await pumpEventQueue();
+      final listening = device.live.value!.listen(
+        'chat',
+        languages: const [SpokenLanguage('de')],
+      )..begin();
+      speech(3).forEach(listening.hear);
+      await arrive();
+      listening.end();
+      await pumpEventQueue(times: 400);
+      expect(listening.speech.value.text.text, isNotEmpty);
+      expect(listening.speech.value.stage, const LiveSpeechStage.done());
+    });
+
+    test('has nothing fetched on iOS for a language only the keyboards '
+        'tell', () async {
+      final device = make(live: LiveSpeechPolicy.of(SoundPlatform.ios));
+      await device.start();
+      await pumpEventQueue();
+      final listening = device.live.value!.listen(
+        'chat',
+        languages: const [SpokenLanguage('de')],
+      )..begin();
+      await pumpEventQueue();
+      expect(source.reads.map((read) => read.id), isNot(contains('shared')));
+      expect(
+        listening.speech.value.stage,
+        const LiveSpeechStage.needsModel(SpokenLanguage('de')),
+      );
+      listening.letGo();
+    });
+
+    test('is not written down without an engine, nor where nothing can be '
+        'kept, nor after the end', () async {
+      final kept = make(keepsModels: false);
+      await kept.start();
+      expect(kept.live.value, isNull);
+
+      final there = make();
+      await there.start();
+      var told = 0;
+      there.live.addListener(() {
+        told++;
+        expect(there.live.value, isNull);
+      });
+      await there.dispose();
+      expect(told, 1);
+
+      library.isAvailable = false;
+      final without = make();
+      await without.start();
+      expect(without.live.value, isNull);
+    });
   });
 
   test('a hot device hears no recording until it cooled', () async {

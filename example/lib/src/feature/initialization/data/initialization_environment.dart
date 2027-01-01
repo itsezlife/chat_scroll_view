@@ -26,6 +26,8 @@ import 'package:glyph_atlas/glyph_atlas.dart'
     show GlyphArtVersionSource, GlyphCacheStore;
 import 'package:http/http.dart' as http;
 import 'package:mpx/mpx.dart' show IDeviceSignals;
+import 'package:mpx_core/mpx_core.dart'
+    show KeyboardLanguages, PlatformKeyboardLanguages;
 import 'package:mpx_library/mpx_library.dart' show FileOpener, MediaLibrary;
 import 'package:mpx_lottie/mpx_lottie.dart' show LottieEngine;
 import 'package:mpx_player/mpx_player.dart' show PlayerPool;
@@ -76,6 +78,7 @@ final class InitializationEnvironment {
     this.sound = SoundPorts.device,
     this.serverSpeech = TranscriptionComposition.server,
     this.deviceSpeech = DeviceSpeech$Engine.platform,
+    this.keyboards = PlatformKeyboardLanguages.new,
     this.startSaver = ChatSaveWiring.platform,
     this.fileOpener,
     this.mediaLibrary,
@@ -163,6 +166,10 @@ final class InitializationEnvironment {
 
   /// Makes what hears voices on this device; the platform's unless given.
   final DeviceSpeechStarter deviceSpeech;
+
+  /// Makes what tells the languages of the user's keyboards; the platform's
+  /// unless given.
+  final KeyboardLanguages Function() keyboards;
 
   /// The transport Giphy sends through; one is made (and closed) when null.
   final http.Client? giphyHttpClient;

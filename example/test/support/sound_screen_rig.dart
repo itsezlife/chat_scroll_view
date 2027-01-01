@@ -42,6 +42,7 @@ import 'package:mpx_core/mpx_core.dart'
         MediaStatus,
         PlaybackClock,
         RecordKind,
+        RecordRecogniser,
         RecordSkinPolicies,
         SoundPlatform;
 import 'package:mpx_core/mpx_core.dart' show PreparedKind, PreparedMedia;
@@ -84,10 +85,11 @@ final class SoundScreenRig {
     this._source,
     this._kind,
     this._direction, {
+    required ChatId chatId,
     required this.ear,
     required this.volumeKeys,
     required this.samples,
-  });
+  }) : _chatId = chatId;
 
   /// The chat.
   static const ChatId chat = ChatId('chat');
@@ -96,7 +98,8 @@ final class SoundScreenRig {
   /// [records] the device has no recorder. With [playsOnce] the last voice is
   /// one that is played once, with [endsInRound] a round video. The voices'
   /// words are what [speech] hears. A [voice] is recorded by the real session
-  /// over it instead of the fake one.
+  /// over it instead of the fake one. With [live] the device writes down what
+  /// is said. [chatId] is another chat of the account's, with its rights.
   /// With [endsInPicture] the last message is a photo of that lifetime.
   /// The viewers play videos on [videos].
   /// With [ending] the last messages are what it makes of the device's files
@@ -116,12 +119,14 @@ final class SoundScreenRig {
     FakeVoiceRecorder? voice,
     SoundPlatform platform = SoundPlatform.android,
     FakeClipRecogniser? speech,
+    RecordRecogniser? live,
     ChatDeliveryKind kind = ChatDeliveryKind.standard,
     Duration? peerReadDelay,
     FakePlayerBackend? videos,
     VideoPlaybackStarter? startVideo,
     List<ChatMessage> Function(SoundScreenFiles files, UserId self)? ending,
     TextDirection? direction,
+    ChatId chatId = chat,
   }) async {
     final engines = FakePlayerBackend();
     final toneFiles = FakeToneFiles();
@@ -144,6 +149,7 @@ final class SoundScreenRig {
         peerReadDelay: peerReadDelay,
         deviceSpeech: DeviceSpeech$Fake(
           recogniser: speech,
+          live: live,
           models: FakeSpeechModels(),
         ),
         outboxTransfers: transfers,
@@ -173,10 +179,12 @@ final class SoundScreenRig {
                 required lifecycle,
                 required createPath,
                 required startSound,
+                required speech,
               }) {
                 if (voice != null) {
                   return CaptureRecordSession(
                     voice: voice,
+                    speech: speech,
                     store: takes,
                     rules: desk.rules,
                     sender: desk,
@@ -192,6 +200,8 @@ final class SoundScreenRig {
                   sender: desk,
                   recordsOn: const {RecordKind.voice},
                   skin: RecordSkinPolicies.of(platform),
+                  speech: speech,
+                  speechPolicy: RecordSessionPolicy.of(platform).speech,
                 );
               },
         ),
@@ -282,6 +292,7 @@ final class SoundScreenRig {
       source,
       kind,
       direction,
+      chatId: chatId,
       ear: ear,
       volumeKeys: volumeKeys,
       samples: samples,
@@ -315,7 +326,7 @@ final class SoundScreenRig {
           ),
           home: ChatScreen(
             dependencies: dependencies.chat,
-            chatId: chat,
+            chatId: _chatId,
             kind: _kind,
             chats: ChatRepository$Lab(
               dependencies.chat,
@@ -354,6 +365,7 @@ final class SoundScreenRig {
   final ChatDataSource _source;
   final ChatDeliveryKind _kind;
   final TextDirection? _direction;
+  final ChatId _chatId;
 
   /// The account's server.
   ChatServer$Fake get server =>
@@ -417,7 +429,7 @@ final class SoundScreenRig {
     await tester.runAsync(() async {
       final path = File('assets/media_photos/harbour.jpg').absolute.path;
       dependencies.account.outbox
-          .chat(chat)
+          .chat(_chatId)
           .sendPlanned(
             [PlannedSend.single(item, form: SendForm.media)],
             bodies: ['From the pier'],

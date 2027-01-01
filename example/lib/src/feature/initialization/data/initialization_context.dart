@@ -26,6 +26,7 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/known_content.da
 import 'package:chat_scroll_view_example/src/feature/packs/data/library_files.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_composition.dart'
     show EmojiParts;
+import 'package:chat_scroll_view_example/src/feature/speech/data/likely_languages.dart';
 import 'package:content_model/content_model.dart'
     show
         ChatDiagnostics,
@@ -256,6 +257,9 @@ final class InitializationContext {
   /// The platform's side of the sound, which the player and the recorder are
   /// made over too.
   late final SoundPorts sound;
+
+  /// What the user likely speaks.
+  late final LikelyLanguages likelyLanguages;
 
   /// The server that hears recordings; null in a build without one.
   late final ClipRecogniser? serverSpeech;

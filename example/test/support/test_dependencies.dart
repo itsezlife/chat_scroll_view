@@ -31,13 +31,15 @@ import 'package:content_model/testing.dart';
 import 'package:emoji_data/emoji_data.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:glyph_atlas/glyph_atlas.dart' show GlyphCacheStore;
 import 'package:http/http.dart' as http;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:mpx/mpx.dart' show IDeviceSignals;
 import 'package:mpx/testing.dart' show FakeDeviceSignals;
 import 'package:mpx_core/mpx_core.dart';
-import 'package:mpx_core/testing.dart' show FakeSoundHands;
+import 'package:mpx_core/testing.dart'
+    show FakeKeyboardLanguages, FakeSoundHands;
 import 'package:mpx_cues/testing.dart' show FakeHapticPlayer, FakeSampleHands;
 import 'package:mpx_library/mpx_library.dart' show MediaLibrary, MediaSaver;
 import 'package:mpx_library/testing.dart';
@@ -121,6 +123,7 @@ InitializationEnvironment testEnvironment({
   SoundPorts Function() sound = _fakeSound,
   ServerSpeechStarter serverSpeech = _noServerSpeech,
   DeviceSpeech? deviceSpeech,
+  List<Locale> keyboards = const [],
   Future<void> Function()? firstFrame,
   Duration serverLatency = Duration.zero,
   Map<ChatServerRequest, String> serverRefusals = const {},
@@ -173,7 +176,11 @@ InitializationEnvironment testEnvironment({
         required network,
         required memoryWarning,
         required candidates,
+        required lastHeard,
+        required isKeyboardUp,
       }) => deviceSpeech ?? DeviceSpeech$Fake(),
+  // No test reaches the platform's keyboards.
+  keyboards: () => FakeKeyboardLanguages(keyboards),
   // No frame of the app is pumped: the work for after it runs at once,
   // unless a test holds it.
   firstFrame: firstFrame,

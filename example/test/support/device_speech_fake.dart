@@ -5,13 +5,21 @@ import 'package:mpx_core/mpx_core.dart';
 
 /// Speech over a recogniser a test answers for.
 final class DeviceSpeech$Fake implements DeviceSpeech {
-  /// [recogniser] hears, with [models]; without one this device has no engine.
-  DeviceSpeech$Fake({ClipRecogniser? recogniser, SpeechModels? models})
-    : recogniser = recogniser ?? const _NoEngine(),
-      models = ValueNotifier(models);
+  /// [recogniser] hears recordings and [live] who speaks, with [models];
+  /// without them this device has no engine.
+  DeviceSpeech$Fake({
+    ClipRecogniser? recogniser,
+    RecordRecogniser? live,
+    SpeechModels? models,
+  }) : recogniser = recogniser ?? const _NoEngine(),
+       live = ValueNotifier(live),
+       models = ValueNotifier(models);
 
   @override
   final ClipRecogniser recogniser;
+
+  @override
+  final ValueNotifier<RecordRecogniser?> live;
 
   @override
   final ValueNotifier<SpeechModels?> models;
@@ -20,7 +28,10 @@ final class DeviceSpeech$Fake implements DeviceSpeech {
   Future<void> start() async {}
 
   @override
-  Future<void> dispose() async => models.dispose();
+  Future<void> dispose() async {
+    live.dispose();
+    models.dispose();
+  }
 }
 
 final class _NoEngine implements ClipRecogniser {
